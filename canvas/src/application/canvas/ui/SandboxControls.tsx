@@ -5,7 +5,9 @@
 import { MAX_TILE_GAP, MAX_TILES, type GroundTileType, type TerrainRelief } from "../scene/terrain/terrain.types";
 import type { ChickenAnimation } from "../objects/entities/chicken/Chicken.types";
 
-export type SandboxObject = "chicken" | "cube" | "none";
+export type SandboxObject = "chicken" | "chicken-white" | "rooster" | "cube" | "none";
+
+const isBird = (object: SandboxObject) => object === "chicken" || object === "chicken-white" || object === "rooster";
 
 export interface SandboxControlsState {
    /** Hour of the day, 0 to 24. */
@@ -19,9 +21,18 @@ export interface SandboxControlsState {
    gap: number;
    /** Reshuffles random tiles and relief. */
    seed: number;
+   /** Objects shown at once, one per tab (up to MAX_SLOTS). */
+   slots: SandboxSlot[];
+   /** Index of the tab being edited. */
+   activeSlot: number;
+}
+
+export interface SandboxSlot {
    object: SandboxObject;
    animation: ChickenAnimation;
 }
+
+export const MAX_SLOTS = 4;
 
 interface SandboxControlsProps {
    value: SandboxControlsState;
@@ -43,7 +54,9 @@ const RELIEFS: { id: TerrainRelief; label: string }[] = [
 ];
 
 const OBJECTS: { id: SandboxObject; label: string }[] = [
-   { id: "chicken", label: "Gallina" },
+   { id: "chicken", label: "Gallina marrón" },
+   { id: "chicken-white", label: "Gallina blanca" },
+   { id: "rooster", label: "Gallo" },
    { id: "cube", label: "Cubo de prueba" },
    { id: "none", label: "Ninguno" },
 ];
@@ -54,6 +67,7 @@ const ANIMATIONS: { id: ChickenAnimation; label: string }[] = [
    { id: "peck", label: "Picotear" },
    { id: "flap", label: "Aletear" },
    { id: "sleep", label: "Dormir" },
+   { id: "crow", label: "Cantar" },
 ];
 
 interface OptionGroupProps<T extends string> {
@@ -125,8 +139,20 @@ function TimeSlider({ hour, onChange }: { hour: number; onChange: (hour: number)
 }
 
 export default function SandboxControls({ value, onChange }: SandboxControlsProps) {
+   const slot = value.slots[value.activeSlot];
+   const updateSlot = (patch: Partial<SandboxSlot>) =>
+      onChange({ ...value, slots: value.slots.map((s, i) => (i === value.activeSlot ? { ...s, ...patch } : s)) });
+   const addSlot = () =>
+      onChange({ ...value, slots: [...value.slots, { object: "cube", animation: "idle" }], activeSlot: value.slots.length });
+
+   const removeSlot = (index: number) => {
+      const slots = value.slots.filter((_, i) => i !== index);
+      const activeSlot = value.activeSlot > index || value.activeSlot >= slots.length ? Math.max(0, value.activeSlot - 1) : value.activeSlot;
+      onChange({ ...value, slots, activeSlot });
+   };
+
    return (
-      <aside className="flex h-full w-72 shrink-0 flex-col gap-6 overflow-y-auto border-l border-neutral-800 bg-neutral-900 p-4 text-neutral-100">
+      <aside className="flex h-full w-90   shrink-0 flex-col gap-6 overflow-y-auto border-l border-neutral-800 bg-neutral-900 p-4 text-neutral-100">
          <header>
             <h1 className="text-base font-semibold">Modo prueba</h1>
             <p className="text-xs text-neutral-500">Controles del canvas</p>
@@ -171,13 +197,50 @@ export default function SandboxControls({ value, onChange }: SandboxControlsProp
                Regenerar azar y relieve
             </button>
          </section>
-         <OptionGroup title="Objeto" options={OBJECTS} selected={value.object} onSelect={(object) => onChange({ ...value, object })} />
+         <div className="flex gap-1 border-b border-neutral-800">
+            {value.slots.map((_, i) => (
+               <div key={i} className="group relative">
+                  <button
+                     type="button"
+                     onClick={() => onChange({ ...value, activeSlot: i })}
+                     className={`-mb-px rounded-t-md border border-b-0 px-3 py-1.5 text-sm transition-colors ${
+                        i === value.activeSlot
+                           ? "border-neutral-700 bg-neutral-800 text-amber-300"
+                           : "border-transparent text-neutral-400 hover:text-neutral-200"
+                     }`}
+                  >
+                     Objeto {i + 1}
+                  </button>
+                  {value.slots.length > 1 && (
+                     <button
+                        type="button"
+                        aria-label={`Eliminar objeto ${i + 1}`}
+                        onClick={() => removeSlot(i)}
+                        className="absolute -right-1 -top-1 hidden h-4 w-4 items-center justify-center rounded-full bg-red-500 text-[10px] leading-none text-white hover:bg-red-400 group-hover:flex"
+                     >
+                        ×
+                     </button>
+                  )}
+               </div>
+            ))}
+            {value.slots.length < MAX_SLOTS && (
+               <button
+                  type="button"
+                  aria-label="Agregar objeto"
+                  onClick={addSlot}
+                  className="-mb-px rounded-t-md border border-transparent px-3 py-1.5 text-sm text-neutral-400 hover:text-neutral-200"
+               >
+                  +
+               </button>
+            )}
+         </div>
+         <OptionGroup title="Objeto" options={OBJECTS} selected={slot.object} onSelect={(object) => updateSlot({ object })} />
          <OptionGroup
             title="Animación / estado"
-            options={ANIMATIONS}
-            selected={value.animation}
-            disabled={value.object !== "chicken"}
-            onSelect={(animation) => onChange({ ...value, animation })}
+            options={slot.object === "rooster" ? ANIMATIONS : ANIMATIONS.filter((a) => a.id !== "crow")}
+            selected={slot.animation}
+            disabled={!isBird(slot.object)}
+            onSelect={(animation) => updateSlot({ animation })}
          />
       </aside>
    );

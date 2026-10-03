@@ -6,13 +6,14 @@ import { useCallback, useState } from "react";
 import CanvasViewport from "../core/CanvasViewport";
 import TimeOfDayLighting from "../environment/lighting/TimeOfDayLighting";
 import Chicken from "../objects/entities/chicken/Chicken";
+import Rooster from "../objects/entities/chicken/Rooster";
 import Terrain from "../scene/terrain/Terrain";
-import { DEFAULT_TILE_GAP, GROUND_TILE_TYPES, type GroundTileType } from "../scene/terrain/terrain.types";
+import { DEFAULT_TILE_GAP, TILE_SIZE, GROUND_TILE_TYPES, type GroundTileType } from "../scene/terrain/terrain.types";
 import SandboxControls, { type SandboxControlsState } from "../ui/SandboxControls";
 import TestCube from "./TestCube";
 
 export default function CanvasSandBox() {
-   const [controls, setControls] = useState<SandboxControlsState>({ hour: 17, ground: "grass", relief: "ridges", tiles: 7, gap: DEFAULT_TILE_GAP, seed: 1, object: "chicken", animation: "walk" });
+   const [controls, setControls] = useState<SandboxControlsState>({ hour: 17, ground: "grass", relief: "ridges", tiles: 7, gap: DEFAULT_TILE_GAP, seed: 1, slots: [{ object: "chicken", animation: "walk" }], activeSlot: 0 });
 
    const { ground, seed } = controls;
    const tileType = useCallback(
@@ -30,8 +31,14 @@ export default function CanvasSandBox() {
             <CanvasViewport>
                <TimeOfDayLighting hour={controls.hour} />
                <Terrain tiles={controls.tiles} relief={controls.relief} tileType={tileType} seed={controls.seed} gap={controls.gap} />
-               {controls.object === "chicken" && <Chicken id="hen-test" animation={controls.animation} />}
-               {controls.object === "cube" && <TestCube />}
+               {controls.slots.map(({ object, animation }, i) => (
+                  <group key={i} position={[i * TILE_SIZE * 1.5, 0, 0]}>
+                     {object === "chicken" && <Chicken id={`hen-test-${i}`} animation={animation === "crow" ? "idle" : animation} variant="brown" />}
+                     {object === "chicken-white" && <Chicken id={`hen-test-${i}`} animation={animation === "crow" ? "idle" : animation} variant="white" />}
+                     {object === "rooster" && <Rooster id={`rooster-test-${i}`} animation={animation} />}
+                     {object === "cube" && <TestCube />}
+                  </group>
+               ))}
             </CanvasViewport>
          </div>
          <SandboxControls value={controls} onChange={setControls} />

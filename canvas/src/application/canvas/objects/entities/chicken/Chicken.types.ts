@@ -1,14 +1,19 @@
-﻿//* @type Types
+//* @type Types
 //* @context Canvas
 //* @utility Typed props for the Chicken entity.
 
 export type ChickenVec3 = [x: number, y: number, z: number];
 
-export type ChickenAnimation = "idle" | "walk" | "peck" | "sleep" | "flap";
+export type ChickenAnimation = "idle" | "walk" | "peck" | "sleep" | "flap" | "crow";
+
+/** Plumage: brown with blonde, or cream white. */
+export type ChickenVariant = "brown" | "white";
 
 export interface ChickenProps {
    /** Current animation state. Defaults to `idle`. */
    animation?: ChickenAnimation;
+   /** Plumage palette. Defaults to `brown`. */
+   variant?: ChickenVariant;
    /** Stable ID, sent back through `onSelect`. */
    id?: string;
    /** World position of the ground-level pivot (between the feet). */
