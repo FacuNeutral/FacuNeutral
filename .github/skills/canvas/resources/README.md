@@ -10,18 +10,18 @@ Use [React Three Fiber](https://r3f.docs.pmnd.rs/getting-started/introduction) t
 
 ## Scenes
 
-Two entry scenes share the same viewport (`core/CanvasViewport.tsx`: orthographic isometric camera + orbit controls):
+Two entry scenes share the same viewport (`core/CanvasViewport.tsx`: orthographic isometric camera, orbit controls and shadow maps):
 
-| Scene | File | Content |
+| Scene | File | Purpose |
 | --- | --- | --- |
-| `Canvas` | `Canvas.tsx` | Normal scene, currently empty |
-| `CanvasSandBox` | `development/CanvasSandBox.tsx` | Testing scene: basic lights and a rotating cube to validate the Three.js integration |
+| `Canvas` | `Canvas.tsx` | Normal scene |
+| `CanvasSandBox` | `development/CanvasSandBox.tsx` | Testing scene to validate renders in isolation |
 
 `src/pages/CanvasPage.tsx` (route `/`) picks one with a ternary driven by the Vite variable `VITE_CANVAS_SANDBOX`: `"true"` mounts `CanvasSandBox`; anything else (default `false`) mounts `Canvas`. Set it in `.env`; `.env.example` ships it as `false`. Restart the dev server after changing it. The former landing now lives at `/landing`.
 
 ## Structure
 
-Paths below are relative to `canvas/src/application/canvas/`. Proposed layout; create folders as their features are implemented. Implemented so far: `Canvas.tsx`, `index.ts`, `core/CanvasViewport.tsx`, `development/CanvasSandBox.tsx` and `development/TestCube.tsx`.
+Paths below are relative to `canvas/src/application/canvas/`. Proposed layout; create folders as their features are implemented.
 
 ```text
 src/application/canvas/
@@ -31,7 +31,7 @@ src/application/canvas/
 ├── scene/
 │   ├── FarmScene.tsx              # Composition only
 │   ├── config/                   # Typed placements, grid, environment presets
-│   ├── terrain/                  # Grass, dirt, paving, crop soil tiles
+│   ├── terrain/                  # Terrain.tsx: cube tiles (grass, dirt, stone, soil) with per-tile type and height; flat/mountains/ridges relief
 │   └── assemblies/               # ChickenPen, Garden, WaterSystem, FeedingSystem
 ├── objects/
 │   ├── entities/                 # chicken/, farmer/: movement + animation
@@ -50,7 +50,7 @@ src/application/canvas/
 │   ├── textures/
 │   ├── audio/
 │   └── manifest.ts               # Typed asset URLs and metadata
-└── development/                  # CanvasSandBox, TestCube, PiecePreview, fixtures, component catalog
+└── development/                  # CanvasSandBox, test-only fixtures (test cube, previews), component catalog
 ```
 
 ## Canvas and Scene
@@ -59,6 +59,7 @@ src/application/canvas/
 - Assemblies compose smaller pieces: `WaterSystem` combines tank, support, pipe and trough. Objects do not import their parent assembly.
 - Keep placement in scene data: stable IDs, grid coordinates, rotation and variants. Use Y-up, one shared tile size and consistent world units.
 - Place the pen left and garden right, at the same ground level, with one connecting gate and a closed outer fence. Use cutaway walls for visibility.
+- Tile size is `TILE_SIZE` (1.5 units, `scene/terrain/terrain.types.ts`): one chicken fills one tile. Terrain is limited to `MAX_TILES` (40) per side and tile (0, 0) sits at the origin.
 - Pass sensor readings through typed adapters. Label simulated data and show actuator changes only after confirmation.
 
 ## Objects

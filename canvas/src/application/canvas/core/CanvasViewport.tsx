@@ -9,7 +9,7 @@ import { OrbitControls } from "@react-three/drei";
 export default function CanvasViewport({ children }: { children?: ReactNode }) {
    return (
       <div className="h-full w-full">
-         <R3FCanvas orthographic dpr={[1, 2]} camera={{ position: [10, 10, 10], zoom: 80, near: 0.1, far: 200 }}>
+         <R3FCanvas orthographic shadows="percentage" dpr={[1, 2]} camera={{ position: [10, 10, 10], zoom: 80, near: 0.1, far: 200 }}>
             <OrbitControls makeDefault />
             {children}
          </R3FCanvas>

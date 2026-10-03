@@ -1,0 +1,188 @@
+//* @type Component
+//* @context Canvas
+//* @utility Square terrain of beveled cube tiles; each tile has its own ground type, variant and column height. Tile (0, 0) is centered at the origin.
+
+import { useLayoutEffect, useMemo, useRef } from "react";
+import { MeshStandardMaterial, Object3D, type InstancedMesh, type Material } from "three";
+import { getCapGeometry, getColumnGeometry, getPropsGeometry } from "./groundGeometry";
+import { getCapSideTexture, getColumnTexture, getTopTexture, TILE_VARIANTS } from "./groundTextures";
+import { CAP_HEIGHT, DEFAULT_TILE_GAP, MAX_TILE_GAP, MAX_TILES, TILE_DEPTH, TILE_SIZE, type GroundTileType, type TerrainRelief } from "./terrain.types";
+import { tileHeight } from "./terrainHeight";
+
+export interface TerrainProps {
+   /** Tiles per side (clamped to 1..MAX_TILES). */
+   tiles: number;
+   relief?: TerrainRelief;
+   /** Ground type of the tile at grid offset (ix, iz) from the origin tile. */
+   tileType: (ix: number, iz: number) => GroundTileType;
+   /** Changes the shape of mountains and ridges. */
+   seed?: number;
+   /** Largest space between neighbouring tiles, 0 to MAX_TILE_GAP. */
+   gap?: number;
+}
+
+interface TileInstance {
+   x: number;
+   z: number;
+   height: number;
+   variant: number;
+}
+
+/** Share of the tile width covered by the top layer: all tiles share the same size, with no gaps. */
+const CAP_FILL: Record<GroundTileType, number> = { grass: 1, dirt: 1, stone: 1, soil: 1 };
+
+/** The dirt column stays slightly narrower than the top layer, in proportion to the tile gap. */
+const COLUMN_INSET_RATIO = 0.7;
+
+// Shared by every instance and never disposed.
+const capMaterials = new Map<string, Material | Material[]>();
+let columnMaterial: MeshStandardMaterial | undefined;
+let propsMaterial: MeshStandardMaterial | undefined;
+
+// Box face order: +x, -x, +y (top), -y, +z, -z.
+function getCapMaterial(type: GroundTileType, variant: number) {
+   const key = `${type}-${variant}`;
+   let material = capMaterials.get(key);
+   if (!material) {
+      const top = new MeshStandardMaterial({ map: getTopTexture(type, variant), roughness: 0.95 });
+      if (type === "soil") material = top;
+      else {
+         const side = new MeshStandardMaterial({ map: getCapSideTexture(type), roughness: 0.95 });
+         material = [side, side, top, side, side, side];
+      }
+      capMaterials.set(key, material);
+   }
+   return material;
+}
+
+function getColumnMaterial() {
+   if (!columnMaterial) {
+      columnMaterial = new MeshStandardMaterial({ map: getColumnTexture(), roughness: 1 });
+      // Repeat the wall texture once per tile of height instead of stretching it over tall columns.
+      columnMaterial.onBeforeCompile = (shader) => {
+         shader.vertexShader = shader.vertexShader.replace(
+            "#include <uv_vertex>",
+            `#include <uv_vertex>\n#if defined(USE_MAP) && defined(USE_INSTANCING)\nvMapUv.y *= length(instanceMatrix[1].xyz) / ${TILE_SIZE.toFixed(2)};\n#endif`,
+         );
+      };
+      columnMaterial.customProgramCacheKey = () => "ground-column";
+   }
+   return columnMaterial;
+}
+
+function getPropsMaterial() {
+   propsMaterial ??= new MeshStandardMaterial({ vertexColors: true, roughness: 0.9 });
+   return propsMaterial;
+}
+
+const dummy = new Object3D();
+
+function ColumnBatch({ type, tiles, castShadow, gap }: { type: GroundTileType; tiles: TileInstance[]; castShadow: boolean; gap: number }) {
+   const ref = useRef<InstancedMesh>(null);
+
+   useLayoutEffect(() => {
+      const mesh = ref.current;
+      if (!mesh) return;
+      const width = TILE_SIZE * CAP_FILL[type] - gap * COLUMN_INSET_RATIO;
+      tiles.forEach(({ x, z, height }, index) => {
+         // Starts at the bottom of the top layer so the column never pokes through its chipped walls.
+         const top = height - CAP_HEIGHT + 0.01;
+         const total = top + TILE_DEPTH;
+         dummy.position.set(x, top - total / 2, z);
+         dummy.scale.set(width, total, width);
+         dummy.updateMatrix();
+         mesh.setMatrixAt(index, dummy.matrix);
+      });
+      mesh.instanceMatrix.needsUpdate = true;
+   }, [tiles, type, gap]);
+
+   return (
+      <instancedMesh key={tiles.length} ref={ref} args={[undefined, undefined, tiles.length]} geometry={getColumnGeometry()} material={getColumnMaterial()} castShadow={castShadow} receiveShadow />
+   );
+}
+
+function CapBatch({ type, variant, tiles, castShadow, gap }: { type: GroundTileType; variant: number; tiles: TileInstance[]; castShadow: boolean; gap: number }) {
+   const capRef = useRef<InstancedMesh>(null);
+   const propsRef = useRef<InstancedMesh>(null);
+   const props = getPropsGeometry(type, variant);
+
+   useLayoutEffect(() => {
+      const meshes = [capRef.current, propsRef.current];
+      const fill = CAP_FILL[type];
+      tiles.forEach(({ x, z, height }, index) => {
+         dummy.position.set(x, height - CAP_HEIGHT / 2, z);
+         dummy.scale.set(fill, 1, fill);
+         dummy.updateMatrix();
+         for (const mesh of meshes) mesh?.setMatrixAt(index, dummy.matrix);
+      });
+      for (const mesh of meshes) if (mesh) mesh.instanceMatrix.needsUpdate = true;
+   }, [tiles, type]);
+
+   return (
+      <>
+         <instancedMesh
+            key={tiles.length}
+            ref={capRef}
+            args={[undefined, undefined, tiles.length]}
+            geometry={getCapGeometry(type, gap) ?? undefined}
+            material={getCapMaterial(type, variant)}
+            castShadow={castShadow}
+            receiveShadow
+         />
+         {props && (
+            <instancedMesh
+               key={`props-${tiles.length}`}
+               ref={propsRef}
+               args={[props, getPropsMaterial(), tiles.length]}
+               castShadow={castShadow}
+               receiveShadow
+            />
+         )}
+      </>
+   );
+}
+
+function variantOf(ix: number, iz: number) {
+   const n = Math.sin(ix * 91.3 + iz * 47.7) * 24634.6345;
+   return Math.floor((n - Math.floor(n)) * TILE_VARIANTS);
+}
+
+export default function Terrain({ tiles, relief = "flat", tileType, seed = 1, gap: gapProp = DEFAULT_TILE_GAP }: TerrainProps) {
+   const gap = Math.max(0, Math.min(MAX_TILE_GAP, gapProp));
+   const count = Math.max(1, Math.min(MAX_TILES, Math.round(tiles)));
+
+   const batches = useMemo(() => {
+      const groups = new Map<GroundTileType, TileInstance[]>();
+      const start = -Math.floor(count / 2);
+      for (let ix = start; ix < start + count; ix++) {
+         for (let iz = start; iz < start + count; iz++) {
+            const type = tileType(ix, iz);
+            const list = groups.get(type) ?? [];
+            list.push({ x: ix * TILE_SIZE, z: iz * TILE_SIZE, height: tileHeight(relief, ix, iz, seed), variant: variantOf(ix, iz) });
+            groups.set(type, list);
+         }
+      }
+      return [...groups.entries()].map(([type, list]) => ({
+         type,
+         list,
+         variants: Array.from({ length: TILE_VARIANTS }, (_, variant) => list.filter((tile) => tile.variant === variant)),
+      }));
+   }, [count, relief, tileType, seed]);
+
+   const castShadow = relief !== "flat";
+
+   return (
+      <group name="terrain">
+         {batches.map(({ type, list, variants }) => (
+            <group key={type}>
+               <ColumnBatch type={type} tiles={list} castShadow={castShadow} gap={gap} />
+               {variants.map((variantTiles, variant) =>
+                  variantTiles.length ? <CapBatch key={variant} type={type} variant={variant} tiles={variantTiles} castShadow={castShadow} gap={gap} /> : null,
+               )}
+            </group>
+         ))}
+      </group>
+   );
+}
+
+
