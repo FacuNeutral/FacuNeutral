@@ -21,7 +21,7 @@ Two entry scenes share the same viewport (`core/CanvasViewport.tsx`: orthographi
 
 ## Structure
 
-Proposed layout; create folders as their features are implemented. Implemented so far: `Canvas.tsx`, `index.ts`, `core/CanvasViewport.tsx`, `development/CanvasSandBox.tsx` and `development/TestCube.tsx`.
+Paths below are relative to `canvas/src/application/canvas/`. Proposed layout; create folders as their features are implemented. Implemented so far: `Canvas.tsx`, `index.ts`, `core/CanvasViewport.tsx`, `development/CanvasSandBox.tsx` and `development/TestCube.tsx`.
 
 ```text
 src/application/canvas/
@@ -92,7 +92,7 @@ objects/entities/chicken/
 - Import feature assets through `manifest.ts` using Vite-resolved URLs. Clone model instances where needed; do not mutate cached models or dispose shared resources per instance.
 - Reuse geometry/materials and instance repeated vegetation or tiles. Load models behind a loading fallback and expose load failures.
 - Record source/license and dimensions alongside assets. Reference PNGs guide modeling; they are not runtime 3D models.
-- Existing references: [farm scene](../../../assets/Imagen%20de%20ChatGPT%203%20oct%202026,%2008_22_00.png) and [environment pieces](../../../assets/reference-render/objetcs/templetes/01-environment-elements.png).
+- Existing references: [farm scene](../../../../canvas/assets/Imagen%20de%20ChatGPT%203%20oct%202026,%2008_22_00.png) and [environment pieces](../../../../canvas/assets/reference-render/objetcs/templetes/01-environment-elements.png).
 
 ## Build Order
 
