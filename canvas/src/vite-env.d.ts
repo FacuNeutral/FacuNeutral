@@ -2,6 +2,7 @@
 
 interface ImportMetaEnv {
   readonly VITE_DEV_MODE: string;
+  readonly VITE_CANVAS_SANDBOX?: string;
 }
 
 interface ImportMeta {
