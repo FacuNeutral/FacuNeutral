@@ -91,7 +91,7 @@ objects/entities/chicken/
 
 - Use GLB models with consistent scale, ground-level pivots, named meshes and animation clips for chicken/farmer. Use lowercase kebab-case filenames.
 - Import feature assets through `manifest.ts` using Vite-resolved URLs. Clone model instances where needed; do not mutate cached models or dispose shared resources per instance.
-- Reuse geometry/materials and instance repeated vegetation or tiles. Load models behind a loading fallback and expose load failures.
+- Reuse geometry/materials. When the same model appears more than once (trees, rocks, fences, tiles, eggs, etc.), render it with Three.js `InstancedMesh` (one draw call per geometry/material pair) instead of separate meshes/clones. Set per-instance transforms with `setMatrixAt` (and colors with `setColorAt`), flag `instanceMatrix.needsUpdate`, and give a fixed `count` sized to the maximum. Use `<Instances>`/`<Merged>` from Drei for GLB models with several meshes. Only fall back to individual meshes for pieces that need independent animation, skeletons or per-instance materials (chicken, farmer). Load models behind a loading fallback and expose load failures.
 - Record source/license and dimensions alongside assets. Reference PNGs guide modeling; they are not runtime 3D models.
 - Existing references: [farm scene](../../../../canvas/assets/Imagen%20de%20ChatGPT%203%20oct%202026,%2008_22_00.png) and [environment pieces](../../../../canvas/assets/reference-render/objetcs/templetes/01-environment-elements.png).
 

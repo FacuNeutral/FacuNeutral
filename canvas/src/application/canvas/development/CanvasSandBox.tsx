@@ -7,6 +7,7 @@ import CanvasViewport from "../core/CanvasViewport";
 import TimeOfDayLighting from "../environment/lighting/TimeOfDayLighting";
 import Chicken from "../objects/entities/chicken/Chicken";
 import Rooster from "../objects/entities/chicken/Rooster";
+import Farmer from "../objects/entities/farmer/Farmer";
 import Terrain from "../scene/terrain/Terrain";
 import { DEFAULT_TILE_GAP, TILE_SIZE, GROUND_TILE_TYPES, type GroundTileType } from "../scene/terrain/terrain.types";
 import SandboxControls, { type SandboxControlsState } from "../ui/SandboxControls";
@@ -36,6 +37,7 @@ export default function CanvasSandBox() {
                      {object === "chicken" && <Chicken id={`hen-test-${i}`} animation={animation === "crow" ? "idle" : animation} variant="brown" />}
                      {object === "chicken-white" && <Chicken id={`hen-test-${i}`} animation={animation === "crow" ? "idle" : animation} variant="white" />}
                      {object === "rooster" && <Rooster id={`rooster-test-${i}`} animation={animation} />}
+                     {object === "farmer" && <Farmer id={`farmer-test-${i}`} />}
                      {object === "cube" && <TestCube />}
                   </group>
                ))}

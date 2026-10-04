@@ -5,7 +5,7 @@
 import { MAX_TILE_GAP, MAX_TILES, type GroundTileType, type TerrainRelief } from "../scene/terrain/terrain.types";
 import type { ChickenAnimation } from "../objects/entities/chicken/Chicken.types";
 
-export type SandboxObject = "chicken" | "chicken-white" | "rooster" | "cube" | "none";
+export type SandboxObject = "chicken" | "chicken-white" | "rooster" | "farmer" | "cube" | "none";
 
 const isBird = (object: SandboxObject) => object === "chicken" || object === "chicken-white" || object === "rooster";
 
@@ -57,6 +57,7 @@ const OBJECTS: { id: SandboxObject; label: string }[] = [
    { id: "chicken", label: "Gallina marrón" },
    { id: "chicken-white", label: "Gallina blanca" },
    { id: "rooster", label: "Gallo" },
+   { id: "farmer", label: "Granjera" },
    { id: "cube", label: "Cubo de prueba" },
    { id: "none", label: "Ninguno" },
 ];

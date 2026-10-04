@@ -1,0 +1,22 @@
+﻿//* @type Types
+//* @context Canvas
+//* @utility Typed props for the Farmer entity.
+
+export type FarmerVec3 = [x: number, y: number, z: number];
+
+export type FarmerAnimation = "walk" | "agree" | "fold_arms";
+
+export interface FarmerProps {
+   /** Stable ID, sent back through `onSelect`. */
+   id?: string;
+   /** World position of the ground-level pivot (between the feet). */
+   position?: FarmerVec3;
+   /** Yaw in radians. At 0 the farmer faces +X. */
+   rotationY?: number;
+   /** Uniform scale. At 1 the farmer is ~2.3 world units tall. */
+   scale?: number;
+   /** Animation clip to loop. */
+   animation?: FarmerAnimation;
+   onSelect?: (id: string) => void;
+}
+
