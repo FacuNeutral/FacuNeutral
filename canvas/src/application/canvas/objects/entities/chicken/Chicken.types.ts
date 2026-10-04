@@ -20,7 +20,7 @@ export interface ChickenProps {
    position?: ChickenVec3;
    /** Yaw in radians. At 0 the chicken faces +X. */
    rotationY?: number;
-   /** Uniform scale. At 1 the chicken is ~1.2 world units tall. */
+   /** Uniform scale. At 1 the chicken is ~1.2 world units tall; the default is 0.45 so a hen is realistic next to the farmer (~2.3 units). */
    scale?: number;
    onSelect?: (id: string) => void;
 }

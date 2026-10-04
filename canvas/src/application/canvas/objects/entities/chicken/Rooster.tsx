@@ -7,6 +7,7 @@ import ChickenDust from "./ChickenDust";
 import { Crow, Zzz } from "./ChickenStatusEffects";
 import { BEAK, BOX, EYE_MATERIAL, FACET, Foot, Part, SPHERE, TAPER, TAPER_DOWN, Wing, flat } from "./ChickenParts";
 import type { ChickenProps, ChickenVec3 } from "./Chicken.types";
+import { ENTITY_GROWTH } from "../entityScale";
 
 export const ROOSTER_SCALE = 1.1;
 const LIFT = 0.22;
@@ -102,7 +103,7 @@ export default function Rooster({
    animation = "idle",
    position = [0, 0, 0],
    rotationY = 0,
-   scale = 1,
+   scale = 0.5 * ENTITY_GROWTH,
    onSelect,
 }: Omit<ChickenProps, "variant">) {
    const { body, head, wingLeft, wingRight, footLeft, footRight, eyeLeft, eyeRight } = useChickenAnimation(animation, LIFT);

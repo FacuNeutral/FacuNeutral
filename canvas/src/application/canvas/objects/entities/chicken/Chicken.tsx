@@ -7,6 +7,7 @@ import ChickenDust from "./ChickenDust";
 import { Crow, Zzz } from "./ChickenStatusEffects";
 import { BEAK, BOX, EYE_MATERIAL, Foot, Part, SPHERE, TAPER, TAPER_DOWN, Wing, flat } from "./ChickenParts";
 import type { ChickenProps, ChickenVariant } from "./Chicken.types";
+import { ENTITY_GROWTH } from "../entityScale";
 
 const shared = {
    red: flat("#e5402a"),
@@ -75,7 +76,7 @@ export default function Chicken({
    variant = "brown",
    position = [0, 0, 0],
    rotationY = 0,
-   scale = 1,
+   scale = 0.45 * ENTITY_GROWTH,
    onSelect,
 }: ChickenProps) {
    const { body, head, wingLeft, wingRight, footLeft, footRight, eyeLeft, eyeRight } = useChickenAnimation(animation);

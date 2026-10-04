@@ -85,6 +85,7 @@ objects/entities/chicken/
 - Accept typed transforms, variants and explicit state; emit callbacks such as `onSelect(id)`. Avoid hardcoded scene positions or sibling lookups.
 - Keep transient animation local and use frame delta for movement. Store shared application state separately; avoid React state updates every frame.
 - Pieces may depend on `shared` and the asset manifest. Only scene composition connects objects, environment and UI.
+- Secondary animations (e.g. farmer `blink`, `mouth`; `useFarmerSecondary.ts`) are always on by default, run together with the main clip and are toggled independently through a `secondary` prop. The sandbox exposes them in their own "Animaciones secundarias" toggle group, separate from the main animation selector.
 - Preview each piece using a shared camera/light rig with mock props; UI previews use a regular DOM container. Include an assembly preview before full-scene integration.
 
 ## Assets

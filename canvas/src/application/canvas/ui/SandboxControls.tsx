@@ -4,10 +4,13 @@
 
 import { MAX_TILE_GAP, MAX_TILES, type GroundTileType, type TerrainRelief } from "../scene/terrain/terrain.types";
 import type { ChickenAnimation } from "../objects/entities/chicken/Chicken.types";
+import { FARMER_SECONDARY_ANIMATIONS, type FarmerAnimation, type FarmerSecondaryAnimation } from "../objects/entities/farmer/Farmer.types";
 
 export type SandboxObject = "chicken" | "chicken-white" | "rooster" | "farmer" | "cube" | "none";
 
 const isBird = (object: SandboxObject) => object === "chicken" || object === "chicken-white" || object === "rooster";
+const isAnimated = (object: SandboxObject) => isBird(object) || object === "farmer";
+const defaultAnimation = (object: SandboxObject) => (object === "farmer" ? "wait" : "idle");
 
 export interface SandboxControlsState {
    /** Hour of the day, 0 to 24. */
@@ -29,7 +32,9 @@ export interface SandboxControlsState {
 
 export interface SandboxSlot {
    object: SandboxObject;
-   animation: ChickenAnimation;
+   animation: ChickenAnimation | FarmerAnimation;
+   /** Secondary animations left on; they run together with the main one. */
+   secondary: FarmerSecondaryAnimation[];
 }
 
 export const MAX_SLOTS = 4;
@@ -60,6 +65,18 @@ const OBJECTS: { id: SandboxObject; label: string }[] = [
    { id: "farmer", label: "Granjera" },
    { id: "cube", label: "Cubo de prueba" },
    { id: "none", label: "Ninguno" },
+];
+
+const FARMER_ANIMATIONS: { id: FarmerAnimation; label: string }[] = [
+   { id: "wait", label: "Espera" },
+   { id: "walk", label: "Caminar" },
+   { id: "run", label: "Correr" },
+   { id: "shoo", label: "Espantar animales" },
+];
+
+const FARMER_SECONDARY: { id: FarmerSecondaryAnimation; label: string }[] = [
+   { id: "blink", label: "Pestañeo" },
+   { id: "mouth", label: "Boca" },
 ];
 
 const ANIMATIONS: { id: ChickenAnimation; label: string }[] = [
@@ -94,6 +111,31 @@ function OptionGroup<T extends string>({ title, options, selected, onSelect, dis
                      selected === id
                         ? "border-amber-400 bg-amber-400/15 text-amber-300"
                         : "border-neutral-700 bg-neutral-800 text-neutral-200 hover:border-neutral-500"
+                  }`}
+               >
+                  {label}
+               </button>
+            ))}
+         </div>
+      </section>
+   );
+}
+
+/** Multi-select group: every option is independent, so any mix can be active. */
+function ToggleGroup<T extends string>({ title, options, active, onToggle, disabled }: { title: string; options: { id: T; label: string }[]; active: readonly T[]; onToggle: (id: T) => void; disabled?: boolean }) {
+   return (
+      <section className={disabled ? "opacity-40" : undefined}>
+         <h2 className="mb-2 text-xs font-semibold uppercase tracking-wider text-neutral-400">{title}</h2>
+         <div className="grid grid-cols-2 gap-2">
+            {options.map(({ id, label }) => (
+               <button
+                  key={id}
+                  type="button"
+                  disabled={disabled}
+                  aria-pressed={active.includes(id)}
+                  onClick={() => onToggle(id)}
+                  className={`rounded-md border px-3 py-2 text-sm transition-colors disabled:cursor-not-allowed ${
+                     active.includes(id) ? "border-emerald-400 bg-emerald-400/15 text-emerald-300" : "border-neutral-700 bg-neutral-800 text-neutral-500 hover:border-neutral-500"
                   }`}
                >
                   {label}
@@ -144,7 +186,7 @@ export default function SandboxControls({ value, onChange }: SandboxControlsProp
    const updateSlot = (patch: Partial<SandboxSlot>) =>
       onChange({ ...value, slots: value.slots.map((s, i) => (i === value.activeSlot ? { ...s, ...patch } : s)) });
    const addSlot = () =>
-      onChange({ ...value, slots: [...value.slots, { object: "cube", animation: "idle" }], activeSlot: value.slots.length });
+      onChange({ ...value, slots: [...value.slots, { object: "cube", animation: "idle", secondary: [...FARMER_SECONDARY_ANIMATIONS] }], activeSlot: value.slots.length });
 
    const removeSlot = (index: number) => {
       const slots = value.slots.filter((_, i) => i !== index);
@@ -235,13 +277,20 @@ export default function SandboxControls({ value, onChange }: SandboxControlsProp
                </button>
             )}
          </div>
-         <OptionGroup title="Objeto" options={OBJECTS} selected={slot.object} onSelect={(object) => updateSlot({ object })} />
-         <OptionGroup
+         <OptionGroup title="Objeto" options={OBJECTS} selected={slot.object} onSelect={(object) => updateSlot({ object, ...(isAnimated(object) && { animation: defaultAnimation(object) }) })} />
+         <OptionGroup<string>
             title="Animación / estado"
-            options={slot.object === "rooster" ? ANIMATIONS : ANIMATIONS.filter((a) => a.id !== "crow")}
+            options={slot.object === "farmer" ? FARMER_ANIMATIONS : slot.object === "rooster" ? ANIMATIONS : ANIMATIONS.filter((a) => a.id !== "crow")}
             selected={slot.animation}
-            disabled={!isBird(slot.object)}
-            onSelect={(animation) => updateSlot({ animation })}
+            disabled={!isAnimated(slot.object)}
+            onSelect={(animation) => updateSlot({ animation: animation as SandboxSlot["animation"] })}
+         />
+         <ToggleGroup
+            title="Animaciones secundarias"
+            options={FARMER_SECONDARY}
+            active={slot.secondary}
+            disabled={slot.object !== "farmer"}
+            onToggle={(id) => updateSlot({ secondary: slot.secondary.includes(id) ? slot.secondary.filter((s) => s !== id) : [...slot.secondary, id] })}
          />
       </aside>
    );
