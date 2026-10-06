@@ -1,10 +1,33 @@
+import { useState } from "react";
 import type { SceneObject } from "../data/scenarioSchema";
 import { animationOptions, resolvedAnimation } from "../shared/editorAnimations";
 
-export default function EditorObjectControls({ object, onChange }: { object: SceneObject; onChange: (patch: Partial<SceneObject>) => void }) {
+export function EditorSizeControls({ object, sizeBase = 1, onChange, onBaseChange }: {
+   object: SceneObject; sizeBase?: number; onChange: (size: number) => void; onBaseChange?: (size: number) => boolean;
+}) {
+   const [editedBase, setEditedBase] = useState<{ type: string; source: number; value: string } | null>(null);
+   const baseInput = editedBase?.type === object.object && editedBase.source === sizeBase ? editedBase.value : String(sizeBase);
+   const base = Number(baseInput);
+   return <div className="space-y-3">
+      <label className="editor-slider-label">Tamaño: {(object.size / sizeBase).toFixed(2)}×
+         <input aria-label="Escalar objeto" type="range" min={0.25 / sizeBase} max={3 / sizeBase} step={0.05 / sizeBase} value={object.size / sizeBase} onChange={(event) => onChange(Math.round(+event.target.value * sizeBase * 1000000) / 1000000)} />
+      </label>
+      {onBaseChange && <>
+         <label className="editor-slider-label">Tamaño global de ×1
+            <input aria-label="Tamaño global de ×1" type="number" min="0.25" max="3" step="0.05" value={baseInput} onChange={(event) => setEditedBase({ type: object.object, source: sizeBase, value: event.target.value })} />
+         </label>
+         <button type="button" className="editor-button" disabled={!baseInput || !Number.isFinite(base) || base < 0.25 || base > 3 || base === sizeBase} onClick={() => onBaseChange(base)}>Actualizar ×1</button>
+         <p className="editor-menu-note">Cambia la base de este tipo en el escenario, conserva los multiplicadores y se usa para los objetos nuevos.</p>
+      </>}
+   </div>;
+}
+
+export default function EditorObjectControls({ object, onChange, sizeBase = 1, onBaseChange }: {
+   object: SceneObject; onChange: (patch: Partial<SceneObject>) => void; sizeBase?: number; onBaseChange?: (size: number) => boolean;
+}) {
    const options = animationOptions(object.object, object.variant);
    return <div className="space-y-3">
-      <label className="block text-sm">Tamaño: {object.size.toFixed(2)}×<input className="mt-1 w-full" type="range" min="0.25" max="3" step="0.05" value={object.size} onChange={(e) => onChange({ size: +e.target.value })} /></label>
+      <EditorSizeControls object={object} sizeBase={sizeBase} onChange={(size) => onChange({ size })} onBaseChange={onBaseChange} />
       {!!options.length && <label className="block text-sm">Animación inicial<select className="mt-1 w-full rounded bg-neutral-800 p-2" value={resolvedAnimation(object)} onChange={(e) => onChange({ animation: e.target.value as SceneObject["animation"] })}>
          {options.map((a) => <option key={a.id} value={a.id}>{a.label}</option>)}
       </select></label>}

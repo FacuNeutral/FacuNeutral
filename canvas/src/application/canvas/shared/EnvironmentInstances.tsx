@@ -7,7 +7,8 @@ export default function EnvironmentInstances({ model, placements, castShadow = t
    if (!placements.length) return null;
    return (
       <Instances key={placements.length} name={`${model.name}-instances`} geometry={model.geometry} material={model.material}
-         limit={placements.length} range={placements.length} castShadow={castShadow} receiveShadow={receiveShadow} dispose={null}>
+         limit={placements.length} range={placements.length} castShadow={castShadow} receiveShadow={receiveShadow} dispose={null}
+         userData={{ placementIds: placements.map(({ id }) => id) }}>
          {placements.map(({ id, position = [0, 0, 0], rotationY = 0, scale = 1, onSelect }) => (
             <Instance key={id} name={id} position={position} rotation={[0, rotationY, 0]} scale={scale}
                onClick={onSelect ? (event) => { event.stopPropagation(); onSelect(id); } : undefined} />

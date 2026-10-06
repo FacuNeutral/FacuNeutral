@@ -2,6 +2,7 @@ import seed from "@/application/canvas/data/scenarios.json";
 import { databaseSchema, scenarioSchema, objectSchema, type SceneObject, type ScenarioDatabase } from "@/application/canvas/data/scenarioSchema";
 import { canPlace, isStructure, snapPosition } from "@/application/canvas/scene/config/editorPlacement";
 import { EditorSnapshot } from "./editor.prototype";
+import { resolvedAnimation } from "@/application/canvas/shared/editorAnimations";
 import type { EditorDocumentSlice, EditorSlice } from "./editor.types";
 
 export const HISTORY_LIMIT = 200;
@@ -13,7 +14,7 @@ export const createEditorDocumentSlice: EditorSlice<EditorDocumentSlice> = (set,
    const editable = () => get().ready && !get().busy;
    const record = (database: ScenarioDatabase, selectedId: string | null) => {
       const state = get();
-      set({ db: database, selectedId, draft: null, revision: state.revision + 1, status: "Cambios pendientes…",
+      set({ db: database, selectedId, focusId: selectedId ? state.focusId : null, draft: null, revision: state.revision + 1, status: "Cambios pendientes…",
          past: [...state.past, new EditorSnapshot(state.db, state.scenarioId)].slice(-HISTORY_LIMIT), future: [] });
    };
    const replay = (direction: "past" | "future") => {
@@ -23,7 +24,7 @@ export const createEditorDocumentSlice: EditorSlice<EditorDocumentSlice> = (set,
       if (!target) return;
       const opposite = direction === "past" ? "future" : "past";
       const snapshot = target.clone();
-      set({ db: snapshot.restore(), scenarioId: snapshot.scenarioId, selectedId: null, draft: null, dragging: false,
+      set({ db: snapshot.restore(), scenarioId: snapshot.scenarioId, selectedId: null, focusId: null, draft: null, dragging: false,
          [direction]: source.slice(0, -1), [opposite]: [...state[opposite], new EditorSnapshot(state.db, state.scenarioId)].slice(-HISTORY_LIMIT),
          revision: state.revision + 1, status: "Cambios pendientes…" });
    };
@@ -46,9 +47,30 @@ export const createEditorDocumentSlice: EditorSlice<EditorDocumentSlice> = (set,
          const defaults = scene.defaults?.[type]; if (!defaults) return false;
          const objects = scene.objects.map((o) => o.object === type ? { ...o, ...defaults } : o);
          if (objects.some((o) => o.object === type && !canPlace(o, objects, scene.tiles))) {
-            set({ status: "El tamaño global genera colisiones o sale del terreno. Ajusta el tamaño o las posiciones." }); return false;
+            set({ status: "El tamaño global sale del terreno. Ajusta el tamaño o las posiciones." }); return false;
          }
          return get().patchScenario({ objects });
+      },
+      setSizeBase: (type, size) => {
+         const state = get();
+         if (!editable() || state.dragging || !Number.isFinite(size) || size < 0.25 || size > 3) return false;
+         const scene = state.db.scenarios.find((entry) => entry.id === state.scenarioId)!;
+         const defaults = scene.defaults?.[type];
+         const ratio = size / (defaults?.sizeBase ?? 1);
+         const resize = (o: SceneObject) => o.object === type ? { ...o, size: Math.round(o.size * ratio * 1000000) / 1000000 } : o;
+         const objects = scene.objects.map(resize);
+         const draft = state.draft ? resize(state.draft) : null;
+         if ([...objects, ...(draft ? [draft] : [])].some((o) => o.object === type && (o.size < 0.25 || o.size > 3 || !canPlace(o, objects, scene.tiles)))) {
+            set({ status: "La base ×1 supera el tamaño permitido o los límites del terreno." }); return false;
+         }
+         const nextDefaults = { animation: resolvedAnimation({ object: type }), ...defaults, sizeBase: size,
+            size: Math.round((defaults?.size ?? 1) * ratio * 1000000) / 1000000 };
+         if (nextDefaults.size < 0.25 || nextDefaults.size > 3) {
+            set({ status: "La base ×1 supera el tamaño inicial permitido." }); return false;
+         }
+         if (!get().patchScenario({ objects, defaults: { ...scene.defaults, [type]: nextDefaults } })) return false;
+         if (draft) set({ draft });
+         return true;
       },
       replaceSelected: (type, variant) => {
          const current = selected(); if (!current || !editable()) return false;
@@ -66,7 +88,7 @@ export const createEditorDocumentSlice: EditorSlice<EditorDocumentSlice> = (set,
          const parsed = objectSchema.safeParse(object);
          if (!parsed.success) { set({ status: "Transformación no válida" }); return false; }
          const state = get(), scene = state.db.scenarios.find((scene) => scene.id === state.scenarioId)!;
-         if (!canPlace(object, scene.objects, scene.tiles)) { set({ status: "Posición ocupada o fuera del suelo" }); return false; }
+         if (!canPlace(object, scene.objects, scene.tiles)) { set({ status: "Posición fuera del suelo" }); return false; }
          const previous = scene.objects.find((entry) => entry.id === object.id);
          if (previous && JSON.stringify(previous) === JSON.stringify(object)) { set({ draft: null }); return true; }
          const objects = previous ? scene.objects.map((entry) => entry.id === object.id ? structuredClone(object) : entry) : [...scene.objects, structuredClone(object)];

@@ -37,27 +37,10 @@ export function snapPosition(o: SceneObject, x: number, z: number): SceneObject[
    return [snap(x, b.minX, b.maxX), o.position[1], snap(z, b.minZ, b.maxZ)];
 }
 
-export function canPlace(candidate: SceneObject, objects: SceneObject[], tiles: number) {
-   const a = footprint(candidate), [x, , z] = candidate.position;
+/** Placement is constrained by terrain bounds; overlaps are allowed in every mode. */
+export function canPlace(candidate: SceneObject, _objects: SceneObject[], tiles: number) {
+   const bounds = footprint(candidate), [x, , z] = candidate.position;
    const start = -Math.floor(tiles / 2);
    const min = (start - 0.5) * TILE_SIZE, max = (start + tiles - 0.5) * TILE_SIZE;
-   if (x + a.minX < min || x + a.maxX > max || z + a.minZ < min || z + a.maxZ > max) return false;
-   if (candidate.free && !isStructure(candidate)) return true;
-   return !objects.some((other) => {
-      if (other.id === candidate.id) return false;
-      const b = footprint(other), [ox, , oz] = other.position;
-      // Connected enclosure posts intentionally share a small join at their endpoints.
-      const overlapX = Math.min(x + a.maxX, ox + b.maxX) - Math.max(x + a.minX, ox + b.minX);
-      const overlapZ = Math.min(z + a.maxZ, oz + b.maxZ) - Math.max(z + a.minZ, oz + b.minZ);
-      if (overlapX <= 1e-5 || overlapZ <= 1e-5) return false;
-      if (candidate.object === "enclosure" && other.object === "enclosure") {
-         const endpoints = (o: SceneObject): [number, number][] => {
-            const c = Math.round(Math.cos(o.rotation * Math.PI / 180)), s = Math.round(Math.sin(o.rotation * Math.PI / 180));
-            const local = o.variant?.endsWith("corner") ? [[-1.5, 0], [1.5, 0], [1.5, 3]] : [[-1.5, 0], [1.5, 0]];
-            return local.map(([px, pz]) => [o.position[0] + (px * c + pz * s) * o.size, o.position[2] + (-px * s + pz * c) * o.size]);
-         };
-         if (overlapX <= 0.28 && overlapZ <= 0.28 && endpoints(candidate).some(([px, pz]) => endpoints(other).some(([qx, qz]) => Math.hypot(px - qx, pz - qz) < 1e-5))) return false;
-      }
-      return true;
-   });
+   return x + bounds.minX >= min && x + bounds.maxX <= max && z + bounds.minZ >= min && z + bounds.maxZ <= max;
 }

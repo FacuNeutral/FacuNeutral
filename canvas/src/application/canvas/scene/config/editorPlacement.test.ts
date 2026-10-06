@@ -23,9 +23,9 @@ describe("scenario editor placement", () => {
       expect(snapPosition(cube(), 1.39, 2.99)).toEqual([1.5, 0, 3]);
       expect(snapPosition(cube({ free: true }), 1.39, 2.99)).toEqual([1.39, 0, 2.99]);
    });
-   it("rejects overlap and floor overflow, allows overlap in free mode", () => {
+   it("allows overlap in grid and free modes while rejecting floor overflow", () => {
       const other = cube({ id: "b" });
-      expect(canPlace(cube(), [other], 27)).toBe(false);
+      expect(canPlace(cube(), [other], 27)).toBe(true);
       expect(canPlace(cube({ free: true }), [other], 27)).toBe(true);
       expect(canPlace(cube({ free: true, position: [30, 0, 0] }), [], 27)).toBe(false);
       expect(canPlace(cube({ position: [1.5, 0, 0] }), [other], 27)).toBe(true);
@@ -42,11 +42,11 @@ describe("scenario editor placement", () => {
          expect((p[2] + 0.75) / 1.5).toBe(Math.round((p[2] + 0.75) / 1.5));
       }
    });
-   it("allows shared enclosure posts but rejects duplicates and crosses", () => {
+   it("allows shared enclosure posts, overlapping copies and crossings", () => {
       const fence = cube({ object: "enclosure", variant: "fence", position: [0.75, 0, -0.75] });
       expect(canPlace(fence, [{ ...fence, id: "b", position: [3.75, 0, -0.75] }], 27)).toBe(true);
-      expect(canPlace(fence, [{ ...fence, id: "b" }], 27)).toBe(false);
-      expect(canPlace(fence, [{ ...fence, id: "b", rotation: 90 }], 27)).toBe(false);
+      expect(canPlace(fence, [{ ...fence, id: "b" }], 27)).toBe(true);
+      expect(canPlace(fence, [{ ...fence, id: "b", rotation: 90 }], 27)).toBe(true);
    });
    it("rotates asymmetric corner bounds exactly", () => {
       const o = cube({ object: "enclosure", variant: "wall-corner" });

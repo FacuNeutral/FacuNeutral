@@ -7,7 +7,8 @@ export interface EditorUiState {
    selectedId: string | null;
    layer: "objects" | "structures";
    mode: "placement" | "terrain" | "global";
-   focusEnabled: boolean;
+   navigationTool: "edit" | "camera";
+   objectTool: "select" | "move" | "rotate" | "scale";
    focusId: string | null;
    cameraRevision: number;
    terrainTool: "paint" | "raise" | "lower" | "flatten" | "reset";
@@ -25,6 +26,7 @@ export interface EditorUiSlice extends EditorUiState {
    clearSelection: () => void;
    selectScenario: (id: Scenario["id"]) => void;
    select: (id: string) => void;
+   focusSelected: () => void;
 }
 export interface EditorDocumentSlice {
    db: ScenarioDatabase;
@@ -33,6 +35,7 @@ export interface EditorDocumentSlice {
    future: EditorSnapshot[];
    patchScenario: (patch: Partial<Scenario>) => boolean;
    applyDefaults: (type: SceneObject["object"]) => boolean;
+   setSizeBase: (type: SceneObject["object"], size: number) => boolean;
    replaceSelected: (object: SceneObject["object"], variant?: SceneObject["variant"]) => boolean;
    commit: (object: SceneObject) => boolean;
    remove: () => void;

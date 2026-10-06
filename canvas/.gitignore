@@ -22,6 +22,7 @@ src/devtools/pages-explorer/screenshots/
 .env.local
 .env.*
 !.env.example
+data/scenario-backups
 
 # Editor directories and files
 .vscode/*

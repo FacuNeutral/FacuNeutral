@@ -88,6 +88,7 @@ export default function VegetationInstances({ geometry, material, placements, na
       mesh.customDepthMaterial = depth;
       mesh.customDistanceMaterial = distance;
       const updatePlacements = (entries: VegetationPlacement[]) => {
+         mesh.userData.placementIds = entries.map(({ id }) => id);
          const transform = new Object3D();
          entries.forEach(({ position = [0, 0, 0], rotationY = 0, scale = 1 }, index) => {
             transform.position.set(...position);

@@ -63,7 +63,7 @@ describe("editor slices and prototype history", () => {
       store.getState().undo(); store.getState().select("cube-a"); store.getState().rotateSelected();
       expect(store.getState().future).toHaveLength(0);
       const count = store.getState().past.length;
-      expect(store.getState().commit(cube({ id: "blocked", rotation: 45 }))).toBe(false);
+      expect(store.getState().commit(cube({ id: "blocked", position: [100, 0, 0] }))).toBe(false);
       store.getState().commit(object());
       expect(store.getState().past).toHaveLength(count);
    });
@@ -89,6 +89,40 @@ describe("editor slices and prototype history", () => {
 
 
 describe("editor terrain, defaults and replacement", () => {
+   it("changes the size base while preserving multipliers, other defaults and undo history", () => {
+      store.getState().commit(cube({ free: true }));
+      store.getState().commit(cube({ id: "cube-b", size: 1.5, position: [4, 0, 0], free: true }));
+      store.getState().commit(cube({ id: "bird", object: "chicken", size: 0.75, free: true }));
+      store.getState().patchScenario({ defaults: { cube: { size: 1, animation: "idle" } } });
+      store.getState().select("cube-a");
+      const revision = store.getState().revision;
+      expect(store.getState().setSizeBase("cube", 1.5)).toBe(true);
+      const scene = () => store.getState().db.scenarios.find((s) => s.id === "testing")!;
+      expect(scene().defaults.cube).toMatchObject({ sizeBase: 1.5, size: 1.5, animation: "idle" });
+      expect(scene().objects.map((o) => o.size)).toEqual([1.5, 2.25, 0.75]);
+      expect(store.getState().selectedId).toBe("cube-a");
+      expect(store.getState().revision).toBe(revision + 1);
+      store.getState().undo();
+      expect(scene().objects.map((o) => o.size)).toEqual([1, 1.5, 0.75]);
+      expect(scene().defaults.cube.sizeBase).toBeUndefined();
+      store.getState().redo();
+      expect(scene().defaults.cube.sizeBase).toBe(1.5);
+      expect(store.getState().setSizeBase("cube", 1)).toBe(true);
+      expect(scene().objects.map((o) => o.size)).toEqual([1, 1.5, 0.75]);
+   });
+   it("rejects size base changes atomically when a model exceeds the allowed size", () => {
+      store.getState().commit(cube({ size: 2, free: true }));
+      const database = store.getState().db, revision = store.getState().revision;
+      expect(store.getState().setSizeBase("cube", 2)).toBe(false);
+      expect(store.getState().db).toBe(database);
+      expect(store.getState().revision).toBe(revision);
+   });
+   it("retains and rescales an uncommitted placement when changing the size base", () => {
+      store.getState().set({ draft: cube({ free: true }) });
+      expect(store.getState().setSizeBase("cube", 1.5)).toBe(true);
+      expect(store.getState().draft?.size).toBe(1.5);
+      expect(store.getState().db.scenarios.find((s) => s.id === "testing")!.defaults.cube.size).toBe(1.5);
+   });
    it("keeps at most 200 snapshots across undo and redo", () => {
       for (let i = 0; i < 230; i++) store.getState().patchScenario({ hour: i % 24 });
       expect(store.getState().past).toHaveLength(200);
@@ -128,12 +162,40 @@ describe("editor terrain, defaults and replacement", () => {
       store.getState().replaceSelected("chicken", "brown");
       expect(object()).toMatchObject({ size: 0.75, animation: "peck" });
    });
-   it("rejects replacement and global scaling that cause a collision without altering the document", () => {
+   it("allows global scaling into neighboring objects as one undoable change", () => {
       store.getState().commit(cube()); store.getState().commit(cube({ id: "neighbor", position: [1.5, 0, 0] }));
       store.getState().select("cube-a");
       store.getState().patchScenario({ defaults: { cube: { size: 3, animation: "idle" } } });
       const revision = store.getState().revision;
-      expect(store.getState().applyDefaults("cube")).toBe(false);
-      expect(object().size).toBe(1); expect(store.getState().revision).toBe(revision);
+      expect(store.getState().applyDefaults("cube")).toBe(true);
+      expect(object().size).toBe(3); expect(store.getState().revision).toBe(revision + 1);
+      store.getState().undo(); expect(object().size).toBe(1);
+   });
+   it("commits grid-aligned objects at the same position and retains free movement", () => {
+      expect(store.getState().commit(cube())).toBe(true);
+      expect(store.getState().commit(cube({ id: "overlap" }))).toBe(true);
+      store.getState().select("cube-a");
+      store.getState().patchSelected({ free: true, position: [0.23, 1, 0.47] });
+      expect(object().position).toEqual([0.23, 1, 0.47]);
+      expect(object().free).toBe(true);
+   });
+   it("focuses only the current selection, follows selection changes and disables on deselection", () => {
+      const initialRevision = store.getState().cameraRevision;
+      store.getState().focusSelected();
+      expect(store.getState().cameraRevision).toBe(initialRevision);
+      expect(store.getState().focusId).toBeNull();
+      store.getState().commit(cube());
+      store.getState().commit(cube({ id: "cube-b", position: [3, 0, 0] }));
+      store.getState().select("cube-a"); store.getState().focusSelected();
+      expect(store.getState().focusId).toBe("cube-a");
+      const focusedRevision = store.getState().cameraRevision;
+      store.getState().select("cube-b");
+      expect(store.getState().focusId).toBe("cube-b");
+      expect(store.getState().cameraRevision).toBe(focusedRevision + 1);
+      store.getState().clearSelection();
+      expect(store.getState().focusId).toBeNull();
+      const clearedRevision = store.getState().cameraRevision;
+      store.getState().focusSelected();
+      expect(store.getState().cameraRevision).toBe(clearedRevision);
    });
 });

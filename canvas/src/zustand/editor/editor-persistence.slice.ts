@@ -49,7 +49,7 @@ export const createEditorPersistenceSlice: EditorSlice<EditorPersistenceSlice> =
          const snapshot = new EditorSnapshot(get().db, get().scenarioId);
          const database = await scenarioRepository.restore(name), revision = get().revision + 1;
          set({ db: database, revision, savedRevision: revision, past: [...get().past, snapshot].slice(-HISTORY_LIMIT), future: [],
-            selectedId: null, draft: null, dragging: false, status: "Backup restaurado; estado anterior respaldado" });
+            selectedId: null, focusId: null, draft: null, dragging: false, status: "Backup restaurado; estado anterior respaldado" });
          await get().listBackups();
       }),
    };

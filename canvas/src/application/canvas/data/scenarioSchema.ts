@@ -3,6 +3,7 @@ import { z } from "zod";
 export const SCENARIO_IDS = ["main-1", "main-2", "main-3", "main-4", "testing"] as const;
 export const animationSchema = z.enum(["idle", "walk", "peck", "sleep", "flap", "crow", "wait", "run", "shoo", "build", "long-jump", "jump", "static", "strong-wind", "manual", "fill", "drain", "cycle"]);
 export const objectDefaultsSchema = z.object({ size: z.number().min(0.25).max(3), animation: animationSchema,
+   sizeBase: z.number().min(0.25).max(3).optional(),
    secondary: z.array(z.enum(["blink", "mouth"])).optional(), windIntensity: z.number().min(1).max(4).optional() });
 export const objectSchema = z.object({
    id: z.string().min(1).max(120),

@@ -1,7 +1,7 @@
-import { Suspense, useRef, useEffect } from "react";
-import { Bounds, useBounds } from "@react-three/drei";
-import { Box3, Plane, Vector3 } from "three";
-import { useThree, type ThreeEvent } from "@react-three/fiber";
+import { Suspense, useRef, useEffect, useState } from "react";
+import { Bounds, Edges, useBounds } from "@react-three/drei";
+import { Box3, EdgesGeometry, Group, InstancedMesh, LineBasicMaterial, LineSegments, Matrix4, Mesh, Plane, Vector3 } from "three";
+import { useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
 import { useEditorStore } from "@/zustand/editor/editor.store";
 import type { SceneObject, Scenario } from "../data/scenarioSchema";
 import { footprint, objectSlot, isStructure, snapPosition, canPlace } from "./config/editorPlacement";
@@ -46,7 +46,7 @@ export function EditorModels({ objects }: { objects: SceneObject[] }) {
          <EnclosureInstances variant={id as EnclosureVariant} placements={placements("enclosure", id, false)} />
          <EnclosureInstances variant={id as EnclosureVariant} open placements={placements("enclosure", id, true)} />
       </group>)}
-      {objects.filter((o) => ["chicken", "farmer", "cube", "supply-system"].includes(o.object)).map((o) => <group key={o.id} position={o.position} rotation={[0, o.rotation * Math.PI / 180, 0]} scale={sandboxScale(objectSlot(o))}>
+      {objects.filter((o) => ["chicken", "farmer", "cube", "supply-system"].includes(o.object)).map((o) => <group key={o.id} userData={{ sceneObjectId: o.id }} position={o.position} rotation={[0, o.rotation * Math.PI / 180, 0]} scale={sandboxScale(objectSlot(o))}>
          <Suspense fallback={null}>
             {o.object === "chicken" && (o.variant === "rooster" ? <Rooster id={o.id} scale={1} animation={resolvedAnimation(o) as ChickenAnimation} /> : <Chicken id={o.id} scale={1} variant={o.variant === "white" ? "white" : "brown"} animation={resolvedAnimation(o) as ChickenAnimation} />)}
             {o.object === "farmer" && <Farmer id={o.id} scale={1} animation={resolvedAnimation(o) as FarmerAnimation} secondary={o.secondary} />}
@@ -77,13 +77,71 @@ function SceneCamera({ scene, objects }: { scene: Scenario; objects: SceneObject
       }
       // Camera framing runs on explicit requests, not on each object edit.
       // eslint-disable-next-line react-hooks/exhaustive-deps
-   }, [focusId, revision, scene.id]);
+   }, [revision, scene.id]);
    return null;
 }
 
 const groundPlane = new Plane(new Vector3(0, 1, 0), 0);
+
+/** Draw plain purple mesh edges without postprocessing or lighting effects. */
+function SelectedModelOutline({ id }: { id: string }) {
+   const { scene } = useThree();
+   const [overlay] = useState(() => new Group());
+   const resources = useRef<{ traces: Map<Mesh, LineSegments>; material: LineBasicMaterial; matrix: Matrix4 } | null>(null);
+   useEffect(() => {
+      const current = { traces: new Map<Mesh, LineSegments>(), material: new LineBasicMaterial({ color: "#c084fc", depthWrite: false, toneMapped: false }), matrix: new Matrix4() };
+      resources.current = current;
+      return () => {
+         resources.current = null;
+         current.traces.forEach((line) => line.geometry.dispose());
+         overlay.clear();
+         current.material.dispose();
+      };
+   }, [overlay]);
+   useFrame(() => {
+      const current = resources.current;
+      if (!current) return;
+      scene.updateMatrixWorld();
+      const present = new Set<Mesh>();
+      scene.traverse((node) => {
+         if (!(node instanceof Mesh) || !node.visible) return;
+         const instance = node instanceof InstancedMesh ? (node.userData.placementIds as string[] | undefined)?.indexOf(id) ?? -1 : -1;
+         let selected = false;
+         for (let parent = node; parent; parent = parent.parent as Mesh) {
+            if (parent.userData.sceneObjectId === id) { selected = true; break; }
+         }
+         if (!selected && instance < 0) return;
+         present.add(node);
+         let line = current.traces.get(node);
+         if (!line) {
+            line = new LineSegments(new EdgesGeometry(node.geometry, 25), current.material);
+            line.matrixAutoUpdate = false;
+            line.raycast = () => {};
+            line.renderOrder = 5;
+            current.traces.set(node, line);
+            overlay.add(line);
+         }
+         line.matrix.copy(node.matrixWorld);
+         if (node instanceof InstancedMesh && instance >= 0) {
+            node.getMatrixAt(instance, current.matrix);
+            line.matrix.multiply(current.matrix);
+         }
+         line.matrixWorldNeedsUpdate = true;
+      });
+      current.traces.forEach((line, mesh) => {
+         if (present.has(mesh)) return;
+         overlay.remove(line);
+         line.geometry.dispose();
+         current.traces.delete(mesh);
+      });
+   });
+   return <primitive object={overlay} dispose={null} />;
+}
+
 export default function EditorScene({ scene, interactive = false }: { scene: Scenario; interactive?: boolean }) {
-   const drag = useRef<{ offset: [number, number]; origin: SceneObject["position"]; axis?: DragAxis } | null>(null);
+   const drag = useRef<{ offset: [number, number, number]; origin: SceneObject["position"]; plane: Plane; axis?: DragAxis } | null>(null);
+   const { camera } = useThree();
+   const [hover, setHover] = useState<[number, number] | null>(null);
    const state = useEditorStore();
    const heightAt = (ix: number, iz: number) => scene.terrainCells?.[`${ix},${iz}`]?.height ?? tileHeight(scene.relief ?? "flat", ix, iz, scene.seed ?? 1);
    const groundHeight = (o: SceneObject) => heightAt(Math.round(o.position[0] / TILE_SIZE), Math.round(o.position[2] / TILE_SIZE));
@@ -92,25 +150,31 @@ export default function EditorScene({ scene, interactive = false }: { scene: Sce
    const groundedObjects = objects.map((o) => ({ ...o, position: [o.position[0], o.position[1] + groundHeight(o), o.position[2]] as SceneObject["position"] }));
    const active = state.draft ?? objects.find((o) => o.id === state.selectedId);
    const valid = active ? canPlace(active, scene.objects, scene.tiles) : true;
-   const point = (e: ThreeEvent<PointerEvent | MouseEvent>) => e.ray.intersectPlane(groundPlane, new Vector3());
+   const point = (e: ThreeEvent<PointerEvent | MouseEvent>, plane = groundPlane) => e.ray.intersectPlane(plane, new Vector3());
    const beginDrag = (object: SceneObject, event: ThreeEvent<PointerEvent>, axis?: DragAxis) => {
-      const p = point(event);
+      if (state.navigationTool !== "edit" || state.objectTool !== "move") return;
+      const normal = camera.getWorldDirection(new Vector3()); normal.y = 0;
+      if (normal.lengthSq() < 0.0001) normal.set(0, 0, 1);
+      const plane = axis === "y" ? new Plane().setFromNormalAndCoplanarPoint(normal.normalize(), new Vector3(object.position[0], object.position[1] + groundHeight(object), object.position[2])) : groundPlane;
+      const p = point(event, plane);
       if (!p) return;
       event.stopPropagation();
-      drag.current = { offset: [object.position[0] - p.x, object.position[2] - p.z], origin: [...object.position], axis };
+      drag.current = { offset: [object.position[0] - p.x, object.position[1] - p.y, object.position[2] - p.z], origin: [...object.position], plane, axis };
       state.set({ draft: structuredClone(object), dragging: true });
       (event.target as HTMLElement).setPointerCapture(event.pointerId);
    };
    const move = (e: ThreeEvent<PointerEvent>) => {
       const s = useEditorStore.getState();
-      if (!s.draft) return;
-      const p = point(e); if (!p) return;
+      if (!s.draft || s.navigationTool !== "edit") return;
+      const p = point(e, s.dragging ? drag.current?.plane : groundPlane); if (!p) return;
       e.stopPropagation();
       const o = s.draft;
       const gesture = s.dragging ? drag.current : null;
-      const x = gesture?.axis === "z" ? gesture.origin[0] : p.x + (gesture?.offset[0] ?? 0);
-      const z = gesture?.axis === "x" ? gesture.origin[2] : p.z + (gesture?.offset[1] ?? 0);
-      s.set({ draft: { ...o, position: snapPosition(o, x, z) } });
+      const x = gesture?.axis === "z" || gesture?.axis === "y" ? gesture.origin[0] : p.x + (gesture?.offset[0] ?? 0);
+      const z = gesture?.axis === "x" || gesture?.axis === "y" ? gesture.origin[2] : p.z + (gesture?.offset[2] ?? 0);
+      const position = snapPosition(o, x, z);
+      if (gesture?.axis === "y") position[1] = Math.max(-10, Math.min(30, Math.round((p.y + gesture.offset[1]) * 2) / 2));
+      s.set({ draft: { ...o, position } });
    };
    const finish = (e: ThreeEvent<PointerEvent>) => {
       const s = useEditorStore.getState(); if (!s.dragging) return;
@@ -122,7 +186,7 @@ export default function EditorScene({ scene, interactive = false }: { scene: Sce
    };
    const paint = (e: ThreeEvent<MouseEvent>) => {
       e.stopPropagation();
-      const s = useEditorStore.getState(); if (!s.ready || s.busy) return;
+      const s = useEditorStore.getState(); if (!s.ready || s.busy || s.navigationTool !== "edit" || e.button !== 0 || e.delta > 4) return;
       const ix = Math.round(e.point.x / TILE_SIZE), iz = Math.round(e.point.z / TILE_SIZE);
       const cells = { ...scene.terrainCells }, start = -Math.floor(scene.tiles / 2);
       for (let x = ix - s.brushRadius; x <= ix + s.brushRadius; x++) for (let z = iz - s.brushRadius; z <= iz + s.brushRadius; z++) {
@@ -138,14 +202,22 @@ export default function EditorScene({ scene, interactive = false }: { scene: Sce
    return <>
       <TimeOfDayLighting hour={scene.hour} settings={scene.lighting} />
       <Bounds key={scene.id} fit={!interactive} clip={!interactive} margin={1.15}>
-         <group onClick={interactive && state.mode === "terrain" ? paint : undefined}><Terrain tiles={scene.tiles} relief={scene.relief} seed={scene.seed} heightAt={heightAt}
+         <group onClick={interactive && state.mode === "terrain" ? paint : undefined} onPointerLeave={() => setHover(null)} onPointerMove={interactive && state.mode === "terrain" && state.navigationTool === "edit" ? (event) => {
+            const ix = Math.round(event.point.x / TILE_SIZE), iz = Math.round(event.point.z / TILE_SIZE);
+            setHover((previous) => previous?.[0] === ix && previous?.[1] === iz ? previous : [ix, iz]);
+         } : undefined}><Terrain tiles={scene.tiles} relief={scene.relief} seed={scene.seed} heightAt={heightAt}
             tileType={(ix, iz) => scene.terrainCells?.[`${ix},${iz}`]?.type ?? (scene.ground === "context" ? mainGroundType(ix, iz) : scene.ground)} gap={scene.gap ?? 0.035} stones={scene.stones ?? 0} /></group>
          <EditorModels objects={groundedObjects} />
          {interactive && <SceneCamera scene={scene} objects={groundedObjects} />}
       </Bounds>
-      {interactive && state.mode === "placement" && <>
+      {interactive && state.mode === "terrain" && state.navigationTool === "edit" && hover && Array.from({ length: (state.brushRadius * 2 + 1) ** 2 }, (_, index) => {
+         const width = state.brushRadius * 2 + 1, x = hover[0] + index % width - state.brushRadius, z = hover[1] + Math.floor(index / width) - state.brushRadius;
+         const start = -Math.floor(scene.tiles / 2); if (x < start || z < start || x >= start + scene.tiles || z >= start + scene.tiles) return null;
+         return <mesh key={`${x},${z}`} position={[x * TILE_SIZE, heightAt(x, z) + 0.035, z * TILE_SIZE]} rotation={[-Math.PI / 2, 0, 0]} raycast={() => null}><planeGeometry args={[TILE_SIZE - 0.03, TILE_SIZE - 0.03]} /><meshBasicMaterial color="#ffc343" transparent opacity={0.22} depthWrite={false} /><Edges color="#ffc343" /></mesh>;
+      })}
+      {interactive && state.mode === "placement" && state.navigationTool === "edit" && <>
          <mesh rotation={[-Math.PI / 2, 0, 0]} position={[scene.tiles % 2 === 0 ? -TILE_SIZE / 2 : 0, 0.015, scene.tiles % 2 === 0 ? -TILE_SIZE / 2 : 0]} onPointerMove={move} onPointerUp={finish}
-            onClick={(e) => { e.stopPropagation(); const s = useEditorStore.getState(); if (s.draft && !s.dragging) s.commit(s.draft); else if (!s.dragging) s.clearSelection(); }}>
+            onClick={(e) => { if (e.button !== 0 || e.delta > 4) return; e.stopPropagation(); const s = useEditorStore.getState(); if (s.draft && !s.dragging) s.commit(s.draft); else if (!s.dragging) s.clearSelection(); }}>
             <planeGeometry args={[scene.tiles * 1.5, scene.tiles * 1.5]} /><meshBasicMaterial visible={false} />
          </mesh>
          {state.mode === "placement" && visible.map((o) => {
@@ -153,12 +225,13 @@ export default function EditorScene({ scene, interactive = false }: { scene: Sce
             const editable = isStructure(o) === (state.layer === "structures");
             return <mesh key={o.id} position={[o.position[0] + (b.minX + b.maxX) / 2, o.position[1] + groundHeight(o) + d.height * o.size / 2, o.position[2] + (b.minZ + b.maxZ) / 2]}
                onPointerMove={move} onPointerUp={finish} onClick={(e) => {
+                  if (e.button !== 0 || e.delta > 4 || !editable) return;
                   e.stopPropagation(); const s = useEditorStore.getState();
-                  if (e.ctrlKey && e.shiftKey && s.focusEnabled) s.set({ focusId: o.id, cameraRevision: s.cameraRevision + 1 });
-                  else if (s.draft && !s.dragging) s.commit(s.draft);
+                  if (s.draft && !s.dragging) s.commit(s.draft);
+                  else if (!s.dragging) s.select(o.id);
                }}
                onPointerDown={(e) => {
-                  if (e.button !== 0 || !state.ready || state.busy) return;
+                  if (e.button !== 0 || !state.ready || state.busy || !editable) return;
                   if (state.mode !== "placement") return;
                   if (e.ctrlKey) { e.stopPropagation(); state.select(o.id); return; }
                   if (!editable || state.selectedId !== o.id || state.draft) return;
@@ -168,8 +241,9 @@ export default function EditorScene({ scene, interactive = false }: { scene: Sce
             </mesh>;
          })}
          {active && (() => { const b = footprint(active); return <mesh position={[active.position[0] + (b.minX + b.maxX) / 2, groundHeight(active) + 0.035, active.position[2] + (b.minZ + b.maxZ) / 2]} rotation={[-Math.PI / 2, 0, 0]} raycast={() => null}>
-            <planeGeometry args={[b.maxX - b.minX, b.maxZ - b.minZ]} /><meshBasicMaterial color={valid ? "#51e995" : "#ff5555"} transparent opacity={0.45} depthWrite={false} />
+            <planeGeometry args={[b.maxX - b.minX, b.maxZ - b.minZ]} /><meshBasicMaterial color={valid ? "#a855f7" : "#ff5555"} transparent opacity={0.48} depthWrite={false} toneMapped={false} /><Edges color={valid ? "#c084fc" : "#ff5555"} lineWidth={2} toneMapped={false} />
          </mesh>; })()}
+         {active && <SelectedModelOutline key={active.id} id={active.id} />}
          {state.mode === "placement" && active && (!state.draft || state.dragging) && <EditorGizmo object={{ ...active, position: [active.position[0], active.position[1] + groundHeight(active), active.position[2]] }} onDragStart={(event, axis) => beginDrag(active, event, axis)} onDragMove={move} onDragEnd={finish} />}
       </>}
    </>;
