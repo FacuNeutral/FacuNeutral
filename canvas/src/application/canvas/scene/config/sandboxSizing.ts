@@ -1,0 +1,69 @@
+import { ENCLOSURE_MODELS, ENCLOSURE_VARIANTS, type EnclosureVariant } from "../../objects/primary/enclosure/enclosureModel";
+import type { Box3 } from "three";
+import { ROCK_MODELS } from "../../objects/environmental/rock/rockModel";
+import { TREE_MODELS } from "../../objects/environmental/tree/treeModel";
+import { FLOWERS_MODEL } from "../../objects/environmental/flowers/flowersModel";
+import { CROP_GEOMETRIES } from "../../objects/environmental/crops/cropGeometry";
+import { HOUSE_MODELS } from "../../objects/primary/house/houseModel";
+import { NESTING_BOX_MODELS } from "../../objects/primary/nesting-box/nestingBoxModel";
+import type { SandboxSlot } from "../../ui/SandboxControls";
+import { SUPPLY_WORLD_DIMENSIONS } from "../../objects/primary/supply-system/SupplySystem.types";
+
+export const MIN_OBJECT_SIZE = 0.25;
+export const MAX_OBJECT_SIZE = 3;
+
+function fitHeight(bounds: Box3, height: number) {
+   const scale = height / (bounds.max.y - bounds.min.y);
+   return { scale, height, width: (bounds.max.x - bounds.min.x) * scale, depth: (bounds.max.z - bounds.min.z) * scale, groundOffset: -bounds.min.y * scale };
+}
+
+/** Design estimates in meters: a common physical scale instead of a tile-sized animal. */
+export function sandboxDimensions(slot: Pick<SandboxSlot, "object" | "variant">) {
+   switch (slot.object) {
+      case "enclosure": {
+         const variant = ENCLOSURE_VARIANTS.includes(slot.variant as EnclosureVariant) ? slot.variant as EnclosureVariant : "fence";
+         const bounds = ENCLOSURE_MODELS[variant].geometry.boundingBox!;
+         return fitHeight(bounds, bounds.max.y - bounds.min.y);
+      }
+      case "supply-system": return SUPPLY_WORLD_DIMENSIONS;
+      case "rock": return fitHeight(ROCK_MODELS.plain.geometry.boundingBox!, 0.85);
+      case "tree": return fitHeight(TREE_MODELS.apple.geometry.boundingBox!, 3.8);
+      case "flowers": return fitHeight(FLOWERS_MODEL.geometry.boundingBox!, 0.35);
+      case "round-leaf": return fitHeight(CROP_GEOMETRIES["round-leaf"].boundingBox!, 0.45);
+      case "long-leaf": return fitHeight(CROP_GEOMETRIES["long-leaf"].boundingBox!, 0.65);
+      case "house": {
+         const bounds = HOUSE_MODELS["white-slate"].geometry.boundingBox!;
+         return fitHeight(bounds, bounds.max.y - bounds.min.y);
+      }
+      case "nesting-box": return fitHeight(NESTING_BOX_MODELS.soil.geometry.boundingBox!, 0.18);
+      // The farmer GLB is normalized to one meter and rendered with an inner 2.3 factor.
+      case "farmer": return { scale: 1.7 / 2.3, height: 1.7, width: 0.65, depth: 0.6, groundOffset: 0 };
+      case "chicken": return slot.variant === "rooster"
+         ? { scale: 0.60 / 1.85, height: 0.60, width: 0.65, depth: 0.35, groundOffset: 0 }
+         : { scale: 0.45 / 1.33, height: 0.45, width: 0.55, depth: 0.3, groundOffset: 0 };
+      case "cube": return { scale: 1, height: 1, width: 1, depth: 1, groundOffset: 0 };
+      case "none": return { scale: 1, height: 0, width: 0, depth: 0, groundOffset: 0 };
+   }
+}
+
+export function objectSize(slot: Pick<SandboxSlot, "size">) {
+   return Math.min(MAX_OBJECT_SIZE, Math.max(MIN_OBJECT_SIZE, Number.isFinite(slot.size) ? slot.size : 1));
+}
+
+export function sandboxScale(slot: SandboxSlot) {
+   return sandboxDimensions(slot).scale * objectSize(slot);
+}
+
+export function sandboxGeometry(slot: Pick<SandboxSlot, "object" | "variant">) {
+   switch (slot.object) {
+      case "enclosure": return ENCLOSURE_MODELS[ENCLOSURE_VARIANTS.includes(slot.variant as EnclosureVariant) ? slot.variant as EnclosureVariant : "fence"].geometry;
+      case "rock": return ROCK_MODELS[slot.variant === "moss" ? "moss" : "plain"].geometry;
+      case "tree": return TREE_MODELS[slot.variant === "peach" ? "peach" : "apple"].geometry;
+      case "flowers": return FLOWERS_MODEL.geometry;
+      case "round-leaf": return CROP_GEOMETRIES["round-leaf"];
+      case "long-leaf": return CROP_GEOMETRIES["long-leaf"];
+      case "house": return HOUSE_MODELS[slot.variant === "brick-terracotta" ? "brick-terracotta" : "white-slate"].geometry;
+      case "nesting-box": return NESTING_BOX_MODELS[slot.variant === "straw" ? "straw" : slot.variant === "eggs" ? "eggs" : "soil"].geometry;
+      default: return undefined;
+   }
+}

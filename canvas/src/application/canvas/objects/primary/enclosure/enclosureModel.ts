@@ -1,0 +1,203 @@
+import { BoxGeometry, CylinderGeometry, Mesh, MeshStandardMaterial, TorusGeometry, Vector3, type BufferGeometry } from "three";
+import { PrimaryBuilder, createPrimaryModel } from "../primaryGeometry";
+
+export const ENCLOSURE_VARIANTS = ["wall", "wall-window", "wall-corner", "fence", "fence-corner", "gate", "double-gate"] as const;
+export type EnclosureVariant = typeof ENCLOSURE_VARIANTS[number];
+export const ENCLOSURE_SPAN = 3;
+const wood = "#cb702a", edge = "#ed963f", cream = "#e6cda2", iron = "#606a70";
+
+function buildEnclosure(variant: EnclosureVariant) {
+   if (variant === "double-gate") return buildDoubleGate();
+   const b = new PrimaryBuilder();
+   const wall = variant.startsWith("wall");
+   const height = wall ? 2.4 : 1.16;
+   const post = (x: number, z: number, name: string) => {
+      const shape = new BoxGeometry(0.24, height - 0.06, 0.24, 1, 5, 1);
+      shape.translate(x, (height - 0.06) / 2, z);
+      b.add(`${name}-timber`, shape, wood, 0.09);
+      b.profile(`${name}-cap`, [[-0.12, 0], [0.12, 0], [0.105, 0.06], [-0.105, 0.06]], 0.24,
+         [x, height - 0.06, z - 0.12], edge);
+      for (const y of [0.23, height - 0.44]) {
+         for (const side of [0, 1]) {
+            const bolt = new CylinderGeometry(0.052, 0.061, 0.025, 8);
+            if (side === 0) { bolt.rotateX(Math.PI / 2); bolt.translate(x, y, z + 0.131); }
+            else { bolt.rotateZ(Math.PI / 2); bolt.translate(x + 0.131, y, z); }
+            b.add(`${name}-bolt-${y}-${side}`, bolt, iron, 0.025);
+         }
+      }
+   };
+   // The center-to-center span matches two terrain tiles; endpoints share posts in assemblies.
+   const section = (corner: boolean) => {
+      const transform = (geometry: BoxGeometry) => {
+         if (corner) { geometry.translate(1.5, 0, 0); geometry.rotateY(-Math.PI / 2); geometry.translate(1.5, 0, 0); }
+         return geometry;
+      };
+      if (wall) {
+         if (variant === "wall-window") {
+            // Preserve the existing plaster finish around a real, unobstructed window opening.
+            for (const [name, width, height, x, y] of [
+               ["lower", 2.76, 0.83, 0, 0.415], ["upper", 2.76, 0.25, 0, 1.955],
+               ["left", 0.552, 1, -1.104, 1.33], ["right", 0.552, 1, 1.104, 1.33],
+            ] as const) {
+               const panel = new BoxGeometry(width, height, 0.14, Math.max(1, Math.round(width / 0.345)), Math.max(1, Math.round(height / 0.416)), 1);
+               panel.translate(x, y, 0);
+               b.add(`window-${name}-plaster`, panel, cream, 0.035);
+            }
+            for (const x of [-0.828, 0.828]) b.box(`window-jamb-${x}`, [0.12, 1.12, 0.24], [x, 1.33, 0], wood);
+            for (const y of [0.83, 1.83]) b.box(`window-frame-${y}`, [1.776, 0.12, 0.24], [0, y, 0], edge);
+            b.box("window-sill", [1.9, 0.09, 0.34], [0, 0.745, 0], edge);
+            b.box("window-mullion", [0.055, 0.88, 0.16], [0, 1.33, 0], wood);
+         } else {
+            const panel = new BoxGeometry(2.76, 2.08, 0.14, 8, 5, 1);
+            panel.translate(0, 1.04, 0);
+            b.add(corner ? "return-plaster" : "plaster", transform(panel), cream, 0.035);
+         }
+         const rail = new BoxGeometry(2.8, 0.22, 0.23, 7, 1, 1);
+         rail.translate(0, 2.19, 0);
+         b.add(corner ? "return-wall-cap" : "wall-cap", transform(rail), edge, 0.06);
+      } else {
+         for (const [index, y] of [0.32, 0.81].entries()) {
+            const rail = new BoxGeometry(2.8, 0.32, 0.14, 8, 1, 1);
+            rail.translate(0, y, 0);
+            b.add(`${corner ? "return-" : ""}rail-${index}`, transform(rail), wood, 0.085);
+            const lip = new BoxGeometry(2.8, 0.024, 0.15);
+            lip.translate(0, y + 0.156, 0);
+            b.add(`${corner ? "return-" : ""}rail-bevel-${index}`, transform(lip), edge, 0.02);
+         }
+      }
+   };
+   post(-1.5, 0, "start-post"); post(1.5, 0, "end-post");
+   if (variant === "gate") {
+      b.box("gate-rear-upper-brace", [2.72, 0.12, 0.09], [0, 0.86, -0.1], wood);
+      b.box("gate-rear-lower-brace", [2.72, 0.12, 0.09], [0, 0.28, -0.1], wood);
+      for (let i = 0; i < 8; i++) {
+         const plank = new BoxGeometry(0.328, 0.96, 0.15, 1, 5, 1);
+         plank.translate(-1.185 + i * 0.339, 0.59, 0);
+         b.add(`gate-plank-${i}`, plank, i % 3 === 0 ? edge : wood, 0.07);
+      }
+      for (const y of [0.29, 0.88]) {
+         b.box(`hinge-strap-${y}`, [0.57, 0.1, 0.045], [-1.15, y, 0.103], iron);
+         const barrel = new CylinderGeometry(0.046, 0.046, 0.16, 8);
+         barrel.translate(-1.4, y, 0.13); b.add(`hinge-barrel-${y}`, barrel, iron);
+         for (const x of [-1.3, -1.02]) {
+            const pin = new CylinderGeometry(0.025, 0.025, 0.015, 6);
+            pin.rotateX(Math.PI / 2); pin.translate(x, y, 0.134); b.add(`hinge-pin-${x}-${y}`, pin, "#a1abb0");
+         }
+      }
+      b.box("latch-plate", [0.24, 0.15, 0.045], [1.16, 0.73, 0.11], iron);
+      const ring = new TorusGeometry(0.1, 0.022, 5, 12);
+      ring.translate(1.16, 0.59, 0.155); b.add("latch-ring", ring, "#7e898e");
+   } else {
+      section(false);
+      if (variant.endsWith("corner")) { section(true); post(1.5, 3, "return-post"); }
+   }
+   const model = b.finish(`enclosure-${variant}`, "assets/reference-render/objetcs/templetes/03-walls-and-fences.png");
+   if (wall) {
+      model.geometry.scale(1, 0.8, 1);
+      model.geometry.computeBoundingBox(); model.geometry.computeBoundingSphere();
+   }
+   return model;
+}
+
+/** Three-meter opening, two wall-height leaves with opposing side hinges. */
+function buildDoubleGate() {
+   const b = new PrimaryBuilder();
+   for (const x of [-1.5, 1.5]) {
+      const name = x < 0 ? "start-post" : "end-post";
+      b.box(`${name}-timber`, [0.26, 1.86, 0.26], [x, 0.93, 0], wood);
+      b.profile(`${name}-cap`, [[-0.13, 0], [0.13, 0], [0.11, 0.06], [-0.11, 0.06]], 0.26, [x, 1.86, -0.13], edge);
+   }
+   for (const side of [-1, 1]) {
+      const name = side < 0 ? "left" : "right";
+      const center = side * 0.75;
+      for (let i = 0; i < 4; i++) {
+         const plank = new BoxGeometry(0.344, 1.744, 0.18, 1, 7, 1);
+         plank.translate(center - 0.5265 + i * 0.351, 0.952, 0);
+         b.add(`double-${name}-plank-${i}`, plank, i % 3 === 0 ? edge : wood, 0.07);
+      }
+      for (const y of [0.368, 1.536]) {
+         b.box(`double-${name}-brace-${y}`, [1.4, 0.16, 0.09], [center, y, -0.12], wood);
+         b.box(`double-${name}-strap-${y}`, [0.48, 0.14, 0.045], [side * 1.12, y, 0.123], iron);
+         const barrel = new CylinderGeometry(0.055, 0.055, 0.21, 8);
+         barrel.translate(side * 1.35, y, 0.14);
+         b.add(`double-${name}-hinge-${y}`, barrel, iron);
+         for (const offset of [0.12, 0.3]) {
+            const pin = new CylinderGeometry(0.031, 0.031, 0.02, 6);
+            pin.rotateX(Math.PI / 2); pin.translate(side * (1.35 - offset), y, 0.157);
+            b.add(`double-${name}-pin-${y}-${offset}`, pin, "#a1abb0");
+         }
+      }
+      b.box(`double-${name}-diagonal-brace`, [0.14, 1.87, 0.09], [center, 0.96, -0.12], wood, [0, 0, side * 0.62]);
+      b.box(`double-${name}-handle-plate`, [0.18, 0.22, 0.035], [side * 0.22, 0.912, 0.119], iron);
+      const ring = new TorusGeometry(0.105, 0.025, 5, 12);
+      ring.translate(side * 0.22, 0.816, 0.16); b.add(`double-${name}-handle`, ring, "#7e898e");
+   }
+   return b.finish("enclosure-double-gate", "User-requested wall-height double gate extending the supplied enclosure kit");
+}
+
+export const ENCLOSURE_MODELS = Object.fromEntries(ENCLOSURE_VARIANTS.map((variant) => [variant, buildEnclosure(variant)])) as Record<EnclosureVariant, ReturnType<typeof buildEnclosure>>;
+// Glass shares one geometry/material pair and never casts an opaque shadow.
+const glassGeometry = new BoxGeometry(1.536, 0.704, 0.018);
+glassGeometry.translate(0, 1.064, 0);
+glassGeometry.computeBoundingBox(); glassGeometry.computeBoundingSphere();
+export const WINDOW_GLASS_MODEL = {
+   name: "enclosure-window-glass", geometry: glassGeometry,
+   material: new MeshStandardMaterial({ color: "#e5f6ff", transparent: true, opacity: 0.13,
+      roughness: 0.08, metalness: 0, depthWrite: false }),
+   source: "Procedural clear glass for the wooden window frame",
+};
+export const createEnclosureModel = (variant: EnclosureVariant) => {
+   const root = createPrimaryModel(ENCLOSURE_MODELS[variant]);
+   if (variant === "wall-window") {
+      const glass = new Mesh(WINDOW_GLASS_MODEL.geometry, WINDOW_GLASS_MODEL.material);
+      glass.name = WINDOW_GLASS_MODEL.name;
+      root.children[0].add(glass);
+   }
+   return root;
+};
+
+/** Rotate only the leaves from their closed pose; posts and shared geometry stay fixed. */
+export function poseGate(geometry: BufferGeometry, closed: BufferGeometry, variant: "gate" | "double-gate", progress: number) {
+   const source = closed.getAttribute("position"), positions = geometry.getAttribute("position");
+   const point = new Vector3(), axis = new Vector3(0, 1, 0);
+   const angle = Math.max(0, Math.min(1, progress)) * Math.PI / 2;
+   for (const part of closed.userData.parts as { name: string; start: number; count: number }[]) {
+      if (part.name.includes("post")) continue;
+      const side = variant === "gate" || part.name.startsWith("double-left") ? -1 : 1;
+      const hingeX = variant === "gate" ? -1.4 : side * 1.35;
+      for (let i = part.start; i < part.start + part.count; i++) {
+         point.fromBufferAttribute(source, i);
+         point.x -= hingeX;
+         point.applyAxisAngle(axis, side * angle);
+         point.x += hingeX;
+         positions.setXYZ(i, point.x, point.y, point.z);
+      }
+   }
+   positions.needsUpdate = true;
+   geometry.computeVertexNormals();
+   geometry.computeBoundingBox();
+   geometry.computeBoundingSphere();
+}
+
+/** Swing the plank leaf around its hinge while keeping both grounded posts fixed. */
+function openGate() {
+   const model = buildEnclosure("gate");
+   poseGate(model.geometry, ENCLOSURE_MODELS.gate.geometry, "gate", 1);
+   model.name = "enclosure-open-gate";
+   model.geometry.computeVertexNormals();
+   model.geometry.computeBoundingBox();
+   model.geometry.computeBoundingSphere();
+   return model;
+}
+export const OPEN_GATE_MODEL = openGate();
+
+function openDoubleGate() {
+   const model = buildDoubleGate();
+   poseGate(model.geometry, ENCLOSURE_MODELS["double-gate"].geometry, "double-gate", 1);
+   model.name = "enclosure-open-double-gate";
+   model.geometry.computeVertexNormals(); model.geometry.computeBoundingBox(); model.geometry.computeBoundingSphere();
+   return model;
+}
+export const OPEN_DOUBLE_GATE_MODEL = openDoubleGate();
+export const enclosureModel = (variant: EnclosureVariant, open = false) => open && variant === "gate" ? OPEN_GATE_MODEL
+   : open && variant === "double-gate" ? OPEN_DOUBLE_GATE_MODEL : ENCLOSURE_MODELS[variant];

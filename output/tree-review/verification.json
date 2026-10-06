@@ -1,0 +1,14 @@
+{
+  "errors": [],
+  "unavailableResources": [
+    {
+      "url": "https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap",
+      "reason": "net::ERR_NETWORK_ACCESS_DENIED"
+    }
+  ],
+  "checks": [
+    "both textured variants rendered",
+    "wind selected independently on both tree slots",
+    "shrubs render with default wind weights"
+  ]
+}

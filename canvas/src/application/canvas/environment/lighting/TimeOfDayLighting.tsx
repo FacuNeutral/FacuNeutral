@@ -35,7 +35,7 @@ function createSkyTexture(sky: string[], stars: number) {
    return texture;
 }
 
-export default function TimeOfDayLighting({ hour }: { hour: number }) {
+export default function TimeOfDayLighting({ hour, settings }: { hour: number; settings?: { ambient: number; sun: number; color: string; shadows: boolean } }) {
    const preset = resolveTimeOfDay(hour);
    const skyKey = preset.sky.join();
    const starsLevel = Math.round(preset.stars * 20) / 20;
@@ -47,12 +47,12 @@ export default function TimeOfDayLighting({ hour }: { hour: number }) {
    return (
       <>
          <primitive object={texture} attach="background" />
-         <hemisphereLight args={[preset.hemisphere.sky, preset.hemisphere.ground, preset.hemisphere.intensity]} />
+         <hemisphereLight args={[preset.hemisphere.sky, preset.hemisphere.ground, preset.hemisphere.intensity * (settings?.ambient ?? 1)]} />
          <directionalLight
             position={preset.sun.position}
-            color={preset.sun.color}
-            intensity={preset.sun.intensity}
-            castShadow
+            color={settings?.color ?? preset.sun.color}
+            intensity={preset.sun.intensity * (settings?.sun ?? 1)}
+            castShadow={settings?.shadows ?? true}
             shadow-mapSize={[2048, 2048]}
             shadow-camera-left={-12}
             shadow-camera-right={12}
@@ -61,6 +61,7 @@ export default function TimeOfDayLighting({ hour }: { hour: number }) {
             shadow-camera-near={0.5}
             shadow-camera-far={40}
             shadow-normalBias={0.03}
+            shadow-radius={2.5}
          />
       </>
    );

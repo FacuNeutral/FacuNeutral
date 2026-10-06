@@ -4,7 +4,7 @@
 
 export type FarmerVec3 = [x: number, y: number, z: number];
 
-export type FarmerAnimation = "wait" | "walk" | "run" | "shoo";
+export type FarmerAnimation = "wait" | "walk" | "run" | "shoo" | "build" | "long-jump" | "jump";
 
 /** Always-on extras layered over any main animation; each one can be disabled. */
 export type FarmerSecondaryAnimation = "blink" | "mouth";

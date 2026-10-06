@@ -1,0 +1,26 @@
+{
+  "name": "Low-poly farm props",
+  "style": "Stylized procedural geometry; hidden sides inferred from visible symmetry",
+  "units": "meters",
+  "referenceSuitability": "admitted: isolated objects, visible silhouette and materials, user explicitly requests low poly",
+  "observation": {
+    "nestingBox": "Square open wooden tray, three horizontal boards per wall, four taller square corner posts, two round gray fasteners per exposed post face. Brown faceted soil in every tray. Straw variants have a thick golden annular bowl with tangential overlapping splinters, recessed center; third variant has three cream faceted eggs.",
+    "house": "Square masonry cottage with gable roof, staggered rectangular tiles, hollow square chimney behind ridge, orange vertical-plank door with two dark knobs, recessed four-pane windows on front and side. White mortar lines, cream masonry/slate roof or orange masonry/terracotta roof. Thin grass plinth and low polygon leaves and flowers around base.",
+    "uncertainty": "Rear facade, underside and interior are hidden; mirrored rear window and closed underside are inferred. Reference dimensions are stylized, not measured. Realistic defaults are authored design estimates."
+  },
+  "qualityContract": {
+    "definitionOfDone": "All five reference variants are selectable in sandbox, share grounded pivots and immutable geometry, remain faceted, scale uniformly with real-world defaults and have no degenerate triangles.",
+    "nestingBoxFeatures": ["open square tray", "three-board walls", "corner posts and rivets", "faceted soil", "concave straw bowl", "tangential straw fragments", "three tapered eggs"],
+    "houseFeatures": ["gable silhouette", "staggered masonry and mortar", "overlapping roof rows", "hollow chimney", "framed four-pane windows", "plank door and paired knobs", "grass plinth with foliage and flowers"],
+    "reviewViews": ["isometric front", "rear", "side"],
+    "triangleBudget": { "nestingBox": 6000, "house": 10000 },
+    "blockers": ["floating base", "missing bowl depression", "closed chimney opening", "incompatible variants", "non-finite or degenerate geometry"]
+  },
+  "dimensions": {
+    "nestingBox": { "width": 0.5, "depth": 0.5, "postHeight": 0.18, "eggHeight": 0.065 },
+    "house": { "wallWidth": 3.8, "wallDepth": 3.5, "wallHeight": 2.55, "doorHeight": 2.05, "ridgeHeight": 3.85 }
+  },
+  "topology": { "walls": "closed cuboids", "gable": "extruded triangular profile", "strawBowl": "connected polygon rings", "eggs": "low-segment tapered spherical shell", "leaves": "closed convex folded profiles" },
+  "materials": { "wood": { "color": "#dd6c16", "roughness": 0.9 }, "straw": { "color": "#eab53b", "roughness": 1 }, "soil": { "color": "#85502e", "roughness": 1 }, "eggs": { "color": "#fff1d1", "roughness": 0.85 }, "masonry": { "roughness": 0.95 }, "roof": { "roughness": 0.9 } },
+  "implementation": "R3F wrappers over shared colored flat triangle geometry, instanced per variant; semantic part ranges preserved for plain Three.js factory selection."
+}

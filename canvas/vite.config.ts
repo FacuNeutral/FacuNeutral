@@ -3,6 +3,7 @@ import react from "@vitejs/plugin-react-swc";
 import path from "path";
 import screenshotsPlugin from "./vite-plugin-screenshots";
 import designTokensPlugin from "./vite-plugin-design-tokens";
+import scenariosPlugin from "./vite-plugin-scenarios";
 
 // https://vitejs.dev/config/
 export default defineConfig(() => ({
@@ -13,7 +14,7 @@ export default defineConfig(() => ({
       overlay: false,
     },
   },
-  plugins: [react(), screenshotsPlugin(), designTokensPlugin()],
+  plugins: [react(), screenshotsPlugin(), designTokensPlugin(), scenariosPlugin()],
   resolve: {
     alias: {
       "@": path.resolve(__dirname, "./src"),

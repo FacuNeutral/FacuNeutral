@@ -2,26 +2,35 @@
 //* @context Canvas
 //* @utility Dark-mode control panel docked on the right of the sandbox: time of day slider, object to show and its animation.
 
+import * as Tabs from "@radix-ui/react-tabs";
 import { MAX_TILE_GAP, MAX_TILES, type GroundTileType, type TerrainRelief } from "../scene/terrain/terrain.types";
 import type { ChickenAnimation } from "../objects/entities/chicken/Chicken.types";
 import { FARMER_SECONDARY_ANIMATIONS, type FarmerAnimation, type FarmerSecondaryAnimation } from "../objects/entities/farmer/Farmer.types";
+import { SANDBOX_SCENARIOS, createSandboxScenario, selectedSandboxScenario } from "../scene/config/sandboxScenarios";
+import { SANDBOX_VARIANTS, changeSandboxObject, changeSandboxVariant, defaultSandboxVariant, type SandboxVariant } from "../scene/config/sandboxVariants";
+import { MIN_OBJECT_SIZE, MAX_OBJECT_SIZE, sandboxDimensions, objectSize } from "../scene/config/sandboxSizing";
+import { sandboxLayout } from "../scene/config/sandboxLayout";
+import { isVegetation, MAX_WIND_INTENSITY, MIN_WIND_INTENSITY, windIntensity, type VegetationAnimation } from "../shared/vegetationMotion";
+import type { SupplyAnimation } from "../objects/primary/supply-system/SupplySystem.types";
 
-export type SandboxObject = "chicken" | "chicken-white" | "rooster" | "farmer" | "cube" | "none";
+export type SandboxObject = "chicken" | "farmer" | "round-leaf" | "long-leaf" | "rock" | "tree" | "flowers" | "house" | "nesting-box" | "supply-system" | "enclosure" | "cube" | "none";
 
-const isBird = (object: SandboxObject) => object === "chicken" || object === "chicken-white" || object === "rooster";
+const isBird = (object: SandboxObject) => object === "chicken";
 const isAnimated = (object: SandboxObject) => isBird(object) || object === "farmer";
-const defaultAnimation = (object: SandboxObject) => (object === "farmer" ? "wait" : "idle");
 
 export interface SandboxControlsState {
    /** Hour of the day, 0 to 24. */
    hour: number;
+   scene?: "main";
    /** One ground type for the whole floor, or "random" to mix them. */
-   ground: GroundTileType | "random";
+   ground: GroundTileType | "random" | "context";
    relief: TerrainRelief;
    /** Tiles per side, up to MAX_TILES. */
    tiles: number;
    /** Space between neighbouring tiles, 0 to MAX_TILE_GAP. */
    gap: number;
+   /** Stones on grass and dirt, 0 to 1 (default 1). */
+   stones?: number;
    /** Reshuffles random tiles and relief. */
    seed: number;
    /** Objects shown at once, one per tab (up to MAX_SLOTS). */
@@ -32,19 +41,25 @@ export interface SandboxControlsState {
 
 export interface SandboxSlot {
    object: SandboxObject;
-   animation: ChickenAnimation | FarmerAnimation;
+   /** Uniform multiplier of the object's realistic default dimensions; the pivot stays grounded. */
+   size: number;
+   variant?: SandboxVariant;
+   animation: ChickenAnimation | FarmerAnimation | VegetationAnimation | SupplyAnimation;
+   tankLevel?: number;
+   containerLevel?: number;
+   windIntensity?: number;
    /** Secondary animations left on; they run together with the main one. */
    secondary: FarmerSecondaryAnimation[];
 }
 
-export const MAX_SLOTS = 4;
+export const MAX_SLOTS = 5;
 
 interface SandboxControlsProps {
    value: SandboxControlsState;
    onChange: (value: SandboxControlsState) => void;
 }
 
-const GROUNDS: { id: GroundTileType | "random"; label: string }[] = [
+const GROUNDS: { id: GroundTileType | "random" | "context"; label: string }[] = [
    { id: "grass", label: "Pasto" },
    { id: "dirt", label: "Tierra de corral" },
    { id: "stone", label: "Camino de piedra" },
@@ -58,20 +73,44 @@ const RELIEFS: { id: TerrainRelief; label: string }[] = [
    { id: "ridges", label: "Sierras" },
 ];
 
-const OBJECTS: { id: SandboxObject; label: string }[] = [
-   { id: "chicken", label: "Gallina marrón" },
-   { id: "chicken-white", label: "Gallina blanca" },
-   { id: "rooster", label: "Gallo" },
+const ENTITIES: { id: SandboxObject; label: string }[] = [
+   { id: "chicken", label: "Gallina" },
    { id: "farmer", label: "Granjera" },
-   { id: "cube", label: "Cubo de prueba" },
    { id: "none", label: "Ninguno" },
+];
+
+const ENVIRONMENT_OBJECTS: { id: SandboxObject; label: string }[] = [
+   { id: "supply-system", label: "Tanque y contenedor" },
+   { id: "enclosure", label: "Paredes y cercas" },
+   { id: "house", label: "Casa" },
+   { id: "nesting-box", label: "Nidal" },
+   { id: "rock", label: "Roca" },
+   { id: "tree", label: "Árbol" },
+   { id: "flowers", label: "Flores" },
+   { id: "round-leaf", label: "Planta de hojas redondeadas" },
+   { id: "long-leaf", label: "Planta de hojas largas" },
+   { id: "cube", label: "Cubo de prueba" },
 ];
 
 const FARMER_ANIMATIONS: { id: FarmerAnimation; label: string }[] = [
    { id: "wait", label: "Espera" },
    { id: "walk", label: "Caminar" },
    { id: "run", label: "Correr" },
+   { id: "long-jump", label: "Salto largo" },
    { id: "shoo", label: "Espantar animales" },
+   { id: "build", label: "Construir" },
+];
+
+const SUPPLY_ANIMATIONS: { id: SupplyAnimation; label: string }[] = [
+   { id: "manual", label: "Nivel manual" },
+   { id: "fill", label: "Llenar" },
+   { id: "drain", label: "Vaciar" },
+   { id: "cycle", label: "Ciclo llenar / vaciar" },
+];
+
+const VEGETATION_ANIMATIONS: { id: VegetationAnimation; label: string }[] = [
+   { id: "static", label: "estatica" },
+   { id: "strong-wind", label: "Viento" },
 ];
 
 const FARMER_SECONDARY: { id: FarmerSecondaryAnimation; label: string }[] = [
@@ -89,7 +128,7 @@ const ANIMATIONS: { id: ChickenAnimation; label: string }[] = [
 ];
 
 interface OptionGroupProps<T extends string> {
-   title: string;
+    title?: string;
    options: { id: T; label: string }[];
    selected: T;
    onSelect: (id: T) => void;
@@ -99,13 +138,14 @@ interface OptionGroupProps<T extends string> {
 function OptionGroup<T extends string>({ title, options, selected, onSelect, disabled }: OptionGroupProps<T>) {
    return (
       <section className={disabled ? "opacity-40" : undefined}>
-         <h2 className="mb-2 text-xs font-semibold uppercase tracking-wider text-neutral-400">{title}</h2>
+          {title && <h2 className="mb-2 text-xs font-semibold uppercase tracking-wider text-neutral-400">{title}</h2>}
          <div className="grid grid-cols-2 gap-2">
             {options.map(({ id, label }) => (
                <button
                   key={id}
                   type="button"
                   disabled={disabled}
+                  aria-pressed={selected === id}
                   onClick={() => onSelect(id)}
                   className={`rounded-md border px-3 py-2 text-sm transition-colors disabled:cursor-not-allowed ${
                      selected === id
@@ -183,10 +223,14 @@ function TimeSlider({ hour, onChange }: { hour: number; onChange: (hour: number)
 
 export default function SandboxControls({ value, onChange }: SandboxControlsProps) {
    const slot = value.slots[value.activeSlot];
+   const variants = SANDBOX_VARIANTS[slot.object];
+   const dimensions = sandboxDimensions(slot);
+   const size = objectSize(slot);
+   const layout = sandboxLayout(value);
    const updateSlot = (patch: Partial<SandboxSlot>) =>
       onChange({ ...value, slots: value.slots.map((s, i) => (i === value.activeSlot ? { ...s, ...patch } : s)) });
    const addSlot = () =>
-      onChange({ ...value, slots: [...value.slots, { object: "cube", animation: "idle", secondary: [...FARMER_SECONDARY_ANIMATIONS] }], activeSlot: value.slots.length });
+      onChange({ ...value, slots: [...value.slots, { object: "cube", size: 1, animation: "idle", secondary: [...FARMER_SECONDARY_ANIMATIONS] }], activeSlot: value.slots.length });
 
    const removeSlot = (index: number) => {
       const slots = value.slots.filter((_, i) => i !== index);
@@ -200,14 +244,19 @@ export default function SandboxControls({ value, onChange }: SandboxControlsProp
             <h1 className="text-base font-semibold">Modo prueba</h1>
             <p className="text-xs text-neutral-500">Controles del canvas</p>
          </header>
+         <section className="space-y-2">
+            <OptionGroup title="Escenarios iniciales" options={SANDBOX_SCENARIOS} selected={selectedSandboxScenario(value)}
+               onSelect={(id) => { if (id) onChange(createSandboxScenario(id)); }} />
+            <p className="text-xs text-neutral-500">Carga los objetos, el suelo y la luz del escenario. Luego puedes editar cada objeto.</p>
+         </section>
          <TimeSlider hour={value.hour} onChange={(hour) => onChange({ ...value, hour })} />
-         <OptionGroup title="Suelo" options={GROUNDS} selected={value.ground} onSelect={(ground) => onChange({ ...value, ground })} />
+         <OptionGroup title="Suelo" options={value.scene === "main" ? [{ id: "context" as const, label: "Según estructura" }, ...GROUNDS] : GROUNDS} selected={value.ground} onSelect={(ground) => onChange({ ...value, ground })} />
          <OptionGroup title="Terreno" options={RELIEFS} selected={value.relief} onSelect={(relief) => onChange({ ...value, relief })} />
          <section>
             <div className="mb-2 flex items-center justify-between">
                <h2 className="text-xs font-semibold uppercase tracking-wider text-neutral-400">Tamaño del plano</h2>
                <span className="text-sm tabular-nums text-amber-300">
-                  {value.tiles}×{value.tiles}
+                  {layout.tiles}×{layout.tiles}
                </span>
             </div>
             <input
@@ -232,6 +281,19 @@ export default function SandboxControls({ value, onChange }: SandboxControlsProp
                onChange={(event) => onChange({ ...value, gap: Number(event.target.value) })}
                className="h-2 w-full cursor-pointer accent-amber-400"
             />
+            <div className="mb-2 mt-4 flex items-center justify-between">
+               <h2 className="text-xs font-semibold uppercase tracking-wider text-neutral-400">Piedras en el piso</h2>
+               <span className="text-sm tabular-nums text-amber-300">{Math.round((value.stones ?? 1) * 100)}%</span>
+            </div>
+            <input
+               type="range"
+               min={0}
+               max={1}
+               step={0.05}
+               value={value.stones ?? 1}
+               onChange={(event) => onChange({ ...value, stones: Number(event.target.value) })}
+               className="h-2 w-full cursor-pointer accent-amber-400"
+            />
             <button
                type="button"
                onClick={() => onChange({ ...value, seed: value.seed + 1 })}
@@ -240,7 +302,7 @@ export default function SandboxControls({ value, onChange }: SandboxControlsProp
                Regenerar azar y relieve
             </button>
          </section>
-         <div className="flex gap-1 border-b border-neutral-800">
+         <div className="flex flex-wrap gap-1 border-b border-neutral-800">
             {value.slots.map((_, i) => (
                <div key={i} className="group relative">
                   <button
@@ -277,14 +339,93 @@ export default function SandboxControls({ value, onChange }: SandboxControlsProp
                </button>
             )}
          </div>
-         <OptionGroup title="Objeto" options={OBJECTS} selected={slot.object} onSelect={(object) => updateSlot({ object, ...(isAnimated(object) && { animation: defaultAnimation(object) }) })} />
+          <Tabs.Root key={`${value.activeSlot}-${isAnimated(slot.object) || slot.object === "none" ? "entities" : "environment"}`}
+             defaultValue={isAnimated(slot.object) || slot.object === "none" ? "entities" : "environment"} className="space-y-4">
+             <h2 className="text-xs font-semibold uppercase tracking-wider text-neutral-400">Objeto</h2>
+             <Tabs.List aria-label="Tipos de objetos" className="flex gap-1 border-b border-neutral-800">
+                {[
+                   { id: "entities", label: "Entidades" },
+                   { id: "environment", label: "Entorno" },
+                ].map(({ id, label }) => (
+                   <Tabs.Trigger
+                      key={id}
+                      value={id}
+                      className="-mb-px rounded-t-md border border-transparent border-b-0 px-3 py-1.5 text-sm text-neutral-400 transition-colors hover:text-neutral-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 data-[state=active]:border-neutral-700 data-[state=active]:bg-neutral-800 data-[state=active]:text-amber-300"
+                   >
+                      {label}
+                   </Tabs.Trigger>
+                ))}
+             </Tabs.List>
+             <Tabs.Content value="entities">
+                <OptionGroup options={ENTITIES} selected={slot.object} onSelect={(object) => updateSlot(changeSandboxObject(slot, object))} />
+             </Tabs.Content>
+             <Tabs.Content value="environment">
+                <OptionGroup options={ENVIRONMENT_OBJECTS} selected={slot.object} onSelect={(object) => updateSlot(changeSandboxObject(slot, object))} />
+             </Tabs.Content>
+          </Tabs.Root>
+         {variants && (
+            <OptionGroup title="Variante" options={variants} selected={slot.variant ?? defaultSandboxVariant(slot.object)}
+               onSelect={(variant) => updateSlot(changeSandboxVariant(slot, variant))} />
+         )}
+         {slot.object !== "none" && (
+            <section>
+               <div className="mb-2 flex items-center justify-between">
+                  <label htmlFor="object-size" className="text-xs font-semibold uppercase tracking-wider text-neutral-400">Tamaño del objeto</label>
+                  <span className="text-sm tabular-nums text-amber-300">{Math.round(size * 100)}%</span>
+               </div>
+               <input id="object-size" type="range" min={MIN_OBJECT_SIZE} max={MAX_OBJECT_SIZE} step={0.05}
+                  value={size} onChange={(event) => updateSlot({ size: Number(event.target.value) })} className="h-2 w-full cursor-pointer accent-amber-400" />
+               <p className="mt-2 text-xs text-neutral-400">{(dimensions.width * size).toFixed(2)} × {(dimensions.depth * size).toFixed(2)} × {(dimensions.height * size).toFixed(2)} m (ancho × fondo × alto)</p>
+               <p className="mt-1 text-xs text-neutral-500">Escala uniforme desde el suelo. El plano se amplía si hace falta.</p>
+               <button type="button" onClick={() => updateSlot({ size: 1 })} className="mt-2 rounded-md border border-neutral-700 px-3 py-1.5 text-xs text-neutral-300 hover:border-neutral-500">Restablecer tamaño realista</button>
+            </section>
+         )}
          <OptionGroup<string>
             title="Animación / estado"
-            options={slot.object === "farmer" ? FARMER_ANIMATIONS : slot.object === "rooster" ? ANIMATIONS : ANIMATIONS.filter((a) => a.id !== "crow")}
+            options={slot.object === "supply-system" ? SUPPLY_ANIMATIONS : isVegetation(slot.object) ? VEGETATION_ANIMATIONS : slot.object === "farmer" ? FARMER_ANIMATIONS : slot.object === "chicken" && slot.variant === "rooster" ? ANIMATIONS : ANIMATIONS.filter((a) => a.id !== "crow")}
             selected={slot.animation}
-            disabled={!isAnimated(slot.object)}
+            disabled={!isAnimated(slot.object) && !isVegetation(slot.object) && slot.object !== "supply-system"}
             onSelect={(animation) => updateSlot({ animation: animation as SandboxSlot["animation"] })}
          />
+         {slot.object === "supply-system" && (
+            <section className="space-y-4 rounded-md border border-neutral-700 p-3">
+               <h2 className="text-xs font-semibold uppercase tracking-wider text-amber-300">Características únicas</h2>
+               {([
+                  { key: "tankLevel", label: "Nivel del tanque" },
+                  { key: "containerLevel", label: "Nivel del contenedor" },
+               ] as const).map(({ key, label }) => (
+                  <div key={key}>
+                     <div className="mb-2 flex items-center justify-between">
+                        <label htmlFor={key} className="text-xs text-neutral-300">{label}</label>
+                        <span className="text-xs tabular-nums text-amber-300">{Math.round((slot[key] ?? 0.7) * 100)}%</span>
+                     </div>
+                     <input id={key} type="range" min={0} max={1} step={0.01} value={slot[key] ?? 0.7}
+                        onChange={(event) => updateSlot({ [key]: Number(event.target.value), animation: "manual" })}
+                        className="h-2 w-full cursor-pointer accent-amber-400" />
+                  </div>
+               ))}
+               <div className="flex gap-2">
+                  <button type="button" onClick={() => updateSlot({ tankLevel: 0, containerLevel: 0, animation: "manual" })} className="rounded border border-neutral-600 px-2 py-1 text-xs">Vacíos con rastro</button>
+                  <button type="button" onClick={() => updateSlot({ tankLevel: 1, containerLevel: 1, animation: "manual" })} className="rounded border border-neutral-600 px-2 py-1 text-xs">Llenos</button>
+               </div>
+               <p className="text-xs text-neutral-400">Los niveles son independientes. Ajustarlos activa el modo manual. Llenar toma 3 segundos y vaciar 6; el ciclo dura 9 segundos. Al vaciarse quedan pequeños charcos de agua o algunos granos de maíz.</p>
+            </section>
+         )}
+         {isVegetation(slot.object) && slot.animation === "strong-wind" && (
+            <section>
+               <div className="mb-2 flex items-center justify-between">
+                  <label htmlFor="wind-intensity" className="text-xs font-semibold uppercase tracking-wider text-neutral-400">Intensidad del viento</label>
+                  <span className="text-sm tabular-nums text-amber-300">{windIntensity(slot.windIntensity).toFixed(1)}×</span>
+               </div>
+               <input id="wind-intensity" type="range" min={MIN_WIND_INTENSITY} max={MAX_WIND_INTENSITY} step={0.1}
+                  value={windIntensity(slot.windIntensity)} onChange={(event) => updateSlot({ windIntensity: Number(event.target.value) })}
+                  className="h-2 w-full cursor-pointer accent-amber-400" />
+               <div className="mt-1 flex justify-between text-xs text-neutral-500">
+                  <span>1× · estatica</span>
+                  <span>4× · viento fuerte</span>
+               </div>
+            </section>
+         )}
          <ToggleGroup
             title="Animaciones secundarias"
             options={FARMER_SECONDARY}

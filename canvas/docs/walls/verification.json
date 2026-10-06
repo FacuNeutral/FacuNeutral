@@ -1,0 +1,28 @@
+{
+  "errors": [],
+  "meshes": [
+    {
+      "name": "enclosure-wall-instances",
+      "count": 10
+    },
+    {
+      "name": "enclosure-fence-instances",
+      "count": 26
+    },
+    {
+      "name": "enclosure-open-gate-instances",
+      "count": 1
+    },
+    {
+      "name": "enclosure-open-double-gate-instances",
+      "count": 1
+    }
+  ],
+  "variants": [
+    "Pared",
+    "Esquina de pared",
+    "Cerca",
+    "Esquina de cerca",
+    "Portón"
+  ]
+}

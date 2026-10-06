@@ -12,6 +12,7 @@ import { tileHeight } from "./terrainHeight";
 export interface TerrainProps {
    /** Tiles per side (clamped to 1..MAX_TILES). */
    tiles: number;
+   heightAt?: (ix: number, iz: number) => number;
    relief?: TerrainRelief;
    /** Ground type of the tile at grid offset (ix, iz) from the origin tile. */
    tileType: (ix: number, iz: number) => GroundTileType;
@@ -19,6 +20,8 @@ export interface TerrainProps {
    seed?: number;
    /** Largest space between neighbouring tiles, 0 to MAX_TILE_GAP. */
    gap?: number;
+   /** Loose stones on grass and dirt tiles, 0 (none) to 1 (most, the default). */
+   stones?: number;
 }
 
 interface TileInstance {
@@ -26,6 +29,8 @@ interface TileInstance {
    z: number;
    height: number;
    variant: number;
+   /** Stable 0..1 value: the tile shows its stones while it is below the stone density. */
+   stoneRank: number;
 }
 
 /** Share of the tile width covered by the top layer: all tiles share the same size, with no gaps. */
@@ -94,6 +99,7 @@ function ColumnBatch({ type, tiles, castShadow, gap }: { type: GroundTileType; t
          mesh.setMatrixAt(index, dummy.matrix);
       });
       mesh.instanceMatrix.needsUpdate = true;
+      mesh.computeBoundingBox(); mesh.computeBoundingSphere();
    }, [tiles, type, gap]);
 
    return (
@@ -101,7 +107,7 @@ function ColumnBatch({ type, tiles, castShadow, gap }: { type: GroundTileType; t
    );
 }
 
-function CapBatch({ type, variant, tiles, castShadow, gap }: { type: GroundTileType; variant: number; tiles: TileInstance[]; castShadow: boolean; gap: number }) {
+function CapBatch({ type, variant, tiles, castShadow, gap, stones }: { type: GroundTileType; variant: number; tiles: TileInstance[]; castShadow: boolean; gap: number; stones: number }) {
    const capRef = useRef<InstancedMesh>(null);
    const propsRef = useRef<InstancedMesh>(null);
    const props = getPropsGeometry(type, variant);
@@ -109,14 +115,18 @@ function CapBatch({ type, variant, tiles, castShadow, gap }: { type: GroundTileT
    useLayoutEffect(() => {
       const meshes = [capRef.current, propsRef.current];
       const fill = CAP_FILL[type];
-      tiles.forEach(({ x, z, height }, index) => {
+      const limited = type === "grass" || type === "dirt";
+      tiles.forEach(({ x, z, height, stoneRank }, index) => {
          dummy.position.set(x, height - CAP_HEIGHT / 2, z);
          dummy.scale.set(fill, 1, fill);
          dummy.updateMatrix();
-         for (const mesh of meshes) mesh?.setMatrixAt(index, dummy.matrix);
+         capRef.current?.setMatrixAt(index, dummy.matrix);
+         if (limited && stoneRank >= stones) dummy.scale.setScalar(0);
+         dummy.updateMatrix();
+         propsRef.current?.setMatrixAt(index, dummy.matrix);
       });
-      for (const mesh of meshes) if (mesh) mesh.instanceMatrix.needsUpdate = true;
-   }, [tiles, type]);
+      for (const mesh of meshes) if (mesh) { mesh.instanceMatrix.needsUpdate = true; mesh.computeBoundingBox(); mesh.computeBoundingSphere(); }
+   }, [tiles, type, stones]);
 
    return (
       <>
@@ -147,7 +157,13 @@ function variantOf(ix: number, iz: number) {
    return Math.floor((n - Math.floor(n)) * TILE_VARIANTS);
 }
 
-export default function Terrain({ tiles, relief = "flat", tileType, seed = 1, gap: gapProp = DEFAULT_TILE_GAP }: TerrainProps) {
+function stoneRankOf(ix: number, iz: number) {
+   const n = Math.sin(ix * 12.9898 + iz * 78.233) * 43758.5453;
+   return n - Math.floor(n);
+}
+
+export default function Terrain({ tiles, heightAt, relief = "flat", tileType, seed = 1, gap: gapProp = DEFAULT_TILE_GAP, stones: stonesProp = 1 }: TerrainProps) {
+   const stones = Math.max(0, Math.min(1, stonesProp));
    const gap = Math.max(0, Math.min(MAX_TILE_GAP, gapProp));
    const count = Math.max(1, Math.min(MAX_TILES, Math.round(tiles)));
 
@@ -158,7 +174,7 @@ export default function Terrain({ tiles, relief = "flat", tileType, seed = 1, ga
          for (let iz = start; iz < start + count; iz++) {
             const type = tileType(ix, iz);
             const list = groups.get(type) ?? [];
-            list.push({ x: ix * TILE_SIZE, z: iz * TILE_SIZE, height: tileHeight(relief, ix, iz, seed), variant: variantOf(ix, iz) });
+            list.push({ x: ix * TILE_SIZE, z: iz * TILE_SIZE, height: heightAt?.(ix, iz) ?? tileHeight(relief, ix, iz, seed), variant: variantOf(ix, iz), stoneRank: stoneRankOf(ix, iz) });
             groups.set(type, list);
          }
       }
@@ -167,9 +183,9 @@ export default function Terrain({ tiles, relief = "flat", tileType, seed = 1, ga
          list,
          variants: Array.from({ length: TILE_VARIANTS }, (_, variant) => list.filter((tile) => tile.variant === variant)),
       }));
-   }, [count, relief, tileType, seed]);
+   }, [count, relief, tileType, seed, heightAt]);
 
-   const castShadow = relief !== "flat";
+   const castShadow = relief !== "flat" || !!heightAt;
 
    return (
       <group name="terrain">
@@ -177,7 +193,7 @@ export default function Terrain({ tiles, relief = "flat", tileType, seed = 1, ga
             <group key={type}>
                <ColumnBatch type={type} tiles={list} castShadow={castShadow} gap={gap} />
                {variants.map((variantTiles, variant) =>
-                  variantTiles.length ? <CapBatch key={variant} type={type} variant={variant} tiles={variantTiles} castShadow={castShadow} gap={gap} /> : null,
+                  variantTiles.length ? <CapBatch key={variant} type={type} variant={variant} tiles={variantTiles} castShadow={castShadow} gap={gap} stones={stones} /> : null,
                )}
             </group>
          ))}

@@ -1,9 +1,10 @@
 //* @type Component
 //* @context Canvas
-//* @utility Escenario normal de la granja. De momento vacio: solo viewport y camara.
+//* @utility Main farm scene with tiled terrain, connected pens and three exterior houses.
 
+import MainScene from "./scene/MainScene";
 import CanvasViewport from "./core/CanvasViewport";
 
 export default function Canvas() {
-   return <CanvasViewport />;
+   return <CanvasViewport><MainScene /></CanvasViewport>;
 }

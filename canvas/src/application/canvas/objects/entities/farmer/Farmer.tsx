@@ -29,6 +29,28 @@ function getStudioEnv(gl: WebGLRenderer) {
    return studioEnv;
 }
 
+// The GLB has one baked texture, so the grade is hue-driven: richer saturation and contrast overall,
+// tanned skin/hat (low-saturation warm tones) with burlap-like contrast, and punchier denim blues.
+const GRADE_GLSL = /* glsl */ `
+{
+   vec3 c = diffuseColor.rgb;
+   float luma = dot(c, vec3(0.299, 0.587, 0.114));
+   float mx = max(c.r, max(c.g, c.b));
+   float mn = min(c.r, min(c.g, c.b));
+   float sat = (mx - mn) / max(mx, 1e-4);
+   bool warm = c.r >= c.g && c.g >= c.b;
+   float skin = warm ? smoothstep(0.08, 0.2, sat) * (1.0 - smoothstep(0.5, 0.7, sat)) * smoothstep(0.3, 0.45, luma) : 0.0;
+   float denim = (c.b > c.r * 1.12 && c.b >= c.g) ? 1.0 : 0.0;
+   c = mix(vec3(luma), c, 1.3 + 0.25 * denim);
+   c = mix(c, c * vec3(0.93, 0.8, 0.62), skin * 0.55);
+   c = mix(c, c * vec3(0.8, 0.95, 1.12), denim * 0.35);
+   float hat = warm ? (1.0 - smoothstep(0.1, 0.3, sat)) * smoothstep(0.5, 0.7, luma) : 0.0;
+   c = mix(c, c * vec3(0.95, 0.82, 0.62), hat * 0.4);
+   c = (c - 0.5) * 1.18 + 0.5;
+   diffuseColor.rgb = clamp(c, 0.0, 1.0);
+}
+`;
+
 export default function Farmer({ id = "farmer", position = [0, 0, 0], rotationY = 0, scale = ENTITY_GROWTH * 0.85, animation = "walk", secondary = FARMER_SECONDARY_ANIMATIONS, onSelect }: FarmerProps) {
    const { scene, animations } = useGLTF(farmerUrl);
    const gl = useThree((s) => s.gl);
@@ -42,7 +64,12 @@ export default function Farmer({ id = "farmer", position = [0, 0, 0], rotationY 
          mat.roughness = 0.7;
          mat.metalness = 0.05;
          mat.envMap = env;
-         mat.envMapIntensity = 0.45;
+         mat.envMapIntensity = 0.3;
+         if (mat.map) mat.map.anisotropy = 8;
+         mat.onBeforeCompile = (shader) => {
+            shader.fragmentShader = shader.fragmentShader.replace("#include <map_fragment>", `#include <map_fragment>\n${GRADE_GLSL}`);
+         };
+         mat.customProgramCacheKey = () => "farmer-grade";
          o.material = mat;
       });
       return root;

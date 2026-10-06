@@ -1,0 +1,11 @@
+{
+  "errors": [],
+  "checks": [
+    "Both variants render",
+    "Independent tank/container sliders",
+    "Empty residue controls",
+    "Full states",
+    "Cycle changes canvas",
+    "Per-slot animation isolation"
+  ]
+}

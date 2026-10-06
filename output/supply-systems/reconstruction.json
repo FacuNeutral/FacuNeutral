@@ -1,0 +1,26 @@
+{
+  "style": "Procedural low-poly reconstruction; unseen rear geometry inferred from radial symmetry",
+  "references": ["codex-clipboard-8a9c6861-afff-4ca6-816b-926172e940eb.png", "codex-clipboard-6b23c69e-8353-48c4-bf0e-106f185f869e.png"],
+  "observation": {
+    "class": "Hard-surface agricultural supply assembly",
+    "macro": ["Elevated cylindrical tank", "Four-legged timber support", "Detached rectangular timber trough", "Elbow outlet pipe"],
+    "meso": ["Twelve-sided conical roof", "Short roof cap", "Front transparent inspection sector", "Metal visor frame", "Cross rails", "Stacked trough boards"],
+    "micro": ["Hexagonal fasteners", "Panel seams", "Timber facet color variation", "Blue triangulated water surface", "Golden faceted kernels", "Metal collars", "Empty-state residue"],
+    "materials": {"metal": {"roughness": 0.48, "metalness": 0.55}, "wood": {"roughness": 0.84, "color": "#d77721"}, "glass": {"opacity": 0.12, "depthWrite": false}, "water": {"opacity": 0.86, "color": "#009fdf"}, "corn": {"color": "#ffc234"}},
+    "unknowns": ["Hidden rear details and exact dimensions are inferred; reference provides one isometric view per variant."]
+  },
+  "qualityContract": {
+    "required": ["Opaque faceted metal body with actual opening and transparent visor", "Orange timber stand grounded on four legs", "Connected silver elbow outlet", "Separate tank and trough render components assembled as one sandbox object", "Independent smooth fill levels", "Water puddle and scattered corn at zero", "Deterministic instanced kernels", "No content protruding through walls"],
+    "reviewViews": ["Front isometric", "Rear orbit", "Side orbit", "Empty water", "Empty corn"],
+    "failureModes": ["Visor occluded by an opaque cylinder", "Invisible empty residue", "Animation changes structural dimensions", "Per-slot controls leak to other objects", "Opaque glass hides contents"]
+  },
+  "hierarchy": {
+    "supply-system": {
+      "tank-and-base": ["support", "tank-shell", "roof", "visor", "outlet", "tank-content"],
+      "container": ["floor", "boards", "posts", "bolts", "container-content"]
+    }
+  },
+  "topology": {"shell": "conforming-shell: open cylindrical sector", "support": "assembled-solid: beams", "roof": "assembled-solid: faceted frustum", "pipe": "fiber-strand: tube sweep", "kernels": "assembled-solid: instanced icosahedra", "water": "continuous-sculpt: triangulated prism"},
+  "animation": {"modes": ["manual", "fill", "drain", "cycle"], "cycleSeconds": 12, "residueHeight": 0.018, "tankLevel": [0, 1], "containerLevel": [0, 1]},
+  "performance": {"kernelTriangles": 20, "sharedStaticGeometry": true, "instancesPerKernelBatch": "Fixed maximum; active count follows level", "frameState": "Local delta-based mutation"}
+}

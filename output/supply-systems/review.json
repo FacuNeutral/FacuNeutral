@@ -1,0 +1,18 @@
+{
+  "implementation": "Two reusable R3F render components with an assembly and per-slot controls",
+  "review": {
+    "style": "Low-poly approximation of supplied single-view references",
+    "inspected": ["Transparent visor", "Faceted metal roof and body", "Timber stand and trough", "Connected outlet pipe", "Independent fill levels", "Water and corn empty residues", "Separate part renders", "Four orbit views"],
+    "remainingReferenceDifferences": ["Rear geometry and dimensions inferred", "Studio reference lighting differs from sandbox time-of-day lighting", "Reference facet texture and hardware are approximated procedurally"],
+    "fidelityCertification": "Visual inspection and runtime checks only; full img2threejs staged pipeline has not been certified"
+  },
+  "validation": {
+    "productionBuild": "passed",
+    "changedFileLint": "passed",
+    "focusedTests": {"passed": 9, "failed": 0},
+    "browserChecks": "passed",
+    "turntableCoverage": "four azimuths present; no silhouette collapse; intentional holes between timber support beams allowed",
+    "fullCanvasTests": {"passed": 33, "failed": 6, "failures": "Untouched rock and tree tests"},
+    "globalTypecheck": "Blocked by errors in untouched calendar, chart and resizable components"
+  }
+}

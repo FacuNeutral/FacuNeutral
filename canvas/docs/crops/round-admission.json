@@ -1,0 +1,14 @@
+{
+  "admitted": true,
+  "reasons": [],
+  "provenance": {
+    "viewpoint": "reference",
+    "sourcePath": "D:\\Programacion_Extra\\poultry-track\\canvas\\docs\\crops\\round-reference.png",
+    "width": 725,
+    "height": 640,
+    "foregroundCoverage": 0.6034,
+    "largestComponentFraction": 1.0,
+    "pHash": 16928110298768100741,
+    "duplicateOfHash": null
+  }
+}

@@ -102,7 +102,7 @@ export function getPropsGeometry(type: GroundTileType, variant: number) {
    return cached(`props-${type}-${variant}`, () => {
       const random = seededRandom(101 + variant * 17);
       const parts: BufferGeometry[] = [];
-      if (type === "dirt") {
+      if (type === "dirt" || type === "grass") {
          const count = 3 + Math.floor(random() * 3);
          for (let i = 0; i < count; i++) {
             const radius = 0.035 + random() * 0.05;

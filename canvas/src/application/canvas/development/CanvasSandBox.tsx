@@ -1,26 +1,61 @@
+import { mainGroundType } from "../scene/config/mainScene";
+import MainEnclosure from "../scene/assemblies/MainEnclosure";
+import { EnclosureInstances } from "../objects/primary/enclosure/Enclosure";
+import { ENCLOSURE_VARIANTS } from "../objects/primary/enclosure/enclosureModel";
 //* @type Component
 //* @context Canvas
 //* @utility Testing scene: grass grid ground, sunset lighting and the entities under test, to check renders.
 
-import { useCallback, useState } from "react";
+import { useCallback, useState, useEffect } from "react";
 import CanvasViewport from "../core/CanvasViewport";
 import TimeOfDayLighting from "../environment/lighting/TimeOfDayLighting";
 import type { ChickenAnimation } from "../objects/entities/chicken/Chicken.types";
 import Chicken from "../objects/entities/chicken/Chicken";
 import Rooster from "../objects/entities/chicken/Rooster";
 import Farmer from "../objects/entities/farmer/Farmer";
-import { FARMER_SECONDARY_ANIMATIONS, type FarmerAnimation } from "../objects/entities/farmer/Farmer.types";
+import { type FarmerAnimation } from "../objects/entities/farmer/Farmer.types";
 import Terrain from "../scene/terrain/Terrain";
-import { DEFAULT_TILE_GAP, TILE_SIZE, GROUND_TILE_TYPES, type GroundTileType } from "../scene/terrain/terrain.types";
+import { GROUND_TILE_TYPES, type GroundTileType } from "../scene/terrain/terrain.types";
 import SandboxControls, { type SandboxControlsState } from "../ui/SandboxControls";
 import TestCube from "./TestCube";
+import { CropPlantInstances } from "../objects/environmental/crops/CropPlants";
+import type { CropPlantVariant } from "../objects/environmental/crops/CropPlant.types";
+import { createSandboxScenario } from "../scene/config/sandboxScenarios";
+import { RockInstances } from "../objects/environmental/rock/Rock";
+import { TreeInstances } from "../objects/environmental/tree/Tree";
+import { FlowersInstances } from "../objects/environmental/flowers/Flowers";
+import type { SandboxVariant } from "../scene/config/sandboxVariants";
+import { HouseInstances } from "../objects/primary/house/House";
+import { NestingBoxInstances } from "../objects/primary/nesting-box/NestingBox";
+import { sandboxScale, sandboxDimensions, objectSize } from "../scene/config/sandboxSizing";
+import { sandboxLayout } from "../scene/config/sandboxLayout";
+import { Bounds } from "@react-three/drei";
+import { vegetationAnimation } from "../shared/vegetationMotion";
+import SupplySystem from "../scene/assemblies/SupplySystem";
+import type { SupplyAnimation } from "../objects/primary/supply-system/SupplySystem.types";
+import ScenarioEditor from "../ui/ScenarioEditor";
+import { useEditorStore } from "@/zustand/editor/editor.store";
+import EditorScene from "../scene/EditorScene";
 
 export default function CanvasSandBox() {
-   const [controls, setControls] = useState<SandboxControlsState>({ hour: 17, ground: "grass", relief: "ridges", tiles: 7, gap: DEFAULT_TILE_GAP, seed: 1, slots: [{ object: "chicken", animation: "walk", secondary: [...FARMER_SECONDARY_ANIMATIONS] }], activeSlot: 0 });
+   const editing = useEditorStore((s) => s.editing);
+   const mainScene = useEditorStore((s) => s.db.scenarios.find((p) => p.id === "main-1")!);
+   useEffect(() => { void useEditorStore.getState().load(); }, []);
+   const [controls, setControls] = useState<SandboxControlsState>(() => createSandboxScenario("main"));
+
+   const layout = sandboxLayout(controls);
+   const slotPosition = (i: number): [number, number, number] => {
+      const [x, y, z] = layout.positions[i];
+      return [x, y + sandboxDimensions(controls.slots[i]).groundOffset * objectSize(controls.slots[i]), z];
+   };
+
+   const placementsFor = (object: "rock" | "tree" | "flowers" | "house" | "nesting-box" | "enclosure", variant?: SandboxVariant) => controls.slots.flatMap((slot, i) =>
+      slot.object === object && (variant === undefined || (slot.variant ?? (object === "house" ? "white-slate" : object === "nesting-box" ? "soil" : undefined)) === variant) ? [{ id: `${object}-test-${i}`, position: slotPosition(i), scale: sandboxScale(slot) * (controls.scene === "main" && slot.object === "house" ? 0.8 : 1), animation: vegetationAnimation(slot.animation), windIntensity: slot.windIntensity }] : []);
 
    const { ground, seed } = controls;
    const tileType = useCallback(
       (ix: number, iz: number): GroundTileType => {
+         if (ground === "context") return mainGroundType(ix, iz);
          if (ground !== "random") return ground;
          const n = Math.sin(ix * 12.9898 + iz * 78.233 + seed * 37.719) * 43758.5453;
          return GROUND_TILE_TYPES[Math.floor((n - Math.floor(n)) * GROUND_TILE_TYPES.length)];
@@ -28,24 +63,52 @@ export default function CanvasSandBox() {
       [ground, seed],
    );
 
+   if (editing) return <ScenarioEditor />;
    return (
-      <div className="flex h-full w-full">
+      <div className="relative flex h-full w-full">
+         <button className="absolute left-4 top-4 z-10 rounded bg-amber-400 px-4 py-2 text-sm font-semibold text-neutral-950" onClick={() => useEditorStore.getState().set({ editing: true })}>Editar escenario</button>
          <div className="h-full min-w-0 flex-1">
             <CanvasViewport>
+               {controls.scene === "main" ? <EditorScene scene={mainScene} /> : <>
                <TimeOfDayLighting hour={controls.hour} />
-               <Terrain tiles={controls.tiles} relief={controls.relief} tileType={tileType} seed={controls.seed} gap={controls.gap} />
-               {controls.slots.map(({ object, animation, secondary }, i) => (
-                  <group key={i} position={[i * TILE_SIZE * 1.5, 0, 0]}>
-                     {object === "chicken" && <Chicken id={`hen-test-${i}`} animation={(animation === "crow" ? "idle" : animation) as ChickenAnimation} variant="brown" />}
-                     {object === "chicken-white" && <Chicken id={`hen-test-${i}`} animation={(animation === "crow" ? "idle" : animation) as ChickenAnimation} variant="white" />}
-                     {object === "rooster" && <Rooster id={`rooster-test-${i}`} animation={animation as ChickenAnimation} />}
-                     {object === "farmer" && <Farmer id={`farmer-test-${i}`} animation={animation as FarmerAnimation} secondary={secondary} />}
+               <Terrain tiles={layout.tiles} relief={controls.relief} tileType={tileType} seed={controls.seed} gap={controls.gap} stones={controls.stones} />
+               <Bounds key={`${controls.scene ?? "preview"}-${controls.slots.map((slot) => slot.object).join("-")}`} fit clip margin={1.3}>
+               {controls.scene === "main" && <MainEnclosure relief={controls.relief} seed={controls.seed} />}
+               {ENCLOSURE_VARIANTS.map((variant) => <EnclosureInstances key={variant} variant={variant} placements={placementsFor("enclosure", variant)} />)}
+               <RockInstances variant="plain" placements={placementsFor("rock", "plain")} />
+               <RockInstances variant="moss" placements={placementsFor("rock", "moss")} />
+               <TreeInstances variant="apple" placements={placementsFor("tree", "apple")} />
+               <TreeInstances variant="peach" placements={placementsFor("tree", "peach")} />
+               <FlowersInstances placements={placementsFor("flowers")} />
+               <HouseInstances variant="white-slate" placements={placementsFor("house", "white-slate")} />
+               <HouseInstances variant="brick-terracotta" placements={placementsFor("house", "brick-terracotta")} />
+               <NestingBoxInstances variant="soil" placements={placementsFor("nesting-box", "soil")} />
+               <NestingBoxInstances variant="straw" placements={placementsFor("nesting-box", "straw")} />
+               <NestingBoxInstances variant="eggs" placements={placementsFor("nesting-box", "eggs")} />
+               {(["round-leaf", "long-leaf"] as CropPlantVariant[]).map((variant) => (
+                  <CropPlantInstances key={variant} variant={variant} plants={controls.slots.flatMap((slot, i) =>
+                     slot.object === variant ? [{ id: `${variant}-test-${i}`, position: slotPosition(i), scale: sandboxScale(slot), animation: vegetationAnimation(slot.animation), windIntensity: slot.windIntensity }] : [])} />
+               ))}
+               {controls.slots.map(({ object, variant, animation, secondary }, i) => (
+                  <group key={i} position={slotPosition(i)} scale={sandboxScale(controls.slots[i])}>
+                     {object === "chicken" && variant !== "rooster" && <Chicken scale={1} id={`hen-test-${i}`} animation={(animation === "crow" ? "idle" : animation) as ChickenAnimation} variant={variant === "white" ? "white" : "brown"} />}
+                     {object === "chicken" && variant === "rooster" && <Rooster scale={1} id={`rooster-test-${i}`} animation={animation as ChickenAnimation} />}
+                     {object === "farmer" && <Farmer scale={1} id={`farmer-test-${i}`} animation={animation as FarmerAnimation} secondary={secondary} />}
                      {object === "cube" && <TestCube />}
+                     {object === "supply-system" && <SupplySystem id={`supply-test-${i}`} variant={variant === "corn" ? "corn" : "water"}
+                        animation={animation as SupplyAnimation} tankLevel={controls.slots[i].tankLevel} containerLevel={controls.slots[i].containerLevel} />}
                   </group>
                ))}
+               </Bounds>
+               </>}
             </CanvasViewport>
          </div>
-         <SandboxControls value={controls} onChange={setControls} />
+         {controls.scene === "main" ? <aside className="h-full w-90 shrink-0 space-y-4 border-l border-neutral-800 bg-neutral-900 p-4 text-neutral-100">
+            <h1 className="font-semibold">{mainScene.name}</h1>
+            <p className="text-sm text-neutral-400">Vista del escenario guardado en el proyecto. Usa «Editar escenario» para armar cualquiera de los cinco escenarios.</p>
+            <button className="rounded border border-neutral-600 px-3 py-2 text-sm" onClick={() => setControls(createSandboxScenario("orchard"))}>Pruebas de objetos y animaciones</button>
+         </aside> : <SandboxControls value={controls} onChange={setControls} />}
       </div>
    );
 }
+

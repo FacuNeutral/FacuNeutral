@@ -14,6 +14,12 @@ The 3D canvas README lives inside this skill, at [resources/README.md](resources
 - Editing `src/pages/CanvasPage.tsx` or the `VITE_CANVAS_SANDBOX` variable.
 - Reviewing or deciding the canvas structure, piece contract or build order.
 
+## Reference Images
+
+- The source images used to create the renders are stored in `canvas/assets/reference-render/objetcs/templetes/`, relative to the repository root. Preserve the existing folder spelling.
+- Before requesting a local reference file, inspect this directory and open the relevant images to check whether the user's reference is already available. Do not substitute a different image without confirming the match.
+- Reference images guide modeling and visual comparison; they are not runtime 3D assets.
+
 ## Procedure
 
 1. **Read the whole README** ([resources/README.md](resources/README.md)) with `view` before creating or editing anything. Do this on every canvas task, even if it was already read earlier in the conversation: it may have changed.

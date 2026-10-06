@@ -1,0 +1,106 @@
+# Poultry Canvas
+
+Modular 3D poultry farm built with React, Vite, TypeScript and Three.js. Target: a low-poly, isometric scene with a chicken pen, garden, equipment and movable characters.
+
+## Architecture
+
+Each object, assembly, environment effect and UI panel is an independent component. Compose them through scene configuration and typed props so they can be reused and developed in isolation.
+
+Use [React Three Fiber](https://r3f.docs.pmnd.rs/getting-started/introduction) to express Three.js objects as React components; Drei provides camera controls and model helpers. `three`, `@react-three/fiber` (v9, for React 19) and `@react-three/drei` are installed.
+
+## Scenes
+
+Two entry scenes share the same viewport (`core/CanvasViewport.tsx`: orthographic isometric camera, orbit controls and shadow maps):
+
+| Scene | File | Purpose |
+| --- | --- | --- |
+| `Canvas` | `Canvas.tsx` | Normal scene |
+| `CanvasSandBox` | `development/CanvasSandBox.tsx` | Testing scene to validate renders in isolation |
+
+`src/pages/CanvasPage.tsx` (route `/`) picks one with a ternary driven by the Vite variable `VITE_CANVAS_SANDBOX`: `"true"` mounts `CanvasSandBox`; anything else (default `false`) mounts `Canvas`. Set it in `.env`; `.env.example` ships it as `false`. Restart the dev server after changing it. The former landing now lives at `/landing`.
+
+## Structure
+
+Paths below are relative to `canvas/src/application/canvas/`. Proposed layout; create folders as their features are implemented.
+
+```text
+src/application/canvas/
+├── Canvas.tsx                    # Normal scene (public entry)
+├── index.ts                      # Public exports: Canvas, CanvasSandBox
+├── core/                         # Renderer, camera, controls, loading, errors
+├── scene/
+│   ├── FarmScene.tsx              # Composition only
+│   ├── config/                   # Typed placements, grid, environment presets
+│   ├── terrain/                  # Terrain.tsx: cube tiles (grass, dirt, stone, soil) with per-tile type and height; flat/mountains/ridges relief
+│   └── assemblies/               # ChickenPen, Garden, WaterSystem, FeedingSystem
+├── objects/
+│   ├── entities/                 # chicken/, farmer/: movement + animation
+│   ├── environmental/            # rock/, tree/, shrub/, grass-tuft/, flowers/
+│   └── primary/                  # Farm structures and functional equipment
+├── environment/
+│   ├── lighting/                 # Ambient, sunlight, lamp illumination
+│   ├── particles/                # Rain, dust
+│   └── weather/                  # Day/rain presets, wind, fog
+├── ui/                           # Menu, HUD, inspector, alerts, loading overlay
+├── state/                        # Selection, weather, simulation controls
+├── data/                         # Sensor adapters and simulated fixtures
+├── shared/                       # Shared types, materials, hooks, pure helpers
+├── assets/
+│   ├── models/                   # entities/, environmental/, primary/
+│   ├── textures/
+│   ├── audio/
+│   └── manifest.ts               # Typed asset URLs and metadata
+└── development/                  # CanvasSandBox, test-only fixtures (test cube, previews), component catalog
+```
+
+## Canvas and Scene
+
+- `Canvas` (through `CanvasViewport`) owns one canvas. `FarmScene` mounts terrain, assemblies, entities and environment; HTML UI sits outside the canvas.
+- Assemblies compose smaller pieces: `WaterSystem` combines tank, support, pipe and trough. Objects do not import their parent assembly.
+- Keep placement in scene data: stable IDs, grid coordinates, rotation and variants. Use Y-up, one shared tile size and consistent world units.
+- Place the pen left and garden right, at the same ground level, with one connecting gate and a closed outer fence. Use cutaway walls for visibility.
+- Tile size is `TILE_SIZE` (1.5 units, `scene/terrain/terrain.types.ts`): one chicken fills one tile. Terrain is limited to `MAX_TILES` (40) per side and tile (0, 0) sits at the origin.
+- Pass sensor readings through typed adapters. Label simulated data and show actuator changes only after confirmation.
+
+## Objects
+
+| Category | Initial pieces |
+| --- | --- |
+| Entities | Chicken, farmer; independently controlled movement and animation |
+| Environmental | Rock, tree, shrub, grass tuft, flowers, crop plants |
+| Primary | Walls, fences, gate, house, raised bed, nesting box, eggs, perch, water tank, pipe, drinking trough, feed hopper, feed trough, wall lamp, fan, electrical box, water indicator |
+
+Keep physical lamps in `objects/primary`; their light effects belong to `environment/lighting`. Eggs are props, not movable characters.
+
+## Piece Contract
+
+```text
+objects/entities/chicken/
+├── Chicken.tsx                   # Local-origin model and rendering
+├── Chicken.types.ts              # Typed props and events
+├── useChickenMotion.ts           # Local behavior, when needed
+└── Chicken.preview.tsx           # Isolated fixtures
+```
+
+- Accept typed transforms, variants and explicit state; emit callbacks such as `onSelect(id)`. Avoid hardcoded scene positions or sibling lookups.
+- Keep transient animation local and use frame delta for movement. Store shared application state separately; avoid React state updates every frame.
+- Pieces may depend on `shared` and the asset manifest. Only scene composition connects objects, environment and UI.
+- Secondary animations (e.g. farmer `blink`, `mouth`; `useFarmerSecondary.ts`) are always on by default, run together with the main clip and are toggled independently through a `secondary` prop. The sandbox exposes them in their own "Animaciones secundarias" toggle group, separate from the main animation selector.
+- Preview each piece using a shared camera/light rig with mock props; UI previews use a regular DOM container. Include an assembly preview before full-scene integration.
+
+## Assets
+
+- Use GLB models with consistent scale, ground-level pivots, named meshes and animation clips for chicken/farmer. Use lowercase kebab-case filenames.
+- Import feature assets through `manifest.ts` using Vite-resolved URLs. Clone model instances where needed; do not mutate cached models or dispose shared resources per instance.
+- Reuse geometry/materials. When the same model appears more than once (trees, rocks, fences, tiles, eggs, etc.), render it with Three.js `InstancedMesh` (one draw call per geometry/material pair) instead of separate meshes/clones. Set per-instance transforms with `setMatrixAt` (and colors with `setColorAt`), flag `instanceMatrix.needsUpdate`, and give a fixed `count` sized to the maximum. Use `<Instances>`/`<Merged>` from Drei for GLB models with several meshes. Only fall back to individual meshes for pieces that need independent animation, skeletons or per-instance materials (chicken, farmer). Load models behind a loading fallback and expose load failures.
+- Record source/license and dimensions alongside assets. Reference PNGs guide modeling; they are not runtime 3D models.
+- Existing references: [farm scene](../../../../canvas/assets/Imagen%20de%20ChatGPT%203%20oct%202026,%2008_22_00.png) and [environment pieces](../../../../canvas/assets/reference-render/objetcs/templetes/01-environment-elements.png).
+
+## Build Order
+
+1. Viewport, orthographic camera, grid terrain and piece preview.
+2. Environmental objects, structures and pen/garden assemblies.
+3. Water/feed equipment, chicken and farmer animation.
+4. Lighting, weather, UI and sensor integration.
+
+Before integrating a piece, check its pivot, scale, multiple instances, independent props and cleanup in its preview.

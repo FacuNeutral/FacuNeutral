@@ -1,0 +1,183 @@
+{
+  "errors": [],
+  "measurements": [
+    {
+      "variant": "water",
+      "part": "assembly",
+      "data": {
+        "bounds": {
+          "isBox3": true,
+          "min": {
+            "x": -2.314999985694885,
+            "y": 0,
+            "z": -0.7979999780654907
+          },
+          "max": {
+            "x": 2.390000057220459,
+            "y": 4.010000228881836,
+            "z": 0.7979999780654907
+          }
+        },
+        "parts": [
+          "review-object",
+          "water-supply-system",
+          "tank-and-base",
+          "tank-structure",
+          "tank-content",
+          "corn-fill",
+          "corn-residue",
+          "transparent-visor",
+          "supply-container",
+          "container-structure",
+          "container-content",
+          "corn-fill",
+          "corn-residue"
+        ]
+      }
+    },
+    {
+      "variant": "water",
+      "part": "tank",
+      "data": {
+        "bounds": {
+          "isBox3": true,
+          "min": {
+            "x": -0.7649999856948853,
+            "y": 0,
+            "z": -0.7979999780654907
+          },
+          "max": {
+            "x": 1.359961986541748,
+            "y": 4.010000228881836,
+            "z": 0.7979999780654907
+          }
+        },
+        "parts": [
+          "review-object",
+          "tank-and-base",
+          "tank-structure",
+          "tank-content",
+          "corn-fill",
+          "corn-residue",
+          "transparent-visor"
+        ]
+      }
+    },
+    {
+      "variant": "water",
+      "part": "container",
+      "data": {
+        "bounds": {
+          "isBox3": true,
+          "min": {
+            "x": -1.440000057220459,
+            "y": 0,
+            "z": -0.5924999713897705
+          },
+          "max": {
+            "x": 1.440000057220459,
+            "y": 0.7200000286102295,
+            "z": 0.5924999713897705
+          }
+        },
+        "parts": [
+          "review-object",
+          "supply-container",
+          "container-structure",
+          "container-content",
+          "corn-fill",
+          "corn-residue"
+        ]
+      }
+    },
+    {
+      "variant": "corn",
+      "part": "assembly",
+      "data": {
+        "bounds": {
+          "isBox3": true,
+          "min": {
+            "x": -2.314999985694885,
+            "y": 0,
+            "z": -0.7979999780654907
+          },
+          "max": {
+            "x": 2.390000057220459,
+            "y": 4.010000228881836,
+            "z": 0.7979999780654907
+          }
+        },
+        "parts": [
+          "review-object",
+          "corn-supply-system",
+          "tank-and-base",
+          "tank-structure",
+          "tank-content",
+          "corn-fill",
+          "corn-residue",
+          "transparent-visor",
+          "supply-container",
+          "container-structure",
+          "container-content",
+          "corn-fill",
+          "corn-residue"
+        ]
+      }
+    },
+    {
+      "variant": "corn",
+      "part": "tank",
+      "data": {
+        "bounds": {
+          "isBox3": true,
+          "min": {
+            "x": -0.7649999856948853,
+            "y": 0,
+            "z": -0.7979999780654907
+          },
+          "max": {
+            "x": 1.359961986541748,
+            "y": 4.010000228881836,
+            "z": 0.7979999780654907
+          }
+        },
+        "parts": [
+          "review-object",
+          "tank-and-base",
+          "tank-structure",
+          "tank-content",
+          "corn-fill",
+          "corn-residue",
+          "transparent-visor"
+        ]
+      }
+    },
+    {
+      "variant": "corn",
+      "part": "container",
+      "data": {
+        "bounds": {
+          "isBox3": true,
+          "min": {
+            "x": -1.440000057220459,
+            "y": 0,
+            "z": -0.5924999713897705
+          },
+          "max": {
+            "x": 1.440000057220459,
+            "y": 0.7200000286102295,
+            "z": 0.5924999713897705
+          }
+        },
+        "parts": [
+          "review-object",
+          "supply-container",
+          "container-structure",
+          "container-content",
+          "corn-fill",
+          "corn-residue"
+        ]
+      }
+    }
+  ]
+}
