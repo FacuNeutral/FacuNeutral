@@ -1,6 +1,7 @@
 import type { StateCreator } from "zustand";
 import type { Scenario, ScenarioDatabase, SceneObject } from "@/application/canvas/data/scenarioSchema";
 import type { EditorSnapshot } from "./editor.prototype";
+import type { ModularTileId } from "@/application/canvas/scene/terrain/modularTilePresets";
 
 export interface EditorUiState {
    scenarioId: Scenario["id"];
@@ -11,8 +12,14 @@ export interface EditorUiState {
    objectTool: "select" | "move" | "rotate" | "scale";
    focusId: string | null;
    cameraRevision: number;
-   terrainTool: "paint" | "raise" | "lower" | "flatten" | "reset";
+   terrainTool: "select" | "lake" | "paint" | "raise" | "lower" | "flatten" | "reset";
+   selectedTerrain: string[];
+   lakeRadius: number;
+   lakePopulation: "random" | "empty" | "frog" | "fish";
    terrainType: "grass" | "dirt" | "stone" | "soil";
+   terrainPreset: ModularTileId | "paint";
+   terrainOrientation: 0 | 90 | 180 | 270;
+   terrainGrowth: 0 | 1 | 2 | 3;
    brushRadius: number;
    isolated: boolean;
    editing: boolean;
@@ -29,6 +36,7 @@ export interface EditorUiSlice extends EditorUiState {
    focusSelected: () => void;
 }
 export interface EditorDocumentSlice {
+   applyTerrain: (keys: string[]) => void;
    db: ScenarioDatabase;
    revision: number;
    past: EditorSnapshot[];

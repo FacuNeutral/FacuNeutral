@@ -49,6 +49,11 @@ function hash(x: number, y: number, z: number, salt: number) {
    return n - Math.floor(n);
 }
 
+/** Shared deterministic chips for cube caps and sculpted terrain cell edges. */
+export function terrainRimInset(x: number, y: number, z: number, type: GroundTileType, gap: number) {
+   return hash(x, y, z, type.length) * gap;
+}
+
 /** Box whose rim is chipped and uneven like fractured stone; its lower edge stays flush with the dirt column. */
 function chippedCap(type: GroundTileType, gap: number) {
    const half = TILE_SIZE / 2;
@@ -64,7 +69,7 @@ function chippedCap(type: GroundTileType, gap: number) {
       let nz = z;
       if (onRim) {
          // Chips never reach further in than `gap`, so neighbouring tiles leave at most that space between them.
-         const inward = hash(x, y, z, salt) * gap;
+         const inward = terrainRimInset(x, y, z, type, gap);
          nx = x - Math.sign(x) * (Math.abs(x) > half - 1e-4 ? inward : 0);
          nz = z - Math.sign(z) * (Math.abs(z) > half - 1e-4 ? inward : 0);
          if (y > HALF_CAP - 1e-4) y -= hash(x, y, z, salt + 1) * 0.05;

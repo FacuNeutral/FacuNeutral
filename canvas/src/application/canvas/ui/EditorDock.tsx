@@ -8,6 +8,7 @@ import { isStructure } from "../scene/config/editorPlacement";
 import { EditorSizeControls } from "./EditorObjectControls";
 
 import { SOILS, TERRAIN_TOOLS, type GlobalPanel } from "./editorToolOptions";
+import { MODULAR_TILES } from "../scene/terrain/modularTilePresets";
 
 const Tool = forwardRef<HTMLButtonElement, { label: string; icon: LucideIcon; active?: boolean } & ButtonHTMLAttributes<HTMLButtonElement>>(function Tool({ label, icon: Icon, active, ...props }, ref) {
    return <button {...props} ref={ref} type="button" className={`editor-tool ${active ? "is-active" : ""}`} aria-label={props["aria-label"] ?? label} title={props.title ?? label} aria-pressed={active}>
@@ -63,8 +64,9 @@ export default function EditorDock({ scene, selected, panel, onPanelChange }: { 
          </div>
          <div className="editor-tool-group editor-context-tools">
             {s.mode === "terrain" && TERRAIN_TOOLS.map(({ id, label, icon }) => id === "paint" ? <span key={id}>{popup("soil", label, icon, s.navigationTool === "edit" && s.terrainTool === id,
-               <>{SOILS.map((soil) => <Choice key={soil.id} label={soil.label} active={s.terrainType === soil.id} onClick={() => { s.set({ terrainType: soil.id }); close(); }}><span className={`editor-soil soil-${soil.id}`} /></Choice>)}</>, blocked, () => { editing(); s.set({ terrainTool: "paint" }); })}</span>
-               : <Tool key={id} label={label} icon={icon} aria-keyshortcuts={id === "raise" ? "E" : id === "lower" ? "Shift+E" : id === "flatten" ? "L" : "Shift+L"} active={s.navigationTool === "edit" && s.terrainTool === id} disabled={blocked} onClick={() => { close(); editing(); s.set({ terrainTool: id }); }} />)}
+               <>{SOILS.map((soil) => <Choice key={soil.id} label={soil.label} active={s.terrainPreset === "paint" && s.terrainType === soil.id} onClick={() => { s.set({ terrainType: soil.id, terrainPreset: "paint" }); close(); }}><span className={`editor-soil soil-${soil.id}`} /></Choice>)}
+                  {MODULAR_TILES.map(([preset, title]) => <Choice key={preset} label={title} active={s.terrainPreset === preset} onClick={() => { s.set({ terrainPreset: preset }); close(); }} />)}</>, blocked, () => { editing(); s.set({ terrainTool: "paint" }); })}</span>
+               : <Tool key={id} label={label} icon={icon} aria-keyshortcuts={id === "select" ? "S" : id === "lake" ? undefined : id === "raise" ? "E" : id === "lower" ? "Shift+E" : id === "flatten" ? "L" : "Shift+L"} active={s.navigationTool === "edit" && s.terrainTool === id} disabled={blocked} onClick={() => { close(); editing(); s.set({ terrainTool: id }); }} />)}
             {s.mode === "placement" && <>
                <Tool label="Seleccionar" icon={MousePointer2} aria-keyshortcuts="S" title="Seleccionar (S)" active={s.navigationTool === "edit" && s.objectTool === "select"} disabled={blocked} onClick={() => { close(); activateObject("select"); }} />
                {popup("move", "Mover", Move, s.navigationTool === "edit" && s.objectTool === "move", <>
@@ -103,6 +105,6 @@ export default function EditorDock({ scene, selected, panel, onPanelChange }: { 
             <Tool label="Rehacer" icon={Redo2} disabled={blocked || !s.future.length} onClick={s.redo} />
          </div>
       </div>
-      <p className="editor-dock-help">{s.navigationTool !== "edit" ? "Izquierdo: orbitar · Derecho: desplazar · Rueda: zoom" : s.mode === "terrain" ? "B pintar · E / Shift+E elevar / bajar · L nivelar" : s.draft ? "Clic para colocar · R para girar · Esc cancela" : "M mover · S seleccionar · Shift+S girar · F enfocar"}</p>
+      <p className="editor-dock-help">{s.navigationTool !== "edit" ? "Izquierdo: orbitar · Derecho: desplazar · Rueda: zoom" : s.mode === "terrain" ? "S seleccionar · Shift + clic agrega/quita · B pintar · E elevar · Esc limpia" : s.draft ? "Clic para colocar · R para girar · Esc cancela" : "M mover · S seleccionar · Shift+S girar · F enfocar"}</p>
    </div>;
 }

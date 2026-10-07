@@ -39,7 +39,7 @@ import EditorScene from "../scene/EditorScene";
 
 export default function CanvasSandBox() {
    const editing = useEditorStore((s) => s.editing);
-   const mainScene = useEditorStore((s) => s.db.scenarios.find((p) => p.id === "main-1")!);
+   const mainScene = useEditorStore((s) => s.db.scenarios.find((p) => p.id === "main-3")!);
    useEffect(() => { void useEditorStore.getState().load(); }, []);
    const [controls, setControls] = useState<SandboxControlsState>(() => createSandboxScenario("main"));
 
@@ -105,7 +105,7 @@ export default function CanvasSandBox() {
          </div>
          {controls.scene === "main" ? <aside className="h-full w-90 shrink-0 space-y-4 border-l border-neutral-800 bg-neutral-900 p-4 text-neutral-100">
             <h1 className="font-semibold">{mainScene.name}</h1>
-            <p className="text-sm text-neutral-400">Vista del escenario guardado en el proyecto. Usa «Editar escenario» para armar cualquiera de los cinco escenarios.</p>
+            <p className="text-sm text-neutral-400">Vista del escenario guardado en el proyecto. Usa «Editar escenario» para armar cualquiera de los escenarios.</p>
             <button className="rounded border border-neutral-600 px-3 py-2 text-sm" onClick={() => setControls(createSandboxScenario("orchard"))}>Pruebas de objetos y animaciones</button>
          </aside> : <SandboxControls value={controls} onChange={setControls} />}
       </div>

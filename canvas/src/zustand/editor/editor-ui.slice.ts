@@ -2,14 +2,15 @@ import { isStructure } from "@/application/canvas/scene/config/editorPlacement";
 import type { EditorSlice, EditorUiSlice } from "./editor.types";
 
 export const createEditorUiSlice: EditorSlice<EditorUiSlice> = (set, get) => ({
-   scenarioId: "main-1", selectedId: null, layer: "objects", isolated: false,
+   scenarioId: "main-3", selectedId: null, layer: "objects", isolated: false,
    mode: "placement", focusId: null, cameraRevision: 0,
    navigationTool: "edit", objectTool: "select",
-   terrainTool: "paint", terrainType: "grass", brushRadius: 0,
-   editing: false, dragging: false, draft: null, catalogType: "tree", backupName: "",
+   terrainTool: "select", terrainType: "grass", brushRadius: 0, selectedTerrain: [], lakeRadius: 2, lakePopulation: "random",
+   terrainPreset: "paint", terrainOrientation: 0, terrainGrowth: 0,
+   editing: import.meta.env.VITE_CANVAS_START_EDITING === "true", dragging: false, draft: null, catalogType: "tree", backupName: "",
    set: (patch) => set(patch),
-   clearSelection: () => set({ selectedId: null, focusId: null, draft: null, dragging: false }),
-   selectScenario: (scenarioId) => set({ scenarioId, selectedId: null, focusId: null, draft: null, dragging: false }),
+   clearSelection: () => set({ selectedId: null, selectedTerrain: [], focusId: null, draft: null, dragging: false }),
+   selectScenario: (scenarioId) => set({ scenarioId, selectedId: null, selectedTerrain: [], focusId: null, draft: null, dragging: false }),
    select: (id) => {
       const state = get();
       const object = state.db.scenarios.find((scene) => scene.id === state.scenarioId)?.objects.find((object) => object.id === id);

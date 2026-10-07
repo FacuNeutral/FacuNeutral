@@ -8,11 +8,16 @@ import { getCapGeometry, getColumnGeometry, getPropsGeometry } from "./groundGeo
 import { getCapSideTexture, getColumnTexture, getTopTexture, TILE_VARIANTS } from "./groundTextures";
 import { CAP_HEIGHT, DEFAULT_TILE_GAP, MAX_TILE_GAP, MAX_TILES, TILE_DEPTH, TILE_SIZE, type GroundTileType, type TerrainRelief } from "./terrain.types";
 import { tileHeight } from "./terrainHeight";
+import type { TerrainCell } from "../../data/scenarioSchema";
+import TerrainVegetation from "./TerrainVegetation";
+import { terrainVariant, terrainStoneRank } from "./terrainVariation";
 
 export interface TerrainProps {
    /** Tiles per side (clamped to 1..MAX_TILES). */
    tiles: number;
+   includeCell?: (ix: number, iz: number) => boolean;
    heightAt?: (ix: number, iz: number) => number;
+   cellAt?: (ix: number, iz: number) => TerrainCell | undefined;
    relief?: TerrainRelief;
    /** Ground type of the tile at grid offset (ix, iz) from the origin tile. */
    tileType: (ix: number, iz: number) => GroundTileType;
@@ -162,7 +167,7 @@ function stoneRankOf(ix: number, iz: number) {
    return n - Math.floor(n);
 }
 
-export default function Terrain({ tiles, heightAt, relief = "flat", tileType, seed = 1, gap: gapProp = DEFAULT_TILE_GAP, stones: stonesProp = 1 }: TerrainProps) {
+export default function Terrain({ tiles, heightAt, cellAt, includeCell, relief = "flat", tileType, seed = 1, gap: gapProp = DEFAULT_TILE_GAP, stones: stonesProp = 1 }: TerrainProps) {
    const stones = Math.max(0, Math.min(1, stonesProp));
    const gap = Math.max(0, Math.min(MAX_TILE_GAP, gapProp));
    const count = Math.max(1, Math.min(MAX_TILES, Math.round(tiles)));
@@ -172,9 +177,10 @@ export default function Terrain({ tiles, heightAt, relief = "flat", tileType, se
       const start = -Math.floor(count / 2);
       for (let ix = start; ix < start + count; ix++) {
          for (let iz = start; iz < start + count; iz++) {
+            if (cellAt?.(ix, iz)?.present === false || (includeCell && !includeCell(ix, iz))) continue;
             const type = tileType(ix, iz);
             const list = groups.get(type) ?? [];
-            list.push({ x: ix * TILE_SIZE, z: iz * TILE_SIZE, height: heightAt?.(ix, iz) ?? tileHeight(relief, ix, iz, seed), variant: variantOf(ix, iz), stoneRank: stoneRankOf(ix, iz) });
+            list.push({ x: ix * TILE_SIZE, z: iz * TILE_SIZE, height: heightAt?.(ix, iz) ?? tileHeight(relief, ix, iz, seed), variant: terrainVariant(ix, iz), stoneRank: terrainStoneRank(ix, iz) });
             groups.set(type, list);
          }
       }
@@ -183,12 +189,13 @@ export default function Terrain({ tiles, heightAt, relief = "flat", tileType, se
          list,
          variants: Array.from({ length: TILE_VARIANTS }, (_, variant) => list.filter((tile) => tile.variant === variant)),
       }));
-   }, [count, relief, tileType, seed, heightAt]);
+   }, [count, relief, tileType, seed, heightAt, cellAt, includeCell]);
 
    const castShadow = relief !== "flat" || !!heightAt;
 
    return (
       <group name="terrain">
+         <TerrainVegetation tiles={count} heightAt={heightAt} cellAt={cellAt} includeCell={includeCell} relief={relief} tileType={tileType} seed={seed} />
          {batches.map(({ type, list, variants }) => (
             <group key={type}>
                <ColumnBatch type={type} tiles={list} castShadow={castShadow} gap={gap} />

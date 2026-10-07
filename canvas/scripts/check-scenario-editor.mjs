@@ -32,7 +32,7 @@ try {
    const clickWorld = async (point) => page.mouse.click(...await project(point));
    await page.goto(base);
    await page.getByRole('button', { name: 'Editar escenario', exact: true }).click();
-   await expect(page.locator('aside select').first().locator('option')).toHaveCount(5);
+   await expect(page.locator('aside select').first().locator('option')).toHaveCount(4);
    await page.locator('aside select').first().selectOption('testing');
    await page.locator('aside select').nth(1).selectOption('cube');
    await page.getByRole('button', { name: 'Cubo', exact: true }).click();
@@ -70,19 +70,20 @@ try {
    await page.getByRole('heading', { name: 'Edición de escenarios' }).click();
    await page.keyboard.press('Delete'); await expect.poll(() => persisted()).toBeUndefined();
    await page.keyboard.press('Control+z'); await expect.poll(() => persisted()?.free).toBe(true);
-   await page.locator('aside select').first().selectOption('main-2');
+   await page.locator('aside select').first().selectOption('main-4');
    expect((await state()).selectedId).toBeNull();
    await page.getByRole('button', { name: 'Estructuras', exact: true }).click();
    await page.getByRole('button', { name: 'Cerca', exact: true }).click();
    await page.waitForTimeout(1000);
    const fenceGround = await project([6, 0, 6]);
    await page.mouse.move(...fenceGround); await page.mouse.click(...fenceGround);
-   await expect.poll(() => persisted('main-2')?.object).toBe('enclosure');
+   await expect.poll(() => persisted('main-4')?.object).toBe('enclosure');
    await page.mouse.move(500, 500); await page.mouse.wheel(0, 100);
-   await expect.poll(() => persisted('main-2').rotation).toBe(90);
+   await expect.poll(() => persisted('main-4').rotation).toBe(90);
    await expect(page.getByRole('button', { name: 'Girar derecha 90°', exact: true })).toBeVisible();
    await page.screenshot({ path: 'docs/scenario-editor-gizmo.png' });
    expect(errors).toEqual([]);
    console.log('PASS: previews, axis gizmo drag, 45° buttons/wheel, 90° structures, deselection, Ctrl + click, undo/redo, deletion and autosave. All database writes intercepted.');
 } finally { await browser.close(); }
+
 

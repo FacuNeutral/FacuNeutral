@@ -20,6 +20,9 @@ export function useEditorShortcuts() {
          if (key === "c") { activate(); state.set({ navigationTool: "camera" }); return; }
          if (key === "f") { activate(); state.focusSelected(); return; }
          if (!state.ready || state.busy) return;
+         if (key === "s" && !event.shiftKey && state.mode === "terrain") {
+            activate(); state.set({ navigationTool: "edit", terrainTool: "select" }); return;
+         }
          if (key === "m" || key === "s" || key === "t") {
             activate();
             state.set({ mode: "placement", navigationTool: "edit", objectTool: key === "m" ? "move" : key === "t" ? "scale" : event.shiftKey ? "rotate" : "select" });

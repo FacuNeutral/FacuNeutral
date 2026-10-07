@@ -6,7 +6,7 @@ import { createServer, type Server } from "node:http";
 import scenariosPlugin from "./vite-plugin-scenarios";
 
 let server: Server, root: string, base: string, file: string;
-const seed = { version: 1, scenarios: ["main-1", "main-2", "main-3", "main-4", "testing"].map((id) => ({ id, name: id, hour: 12, tiles: 27, ground: "grass", objects: [] })) };
+const seed = { version: 1, scenarios: ["main-1", "main-3", "main-4", "testing"].map((id) => ({ id, name: id, hour: 12, tiles: 27, ground: "grass", objects: [] })) };
 beforeAll(async () => {
    root = await mkdtemp(path.join(tmpdir(), "poultry-editor-test-")); file = path.join(root, "scenarios.json");
    await writeFile(file, JSON.stringify(seed));

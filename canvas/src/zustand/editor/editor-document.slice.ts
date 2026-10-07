@@ -4,6 +4,10 @@ import { canPlace, isStructure, snapPosition } from "@/application/canvas/scene/
 import { EditorSnapshot } from "./editor.prototype";
 import { resolvedAnimation } from "@/application/canvas/shared/editorAnimations";
 import type { EditorDocumentSlice, EditorSlice } from "./editor.types";
+import { objectTerrainSupport } from "@/application/canvas/scene/terrain/terrainSurface";
+import { resizeRiverScenario } from "@/application/canvas/scene/config/lateralRiver";
+import { createMiniLake, createModularTile } from "@/application/canvas/scene/terrain/modularTilePresets";
+import { tileHeight } from "@/application/canvas/scene/terrain/terrainHeight";
 
 export const HISTORY_LIMIT = 200;
 export const createEditorDocumentSlice: EditorSlice<EditorDocumentSlice> = (set, get) => {
@@ -24,12 +28,55 @@ export const createEditorDocumentSlice: EditorSlice<EditorDocumentSlice> = (set,
       if (!target) return;
       const opposite = direction === "past" ? "future" : "past";
       const snapshot = target.clone();
-      set({ db: snapshot.restore(), scenarioId: snapshot.scenarioId, selectedId: null, focusId: null, draft: null, dragging: false,
+      set({ db: snapshot.restore(), scenarioId: snapshot.scenarioId, selectedId: null, selectedTerrain: [], focusId: null, draft: null, dragging: false,
          [direction]: source.slice(0, -1), [opposite]: [...state[opposite], new EditorSnapshot(state.db, state.scenarioId)].slice(-HISTORY_LIMIT),
          revision: state.revision + 1, status: "Cambios pendientes…" });
    };
    return {
       db: databaseSchema.parse(seed), revision: 0, past: [], future: [],
+      applyTerrain: (keys) => {
+         const state = get();
+         if (!editable() || state.dragging || state.terrainTool === "select") return;
+         const scene = state.db.scenarios.find(entry => entry.id === state.scenarioId)!;
+         const start = -Math.floor(scene.tiles / 2);
+         const targets = [...new Set(keys)].filter(key => {
+            if (!/^-?\d+,-?\d+$/.test(key)) return false;
+            const [x, z] = key.split(",").map(Number);
+            return x >= start && z >= start && x < start + scene.tiles && z < start + scene.tiles;
+         });
+         if (!targets.length) return;
+         let cells = { ...scene.terrainCells };
+         if (state.terrainTool === "lake") {
+            // One random stamp at the selected group's center, one undo step.
+            const points = targets.map(key => key.split(",").map(Number));
+            const x = Math.round(points.reduce((sum, p) => sum + p[0], 0) / points.length);
+            const z = Math.round(points.reduce((sum, p) => sum + p[1], 0) / points.length);
+            cells = createMiniLake(scene, x, z, state.lakeRadius, Math.floor(Math.random() * 99999) + 1, state.lakePopulation);
+         } else for (const key of targets) {
+            const [x, z] = key.split(",").map(Number), cell = { ...cells[key] };
+            if (state.terrainTool === "reset") {
+               const original = seed.scenarios.find(entry => entry.id === scene.id)?.terrainCells?.[key];
+               if (original) cells[key] = structuredClone(original); else delete cells[key];
+               continue;
+            }
+            if (state.terrainTool === "paint" && state.terrainPreset !== "paint") {
+               const preset = createModularTile(state.terrainPreset, state.terrainOrientation, state.terrainGrowth);
+               // Botanical paint preserves the existing surface, elevation and water.
+               cells[key] = preset.vegetation ? { ...cell, present: true, type: preset.type, vegetation: preset.vegetation, growth: preset.growth, orientation: preset.orientation } : preset;
+               continue;
+            }
+            if (state.terrainTool === "paint") { cell.type = state.terrainType; delete cell.vegetation; delete cell.growth; if (cell.path) cell.path = Array(25).fill(0); }
+            else if (state.terrainTool === "flatten") { cell.height = 0; delete cell.surface; delete cell.waterLevel; cell.profile = "flat"; }
+            else {
+               const height = cell.height ?? tileHeight(scene.relief ?? "flat", x, z, scene.seed ?? 1);
+               const min = cell.surface ? Math.min(...cell.surface) - cell.surface[12] : 0;
+               const max = cell.surface ? Math.max(...cell.surface) - cell.surface[12] : 0;
+               cell.height = Math.max(-20 - min, Math.min(20 - max, height + (state.terrainTool === "raise" ? 0.5 : -0.5)));
+            }
+            cells[key] = cell;
+         }
+         state.patchScenario({ terrainCells: cells });
+      },
       patchScenario: (patch) => {
          if (!editable() || get().dragging) return false;
          const state = get(), scene = state.db.scenarios.find((entry) => entry.id === state.scenarioId)!;
@@ -39,7 +86,9 @@ export const createEditorDocumentSlice: EditorSlice<EditorDocumentSlice> = (set,
             set({ status: "El terreno reducido dejaría objetos fuera. Muévelos primero." }); return false;
          }
          if (JSON.stringify(scene) === JSON.stringify(parsed.data)) return true;
-         record({ ...state.db, scenarios: state.db.scenarios.map((entry) => entry.id === scene.id ? parsed.data : entry) }, state.selectedId);
+         const updated = patch.tiles && patch.tiles !== scene.tiles && scene.terrainStyle === "riverbank"
+            ? resizeRiverScenario(parsed.data, patch.tiles) : parsed.data;
+         record({ ...state.db, scenarios: state.db.scenarios.map((entry) => entry.id === scene.id ? updated : entry) }, state.selectedId);
          return true;
       },
       applyDefaults: (type) => {
@@ -88,6 +137,9 @@ export const createEditorDocumentSlice: EditorSlice<EditorDocumentSlice> = (set,
          const parsed = objectSchema.safeParse(object);
          if (!parsed.success) { set({ status: "Transformación no válida" }); return false; }
          const state = get(), scene = state.db.scenarios.find((scene) => scene.id === state.scenarioId)!;
+         if (scene.terrainStyle === "illustrated" && !objectTerrainSupport(scene, parsed.data).supportsObjects) {
+            set({ status: "La pieza necesita apoyo sobre terreno seco." }); return false;
+         }
          if (!canPlace(object, scene.objects, scene.tiles)) { set({ status: "Posición fuera del suelo" }); return false; }
          const previous = scene.objects.find((entry) => entry.id === object.id);
          if (previous && JSON.stringify(previous) === JSON.stringify(object)) { set({ draft: null }); return true; }

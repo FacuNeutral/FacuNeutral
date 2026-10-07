@@ -15,6 +15,38 @@ beforeEach(() => {
 const object = () => store.getState().db.scenarios.find((s) => s.id === "testing")!.objects[0];
 
 describe("editor slices and prototype history", () => {
+   it("starts on the real scenario and enables editing only through the Vite flag", () => {
+      vi.stubEnv("VITE_CANVAS_START_EDITING", undefined);
+      expect(createEditorStore().getState().editing).toBe(false);
+      expect(createEditorStore().getState().scenarioId).toBe("main-3");
+      vi.stubEnv("VITE_CANVAS_START_EDITING", "false");
+      expect(createEditorStore().getState().editing).toBe(false);
+      vi.stubEnv("VITE_CANVAS_START_EDITING", "true");
+      expect(createEditorStore().getState().editing).toBe(true);
+      vi.unstubAllEnvs();
+   });
+   it("selects terrain without editing and applies a group as one undo step", () => {
+      const before = structuredClone(store.getState().db);
+      store.getState().set({ mode: "terrain", terrainTool: "select", selectedTerrain: ["0,0", "1,0"] });
+      store.getState().applyTerrain(store.getState().selectedTerrain);
+      expect(store.getState().db).toEqual(before); expect(store.getState().past).toHaveLength(0);
+      store.getState().set({ terrainTool: "raise" });
+      store.getState().applyTerrain(store.getState().selectedTerrain);
+      const cells = store.getState().db.scenarios.find(s => s.id === "testing")!.terrainCells!;
+      expect(cells["0,0"].height).toBe(0.5); expect(cells["1,0"].height).toBe(0.5);
+      expect(store.getState().past).toHaveLength(1);
+      store.getState().undo(); expect(store.getState().db).toEqual(before);
+      store.getState().set({ selectedTerrain: ["0,0"] });
+      store.getState().selectScenario("main-3"); expect(store.getState().selectedTerrain).toEqual([]);
+   });
+   it("inserts a random lake with one reversible edit", () => {
+      const before = structuredClone(store.getState().db);
+      store.getState().set({ mode: "terrain", terrainTool: "lake", lakeRadius: 2 });
+      store.getState().applyTerrain(["0,0"]);
+      const cells = store.getState().db.scenarios.find(s => s.id === "testing")!.terrainCells!;
+      expect(cells["0,0"].waterLevel).toBeDefined(); expect(store.getState().past).toHaveLength(1);
+      store.getState().undo(); expect(store.getState().db).toEqual(before);
+   });
    it("clones prototypes without sharing mutable placements", () => {
       const db = createScenarioDatabase();
       const snapshot = new EditorSnapshot(db, "main-1"), clone = snapshot.clone();
@@ -41,11 +73,11 @@ describe("editor slices and prototype history", () => {
          store.getState().rotateSelected(); expect(object().rotation).toBe((step * 45) % 360);
       }
       store.getState().rotateSelected(-1); expect(object().rotation).toBe(315);
-      store.getState().selectScenario("main-2");
+      store.getState().selectScenario("main-3");
       const fence = cube({ id: "fence-a", object: "enclosure", variant: "fence", position: [0.75, 0, 0.75] });
       store.getState().commit(fence);
       store.getState().rotateSelected();
-      expect(store.getState().db.scenarios[1].objects[0].rotation).toBe(90);
+      expect(store.getState().db.scenarios[1].objects.find(o => o.id === "fence-a")?.rotation).toBe(90);
       expect(store.getState().commit({ ...fence, rotation: 45 })).toBe(false);
    });
    it("clears selection and canceled drafts without changing history", () => {

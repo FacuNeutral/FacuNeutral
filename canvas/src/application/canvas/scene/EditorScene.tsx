@@ -1,6 +1,6 @@
-import { Suspense, useRef, useEffect, useState } from "react";
+import { Suspense, useRef, useEffect, useState, useCallback, useMemo } from "react";
 import { Bounds, Edges, useBounds } from "@react-three/drei";
-import { Box3, EdgesGeometry, Group, InstancedMesh, LineBasicMaterial, LineSegments, Matrix4, Mesh, Plane, Vector3 } from "three";
+import { Box3, BufferGeometry, EdgesGeometry, Float32BufferAttribute, Group, InstancedMesh, LineBasicMaterial, LineSegments, Matrix4, Mesh, Plane, Vector3 } from "three";
 import { useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
 import { useEditorStore } from "@/zustand/editor/editor.store";
 import type { SceneObject, Scenario } from "../data/scenarioSchema";
@@ -31,6 +31,11 @@ import type { SupplyAnimation } from "../objects/primary/supply-system/SupplySys
 import { tileHeight } from "./terrain/terrainHeight";
 import { TILE_SIZE } from "./terrain/terrain.types";
 import EditorGizmo, { type DragAxis } from "./EditorGizmo";
+import ModularTerrain from "./terrain/ModularTerrain";
+import TerrainStoneBorder from "./terrain/TerrainStoneBorder";
+import { objectTerrainSupport, scenarioSurface } from "./terrain/terrainSurface";
+
+
 
 export function EditorModels({ objects }: { objects: SceneObject[] }) {
    const placements = (type: string, variant?: string, open?: boolean) => objects.filter((o) => o.object === type && (variant === undefined || o.variant === variant) && (open === undefined || !!o.open === open))
@@ -69,7 +74,8 @@ function SceneCamera({ scene, objects }: { scene: Scenario; objects: SceneObject
          const padding = new Vector3(span, span, span);
          bounds.refresh(new Box3(center.clone().sub(padding), center.clone().add(padding))).clip().fit();
       } else {
-         camera.position.set(10, 10, 10);
+         const distance = scene.tiles * TILE_SIZE;
+         camera.position.set(distance, distance, distance);
          const orbit = controls as unknown as { target: Vector3; update: () => void } | null;
          orbit?.target.set(0, 0, 0); orbit?.update();
          const half = scene.tiles * TILE_SIZE / 2;
@@ -82,6 +88,26 @@ function SceneCamera({ scene, objects }: { scene: Scenario; objects: SceneObject
 }
 
 const groundPlane = new Plane(new Vector3(0, 1, 0), 0);
+
+function TerrainHighlight({ scene, x, z, selected = false }: { scene: Scenario; x: number; z: number; selected?: boolean }) {
+   const geometry = useMemo(() => {
+      const positions: number[] = [], indices: number[] = [];
+      for (let v = 0; v <= 4; v++) for (let u = 0; u <= 4; u++) {
+         const px = (x - 0.5 + u / 4) * TILE_SIZE, pz = (z - 0.5 + v / 4) * TILE_SIZE;
+         const surface = scenarioSurface(scene, px + (u === 4 ? -0.00001 : 0.00001), pz + (v === 4 ? -0.00001 : 0.00001));
+         positions.push(px, Math.max(surface.height, surface.waterLevel ?? surface.height) + 0.04, pz);
+         if (u < 4 && v < 4) { const i = v * 5 + u; indices.push(i, i + 5, i + 1, i + 1, i + 5, i + 6); }
+      }
+      const result = new BufferGeometry();
+      result.setAttribute("position", new Float32BufferAttribute(positions, 3)); result.setIndex(indices);
+      return result;
+   }, [scene, x, z]);
+   useEffect(() => () => geometry.dispose(), [geometry]);
+   return <mesh name={selected ? "selected-terrain-cell" : "terrain-brush-preview"} geometry={geometry} raycast={() => null}>
+      <meshBasicMaterial color="#a855f7" transparent opacity={selected ? 0.38 : 0.16} depthWrite={false} toneMapped={false} />
+      <Edges color="#c084fc" toneMapped={false} />
+   </mesh>;
+}
 
 /** Draw plain purple mesh edges without postprocessing or lighting effects. */
 function SelectedModelOutline({ id }: { id: string }) {
@@ -143,13 +169,18 @@ export default function EditorScene({ scene, interactive = false }: { scene: Sce
    const { camera } = useThree();
    const [hover, setHover] = useState<[number, number] | null>(null);
    const state = useEditorStore();
-   const heightAt = (ix: number, iz: number) => scene.terrainCells?.[`${ix},${iz}`]?.height ?? tileHeight(scene.relief ?? "flat", ix, iz, scene.seed ?? 1);
-   const groundHeight = (o: SceneObject) => heightAt(Math.round(o.position[0] / TILE_SIZE), Math.round(o.position[2] / TILE_SIZE));
+   const cellAt = useCallback((ix: number, iz: number) => scene.terrainCells?.[`${ix},${iz}`], [scene.terrainCells]);
+   const heightAt = useCallback((ix: number, iz: number) => cellAt(ix, iz)?.height ?? tileHeight(scene.relief ?? "flat", ix, iz, scene.seed ?? 1), [cellAt, scene.relief, scene.seed]);
+   const tileType = useCallback((ix: number, iz: number) => cellAt(ix, iz)?.type ?? (scene.ground === "context" ? mainGroundType(ix, iz) : scene.ground), [cellAt, scene.ground]);
+   const isRiverCell = useCallback((x: number, z: number) => cellAt(x, z)?.waterLevel !== undefined || !!cellAt(x, z)?.surface || !!cellAt(x, z)?.vegetation, [cellAt]);
+   const isLandCell = useCallback((x: number, z: number) => !isRiverCell(x, z), [isRiverCell]);
+   const hasRiverCells = useMemo(() => Object.values(scene.terrainCells ?? {}).some(cell => cell.waterLevel !== undefined || !!cell.surface || !!cell.vegetation), [scene.terrainCells]);
+   const groundHeight = (o: SceneObject) => objectTerrainSupport(scene, o).height;
    const visible = scene.objects.filter((o) => !interactive || !state.isolated || isStructure(o) === (state.layer === "structures"));
    const objects = state.draft && interactive ? [...visible.filter((o) => o.id !== state.draft!.id), state.draft] : visible;
    const groundedObjects = objects.map((o) => ({ ...o, position: [o.position[0], o.position[1] + groundHeight(o), o.position[2]] as SceneObject["position"] }));
    const active = state.draft ?? objects.find((o) => o.id === state.selectedId);
-   const valid = active ? canPlace(active, scene.objects, scene.tiles) : true;
+   const valid = active ? canPlace(active, scene.objects, scene.tiles) && objectTerrainSupport(scene, active).supportsObjects : true;
    const point = (e: ThreeEvent<PointerEvent | MouseEvent>, plane = groundPlane) => e.ray.intersectPlane(plane, new Vector3());
    const beginDrag = (object: SceneObject, event: ThreeEvent<PointerEvent>, axis?: DragAxis) => {
       if (state.navigationTool !== "edit" || state.objectTool !== "move") return;
@@ -188,16 +219,15 @@ export default function EditorScene({ scene, interactive = false }: { scene: Sce
       e.stopPropagation();
       const s = useEditorStore.getState(); if (!s.ready || s.busy || s.navigationTool !== "edit" || e.button !== 0 || e.delta > 4) return;
       const ix = Math.round(e.point.x / TILE_SIZE), iz = Math.round(e.point.z / TILE_SIZE);
-      const cells = { ...scene.terrainCells }, start = -Math.floor(scene.tiles / 2);
+      const keys: string[] = [], start = -Math.floor(scene.tiles / 2);
       for (let x = ix - s.brushRadius; x <= ix + s.brushRadius; x++) for (let z = iz - s.brushRadius; z <= iz + s.brushRadius; z++) {
-         if (x < start || z < start || x >= start + scene.tiles || z >= start + scene.tiles) continue;
-         const key = `${x},${z}`, cell = { ...cells[key] };
-         if (s.terrainTool === "reset") { delete cells[key]; continue; }
-         if (s.terrainTool === "paint") cell.type = s.terrainType;
-         else cell.height = s.terrainTool === "flatten" ? 0 : Math.max(0, Math.min(20, heightAt(x, z) + (s.terrainTool === "raise" ? 0.5 : -0.5)));
-         cells[key] = cell;
+         if (x >= start && z >= start && x < start + scene.tiles && z < start + scene.tiles) keys.push(`${x},${z}`);
       }
-      s.patchScenario({ terrainCells: cells });
+      if (s.terrainTool === "select") {
+         const selected = new Set(e.shiftKey || e.ctrlKey || e.metaKey ? s.selectedTerrain : []);
+         for (const key of keys) { if (selected.has(key)) selected.delete(key); else selected.add(key); }
+         s.set({ selectedTerrain: [...selected] });
+      } else s.applyTerrain(s.terrainTool === "lake" ? [`${ix},${iz}`] : keys);
    };
    return <>
       <TimeOfDayLighting hour={scene.hour} settings={scene.lighting} />
@@ -205,15 +235,26 @@ export default function EditorScene({ scene, interactive = false }: { scene: Sce
          <group onClick={interactive && state.mode === "terrain" ? paint : undefined} onPointerLeave={() => setHover(null)} onPointerMove={interactive && state.mode === "terrain" && state.navigationTool === "edit" ? (event) => {
             const ix = Math.round(event.point.x / TILE_SIZE), iz = Math.round(event.point.z / TILE_SIZE);
             setHover((previous) => previous?.[0] === ix && previous?.[1] === iz ? previous : [ix, iz]);
-         } : undefined}><Terrain tiles={scene.tiles} relief={scene.relief} seed={scene.seed} heightAt={heightAt}
-            tileType={(ix, iz) => scene.terrainCells?.[`${ix},${iz}`]?.type ?? (scene.ground === "context" ? mainGroundType(ix, iz) : scene.ground)} gap={scene.gap ?? 0.035} stones={scene.stones ?? 0} /></group>
+         } : undefined}>{scene.terrainStyle === "illustrated"
+            ? <ModularTerrain tiles={scene.tiles} cellAt={cellAt} heightAt={heightAt} tileType={tileType} stones={scene.stones ?? 0} gap={scene.gap ?? 0.035} />
+            : <>
+               <Terrain tiles={scene.tiles} cellAt={cellAt} includeCell={isLandCell} relief={scene.relief} seed={scene.seed} heightAt={heightAt} tileType={tileType} gap={scene.gap ?? 0.035} stones={scene.stones ?? 0} />
+               {hasRiverCells && <ModularTerrain tiles={scene.tiles} cellAt={cellAt} includeCell={isRiverCell} heightAt={heightAt} tileType={tileType} stones={scene.stones ?? 0} gap={scene.gap ?? 0.035} />}
+            </>}</group>
+         {scene.stoneBorder && <TerrainStoneBorder scene={scene} />}
          <EditorModels objects={groundedObjects} />
          {interactive && <SceneCamera scene={scene} objects={groundedObjects} />}
       </Bounds>
-      {interactive && state.mode === "terrain" && state.navigationTool === "edit" && hover && Array.from({ length: (state.brushRadius * 2 + 1) ** 2 }, (_, index) => {
-         const width = state.brushRadius * 2 + 1, x = hover[0] + index % width - state.brushRadius, z = hover[1] + Math.floor(index / width) - state.brushRadius;
+      {interactive && state.mode === "terrain" && state.selectedTerrain.map(key => {
+         const [x, z] = key.split(",").map(Number);
+         return <TerrainHighlight key={key} scene={scene} x={x} z={z} selected />;
+      })}
+      {interactive && state.mode === "terrain" && state.navigationTool === "edit" && hover && Array.from({ length: ((state.terrainTool === "lake" ? state.lakeRadius : state.brushRadius) * 2 + 1) ** 2 }, (_, index) => {
+         const radius = state.terrainTool === "lake" ? state.lakeRadius : state.brushRadius;
+         const width = radius * 2 + 1, x = hover[0] + index % width - radius, z = hover[1] + Math.floor(index / width) - radius;
          const start = -Math.floor(scene.tiles / 2); if (x < start || z < start || x >= start + scene.tiles || z >= start + scene.tiles) return null;
-         return <mesh key={`${x},${z}`} position={[x * TILE_SIZE, heightAt(x, z) + 0.035, z * TILE_SIZE]} rotation={[-Math.PI / 2, 0, 0]} raycast={() => null}><planeGeometry args={[TILE_SIZE - 0.03, TILE_SIZE - 0.03]} /><meshBasicMaterial color="#ffc343" transparent opacity={0.22} depthWrite={false} /><Edges color="#ffc343" /></mesh>;
+         if (state.selectedTerrain.includes(`${x},${z}`)) return null;
+         return <TerrainHighlight key={`${x},${z}`} scene={scene} x={x} z={z} />;
       })}
       {interactive && state.mode === "placement" && state.navigationTool === "edit" && <>
          <mesh rotation={[-Math.PI / 2, 0, 0]} position={[scene.tiles % 2 === 0 ? -TILE_SIZE / 2 : 0, 0.015, scene.tiles % 2 === 0 ? -TILE_SIZE / 2 : 0]} onPointerMove={move} onPointerUp={finish}

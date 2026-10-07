@@ -15,6 +15,9 @@ import EditorDock from "./EditorDock";
 import { SOILS, TERRAIN_TOOLS, type GlobalPanel } from "./editorToolOptions";
 import { useEditorShortcuts } from "./useEditorShortcuts";
 import "./scenario-editor.css";
+import { MODULAR_TILES, type ModularTileId } from "../scene/terrain/modularTilePresets";
+import { vegetationStages } from "../shared/terrainVegetation";
+import ModularTilePreview from "../development/ModularTilePreview";
 
 const TYPES = [
    { type: "enclosure", label: "Paredes y cercas", category: "Estructuras", icon: Fence }, { type: "house", label: "Casas", category: "Estructuras", icon: House },
@@ -90,6 +93,37 @@ export default function ScenarioEditor() {
             {!s.ready && <button className="editor-button" onClick={() => void s.load()}>Reconectar al proyecto</button>}
             <fieldset disabled={disabled} className="editor-inspector-content">
                {s.mode === "terrain" && <>
+                  { <section className="editor-card">
+                     <h3>Terrenos decorados y piezas</h3>
+                     <ModularTilePreview id={s.terrainPreset === "paint" ? "bank" : s.terrainPreset} orientation={s.terrainOrientation} growth={s.terrainGrowth} />
+                     <label>Pieza<select aria-label="Tile modular" value={s.terrainPreset} onChange={(e) => s.set({ terrainPreset: e.target.value as ModularTileId | "paint", terrainTool: "paint", navigationTool: "edit" })}>
+                        <option value="paint">Pintar superficie actual</option>{MODULAR_TILES.map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+                     </select></label>
+                     {vegetationStages(s.terrainPreset) && <label>Crecimiento / recorte<select aria-label="Estado de vegetación" value={s.terrainGrowth} onChange={event => s.set({ terrainGrowth: +event.target.value as 0 | 1 | 2 | 3 })}>
+                        {vegetationStages(s.terrainPreset)!.map((label, i) => <option key={label} value={i}>{i + 1} · {label}</option>)}
+                     </select></label>}
+                     <label>Orientación<select aria-label="Orientación del tile" value={s.terrainOrientation} onChange={(e) => s.set({ terrainOrientation: +e.target.value as 0 | 90 | 180 | 270 })}>
+                        {[0, 90, 180, 270].map((angle) => <option key={angle} value={angle}>{angle}°</option>)}
+                     </select></label>
+                     <p className="editor-info">Haz clic para colocar. Elevar y bajar conservan el perfil; restaurar recupera la pieza del mapa original.</p>
+                  </section>}
+                  <section className="editor-card">
+                     <h3>Minilagos aleatorios</h3>
+                     <label>Fauna<select aria-label="Fauna del minilago" value={s.lakePopulation} onChange={event => s.set({ lakePopulation: event.target.value as typeof s.lakePopulation })}>
+                        <option value="random">Aleatoria</option><option value="empty">Sin animales</option><option value="frog">Con rana</option><option value="fish">Con peces</option>
+                     </select></label>
+                     <label>Tamaño<select aria-label="Tamaño del minilago" value={s.lakeRadius} onChange={event => s.set({ lakeRadius: +event.target.value })}>
+                        <option value="2">Pequeño · hasta 5 × 5</option><option value="3">Mediano · hasta 7 × 7</option><option value="4">Grande · hasta 9 × 9</option>
+                     </select></label>
+                     <button className="editor-button" aria-pressed={s.terrainTool === "lake"} onClick={() => s.set({ terrainTool: "lake", navigationTool: "edit" })}>Insertar minilago aleatorio</button>
+                     <p className="editor-info">Haz clic para insertar un lago con pendiente suave. Cada inserción cambia su forma; Deshacer lo elimina.</p>
+                  </section>
+                  <section className="editor-card">
+                     <h3>Cuadrantes seleccionados · {s.selectedTerrain.length}</h3>
+                     <p className="editor-info">Seleccionar (S) marca sin pintar. Shift + clic agrega o quita cuadrantes. Elige una herramienta para aplicarla al grupo.</p>
+                     <button className="editor-button" disabled={!s.selectedTerrain.length || s.terrainTool === "select"} onClick={() => s.applyTerrain(s.selectedTerrain)}>Aplicar a selección</button>
+                     <button className="editor-button" disabled={!s.selectedTerrain.length} onClick={() => s.set({ selectedTerrain: [] })}>Limpiar selección</button>
+                  </section>
                   <section className="editor-card editor-terrain-summary">
                      <div className="editor-summary-row"><span>Herramienta</span><strong>{TERRAIN_TOOLS.find((tool) => tool.id === s.terrainTool)?.label}</strong></div>
                      <div className="editor-summary-row"><span>Suelo del pincel</span><strong><span className={`editor-soil soil-${s.terrainType}`} />{SOILS.find((soil) => soil.id === s.terrainType)?.label}</strong></div>
@@ -137,7 +171,7 @@ export default function ScenarioEditor() {
                   <section className="editor-card"><h3>Vista y capas</h3><label className="editor-check"><input type="checkbox" checked={s.isolated} onChange={(event) => s.set({ isolated: event.target.checked })} />Ocultar la otra capa</label></section>
                   <details className="editor-card"><summary>Objetos del escenario ({scene.objects.length})</summary><div className="editor-object-list">{scene.objects.filter((object) => isStructure(object) === (s.layer === "structures")).map((object, index) => <button key={object.id} aria-pressed={s.selectedId === object.id} onClick={() => { s.select(object.id); s.set({ navigationTool: "edit" }); }}>{TYPES.find((type) => type.type === object.object)?.label} · {object.variant ?? index + 1}</button>)}</div></details>
                </>}
-               <details className="editor-card editor-project-tools" onToggle={(event) => { if (event.currentTarget.open) void s.listBackups(); }}><summary>Proyecto e historial<span>{s.past.length + s.future.length}/200</span></summary><button className="editor-button" onClick={() => void s.backup()}>Crear backup</button><label>Restaurar backup<select aria-label="Backup" value={s.backupName} onChange={(event) => s.set({ backupName: event.target.value })}><option value="">Seleccionar backup</option>{s.backups.map((name) => <option key={name} value={name}>{name}</option>)}</select></label><p className="editor-info">Restaura los cinco escenarios. Antes se respalda el estado actual.</p><button className="editor-button" disabled={!s.backupName} onClick={() => void s.restore(s.backupName)}>Restaurar los cinco escenarios</button></details>
+               <details className="editor-card editor-project-tools" onToggle={(event) => { if (event.currentTarget.open) void s.listBackups(); }}><summary>Proyecto e historial<span>{s.past.length + s.future.length}/200</span></summary><button className="editor-button" onClick={() => void s.backup()}>Crear backup</button><label>Restaurar backup<select aria-label="Backup" value={s.backupName} onChange={(event) => s.set({ backupName: event.target.value })}><option value="">Seleccionar backup</option>{s.backups.map((name) => <option key={name} value={name}>{name}</option>)}</select></label><p className="editor-info">Restaura todos los escenarios. Antes se respalda el estado actual.</p><button className="editor-button" disabled={!s.backupName} onClick={() => void s.restore(s.backupName)}>Restaurar todos los escenarios</button></details>
             </fieldset>
          </aside>
       </div>

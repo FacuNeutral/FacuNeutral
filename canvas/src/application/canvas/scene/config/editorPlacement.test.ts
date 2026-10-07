@@ -7,10 +7,12 @@ import { MAIN_ENCLOSURE, MAIN_HOUSES } from "./mainScene";
 const cube = (patch: Partial<SceneObject> = {}): SceneObject => ({ id: "a", object: "cube", position: [0, 0, 0], rotation: 0, size: 1, free: false, ...patch });
 const seed = createScenarioDatabase();
 describe("scenario editor placement", () => {
-   it("preserves all original main placements and starts four empty scenes", () => {
+   it("preserves original main placements, copies them to the river map and keeps other scenes empty", () => {
       const db = databaseSchema.parse(seed);
-      expect(db.scenarios).toHaveLength(5);
-      expect(db.scenarios.slice(1).every((s) => s.objects.length === 0)).toBe(true);
+      expect(db.scenarios).toHaveLength(4);
+      expect(db.scenarios[1].terrainStyle).toBe("riverbank");
+      expect(db.scenarios[1].objects.length).toBeGreaterThan(0);
+      expect(db.scenarios.slice(2).every((s) => s.objects.length === 0)).toBe(true);
       const original = [...Object.values(MAIN_ENCLOSURE).flat(), ...MAIN_HOUSES];
       expect(db.scenarios[0].objects).toHaveLength(original.length);
       for (const p of original) {
@@ -65,3 +67,4 @@ describe("scenario editor placement", () => {
       expect(databaseSchema.safeParse(db).success).toBe(false);
    });
 });
+
