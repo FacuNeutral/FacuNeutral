@@ -1,9 +1,10 @@
 import { forwardRef, useEffect, useState, type ReactNode, type KeyboardEvent, type ButtonHTMLAttributes } from "react";
 import * as Popover from "@radix-ui/react-popover";
-import { Box, Check, ChevronLeft, ChevronRight, CircleDashed, Focus, Globe, Grid3X3, Hand, Home, Layers, Lightbulb, Moon, MoreHorizontal, MousePointer2, Move, Redo2, RotateCcw, RotateCw, Scaling, Settings2, Sun, Sunrise, Sunset, Trash2, Undo2 } from "lucide-react";
+import { Box, Check, ChevronLeft, ChevronRight, CircleDashed, Focus, Globe, Grid3X3, Hand, Home, Layers, Lightbulb, Moon, MoreHorizontal, MousePointer2, Move, Redo2, RotateCcw, RotateCw, Scaling, Settings2, Sparkles, Sun, Sunrise, Sunset, Trash2, Undo2 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { useEditorStore } from "@/zustand/editor/editor.store";
 import type { Scenario, SceneObject } from "../data/scenarioSchema";
+import { presetLighting, TIME_OF_DAY_HOURS } from "../environment/lighting/timeOfDay";
 import { isStructure } from "../scene/config/editorPlacement";
 import { EditorSizeControls } from "./EditorObjectControls";
 
@@ -88,9 +89,10 @@ export default function EditorDock({ scene, selected, panel, onPanelChange }: { 
             {s.mode === "global" && <>
                {popup("hour", "Hora", Sun, panel === "hour", <>
                   <label className="editor-slider-label">Hora {String(Math.floor(scene.hour)).padStart(2, "0")}:{String(Math.round((scene.hour % 1) * 60)).padStart(2, "0")}<input aria-label="Hora del escenario" type="range" min="0" max="24" step="0.25" value={scene.hour} onChange={(event) => s.patchScenario({ hour: +event.target.value })} /></label>
-                  {[{ label: "Amanecer", hour: 6, icon: Sunrise }, { label: "Mediodía", hour: 12, icon: Sun }, { label: "Atardecer", hour: 18, icon: Sunset }, { label: "Noche", hour: 0, icon: Moon }].map((option) => <Choice key={option.label} label={option.label} icon={option.icon} active={scene.hour === option.hour} onClick={() => { s.patchScenario({ hour: option.hour }); close(); }} />)}
+                  {([{ label: "Mañana", time: "morning", icon: Sunrise }, { label: "Día", time: "day", icon: Sun }, { label: "Tarde", time: "sunset", icon: Sunset }, { label: "Noche", time: "night", icon: Moon }] as const).map((option) => <Choice key={option.label} label={option.label} icon={option.icon} active={scene.hour === TIME_OF_DAY_HOURS[option.time]} onClick={() => { s.patchScenario({ hour: TIME_OF_DAY_HOURS[option.time], lighting: presetLighting(option.time, scene.lighting?.shadows ?? true) }); close(); }} />)}
                </>, blocked, () => onPanelChange("hour"))}
                <Tool label="Luz" icon={Lightbulb} active={panel === "lighting"} disabled={blocked} onClick={() => { close(); onPanelChange("lighting"); }} />
+               <Tool label="Ambiente" icon={Sparkles} active={panel === "atmosphere"} disabled={blocked} onClick={() => { close(); onPanelChange("atmosphere"); }} />
                <Tool label="Base" icon={Layers} active={panel === "terrain"} disabled={blocked} onClick={() => { close(); onPanelChange("terrain"); }} />
                <Tool label="Valores" icon={Settings2} active={panel === "defaults"} disabled={blocked} onClick={() => { close(); onPanelChange("defaults"); }} />
                {popup("global-more", "Más", MoreHorizontal, false, <>

@@ -29,6 +29,12 @@ export const terrainCellSchema = z.object({
    variant: z.number().int().min(0).max(3).optional(), orientation: z.union([z.literal(0), z.literal(90), z.literal(180), z.literal(270)]).optional(),
 });
 export type TerrainCell = z.infer<typeof terrainCellSchema>;
+/** Post-processing shaders and wind-blown particles; every value in [0, 1]. */
+export const atmosphereSchema = z.object({
+   effects: z.object({ enabled: z.boolean(), intensity: z.number().min(0).max(1) }),
+   particles: z.object({ enabled: z.boolean(), amount: z.number().min(0).max(1), wind: z.number().min(0).max(1) }),
+});
+export type AtmosphereSettings = z.infer<typeof atmosphereSchema>;
 export const scenarioSchema = z.object({ id: z.enum(SCENARIO_IDS), name: z.string().min(1).max(100),
    hour: z.number().min(0).max(24), ground: z.enum(["context", "grass", "dirt", "stone", "soil"]),
    relief: z.enum(["flat", "mountains", "ridges"]).optional(), seed: z.number().int().min(1).max(99999).optional(),
@@ -37,6 +43,7 @@ export const scenarioSchema = z.object({ id: z.enum(SCENARIO_IDS), name: z.strin
    stoneBorder: z.boolean().optional(),
    terrainCells: z.record(z.string().regex(/^-?\d+,-?\d+$/), terrainCellSchema).optional(),
    lighting: z.object({ ambient: z.number().min(0).max(4), sun: z.number().min(0).max(4), color: z.string().regex(/^#[0-9a-fA-F]{6}$/), shadows: z.boolean() }).optional(),
+   atmosphere: atmosphereSchema.optional(),
    defaults: z.record(z.string(), objectDefaultsSchema).optional(),
    tiles: z.number().int().min(4).max(40), objects: z.array(objectSchema).max(1000),
 }).superRefine((scene, ctx) => {

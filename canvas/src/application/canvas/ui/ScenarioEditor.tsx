@@ -9,7 +9,7 @@ import { SANDBOX_VARIANTS } from "../scene/config/sandboxVariants";
 import { footprint, isStructure, snapPosition } from "../scene/config/editorPlacement";
 import { sandboxDimensions } from "../scene/config/sandboxSizing";
 import { resolvedAnimation } from "../shared/editorAnimations";
-import { LightingControls, TerrainControls } from "./EditorEnvironmentControls";
+import { AtmosphereControls, LightingControls, TerrainControls } from "./EditorEnvironmentControls";
 import EditorObjectControls from "./EditorObjectControls";
 import EditorDock from "./EditorDock";
 import { SOILS, TERRAIN_TOOLS, type GlobalPanel } from "./editorToolOptions";
@@ -135,6 +135,7 @@ export default function ScenarioEditor() {
                </>}
                {s.mode === "global" && <>
                   {(panel === "hour" || panel === "lighting") && <LightingControls scene={scene} />}
+                  {panel === "atmosphere" && <AtmosphereControls scene={scene} />}
                   {panel === "terrain" && <TerrainControls scene={scene} />}
                   {panel === "defaults" && <section className="editor-card">
                      <h3><SettingsIcon />Valores iniciales por tipo</h3>

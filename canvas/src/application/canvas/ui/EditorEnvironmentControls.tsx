@@ -1,10 +1,12 @@
 import { useEditorStore } from "@/zustand/editor/editor.store";
 import type { Scenario } from "../data/scenarioSchema";
+import { resolveAtmosphere } from "../environment/atmosphere";
+import { NEUTRAL_SUN_TINT } from "../environment/lighting/timeOfDay";
 
 const input = "editor-input";
 export function LightingControls({ scene }: { scene: Scenario }) {
    const patch = useEditorStore((s) => s.patchScenario);
-   const lighting = scene.lighting ?? { ambient: 1, sun: 1, color: "#fff3de", shadows: true };
+   const lighting = scene.lighting ?? { ambient: 1, sun: 1, color: NEUTRAL_SUN_TINT, shadows: true };
    return <section className="editor-card">
       <h3>Iluminación general</h3>
       <label className="block text-sm">Hora: {scene.hour.toFixed(1)}<input className={input} type="range" min="0" max="24" step="0.25" value={scene.hour} onChange={(e) => patch({ hour: +e.target.value })} /></label>
@@ -14,6 +16,33 @@ export function LightingControls({ scene }: { scene: Scenario }) {
       <label className="flex items-center justify-between text-sm">Color del sol<input aria-label="Color del sol" type="color" value={lighting.color} onChange={(e) => patch({ lighting: { ...lighting, color: e.target.value } })} /></label>
       <label className="flex gap-2 text-sm"><input type="checkbox" checked={lighting.shadows} onChange={(e) => patch({ lighting: { ...lighting, shadows: e.target.checked } })} />Sombras</label>
    </section>;
+}
+export function AtmosphereControls({ scene }: { scene: Scenario }) {
+   const patch = useEditorStore((s) => s.patchScenario);
+   const atmosphere = resolveAtmosphere(scene.atmosphere);
+   const { effects, particles } = atmosphere;
+   const setEffects = (next: Partial<typeof effects>) => patch({ atmosphere: { ...atmosphere, effects: { ...effects, ...next } } });
+   const setParticles = (next: Partial<typeof particles>) => patch({ atmosphere: { ...atmosphere, particles: { ...particles, ...next } } });
+   const percent = (value: number) => `${Math.round(value * 100)}%`;
+   return <>
+      <section className="editor-card">
+         <h3>Efecto visual<input type="checkbox" role="switch" className="editor-switch" aria-label="Activar shaders" checked={effects.enabled} onChange={(e) => setEffects({ enabled: e.target.checked })} /></h3>
+         <label className="block text-sm">Intensidad: {percent(effects.intensity)}
+            <input className={input} type="range" min="0" max="1" step="0.05" disabled={!effects.enabled} value={effects.intensity} onChange={(e) => setEffects({ intensity: +e.target.value })} />
+         </label>
+         <p className="editor-info">Oclusión ambiental, luz solar moteada, brillo, viñeta y gradación cálida ajustados en conjunto.</p>
+      </section>
+      <section className="editor-card">
+         <h3>Partículas<input type="checkbox" role="switch" className="editor-switch" aria-label="Activar partículas" checked={particles.enabled} onChange={(e) => setParticles({ enabled: e.target.checked })} /></h3>
+         <label className="block text-sm">Cantidad: {percent(particles.amount)}
+            <input className={input} type="range" min="0" max="1" step="0.05" disabled={!particles.enabled} value={particles.amount} onChange={(e) => setParticles({ amount: +e.target.value })} />
+         </label>
+         <label className="block text-sm">Viento: {percent(particles.wind)}
+            <input className={input} type="range" min="0" max="1" step="0.05" disabled={!particles.enabled} value={particles.wind} onChange={(e) => setParticles({ wind: +e.target.value })} />
+         </label>
+         <p className="editor-info">Hojas, paja, pasto, polvo y polen con dirección, tamaño, opacidad y mezcla automáticos. El viento ajusta velocidad y fuerza de las ráfagas.</p>
+      </section>
+   </>;
 }
 export function TerrainControls({ scene }: { scene: Scenario }) {
    const s = useEditorStore();

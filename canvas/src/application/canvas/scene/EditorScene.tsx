@@ -8,6 +8,9 @@ import { footprint, objectSlot, isStructure, snapPosition, canPlace } from "./co
 import { sandboxScale, sandboxDimensions } from "./config/sandboxSizing";
 import { mainGroundType } from "./config/mainScene";
 import TimeOfDayLighting from "../environment/lighting/TimeOfDayLighting";
+import SceneEffects from "../environment/effects/SceneEffects";
+import WindParticles from "../environment/particles/WindParticles";
+import { resolveAtmosphere } from "../environment/atmosphere";
 import Terrain from "./terrain/Terrain";
 import { RockInstances } from "../objects/environmental/rock/Rock";
 import { TreeInstances } from "../objects/environmental/tree/Tree";
@@ -176,6 +179,7 @@ export default function EditorScene({ scene, interactive = false }: { scene: Sce
    const isLandCell = useCallback((x: number, z: number) => !isRiverCell(x, z), [isRiverCell]);
    const hasRiverCells = useMemo(() => Object.values(scene.terrainCells ?? {}).some(cell => cell.waterLevel !== undefined || !!cell.surface || !!cell.vegetation), [scene.terrainCells]);
    const groundHeight = (o: SceneObject) => objectTerrainSupport(scene, o).height;
+   const atmosphere = resolveAtmosphere(scene.atmosphere);
    const visible = scene.objects.filter((o) => !interactive || !state.isolated || isStructure(o) === (state.layer === "structures"));
    const objects = state.draft && interactive ? [...visible.filter((o) => o.id !== state.draft!.id), state.draft] : visible;
    const groundedObjects = objects.map((o) => ({ ...o, position: [o.position[0], o.position[1] + groundHeight(o), o.position[2]] as SceneObject["position"] }));
@@ -231,6 +235,8 @@ export default function EditorScene({ scene, interactive = false }: { scene: Sce
    };
    return <>
       <TimeOfDayLighting hour={scene.hour} settings={scene.lighting} />
+      {atmosphere.particles.enabled && atmosphere.particles.amount > 0 && <WindParticles tiles={scene.tiles} hour={scene.hour} amount={atmosphere.particles.amount} wind={atmosphere.particles.wind} seed={scene.seed} lighting={scene.lighting} />}
+      {atmosphere.effects.enabled && <SceneEffects intensity={atmosphere.effects.intensity} hour={scene.hour} wind={atmosphere.particles.wind} seed={scene.seed} sunColor={scene.lighting?.color} />}
       <Bounds key={scene.id} fit={!interactive} clip={!interactive} margin={1.15}>
          <group onClick={interactive && state.mode === "terrain" ? paint : undefined} onPointerLeave={() => setHover(null)} onPointerMove={interactive && state.mode === "terrain" && state.navigationTool === "edit" ? (event) => {
             const ix = Math.round(event.point.x / TILE_SIZE), iz = Math.round(event.point.z / TILE_SIZE);

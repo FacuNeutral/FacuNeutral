@@ -983,7 +983,7 @@
     {
       "id": "main-3",
       "name": "Escenario real",
-      "hour": 11.75,
+      "hour": 12,
       "ground": "context",
       "gap": 0.01,
       "stones": 0.1,
@@ -1000,31 +1000,74 @@
           "type": "grass"
         },
         "-1,6": {
-          "height": 0.5
+          "vegetation": "tall-grass",
+          "growth": 0,
+          "type": "grass",
+          "height": 0.5,
+          "present": true,
+          "orientation": 90
         },
         "-2,6": {
-          "height": 0.5
+          "vegetation": "seed-heads",
+          "type": "grass",
+          "height": 0.5,
+          "present": true,
+          "orientation": 90
         },
         "-8,6": {
-          "height": 0.5
+          "vegetation": "tall-grass",
+          "growth": 0,
+          "type": "grass",
+          "height": 0.5,
+          "present": true,
+          "orientation": 90
         },
         "-7,6": {
-          "height": 0.5
+          "vegetation": "tall-grass",
+          "growth": 0,
+          "type": "grass",
+          "height": 0.5,
+          "present": true,
+          "orientation": 90
         },
         "-6,6": {
-          "height": 0.5
+          "vegetation": "tall-grass",
+          "growth": 0,
+          "type": "grass",
+          "height": 0.5,
+          "present": true,
+          "orientation": 90
         },
         "-5,6": {
-          "height": 0.5
+          "vegetation": "dandelions",
+          "type": "grass",
+          "height": 0.5,
+          "present": true,
+          "orientation": 90
         },
         "-4,6": {
-          "height": 0.5
+          "vegetation": "tall-grass",
+          "growth": 0,
+          "type": "grass",
+          "height": 0.5,
+          "present": true,
+          "orientation": 90
         },
         "-3,6": {
-          "height": 0.5
+          "vegetation": "tall-grass",
+          "growth": 0,
+          "type": "grass",
+          "height": 0.5,
+          "present": true,
+          "orientation": 90
         },
         "-9,6": {
-          "height": 0.5
+          "vegetation": "tall-grass",
+          "growth": 0,
+          "type": "grass",
+          "height": 0.5,
+          "present": true,
+          "orientation": 90
         },
         "-9,-4": {
           "type": "dirt",
@@ -1064,31 +1107,76 @@
           "type": "dirt"
         },
         "-8,-5": {
-          "height": 0.5
+          "vegetation": "tall-grass",
+          "growth": 0,
+          "type": "grass",
+          "height": 0.5,
+          "present": true,
+          "orientation": 90
         },
         "-9,-5": {
-          "height": 0.5
+          "vegetation": "tall-grass",
+          "growth": 0,
+          "type": "grass",
+          "height": 0.5,
+          "present": true,
+          "orientation": 90
         },
         "-7,-5": {
-          "height": 0.5
+          "vegetation": "tall-grass",
+          "growth": 0,
+          "type": "grass",
+          "height": 0.5,
+          "present": true,
+          "orientation": 90
         },
         "-6,-5": {
-          "height": 0.5
+          "vegetation": "tall-grass",
+          "growth": 0,
+          "type": "grass",
+          "height": 0.5,
+          "present": true,
+          "orientation": 90
         },
         "-5,-5": {
-          "height": 0.5
+          "vegetation": "tall-grass",
+          "growth": 0,
+          "type": "grass",
+          "height": 0.5,
+          "present": true,
+          "orientation": 90
         },
         "-4,-5": {
-          "height": 0.5
+          "vegetation": "tall-grass",
+          "growth": 0,
+          "type": "grass",
+          "height": 0.5,
+          "present": true,
+          "orientation": 90
         },
         "-3,-5": {
-          "height": 0.5
+          "vegetation": "tall-grass",
+          "growth": 0,
+          "type": "grass",
+          "height": 0.5,
+          "present": true,
+          "orientation": 90
         },
         "-2,-5": {
-          "height": 0.5
+          "vegetation": "tall-grass",
+          "growth": 0,
+          "type": "grass",
+          "height": 0.5,
+          "present": true,
+          "orientation": 90
         },
         "-1,-5": {
-          "height": 0.5
+          "vegetation": "tall-grass",
+          "growth": 0,
+          "type": "grass",
+          "height": 0.5,
+          "present": true,
+          "orientation": 90
         },
         "-10,5": {
           "type": "dirt",
@@ -1723,12 +1811,11 @@
           "orientation": 0
         },
         "5,-4": {
-          "vegetation": "tall-grass",
-          "growth": 1,
+          "vegetation": "flower-spikes",
           "type": "grass",
           "height": 0,
           "present": true,
-          "orientation": 0
+          "orientation": 90
         },
         "6,-4": {
           "vegetation": "tall-grass",
@@ -1739,8 +1826,11 @@
           "orientation": 0
         },
         "7,-4": {
+          "vegetation": "cosmos",
           "type": "grass",
-          "height": 0.5
+          "height": 0.5,
+          "present": true,
+          "orientation": 90
         },
         "8,-4": {
           "type": "grass",
@@ -1991,8 +2081,11 @@
           "orientation": 0
         },
         "7,-3": {
+          "vegetation": "blue-flowers",
           "type": "grass",
-          "height": 0.5
+          "height": 0.5,
+          "present": true,
+          "orientation": 90
         },
         "8,-3": {
           "type": "grass",
@@ -2499,8 +2592,11 @@
           "orientation": 0
         },
         "7,-2": {
+          "vegetation": "poppies",
           "type": "grass",
-          "height": 0.5
+          "height": 0.5,
+          "present": true,
+          "orientation": 90
         },
         "8,-2": {
           "type": "grass",
@@ -3007,8 +3103,11 @@
           "orientation": 0
         },
         "7,-1": {
+          "vegetation": "blue-flowers",
           "type": "grass",
-          "height": 0.5
+          "height": 0.5,
+          "present": true,
+          "orientation": 90
         },
         "8,-1": {
           "type": "grass",
@@ -4197,8 +4296,11 @@
           "orientation": 0
         },
         "7,2": {
+          "vegetation": "cosmos",
           "type": "grass",
-          "height": 0.5
+          "height": 0.5,
+          "present": true,
+          "orientation": 90
         },
         "8,2": {
           "type": "grass",
@@ -4540,8 +4642,11 @@
           "orientation": 0
         },
         "7,3": {
+          "vegetation": "blue-flowers",
           "type": "grass",
-          "height": 0.5
+          "height": 0.5,
+          "present": true,
+          "orientation": 90
         },
         "8,3": {
           "type": "grass",
@@ -4898,8 +5003,11 @@
           "height": 0
         },
         "7,4": {
+          "vegetation": "poppies",
           "type": "grass",
-          "height": 0.5
+          "height": 0.5,
+          "present": true,
+          "orientation": 90
         },
         "8,4": {
           "type": "grass",
@@ -5253,8 +5361,11 @@
           "height": 0
         },
         "7,5": {
+          "vegetation": "blue-flowers",
           "type": "grass",
-          "height": 0.5
+          "height": 0.5,
+          "present": true,
+          "orientation": 90
         },
         "8,5": {
           "type": "grass",
@@ -11025,16 +11136,36 @@
           "type": "grass"
         },
         "-10,6": {
-          "height": 0.5
+          "vegetation": "tall-grass",
+          "growth": 0,
+          "type": "grass",
+          "height": 0.5,
+          "present": true,
+          "orientation": 90
         },
         "-11,6": {
-          "height": 0.5
+          "vegetation": "tall-grass",
+          "growth": 0,
+          "type": "grass",
+          "height": 0.5,
+          "present": true,
+          "orientation": 90
         },
         "-12,6": {
-          "height": 0.5
+          "vegetation": "tall-grass",
+          "growth": 0,
+          "type": "grass",
+          "height": 0.5,
+          "present": true,
+          "orientation": 90
         },
         "-13,6": {
-          "height": 0.5
+          "vegetation": "tall-grass",
+          "growth": 0,
+          "type": "grass",
+          "height": 0.5,
+          "present": true,
+          "orientation": 90
         },
         "-4,7": {
           "height": 0
@@ -11095,19 +11226,42 @@
           "height": 0
         },
         "0,6": {
-          "height": 0.5
+          "vegetation": "sunflowers",
+          "type": "grass",
+          "height": 0.5,
+          "present": true,
+          "orientation": 90
         },
         "1,6": {
-          "height": 0.5
+          "vegetation": "tall-grass",
+          "growth": 0,
+          "type": "grass",
+          "height": 0.5,
+          "present": true,
+          "orientation": 90
         },
         "2,6": {
-          "height": 0.5
+          "vegetation": "tall-grass",
+          "growth": 0,
+          "type": "grass",
+          "height": 0.5,
+          "present": true,
+          "orientation": 90
         },
         "4,6": {
-          "height": 0.5
+          "vegetation": "tall-grass",
+          "growth": 0,
+          "type": "grass",
+          "height": 0.5,
+          "present": true,
+          "orientation": 90
         },
         "3,6": {
-          "height": 0.5
+          "vegetation": "seed-heads",
+          "type": "grass",
+          "height": 0.5,
+          "present": true,
+          "orientation": 90
         },
         "6,7": {
           "height": 0
@@ -11116,10 +11270,19 @@
           "height": 0
         },
         "5,6": {
-          "height": 0.5
+          "vegetation": "tall-grass",
+          "growth": 0,
+          "type": "grass",
+          "height": 0.5,
+          "present": true,
+          "orientation": 90
         },
         "6,6": {
-          "height": 0.5
+          "vegetation": "dandelions",
+          "type": "grass",
+          "height": 0.5,
+          "present": true,
+          "orientation": 90
         },
         "3,7": {
           "height": 0
@@ -11395,53 +11558,190 @@
           "profile": "bank"
         },
         "-14,-4": {
-          "height": 0.5
+          "vegetation": "tall-grass",
+          "growth": 0,
+          "type": "grass",
+          "height": 0.5,
+          "present": true,
+          "orientation": 90
         },
         "-14,-3": {
-          "height": 0.5
+          "vegetation": "tall-grass",
+          "growth": 0,
+          "type": "grass",
+          "height": 0.5,
+          "present": true,
+          "orientation": 90
         },
         "-14,-2": {
-          "height": 0.5
+          "vegetation": "tall-grass",
+          "growth": 0,
+          "type": "grass",
+          "height": 0.5,
+          "present": true,
+          "orientation": 90
         },
         "-14,-1": {
-          "height": 0.5
+          "vegetation": "tall-grass",
+          "growth": 0,
+          "type": "grass",
+          "height": 0.5,
+          "present": true,
+          "orientation": 90
         },
         "-14,0": {
-          "height": 0.5
+          "vegetation": "tall-grass",
+          "growth": 0,
+          "type": "grass",
+          "height": 0.5,
+          "present": true,
+          "orientation": 90
         },
         "-14,1": {
-          "height": 0.5
+          "vegetation": "tall-grass",
+          "growth": 0,
+          "type": "grass",
+          "height": 0.5,
+          "present": true,
+          "orientation": 90
         },
         "-14,2": {
-          "height": 0.5
+          "vegetation": "tall-grass",
+          "growth": 0,
+          "type": "grass",
+          "height": 0.5,
+          "present": true,
+          "orientation": 90
         },
         "-14,3": {
-          "height": 0.5
+          "vegetation": "tall-grass",
+          "growth": 0,
+          "type": "grass",
+          "height": 0.5,
+          "present": true,
+          "orientation": 90
         },
         "-14,4": {
-          "height": 0.5
+          "vegetation": "tall-grass",
+          "growth": 0,
+          "type": "grass",
+          "height": 0.5,
+          "present": true,
+          "orientation": 90
         },
         "-14,5": {
-          "height": 0.5
+          "vegetation": "tall-grass",
+          "growth": 0,
+          "type": "grass",
+          "height": 0.5,
+          "present": true,
+          "orientation": 90
         },
         "-10,-5": {
-          "height": 0.5
+          "vegetation": "tall-grass",
+          "growth": 0,
+          "type": "grass",
+          "height": 0.5,
+          "present": true,
+          "orientation": 90
         },
         "-11,-5": {
-          "height": 0.5
+          "vegetation": "tall-grass",
+          "growth": 0,
+          "type": "grass",
+          "height": 0.5,
+          "present": true,
+          "orientation": 90
         },
         "-12,-5": {
-          "height": 0.5
+          "vegetation": "tall-grass",
+          "growth": 0,
+          "type": "grass",
+          "height": 0.5,
+          "present": true,
+          "orientation": 90
         },
         "-13,-5": {
-          "height": 0.5
+          "vegetation": "tall-grass",
+          "growth": 0,
+          "type": "grass",
+          "height": 0.5,
+          "present": true,
+          "orientation": 90
+        },
+        "0,-5": {
+          "vegetation": "tall-grass",
+          "growth": 0,
+          "type": "grass",
+          "present": true,
+          "orientation": 90
+        },
+        "1,-5": {
+          "vegetation": "tall-grass",
+          "growth": 0,
+          "type": "grass",
+          "present": true,
+          "orientation": 90
+        },
+        "2,-5": {
+          "vegetation": "tall-grass",
+          "growth": 0,
+          "type": "grass",
+          "present": true,
+          "orientation": 90
+        },
+        "3,-5": {
+          "vegetation": "tall-grass",
+          "growth": 0,
+          "type": "grass",
+          "present": true,
+          "orientation": 90
+        },
+        "4,-5": {
+          "vegetation": "tall-grass",
+          "growth": 0,
+          "type": "grass",
+          "present": true,
+          "orientation": 90
+        },
+        "6,-5": {
+          "vegetation": "tall-grass",
+          "growth": 0,
+          "type": "grass",
+          "present": true,
+          "orientation": 90
+        },
+        "5,-5": {
+          "vegetation": "tall-grass",
+          "growth": 0,
+          "type": "grass",
+          "present": true,
+          "orientation": 90
+        },
+        "7,-5": {
+          "vegetation": "tall-grass",
+          "growth": 0,
+          "type": "grass",
+          "present": true,
+          "orientation": 90
         }
       },
       "lighting": {
-        "ambient": 0.8,
-        "sun": 1,
-        "color": "#f3d195",
+        "ambient": 1.05,
+        "sun": 1.25,
+        "color": "#c7aaf3",
         "shadows": true
+      },
+      "atmosphere": {
+        "effects": {
+          "enabled": true,
+          "intensity": 0.45
+        },
+        "particles": {
+          "enabled": true,
+          "amount": 0.1,
+          "wind": 0.45
+        }
       },
       "defaults": {
         "chicken": {

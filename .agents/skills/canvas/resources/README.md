@@ -6,7 +6,7 @@ Modular 3D poultry farm built with React, Vite, TypeScript and Three.js. Target:
 
 Each object, assembly, environment effect and UI panel is an independent component. Compose them through scene configuration and typed props so they can be reused and developed in isolation.
 
-Use [React Three Fiber](https://r3f.docs.pmnd.rs/getting-started/introduction) to express Three.js objects as React components; Drei provides camera controls and model helpers. `three`, `@react-three/fiber` (v9, for React 19) and `@react-three/drei` are installed.
+Use [React Three Fiber](https://r3f.docs.pmnd.rs/getting-started/introduction) to express Three.js objects as React components; Drei provides camera controls and model helpers. `three`, `@react-three/fiber` (v9, for React 19), `@react-three/drei`, `@react-three/postprocessing` and `postprocessing` are installed.
 
 ## Scenes
 
@@ -38,9 +38,11 @@ src/application/canvas/
 │   ├── environmental/            # rock/, tree/, shrub/, grass-tuft/, flowers/
 │   └── primary/                  # Farm structures and functional equipment
 ├── environment/
+│   ├── atmosphere.ts             # Per-scenario "Ambiente" defaults (shaders + wind particles)
+│   ├── effects/                  # Post-processing: AO, dappled sunlight/grade shader, bloom, vignette, tone mapping
 │   ├── lighting/                 # Ambient, sunlight, lamp illumination
-│   ├── particles/                # Rain, dust
-│   └── weather/                  # Day/rain presets, wind, fog
+│   ├── particles/                # Instanced GPU wind particles (leaves, straw, grass, dust, pollen); rain
+│   └── weather/                  # wind.ts (shared deterministic wind), day/rain presets, fog
 ├── ui/                           # Menu, HUD, inspector, alerts, loading overlay
 ├── state/                        # Selection, weather, simulation controls
 ├── data/                         # Sensor adapters and simulated fixtures
@@ -71,6 +73,8 @@ src/application/canvas/
 | Primary | Walls, fences, gate, house, raised bed, nesting box, eggs, perch, water tank, pipe, drinking trough, feed hopper, feed trough, wall lamp, fan, electrical box, water indicator |
 
 Keep physical lamps in `objects/primary`; their light effects belong to `environment/lighting`. Eggs are props, not movable characters.
+
+The optional scenario field `atmosphere` (editor Global → "Ambiente") toggles the post-processing stack (`environment/effects`, one balanced "Intensidad" slider mapped in `sceneEffectLevels.ts`) and the wind particles (`environment/particles/WindParticles.tsx`, "Cantidad" and "Viento"). Particle direction, size, opacity and mix are automatic presets in `windParticlePresets.ts`; both systems read the same wind from `environment/weather/wind.ts`.
 
 ## Piece Contract
 

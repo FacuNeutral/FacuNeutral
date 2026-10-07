@@ -12,4 +12,4 @@ export const TERRAIN_TOOLS = [
    { id: "reset", label: "Restaurar", icon: RotateCcw },
 ] as const;
 
-export type GlobalPanel = "hour" | "lighting" | "terrain" | "defaults";
+export type GlobalPanel = "hour" | "lighting" | "atmosphere" | "terrain" | "defaults";

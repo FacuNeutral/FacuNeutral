@@ -4,7 +4,7 @@
 
 import { Color } from "three";
 
-export type TimeOfDay = "day" | "sunset" | "night";
+export type TimeOfDay = "morning" | "day" | "sunset" | "night";
 
 export interface TimeOfDayPreset {
    label: string;
@@ -17,50 +17,77 @@ export interface TimeOfDayPreset {
 }
 
 export const TIME_OF_DAY_PRESETS: Record<TimeOfDay, TimeOfDayPreset> = {
+   morning: {
+      label: "Ma�ana",
+      sky: [
+         [0, "#a9b8ee"],
+         [0.5, "#ffc2d1"],
+         [1, "#ffdcb8"],
+      ],
+      hemisphere: { sky: "#ffd9e4", ground: "#86a55a", intensity: 1.5 },
+      sun: { position: [8, 7, 9], color: "#ffc4ac", intensity: 3.6 },
+   },
    day: {
-      label: "Día",
+      label: "D�a",
       sky: [
          [0, "#4a90d9"],
-         [1, "#bfe3ff"],
+         [1, "#cfeaff"],
       ],
-      hemisphere: { sky: "#cfe8ff", ground: "#6f8f45", intensity: 1.1 },
-      sun: { position: [-4, 12, 6], color: "#fff4d6", intensity: 3.2 },
+      hemisphere: { sky: "#e6f2ff", ground: "#6f8f45", intensity: 1.15 },
+      sun: { position: [-4, 12, 6], color: "#ffffff", intensity: 3.4 },
    },
    sunset: {
-      label: "Atardecer",
+      label: "Tarde",
       sky: [
-         [0, "#5a4a9c"],
-         [0.5, "#e8727a"],
-         [1, "#ffb56b"],
+         [0, "#9a80c4"],
+         [0.5, "#ffa766"],
+         [1, "#ffcf7a"],
       ],
-      hemisphere: { sky: "#c4a9f0", ground: "#6f8f45", intensity: 1 },
-      sun: { position: [-8, 7, 9], color: "#ffb272", intensity: 3 },
+      hemisphere: { sky: "#ffd9a8", ground: "#86a55a", intensity: 1.45 },
+      sun: { position: [-8, 7, 9], color: "#ffac5c", intensity: 3.6 },
    },
    night: {
       label: "Noche",
       sky: [
-         [0, "#1a0f3d"],
-         [0.6, "#3b2670"],
-         [1, "#6b4a9e"],
+         [0, "#2a2380"],
+         [0.6, "#4c44a8"],
+         [1, "#7d6cd0"],
       ],
       stars: true,
-      hemisphere: { sky: "#a58ee0", ground: "#4a4a3a", intensity: 1.1 },
-      sun: { position: [6, 9, -6], color: "#ffe9a8", intensity: 2 },
+      hemisphere: { sky: "#b0a4ff", ground: "#5a5a78", intensity: 1.6 },
+      sun: { position: [6, 9, -6], color: "#b9acff", intensity: 2.6 },
    },
 };
+
+/** Hour applied by each preset button; falls inside that preset's keyframe range. */
+export const TIME_OF_DAY_HOURS: Record<TimeOfDay, number> = { morning: 7, day: 12, sunset: 17.5, night: 22 };
+
+/** Neutral sun color used when a scenario has no lighting settings. */
+export const NEUTRAL_SUN_TINT = "#fff3de";
+
+/** Manual "Luz" panel values applied with a preset; unlisted presets use their sun color at 1×. */
+const PRESET_LIGHTING_OVERRIDES: Partial<Record<TimeOfDay, { ambient: number; sun: number; color: string }>> = {
+   day: { ambient: 1.05, sun: 1.25, color: "#c8b2fa" },
+   night: { ambient: 1.3, sun: 1.75, color: "#7b3aff" },
+};
+
+export function presetLighting(time: TimeOfDay, shadows = true) {
+   return { ambient: 1, sun: 1, color: TIME_OF_DAY_PRESETS[time].sun.color, ...PRESET_LIGHTING_OVERRIDES[time], shadows };
+}
 
 /** Preset at each hour of the day; hours in between are interpolated. */
 const KEYFRAMES: [hour: number, time: TimeOfDay][] = [
    [0, "night"],
-   [5, "night"],
-   [7, "sunset"],
-   [11, "day"],
+   [4.5, "night"],
+   [6, "morning"],
+   [7.5, "morning"],
+   [10, "day"],
    [15, "day"],
-   [18, "sunset"],
-   [20, "night"],
+   [17, "sunset"],
+   [18.5, "sunset"],
+   [20.5, "night"],
    [24, "night"],
 ];
-
 export interface ResolvedTimeOfDay {
    /** Sky colors at the top, middle and bottom of the screen. */
    sky: [string, string, string];

@@ -32,6 +32,12 @@
 .scenario-editor select option, .scenario-editor select optgroup { background: #161a1d; color: white; }
 .scenario-editor input[type=range], .editor-popover input[type=range] { width: 100%; accent-color: #ffc343; margin-top: 8px; height: 16px; background: transparent; }
 .scenario-editor input[type=checkbox] { accent-color: #ffc343; width: 13px; height: 13px; }
+.scenario-editor input[type=checkbox].editor-switch { appearance: none; position: relative; flex: none; width: 30px; height: 17px; margin: 0; border: 1px solid #41474e; border-radius: 999px; background: #1a1e21; cursor: pointer; transition: background 0.15s, border-color 0.15s; }
+.scenario-editor input[type=checkbox].editor-switch::after { content: ""; position: absolute; top: 2px; left: 2px; width: 11px; height: 11px; border-radius: 50%; background: #8d96a0; transition: transform 0.15s, background 0.15s; }
+.scenario-editor input[type=checkbox].editor-switch:checked { border-color: #ffc343; background: #ffc34333; }
+.scenario-editor input[type=checkbox].editor-switch:checked::after { transform: translateX(13px); background: #ffc343; }
+.scenario-editor input[type=checkbox].editor-switch:focus-visible { outline: 2px solid #ffc343; outline-offset: 2px; }
+.scenario-editor input[type=range]:disabled { opacity: 0.4; }
 .editor-check { display: flex; gap: 8px; align-items: center; }
 .editor-info { color: #99a3af; font-size: 10px; line-height: 1.6; }
 .editor-empty { padding: 16px; border: 1px dashed #3b424b; border-radius: 12px; display: flex; gap: 12px; align-items: center; color: #a4adba; line-height: 1.6; }
