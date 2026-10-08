@@ -18,10 +18,14 @@ function buildEnclosure(variant: EnclosureVariant) {
       b.profile(`${name}-cap`, [[-0.12, 0], [0.12, 0], [0.105, 0.06], [-0.105, 0.06]], 0.24,
          [x, height - 0.06, z - 0.12], edge);
       for (const y of [0.23, height - 0.44]) {
-         for (const side of [0, 1]) {
+         // Fences and gates carry bolts on the posts' faces; gates also add the opposite side (-x), walls keep the front pair.
+         const sides = wall ? [0, 1] : variant === "gate" ? [0, 1, 2, 3] : [0, 1, 2];
+         for (const side of sides) {
             const bolt = new CylinderGeometry(0.052, 0.061, 0.025, 8);
             if (side === 0) { bolt.rotateX(Math.PI / 2); bolt.translate(x, y, z + 0.131); }
-            else { bolt.rotateZ(Math.PI / 2); bolt.translate(x + 0.131, y, z); }
+            else if (side === 1) { bolt.rotateZ(Math.PI / 2); bolt.translate(x + 0.131, y, z); }
+            else if (side === 2) { bolt.rotateX(Math.PI / 2); bolt.translate(x, y, z - 0.131); }
+            else { bolt.rotateZ(-Math.PI / 2); bolt.translate(x - 0.131, y, z); }
             b.add(`${name}-bolt-${y}-${side}`, bolt, iron, 0.025);
          }
       }

@@ -1,6 +1,6 @@
 //* @type Config
 //* @context Canvas
-//* @utility Catalog of testable models for the model test lab (derived from the sandbox variants), view presets and persisted lab state.
+//* @utility Catalog of testable models for the model test lab (derived from the sandbox variants), view presets and the lab state shape (persisted by the dev server in `.canvas-test/settings.json`).
 
 import type { SandboxObject, SandboxSlot } from "../../ui/SandboxControls";
 import { FARMER_SECONDARY_ANIMATIONS } from "../../objects/entities/farmer/Farmer.types";
@@ -63,27 +63,21 @@ export interface LabState {
    reviews: Record<string, LabReview>;
 }
 
-const STORAGE_KEY = "poultry-track:model-lab";
 const MODE_KEY = "poultry-track:canvas-mode";
 
 export type CanvasMode = "lab" | "sandbox" | "editor";
 
 export const DEFAULT_LAB_STATE: LabState = { modelId: LAB_MODELS[0].id, view: "iso", effects: false, tiles: 4, ground: "grass", hour: 12, reviews: {} };
 
-export function loadLabState(): LabState {
-   try {
-      const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "{}") as Partial<LabState>;
-      const state = { ...DEFAULT_LAB_STATE, ...saved };
-      if (!LAB_MODELS.some((model) => model.id === state.modelId)) state.modelId = DEFAULT_LAB_STATE.modelId;
-      state.tiles = Math.min(LAB_MAX_TILES, Math.max(1, Math.round(state.tiles)));
-      return state;
-   } catch {
-      return DEFAULT_LAB_STATE;
-   }
-}
-
-export function saveLabState(state: LabState) {
-   try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch { /* storage unavailable */ }
+/** Keeps only valid values so stored data can never break the lab. Persistence lives in `labTestApi.ts`. */
+export function parseLabState(value: unknown): LabState {
+   const saved = (typeof value === "object" && value !== null ? value : {}) as Partial<LabState>;
+   const state: LabState = { ...DEFAULT_LAB_STATE, ...saved };
+   if (!LAB_MODELS.some((model) => model.id === state.modelId)) state.modelId = DEFAULT_LAB_STATE.modelId;
+   state.tiles = Math.min(LAB_MAX_TILES, Math.max(1, Math.round(state.tiles)));
+   const reviews = typeof saved.reviews === "object" && saved.reviews !== null ? saved.reviews : {};
+   state.reviews = Object.fromEntries(Object.entries(reviews).filter(([, review]) => review === "checked" || review === "bug"));
+   return state;
 }
 
 /** Last canvas mode; the lab is the default so a fresh open shows it directly. */

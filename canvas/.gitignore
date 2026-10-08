@@ -34,3 +34,6 @@ data/scenario-backups
 *.njsproj
 *.sln
 *.sw?
+
+# Temporary model test snapshots and settings
+.canvas-test/

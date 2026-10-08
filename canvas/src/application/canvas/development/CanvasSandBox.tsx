@@ -39,6 +39,7 @@ import ScenarioEditor from "../ui/ScenarioEditor";
 import { useEditorStore } from "@/zustand/editor/editor.store";
 import EditorScene from "../scene/EditorScene";
 import ModelTestLab from "./ModelTestLab";
+import TestSettingsMenu from "./lab/TestSettingsMenu";
 import { loadCanvasMode, saveCanvasMode } from "./lab/labCatalog";
 
 export default function CanvasSandBox() {
@@ -81,7 +82,7 @@ export default function CanvasSandBox() {
       <div className="relative flex h-full w-full">
          <button className="absolute left-4 top-4 z-10 rounded bg-amber-400 px-4 py-2 text-sm font-semibold text-neutral-950" onClick={() => useEditorStore.getState().set({ editing: true })}>Editar escenario</button>
                   <button className="absolute left-44 top-4 z-10 rounded border border-neutral-500 bg-neutral-900 px-4 py-2 text-sm font-semibold text-neutral-100" onClick={() => setLabOpen(true)}>Pruebas de modelos</button>
-                  <div className="h-full min-w-0 flex-1">
+                  <div className="relative h-full min-w-0 flex-1">
             <CanvasViewport>
                {controls.scene === "main" ? <EditorScene scene={mainScene} /> : <>
                <TimeOfDayLighting hour={controls.hour} />
@@ -117,6 +118,7 @@ export default function CanvasSandBox() {
                </Bounds>
                </>}
             </CanvasViewport>
+            <TestSettingsMenu />
          </div>
          {controls.scene === "main" ? <aside className="h-full w-90 shrink-0 space-y-4 border-l border-neutral-800 bg-neutral-900 p-4 text-neutral-100">
             <h1 className="font-semibold">{mainScene.name}</h1>

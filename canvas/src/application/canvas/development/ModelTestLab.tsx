@@ -9,18 +9,45 @@ import TimeOfDayLighting from "../environment/lighting/TimeOfDayLighting";
 import SceneEffects from "../environment/effects/SceneEffects";
 import Terrain from "../scene/terrain/Terrain";
 import { GROUND_TILE_TYPES, type GroundTileType } from "../scene/terrain/terrain.types";
+import Rain from "../environment/particles/Rain";
 import { sandboxAnimationOptions } from "../ui/SandboxControls";
+import { getActiveCanvas } from "../core/canvasCapture";
+import { TEST_MODE_LABELS, useCanvasTestSettings, type TestMode } from "../state/canvasTestSettings";
 import LabModel from "./lab/LabModel";
 import LabCameraRig from "./lab/LabCameraRig";
-import { LAB_MAX_TILES, LAB_MODELS, LAB_VIEWS, labSlot, loadLabState, saveLabState, type LabReview, type LabState } from "./lab/labCatalog";
+import LabViewModeEffects, { DARK_BACKGROUND, SOLID_BACKGROUND } from "./lab/LabViewModeEffects";
+import LabTestPanel from "./lab/LabTestPanel";
+import TestSettingsMenu from "./lab/TestSettingsMenu";
+import { LAB_LIGHTING, buildLabPlan, filterLabPlan, type LabPlanFilter, type LabTestStep } from "./lab/testPlans";
+import { finishLabRun, loadLabState, saveLabSnapshot, saveLabState, startLabRun } from "./lab/labTestApi";
+import { DEFAULT_LAB_STATE, LAB_MAX_TILES, LAB_MODELS, LAB_VIEWS, labSlot, type LabReview, type LabState } from "./lab/labCatalog";
 
 const GROUND_LABELS: Record<GroundTileType, string> = { grass: "Pasto", dirt: "Tierra", stone: "Piedra", soil: "Cultivo" };
 const button = "rounded border px-2.5 py-1.5 text-xs font-medium transition-colors";
 const idle = "border-neutral-700 text-neutral-300 hover:border-neutral-500";
 const active = "border-amber-400 bg-amber-400 text-neutral-950";
 
-function Lights({ underside, hour }: { underside: boolean; hour: number }) {
-   if (!underside) return <TimeOfDayLighting hour={hour} />;
+const sleep = (ms: number) => new Promise((resolve) => window.setTimeout(resolve, ms));
+
+/** Optional URL parameters let a headless run open one model and start its tests (see `scripts/model-snapshots.mjs`). */
+function readAutoRun() {
+   const params = new URLSearchParams(window.location.search);
+   const modelId = params.get("labModel"), mode = params.get("labRun");
+   if (!modelId || !LAB_MODELS.some((entry) => entry.id === modelId) || (mode !== "light" && mode !== "normal" && mode !== "exhaustive")) return null;
+   const list = (name: string) => params.get(name)?.split(",").filter(Boolean);
+   return { modelId, mode: mode as "light" | "normal" | "exhaustive", animations: list("labAnimations"), filter: { ids: list("labOnly"), views: list("labViews"), viewModes: list("labViewModes") }, reset: params.get("labReset") === "1" };
+}
+
+function Lights({ underside, dark, solid, hour, rainy }: { underside: boolean; dark: boolean; solid: boolean; hour: number; rainy: boolean }) {
+   if (dark) return <>
+      <color attach="background" args={[solid ? SOLID_BACKGROUND : DARK_BACKGROUND]} />
+      {/* Neutral white studio light, like Blender's default solid viewport. */}
+      <ambientLight color="#ffffff" intensity={1.6} />
+      <directionalLight color="#ffffff" position={[5, 8, 6]} intensity={1.4} />
+      <directionalLight color="#ffffff" position={[-6, 4, -5]} intensity={0.8} />
+      <directionalLight color="#ffffff" position={[0, -6, 0]} intensity={0.5} />
+   </>
+   if (!underside) return <TimeOfDayLighting hour={hour} weather={rainy ? "rainy" : undefined} />;
    // Plain neutral background and even light from every side: nothing hides the underside.
    return <>
       <color attach="background" args={["#262626"]} />
@@ -30,21 +57,43 @@ function Lights({ underside, hour }: { underside: boolean; hour: number }) {
    </>;
 }
 
+const autoRun = typeof window === "undefined" ? null : readAutoRun();
+
 export default function ModelTestLab({ onSandbox, onEditor }: { onSandbox: () => void; onEditor: () => void }) {
-   const [state, setState] = useState<LabState>(loadLabState);
+   const [state, setState] = useState<LabState>(() => ({ ...DEFAULT_LAB_STATE, ...(autoRun ? { modelId: autoRun.modelId } : {}) }));
+   const [loaded, setLoaded] = useState(false);
+   const [stage, setStage] = useState<LabTestStep | null>(null);
+   const [running, setRunning] = useState(false);
+   const [resultsKey, setResultsKey] = useState(0);
+   const { testMode, viewMode: settingsViewMode } = useCanvasTestSettings();
    const [animations, setAnimations] = useState<Record<string, string>>({});
    const [revision, setRevision] = useState(0);
    const target = useRef<Group>(null);
-   useEffect(() => saveLabState(state), [state]);
+   useEffect(() => {
+      loadLabState().then((saved) => {
+         if (saved) setState({ ...saved, ...(autoRun ? { modelId: autoRun.modelId } : {}) });
+         setLoaded(saved !== null);
+      });
+   }, []);
+   // Headless runs open a model through the URL; they must not overwrite the saved lab state.
+   useEffect(() => {
+      if (loaded && !autoRun) void saveLabState(state).catch(() => undefined);
+   }, [state, loaded]);
 
    const model = LAB_MODELS.find((entry) => entry.id === state.modelId)!;
    const slot = useMemo(() => {
       const base = labSlot(model);
-      const animation = animations[model.id];
+      const animation = stage?.animation ?? animations[model.id];
       return animation ? { ...base, animation: animation as typeof base.animation } : base;
-   }, [model, animations]);
+   }, [model, animations, stage]);
    const animationOptions = sandboxAnimationOptions(slot);
-   const underside = state.view === "bottom";
+   const view = stage?.view ?? state.view;
+   const viewMode = stage?.viewMode ?? settingsViewMode;
+   const dark = viewMode !== "textured";
+   const underside = view === "bottom";
+   const hour = stage ? LAB_LIGHTING[stage.lighting].hour : state.hour;
+   const rainy = stage ? LAB_LIGHTING[stage.lighting].rain : false;
+   const effects = stage ? stage.effects : state.effects;
    const patch = useCallback((change: Partial<LabState>) => setState((current) => ({ ...current, ...change })), []);
 
    const review = (id: string, value: LabReview) => setState((current) => {
@@ -62,6 +111,42 @@ export default function ModelTestLab({ onSandbox, onEditor }: { onSandbox: () =>
       window.addEventListener("keydown", onKey);
       return () => window.removeEventListener("keydown", onKey);
    }, [patch]);
+
+   const runTests = useCallback(async (mode: Exclude<TestMode, "off">, animationIds?: string[], filter: LabPlanFilter = {}, reset = false) => {
+      const options = sandboxAnimationOptions(slot);
+      const chosen = mode === "exhaustive" ? options : options.filter((option) => animationIds?.includes(option.id));
+      const plan = filterLabPlan(buildLabPlan(mode, chosen), filter);
+      const status = { state: "running", done: 0, total: plan.length };
+      (window as unknown as { __labRun?: unknown }).__labRun = status;
+      setRunning(true);
+      try {
+         await startLabRun(model.id, mode, reset);
+         for (const [index, step] of plan.entries()) {
+            setStage(step);
+            await sleep(index === 0 ? 2600 : step.animation ? 900 : 550);
+            const canvas = getActiveCanvas();
+            if (!canvas) throw new Error("No active canvas");
+            await saveLabSnapshot(model.id, { id: step.id, group: step.group, subgroup: step.subgroup, label: step.label, status: "pending", dataUrl: canvas.toDataURL("image/png") });
+            status.done = index + 1;
+            setResultsKey((value) => value + 1);
+         }
+         await finishLabRun(model.id);
+         status.state = "done";
+      } catch (error) {
+         status.state = `error: ${error instanceof Error ? error.message : String(error)}`;
+      } finally {
+         setStage(null);
+         setRunning(false);
+         setResultsKey((value) => value + 1);
+      }
+   }, [model.id, slot]);
+
+   const started = useRef(false);
+   useEffect(() => {
+      if (!autoRun || started.current) return;
+      started.current = true;
+      void runTests(autoRun.mode, autoRun.animations, autoRun.filter, autoRun.reset);
+   }, [runTests]);
 
    const tileType = useCallback(() => state.ground, [state.ground]);
    const order = { undefined: 0, bug: 1, checked: 2 } as const;
@@ -94,7 +179,7 @@ export default function ModelTestLab({ onSandbox, onEditor }: { onSandbox: () =>
          <div className="flex h-full min-w-0 flex-1 flex-col">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-neutral-800 bg-neutral-900 p-2">
                <div className="flex flex-wrap gap-1.5">
-                  {LAB_VIEWS.map((view) => <button key={view.id} onClick={() => patch({ view: view.id })} className={`${button} ${state.view === view.id ? active : idle}`}>{view.key} · {view.label}</button>)}
+                  {LAB_VIEWS.map((entry) => <button key={entry.id} onClick={() => patch({ view: entry.id })} className={`${button} ${view === entry.id ? active : idle}`}>{entry.key} · {entry.label}</button>)}
                   <button onClick={() => setRevision((value) => value + 1)} className={`${button} ${idle}`}>Encuadrar</button>
                </div>
                <div className="flex gap-1.5">
@@ -103,14 +188,18 @@ export default function ModelTestLab({ onSandbox, onEditor }: { onSandbox: () =>
                </div>
             </div>
 
-            <div className="min-h-0 flex-1">
+            <div className="relative min-h-0 flex-1">
+               <LabTestPanel modelId={model.id} modelLabel={model.label} refreshKey={resultsKey} running={running} />
                <CanvasViewport>
-                  <Lights underside={underside} hour={state.hour} />
-                  {!underside && <Terrain tiles={state.tiles} tileType={tileType} relief="flat" gap={0.01} stones={0} />}
+                  <Lights underside={underside} dark={dark} solid={viewMode === "uv"} hour={hour} rainy={rainy} />
+                  {!underside && !dark && <Terrain tiles={state.tiles} tileType={tileType} relief="flat" gap={0.01} stones={0} />}
+                  {rainy && !dark && <Rain tiles={state.tiles} />}
                   <LabModel ref={target} slot={slot} />
-                  <LabCameraRig target={target} view={state.view} revision={revision} modelKey={`${model.id}-${state.tiles}`} />
-                  {state.effects && <SceneEffects intensity={0.7} hour={state.hour} wind={0.5} />}
+                  <LabViewModeEffects mode={viewMode} target={target} modelKey={`${model.id}-${state.tiles}`} />
+                  <LabCameraRig target={target} view={view} revision={revision} modelKey={`${model.id}-${state.tiles}`} />
+                  {effects && !dark && <SceneEffects intensity={0.7} hour={hour} wind={0.5} />}
                </CanvasViewport>
+               <TestSettingsMenu />
             </div>
 
             <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-neutral-800 bg-neutral-900 p-2 text-xs">
@@ -121,6 +210,7 @@ export default function ModelTestLab({ onSandbox, onEditor }: { onSandbox: () =>
                   <select className="rounded border border-neutral-700 bg-neutral-800 px-1.5 py-1" value={slot.animation} onChange={(event) => setAnimations((value) => ({ ...value, [model.id]: event.target.value }))}>
                      {animationOptions.map((option) => <option key={option.id} value={option.id}>{option.label}</option>)}
                   </select></label>}
+               <button disabled={running || testMode === "off"} title={testMode === "off" ? "Activa un modo de testing en la configuración inferior" : undefined} onClick={() => testMode !== "off" && void runTests(testMode, sandboxAnimationOptions(slot).map((option) => option.id))} className={`${button} ${idle} disabled:cursor-not-allowed disabled:opacity-40`}>▶ Ejecutar tests ({TEST_MODE_LABELS[testMode].label})</button>
                <label className="flex items-center gap-1.5">Suelo
                   <select className="rounded border border-neutral-700 bg-neutral-800 px-1.5 py-1" value={state.ground} onChange={(event) => patch({ ground: event.target.value as GroundTileType })}>
                      {GROUND_TILE_TYPES.map((type) => <option key={type} value={type}>{GROUND_LABELS[type]}</option>)}
