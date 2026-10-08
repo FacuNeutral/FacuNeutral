@@ -11,6 +11,7 @@ export function animationOptions(object: SceneObject["object"], variant?: string
       { id: "jump", label: "Saltar" }, { id: "long-jump", label: "Salto largo" }, { id: "shoo", label: "Espantar" }, { id: "build", label: "Construir" },
    ];
    if (object === "supply-system") return [{ id: "manual", label: "Manual" }, { id: "fill", label: "Llenar" }, { id: "drain", label: "Vaciar" }, { id: "cycle", label: "Ciclo" }];
+   if (object === "crop-cover") return [{ id: "covered", label: "Cubierto" }, { id: "rolled", label: "Enrollado" }, { id: "cover", label: "Cubrir (animación)" }, { id: "roll", label: "Enrollar (animación)" }];
    if (["tree", "flowers", "round-leaf", "long-leaf"].includes(object)) return [{ id: "static", label: "Brisa" }, { id: "strong-wind", label: "Viento fuerte" }];
    return [];
 }

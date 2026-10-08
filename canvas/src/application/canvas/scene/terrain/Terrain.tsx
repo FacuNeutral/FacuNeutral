@@ -3,7 +3,7 @@
 //* @utility Square terrain of beveled cube tiles; each tile has its own ground type, variant and column height. Tile (0, 0) is centered at the origin.
 
 import { useLayoutEffect, useMemo, useRef } from "react";
-import { MeshStandardMaterial, Object3D, type InstancedMesh, type Material } from "three";
+import { Color, MeshStandardMaterial, Object3D, type InstancedMesh, type Material } from "three";
 import { getCapGeometry, getColumnGeometry, getPropsGeometry } from "./groundGeometry";
 import { getCapSideTexture, getColumnTexture, getTopTexture, TILE_VARIANTS } from "./groundTextures";
 import { CAP_HEIGHT, DEFAULT_TILE_GAP, MAX_TILE_GAP, MAX_TILES, TILE_DEPTH, TILE_SIZE, type GroundTileType, type TerrainRelief } from "./terrain.types";
@@ -54,12 +54,13 @@ function getCapMaterial(type: GroundTileType, variant: number) {
    const key = `${type}-${variant}`;
    let material = capMaterials.get(key);
    if (!material) {
-      const top = new MeshStandardMaterial({ map: getTopTexture(type, variant), roughness: 0.95 });
-      if (type === "soil") material = top;
-      else {
-         const side = new MeshStandardMaterial({ map: getCapSideTexture(type), roughness: 0.95 });
-         material = [side, side, top, side, side, side];
-      }
+      // Soil ("cultivos" brush) matches the cultivated dirt of the modular terrain: flat #a9682e vertex color, no map.
+      const cultivated = type === "soil", textureType = cultivated ? "dirt" : type;
+      const top = cultivated
+         ? new MeshStandardMaterial({ color: new Color("#a9682e").multiplyScalar(0.94), roughness: 1 })
+         : new MeshStandardMaterial({ map: getTopTexture(textureType, variant), roughness: 0.95 });
+      const side = new MeshStandardMaterial({ map: getCapSideTexture(textureType), roughness: 0.95 });
+      material = [side, side, top, side, side, side];
       capMaterials.set(key, material);
    }
    return material;

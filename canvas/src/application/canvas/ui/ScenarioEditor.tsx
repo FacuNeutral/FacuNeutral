@@ -22,6 +22,7 @@ import ModularTilePreview from "../development/ModularTilePreview";
 const TYPES = [
    { type: "enclosure", label: "Paredes y cercas", category: "Estructuras", icon: Fence }, { type: "house", label: "Casas", category: "Estructuras", icon: House },
    { type: "supply-system", label: "Agua y maíz", category: "Equipamiento", icon: Waves }, { type: "nesting-box", label: "Nidales", category: "Equipamiento", icon: Box },
+   { type: "crop-cover", label: "Toldo de cultivo", category: "Equipamiento", icon: Sprout },
    { type: "chicken", label: "Aves", category: "Personajes", icon: Feather }, { type: "farmer", label: "Granjera", category: "Personajes", icon: UserRound },
    { type: "tree", label: "Árboles", category: "Entorno", icon: TreePine }, { type: "rock", label: "Rocas", category: "Entorno", icon: Mountain },
    { type: "flowers", label: "Flores", category: "Entorno", icon: Flower2 }, { type: "round-leaf", label: "Hojas redondas", category: "Entorno", icon: Leaf },

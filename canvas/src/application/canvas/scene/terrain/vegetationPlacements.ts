@@ -28,11 +28,14 @@ export function vegetationPlacements({ tiles, cellAt, heightAt, includeCell, rel
       };
       if (type === "tomatoes") {
          add(type, stage, -0.26, 0.22, 1, 0.4); add(type, stage, 0.23, -0.24, 1.08, 2.7);
+      } else if (type === "sunflowers-dirt") {
+         // Bare dirt, no understorey; sunflowers are 25% larger than the meadow ones.
+         [[-0.26, 0.22, 1, 0.4], [0.23, -0.24, 1.08, 2.7], [0.02, 0.02, 0.55, 1.5]].forEach(([px, pz, scale, spin]) => add("sunflowers", 0, px, pz, scale * 1.25, spin));
       } else if (type === "wheat" || type === "tall-grass") {
-         const side = type === "wheat" ? 6 : stage < 2 ? 4 : 6;
+         const side = type === "wheat" ? 5 : stage < 2 ? 4 : 6;
          for (let row = 0; row < side; row++) for (let col = 0; col < side; col++) {
             const i = row * side + col;
-            if (stage === 0 && type === "wheat" && (row === 2 || row === 3 || col === 2 || col === 3)) continue;
+            if (stage === 0 && type === "wheat" && (row === 2 || col === 2)) continue;
             const px = (col / (side - 1) - 0.5) * 1.12 + (noise(i) - 0.5) * 0.06;
             const pz = (row / (side - 1) - 0.5) * 1.12 + (noise(i + 60) - 0.5) * 0.06;
             const state = type === "wheat" && stage === 3 ? (row > 2 && col > 1 ? 3 : 1) : stage;

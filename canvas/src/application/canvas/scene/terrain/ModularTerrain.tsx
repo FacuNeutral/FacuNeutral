@@ -73,8 +73,10 @@ export function buildTerrain({ tiles, cellAt, heightAt, tileType, includeCell, s
       const type = tileType(ix, iz);
       const variant = terrainVariant(ix, iz), grassBucket = variant === 0 ? 0 : 6 + variant;
       const shoreHeight = (level ?? 0.26) + 0.08;
-      if ((type === "grass" || type === "dirt") && terrainStoneRank(ix, iz) < stones) {
-         const props = getPropsGeometry(type, variant);
+      // Cultivated dirt always carries the tan seed pebbles of soil; other ground keeps its seeded loose rocks.
+      const cultivated = !!cell?.vegetation && type === "dirt";
+      if (cultivated || ((type === "grass" || type === "dirt") && terrainStoneRank(ix, iz) < stones)) {
+         const props = getPropsGeometry(cultivated ? "soil" : type, variant);
          if (props) {
             const positions = props.getAttribute("position"), colors = props.getAttribute("color");
             const count = props.index?.count ?? positions.count;
@@ -135,7 +137,7 @@ export function buildTerrain({ tiles, cellAt, heightAt, tileType, includeCell, s
             } else if (type === "grass") {
                emit(buckets[grassBucket], clip(dry, p => p[3], 0.5, false), "#ffffff", 1);
                emit(buckets[1], clip(dry, p => p[3], 0.5, true), "#fff3d2", variation);
-            } else emit(buckets[cell?.vegetation && type === "dirt" ? 3 : type === "dirt" ? 1 : type === "stone" ? 2 : 3], dry, cell?.vegetation && type === "dirt" ? "#a9682e" : type === "soil" ? "#795034" : "#fff3d2", botanicalShade);
+            } else emit(buckets[cell?.vegetation && type === "dirt" ? 3 : type === "dirt" ? 1 : type === "stone" ? 2 : 3], dry, cell?.vegetation && type === "dirt" ? "#a9682e" : type === "soil" ? "#a9682e" : "#fff3d2", botanicalShade);
             if (level !== undefined) {
                // Water retains the original cell footprint so land chips never split the river.
                const waterCorners = triangle[0] === a

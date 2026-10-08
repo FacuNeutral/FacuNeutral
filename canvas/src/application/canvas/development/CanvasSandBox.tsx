@@ -31,6 +31,8 @@ import { sandboxScale, sandboxDimensions, objectSize } from "../scene/config/san
 import { sandboxLayout } from "../scene/config/sandboxLayout";
 import { Bounds } from "@react-three/drei";
 import { vegetationAnimation } from "../shared/vegetationMotion";
+import CropCover from "../objects/primary/crop-cover/CropCover";
+import type { CropCoverAnimation } from "../objects/primary/crop-cover/CropCover.types";
 import SupplySystem from "../scene/assemblies/SupplySystem";
 import type { SupplyAnimation } from "../objects/primary/supply-system/SupplySystem.types";
 import ScenarioEditor from "../ui/ScenarioEditor";
@@ -95,6 +97,7 @@ export default function CanvasSandBox() {
                      {object === "chicken" && variant === "rooster" && <Rooster scale={1} id={`rooster-test-${i}`} animation={animation as ChickenAnimation} />}
                      {object === "farmer" && <Farmer scale={1} id={`farmer-test-${i}`} animation={animation as FarmerAnimation} secondary={secondary} />}
                      {object === "cube" && <TestCube />}
+                     {object === "crop-cover" && <CropCover id={`crop-cover-test-${i}`} variant={variant === "garden" ? "garden" : "bed"} animation={animation as CropCoverAnimation} rollerLift={controls.slots[i].rollerLift} edgeLift={controls.slots[i].edgeLift} />}
                      {object === "supply-system" && <SupplySystem id={`supply-test-${i}`} variant={variant === "corn" ? "corn" : "water"}
                         animation={animation as SupplyAnimation} tankLevel={controls.slots[i].tankLevel} containerLevel={controls.slots[i].containerLevel} />}
                   </group>

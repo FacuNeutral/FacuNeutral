@@ -5,6 +5,7 @@
 import { useEffect, useMemo } from "react";
 import { CanvasTexture, SRGBColorSpace } from "three";
 import { resolveTimeOfDay } from "./timeOfDay";
+import { type WeatherMode, type WeatherSettings, tintForWeather, weatherSettings } from "../weather/weatherMode";
 
 function createSkyTexture(sky: string[], stars: number) {
    const canvas = document.createElement("canvas");
@@ -35,8 +36,14 @@ function createSkyTexture(sky: string[], stars: number) {
    return texture;
 }
 
-export default function TimeOfDayLighting({ hour, settings }: { hour: number; settings?: { ambient: number; sun: number; color: string; shadows: boolean } }) {
-   const preset = resolveTimeOfDay(hour);
+export default function TimeOfDayLighting({ hour, settings, weather }: { hour: number; settings?: { ambient: number; sun: number; color: string; shadows: boolean }; weather?: WeatherMode | WeatherSettings }) {
+   const sky = typeof weather === "object" ? weather : weatherSettings(weather);
+   const resolved = resolveTimeOfDay(hour);
+   const preset = sky.desaturate === 0 && sky.darken === 1 ? resolved : {
+      ...resolved,
+      sky: resolved.sky.map((color) => tintForWeather(color, sky)) as typeof resolved.sky,
+      hemisphere: { ...resolved.hemisphere, sky: tintForWeather(resolved.hemisphere.sky, sky), ground: tintForWeather(resolved.hemisphere.ground, sky) },
+   };
    const skyKey = preset.sky.join();
    const starsLevel = Math.round(preset.stars * 20) / 20;
    // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -47,11 +54,11 @@ export default function TimeOfDayLighting({ hour, settings }: { hour: number; se
    return (
       <>
          <primitive object={texture} attach="background" />
-         <hemisphereLight args={[preset.hemisphere.sky, preset.hemisphere.ground, preset.hemisphere.intensity * (settings?.ambient ?? 1)]} />
+         <hemisphereLight args={[preset.hemisphere.sky, preset.hemisphere.ground, preset.hemisphere.intensity * (settings?.ambient ?? 1) * sky.ambient]} />
          <directionalLight
             position={preset.sun.position}
             color={settings?.color ?? preset.sun.color}
-            intensity={preset.sun.intensity * (settings?.sun ?? 1)}
+            intensity={preset.sun.intensity * (settings?.sun ?? 1) * sky.sun}
             castShadow={settings?.shadows ?? true}
             shadow-mapSize={[2048, 2048]}
             shadow-camera-left={-12}

@@ -1,6 +1,7 @@
-import type { SceneObject } from "../../data/scenarioSchema";
+import type { SceneObject, Scenario } from "../../data/scenarioSchema";
 import { sandboxDimensions, sandboxGeometry, sandboxScale } from "./sandboxSizing";
 import { TILE_SIZE } from "../terrain/terrain.types";
+import { sceneBounds } from "../terrain/sceneBounds";
 
 export const objectSlot = (o: SceneObject) => ({ ...o, animation: "idle" as const, secondary: [] });
 export const isStructure = (o: Pick<SceneObject, "object">) => o.object === "enclosure" || o.object === "house";
@@ -38,9 +39,9 @@ export function snapPosition(o: SceneObject, x: number, z: number): SceneObject[
 }
 
 /** Placement is constrained by terrain bounds; overlaps are allowed in every mode. */
-export function canPlace(candidate: SceneObject, _objects: SceneObject[], tiles: number) {
+export function canPlace(candidate: SceneObject, _objects: SceneObject[], tiles: number, area?: Scenario["bounds"]) {
    const bounds = footprint(candidate), [x, , z] = candidate.position;
-   const start = -Math.floor(tiles / 2);
-   const min = (start - 0.5) * TILE_SIZE, max = (start + tiles - 0.5) * TILE_SIZE;
-   return x + bounds.minX >= min && x + bounds.maxX <= max && z + bounds.minZ >= min && z + bounds.maxZ <= max;
+   const b = sceneBounds({ tiles, bounds: area });
+   const minX = (b.minX - 0.5) * TILE_SIZE, maxX = (b.maxX + 0.5) * TILE_SIZE, minZ = (b.minZ - 0.5) * TILE_SIZE, maxZ = (b.maxZ + 0.5) * TILE_SIZE;
+   return x + bounds.minX >= minX && x + bounds.maxX <= maxX && z + bounds.minZ >= minZ && z + bounds.maxZ <= maxZ;
 }

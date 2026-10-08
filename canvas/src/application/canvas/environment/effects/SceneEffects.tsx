@@ -19,15 +19,17 @@ export interface SceneEffectsProps {
    wind: number;
    seed?: number;
    sunColor?: string;
+   /** 0–1 multiplier for the dappled sunlight; clouds reduce it. */
+   sunlight?: number;
 }
 
-export default function SceneEffects({ intensity, hour, wind, seed = 1, sunColor }: SceneEffectsProps) {
+export default function SceneEffects({ intensity, hour, wind, seed = 1, sunColor, sunlight = 1 }: SceneEffectsProps) {
    const camera = useThree((state) => state.camera);
    const grade = useMemo(() => new SunlightGradeEffect(camera), [camera]);
    useEffect(() => () => grade.dispose(), [grade]);
    const levels = sceneEffectLevels(intensity);
    const preset = resolveTimeOfDay(hour);
-   const daylight = 1 - preset.stars;
+   const daylight = (1 - preset.stars) * sunlight;
 
    useEffect(() => {
       grade.setSettings({ strength: levels.grade, daylight, sunColor: sunColor ?? preset.sun.color, sunDirection: preset.sun.position });

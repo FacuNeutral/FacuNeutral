@@ -95,7 +95,7 @@ export const createEditorDocumentSlice: EditorSlice<EditorDocumentSlice> = (set,
          const state = get(), scene = state.db.scenarios.find((entry) => entry.id === state.scenarioId)!;
          const defaults = scene.defaults?.[type]; if (!defaults) return false;
          const objects = scene.objects.map((o) => o.object === type ? { ...o, ...defaults } : o);
-         if (objects.some((o) => o.object === type && !canPlace(o, objects, scene.tiles))) {
+         if (objects.some((o) => o.object === type && !canPlace(o, objects, scene.tiles, scene.bounds))) {
             set({ status: "El tamaño global sale del terreno. Ajusta el tamaño o las posiciones." }); return false;
          }
          return get().patchScenario({ objects });
@@ -109,7 +109,7 @@ export const createEditorDocumentSlice: EditorSlice<EditorDocumentSlice> = (set,
          const resize = (o: SceneObject) => o.object === type ? { ...o, size: Math.round(o.size * ratio * 1000000) / 1000000 } : o;
          const objects = scene.objects.map(resize);
          const draft = state.draft ? resize(state.draft) : null;
-         if ([...objects, ...(draft ? [draft] : [])].some((o) => o.object === type && (o.size < 0.25 || o.size > 3 || !canPlace(o, objects, scene.tiles)))) {
+         if ([...objects, ...(draft ? [draft] : [])].some((o) => o.object === type && (o.size < 0.25 || o.size > 3 || !canPlace(o, objects, scene.tiles, scene.bounds)))) {
             set({ status: "La base ×1 supera el tamaño permitido o los límites del terreno." }); return false;
          }
          const nextDefaults = { animation: resolvedAnimation({ object: type }), ...defaults, sizeBase: size,
@@ -140,7 +140,7 @@ export const createEditorDocumentSlice: EditorSlice<EditorDocumentSlice> = (set,
          if (scene.terrainStyle === "illustrated" && !objectTerrainSupport(scene, parsed.data).supportsObjects) {
             set({ status: "La pieza necesita apoyo sobre terreno seco." }); return false;
          }
-         if (!canPlace(object, scene.objects, scene.tiles)) { set({ status: "Posición fuera del suelo" }); return false; }
+         if (!canPlace(object, scene.objects, scene.tiles, scene.bounds)) { set({ status: "Posición fuera del suelo" }); return false; }
          const previous = scene.objects.find((entry) => entry.id === object.id);
          if (previous && JSON.stringify(previous) === JSON.stringify(object)) { set({ draft: null }); return true; }
          const objects = previous ? scene.objects.map((entry) => entry.id === object.id ? structuredClone(object) : entry) : [...scene.objects, structuredClone(object)];

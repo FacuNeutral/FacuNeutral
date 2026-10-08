@@ -5,7 +5,7 @@ import type { SandboxControlsState, SandboxSlot } from "../../ui/SandboxControls
 import { defaultSandboxVariant } from "./sandboxVariants";
 import { isVegetation } from "../../shared/vegetationMotion";
 
-type ScenarioId = "main" | "walls-and-fences" | "environment" | "orchard" | "rocks" | "flock" | "farmer-and-hen" | "nesting-boxes" | "houses" | "supply-systems";
+type ScenarioId = "main" | "walls-and-fences" | "environment" | "orchard" | "rocks" | "flock" | "farmer-and-hen" | "nesting-boxes" | "houses" | "supply-systems" | "crop-covers";
 
 const slot = (object: SandboxSlot["object"], animation: SandboxSlot["animation"] = isVegetation(object) ? "static" : "idle", variant = defaultSandboxVariant(object)): SandboxSlot => ({
    object, variant, animation, size: 1, secondary: [...FARMER_SECONDARY_ANIMATIONS],
@@ -29,6 +29,11 @@ export const SANDBOX_SCENARIOS: { id: ScenarioId; label: string; state: SandboxC
             { ...slot("supply-system", "manual", "water"), tankLevel: 0.7, containerLevel: 0.7 },
             { ...slot("supply-system", "manual", "corn"), tankLevel: 0.7, containerLevel: 0.7 },
          ], activeSlot: 0 },
+   },
+   {
+      id: "crop-covers", label: "Toldo de cultivo",
+      state: { hour: 12, ground: "grass", relief: "flat", tiles: 7, gap: DEFAULT_TILE_GAP, stones: 0, seed: 1,
+         slots: [slot("crop-cover", "covered"), slot("crop-cover", "rolled")], activeSlot: 0 },
    },
    {
       id: "nesting-boxes", label: "Nidales",

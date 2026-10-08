@@ -6,6 +6,7 @@ import { FLOWERS_MODEL } from "../../objects/environmental/flowers/flowersModel"
 import { CROP_GEOMETRIES } from "../../objects/environmental/crops/cropGeometry";
 import { HOUSE_MODELS } from "../../objects/primary/house/houseModel";
 import { NESTING_BOX_MODELS } from "../../objects/primary/nesting-box/nestingBoxModel";
+import { cropCoverDimensions, type CropCoverVariant } from "../../objects/primary/crop-cover/CropCover.types";
 import type { SandboxSlot } from "../../ui/SandboxControls";
 import { SUPPLY_WORLD_DIMENSIONS } from "../../objects/primary/supply-system/SupplySystem.types";
 
@@ -26,6 +27,7 @@ export function sandboxDimensions(slot: Pick<SandboxSlot, "object" | "variant">)
          return fitHeight(bounds, bounds.max.y - bounds.min.y);
       }
       case "supply-system": return SUPPLY_WORLD_DIMENSIONS;
+      case "crop-cover": return cropCoverDimensions(slot.variant === "garden" ? "garden" as CropCoverVariant : "bed");
       case "rock": return fitHeight(ROCK_MODELS.plain.geometry.boundingBox!, 0.85);
       case "tree": return fitHeight(TREE_MODELS.apple.geometry.boundingBox!, 3.8);
       case "flowers": return fitHeight(FLOWERS_MODEL.geometry.boundingBox!, 0.35);

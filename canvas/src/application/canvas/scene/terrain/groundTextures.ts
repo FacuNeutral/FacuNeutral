@@ -100,7 +100,7 @@ const TOP_STYLES: Record<GroundTileType, TopStyle> = {
    grass: { base: "#a9d52c", cells: 16, spread: 0.05 },
    dirt: { base: "#f0a042", cells: 25, spread: 0.05 },
    stone: { base: "#efe0c6", cells: 12, spread: 0.035 },
-   soil: { base: "#9a5230", cells: 25, spread: 0.07 },
+   soil: { base: "#a9682e", cells: 25, spread: 0.07 },
 };
 
 const VARIANT_SEEDS = [11, 37, 59, 83];

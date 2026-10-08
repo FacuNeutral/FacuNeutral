@@ -27,6 +27,11 @@ export interface EditorUiState {
    draft: SceneObject | null;
    catalogType: SceneObject["object"];
    backupName: string;
+   /** Click-to-edit rain puddles in the global environment panel. */
+   puddleEdit: boolean;
+   /** Hail zone brush in the global environment panel: allow (violet), block (red), erase or off. */
+   hailPaint: "off" | "allow" | "block" | "erase";
+   hailBrush: number;
 }
 export interface EditorUiSlice extends EditorUiState {
    set: (patch: Partial<EditorUiState>) => void;

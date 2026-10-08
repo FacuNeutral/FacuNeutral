@@ -1,6 +1,7 @@
 import type { Scenario, TerrainCell } from "../../data/scenarioSchema";
 import { TILE_SIZE } from "./terrain.types";
 import { tileHeight } from "./terrainHeight";
+import { sceneBounds } from "./sceneBounds";
 import type { SceneObject } from "../../data/scenarioSchema";
 import { footprint } from "../config/editorPlacement";
 
@@ -17,9 +18,9 @@ export function cellSurfaceHeight(cell: TerrainCell | undefined, u: number, v: n
    return value + (cell.height ?? h[12]) - h[12];
 }
 export function scenarioSurface(scene: Scenario, x: number, z: number) {
-   const ix = Math.round(x / TILE_SIZE), iz = Math.round(z / TILE_SIZE), start = -Math.floor(scene.tiles / 2);
+   const ix = Math.round(x / TILE_SIZE), iz = Math.round(z / TILE_SIZE), b = sceneBounds(scene);
    const cell = scene.terrainCells?.[`${ix},${iz}`];
-   const present = ix >= start && iz >= start && ix < start + scene.tiles && iz < start + scene.tiles && cell?.present !== false;
+   const present = ix >= b.minX && iz >= b.minZ && ix <= b.maxX && iz <= b.maxZ && cell?.present !== false;
    const height = cellSurfaceHeight(cell, x / TILE_SIZE - ix + 0.5, z / TILE_SIZE - iz + 0.5,
       tileHeight(scene.relief ?? "flat", ix, iz, scene.seed ?? 1));
    return { present, height, waterLevel: cell?.waterLevel, supportsObjects: present && (cell?.waterLevel === undefined || height >= cell.waterLevel) };

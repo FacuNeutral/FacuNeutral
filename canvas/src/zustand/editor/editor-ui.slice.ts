@@ -7,7 +7,7 @@ export const createEditorUiSlice: EditorSlice<EditorUiSlice> = (set, get) => ({
    navigationTool: "edit", objectTool: "select",
    terrainTool: "select", terrainType: "grass", brushRadius: 0, selectedTerrain: [], lakeRadius: 2, lakePopulation: "random",
    terrainPreset: "paint", terrainOrientation: 0, terrainGrowth: 0,
-   editing: import.meta.env.VITE_CANVAS_START_EDITING === "true", dragging: false, draft: null, catalogType: "tree", backupName: "",
+   editing: import.meta.env.VITE_CANVAS_START_EDITING === "true", dragging: false, draft: null, catalogType: "tree", backupName: "", puddleEdit: false, hailPaint: "off", hailBrush: 1,
    set: (patch) => set(patch),
    clearSelection: () => set({ selectedId: null, selectedTerrain: [], focusId: null, draft: null, dragging: false }),
    selectScenario: (scenarioId) => set({ scenarioId, selectedId: null, selectedTerrain: [], focusId: null, draft: null, dragging: false }),

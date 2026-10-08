@@ -11,6 +11,16 @@ import TimeOfDayLighting from "../environment/lighting/TimeOfDayLighting";
 import SceneEffects from "../environment/effects/SceneEffects";
 import WindParticles from "../environment/particles/WindParticles";
 import { resolveAtmosphere } from "../environment/atmosphere";
+import { WindModeContext, windModeSettings } from "../environment/weather/windMode";
+import { tintForWeather } from "../environment/weather/weatherMode";
+import { useWeatherTransition } from "../environment/weather/useWeatherTransition";
+import { resolveTimeOfDay } from "../environment/lighting/timeOfDay";
+import Rain from "../environment/particles/Rain";
+import Hail from "../environment/particles/Hail";
+import Mist from "../environment/particles/Mist";
+import Puddles from "../environment/weather/Puddles";
+import { canPlacePuddle, MAX_PUDDLES, PUDDLE_RADIUS, randomPuddleRadius, resolvePuddles, withSatellites } from "./terrain/puddles";
+import RainFog from "../environment/weather/RainFog";
 import Terrain from "./terrain/Terrain";
 import { RockInstances } from "../objects/environmental/rock/Rock";
 import { TreeInstances } from "../objects/environmental/tree/Tree";
@@ -24,6 +34,8 @@ import type { EnclosureVariant } from "../objects/primary/enclosure/enclosureMod
 import Chicken from "../objects/entities/chicken/Chicken";
 import Rooster from "../objects/entities/chicken/Rooster";
 import Farmer from "../objects/entities/farmer/Farmer";
+import CropCover from "../objects/primary/crop-cover/CropCover";
+import type { CropCoverAnimation } from "../objects/primary/crop-cover/CropCover.types";
 import SupplySystem from "./assemblies/SupplySystem";
 import TestCube from "../development/TestCube";
 import { resolvedAnimation } from "../shared/editorAnimations";
@@ -37,10 +49,11 @@ import EditorGizmo, { type DragAxis } from "./EditorGizmo";
 import ModularTerrain from "./terrain/ModularTerrain";
 import TerrainStoneBorder from "./terrain/TerrainStoneBorder";
 import { objectTerrainSupport, scenarioSurface } from "./terrain/terrainSurface";
+import { sceneBounds } from "./terrain/sceneBounds";
 
 
 
-export function EditorModels({ objects }: { objects: SceneObject[] }) {
+export function EditorModels({ objects, sheltering }: { objects: SceneObject[]; sheltering?: boolean }) {
    const placements = (type: string, variant?: string, open?: boolean) => objects.filter((o) => o.object === type && (variant === undefined || o.variant === variant) && (open === undefined || !!o.open === open))
       .map((o) => ({ id: o.id, position: [o.position[0], o.position[1] + sandboxDimensions(objectSlot(o)).groundOffset * o.size, o.position[2]] as [number, number, number], rotationY: o.rotation * Math.PI / 180, scale: sandboxScale(objectSlot(o)), animation: vegetationAnimation(resolvedAnimation(o)), windIntensity: o.windIntensity }));
    return <>
@@ -54,11 +67,12 @@ export function EditorModels({ objects }: { objects: SceneObject[] }) {
          <EnclosureInstances variant={id as EnclosureVariant} placements={placements("enclosure", id, false)} />
          <EnclosureInstances variant={id as EnclosureVariant} open placements={placements("enclosure", id, true)} />
       </group>)}
-      {objects.filter((o) => ["chicken", "farmer", "cube", "supply-system"].includes(o.object)).map((o) => <group key={o.id} userData={{ sceneObjectId: o.id }} position={o.position} rotation={[0, o.rotation * Math.PI / 180, 0]} scale={sandboxScale(objectSlot(o))}>
+      {objects.filter((o) => ["chicken", "farmer", "cube", "supply-system", "crop-cover"].includes(o.object)).map((o) => <group key={o.id} userData={{ sceneObjectId: o.id }} position={o.position} rotation={[0, o.rotation * Math.PI / 180, 0]} scale={sandboxScale(objectSlot(o))}>
          <Suspense fallback={null}>
             {o.object === "chicken" && (o.variant === "rooster" ? <Rooster id={o.id} scale={1} animation={resolvedAnimation(o) as ChickenAnimation} /> : <Chicken id={o.id} scale={1} variant={o.variant === "white" ? "white" : "brown"} animation={resolvedAnimation(o) as ChickenAnimation} />)}
             {o.object === "farmer" && <Farmer id={o.id} scale={1} animation={resolvedAnimation(o) as FarmerAnimation} secondary={o.secondary} />}
             {o.object === "cube" && <TestCube />}
+            {o.object === "crop-cover" && <CropCover id={o.id} variant={o.variant === "garden" ? "garden" : "bed"} animation={resolvedAnimation(o) as CropCoverAnimation} rollerLift={o.rollerLift} edgeLift={o.edgeLift} sheltering={sheltering} />}
             {o.object === "supply-system" && <SupplySystem id={o.id} variant={o.variant === "corn" ? "corn" : "water"} animation={resolvedAnimation(o) as SupplyAnimation} tankLevel={0.7} containerLevel={0.7} />}
          </Suspense>
       </group>)}
@@ -92,7 +106,7 @@ function SceneCamera({ scene, objects }: { scene: Scenario; objects: SceneObject
 
 const groundPlane = new Plane(new Vector3(0, 1, 0), 0);
 
-function TerrainHighlight({ scene, x, z, selected = false }: { scene: Scenario; x: number; z: number; selected?: boolean }) {
+function TerrainHighlight({ scene, x, z, selected = false, color = "#a855f7", edge = "#c084fc", opacity }: { scene: Scenario; x: number; z: number; selected?: boolean; color?: string; edge?: string; opacity?: number }) {
    const geometry = useMemo(() => {
       const positions: number[] = [], indices: number[] = [];
       for (let v = 0; v <= 4; v++) for (let u = 0; u <= 4; u++) {
@@ -107,8 +121,8 @@ function TerrainHighlight({ scene, x, z, selected = false }: { scene: Scenario; 
    }, [scene, x, z]);
    useEffect(() => () => geometry.dispose(), [geometry]);
    return <mesh name={selected ? "selected-terrain-cell" : "terrain-brush-preview"} geometry={geometry} raycast={() => null}>
-      <meshBasicMaterial color="#a855f7" transparent opacity={selected ? 0.38 : 0.16} depthWrite={false} toneMapped={false} />
-      <Edges color="#c084fc" toneMapped={false} />
+      <meshBasicMaterial color={color} transparent opacity={opacity ?? (selected ? 0.38 : 0.16)} depthWrite={false} toneMapped={false} />
+      <Edges color={edge} toneMapped={false} />
    </mesh>;
 }
 
@@ -172,7 +186,10 @@ export default function EditorScene({ scene, interactive = false }: { scene: Sce
    const { camera } = useThree();
    const [hover, setHover] = useState<[number, number] | null>(null);
    const state = useEditorStore();
-   const cellAt = useCallback((ix: number, iz: number) => scene.terrainCells?.[`${ix},${iz}`], [scene.terrainCells]);
+   const cellAt = useCallback((ix: number, iz: number) => {
+      const b = sceneBounds(scene);
+      return ix < b.minX || ix > b.maxX || iz < b.minZ || iz > b.maxZ ? { present: false } : scene.terrainCells?.[`${ix},${iz}`];
+   }, [scene.terrainCells, scene.tiles, scene.bounds]);
    const heightAt = useCallback((ix: number, iz: number) => cellAt(ix, iz)?.height ?? tileHeight(scene.relief ?? "flat", ix, iz, scene.seed ?? 1), [cellAt, scene.relief, scene.seed]);
    const tileType = useCallback((ix: number, iz: number) => cellAt(ix, iz)?.type ?? (scene.ground === "context" ? mainGroundType(ix, iz) : scene.ground), [cellAt, scene.ground]);
    const isRiverCell = useCallback((x: number, z: number) => cellAt(x, z)?.waterLevel !== undefined || !!cellAt(x, z)?.surface || !!cellAt(x, z)?.vegetation, [cellAt]);
@@ -180,11 +197,19 @@ export default function EditorScene({ scene, interactive = false }: { scene: Sce
    const hasRiverCells = useMemo(() => Object.values(scene.terrainCells ?? {}).some(cell => cell.waterLevel !== undefined || !!cell.surface || !!cell.vegetation), [scene.terrainCells]);
    const groundHeight = (o: SceneObject) => objectTerrainSupport(scene, o).height;
    const atmosphere = resolveAtmosphere(scene.atmosphere);
+   const windy = windModeSettings(atmosphere.windMode);
+   const sky = useWeatherTransition(atmosphere.weather, atmosphere.fog);
+   const rainFogColor = tintForWeather(resolveTimeOfDay(scene.hour).sky[2], sky);
+   const fogOpacity = sky.fog > 0.005 ? sky.fog : 0;
+   // Only the inputs that decide puddle spots; unrelated edits (hour, lighting) keep the same list.
+   // eslint-disable-next-line react-hooks/exhaustive-deps
+   const puddles = useMemo(() => sky.rain ? withSatellites(scene, resolvePuddles(scene)) : [], [sky.rain, scene.puddles, scene.objects, scene.terrainCells, scene.tiles, scene.bounds, scene.relief, scene.seed, scene.terrainStyle]);
+   const particleWind = windy?.particles ?? atmosphere.particles.wind;
    const visible = scene.objects.filter((o) => !interactive || !state.isolated || isStructure(o) === (state.layer === "structures"));
    const objects = state.draft && interactive ? [...visible.filter((o) => o.id !== state.draft!.id), state.draft] : visible;
    const groundedObjects = objects.map((o) => ({ ...o, position: [o.position[0], o.position[1] + groundHeight(o), o.position[2]] as SceneObject["position"] }));
    const active = state.draft ?? objects.find((o) => o.id === state.selectedId);
-   const valid = active ? canPlace(active, scene.objects, scene.tiles) && objectTerrainSupport(scene, active).supportsObjects : true;
+   const valid = active ? canPlace(active, scene.objects, scene.tiles, scene.bounds) && objectTerrainSupport(scene, active).supportsObjects : true;
    const point = (e: ThreeEvent<PointerEvent | MouseEvent>, plane = groundPlane) => e.ray.intersectPlane(plane, new Vector3());
    const beginDrag = (object: SceneObject, event: ThreeEvent<PointerEvent>, axis?: DragAxis) => {
       if (state.navigationTool !== "edit" || state.objectTool !== "move") return;
@@ -233,12 +258,62 @@ export default function EditorScene({ scene, interactive = false }: { scene: Sce
          s.set({ selectedTerrain: [...selected] });
       } else s.applyTerrain(s.terrainTool === "lake" ? [`${ix},${iz}`] : keys);
    };
-   return <>
-      <TimeOfDayLighting hour={scene.hour} settings={scene.lighting} />
-      {atmosphere.particles.enabled && atmosphere.particles.amount > 0 && <WindParticles tiles={scene.tiles} hour={scene.hour} amount={atmosphere.particles.amount} wind={atmosphere.particles.wind} seed={scene.seed} lighting={scene.lighting} />}
-      {atmosphere.effects.enabled && <SceneEffects intensity={atmosphere.effects.intensity} hour={scene.hour} wind={atmosphere.particles.wind} seed={scene.seed} sunColor={scene.lighting?.color} />}
+   const hailPainting = interactive && state.mode === "global" && state.hailPaint !== "off" && sky.hail;
+   const [hailDraft, setHailDraft] = useState<NonNullable<Scenario["hailZones"]> | null>(null);
+   const hailStroke = useRef<NonNullable<Scenario["hailZones"]> | null>(null);
+   const paintHail = (e: ThreeEvent<PointerEvent>) => {
+      const s = useEditorStore.getState(), stroke = hailStroke.current;
+      if (!stroke || s.hailPaint === "off") return;
+      const ix = Math.round(e.point.x / TILE_SIZE), iz = Math.round(e.point.z / TILE_SIZE), b = sceneBounds(scene);
+      let changed = false;
+      for (let x = ix - s.hailBrush; x <= ix + s.hailBrush; x++) for (let z = iz - s.hailBrush; z <= iz + s.hailBrush; z++) {
+         if (x < b.minX || x > b.maxX || z < b.minZ || z > b.maxZ || scene.terrainCells?.[`${x},${z}`]?.present === false) continue;
+         const key = `${x},${z}`, next = s.hailPaint === "erase" ? undefined : s.hailPaint;
+         if (stroke[key] === next) continue;
+         if (next) stroke[key] = next; else delete stroke[key];
+         changed = true;
+      }
+      if (changed) setHailDraft({ ...stroke });
+   };
+   const startHail = (e: ThreeEvent<PointerEvent>) => {
+      if (e.button !== 0) return;
+      e.stopPropagation();
+      hailStroke.current = { ...scene.hailZones };
+      paintHail(e);
+   };
+   useEffect(() => {
+      const end = () => {
+         const stroke = hailStroke.current; if (!stroke) return;
+         hailStroke.current = null; setHailDraft(null);
+         useEditorStore.getState().patchScenario({ hailZones: Object.keys(stroke).length ? stroke : undefined });
+      };
+      window.addEventListener("pointerup", end);
+      return () => window.removeEventListener("pointerup", end);
+   }, []);
+   const editPuddle = (e: ThreeEvent<MouseEvent>) => {
+      e.stopPropagation();
+      const s = useEditorStore.getState();       if (!s.ready || s.busy || e.button !== 0 || e.delta > 4) return;
+      const { x, z } = e.point, current = resolvePuddles(scene);
+      const hit = current.findIndex((p) => Math.hypot(p.x - x, p.z - z) <= p.radius + 0.15);
+      if (hit >= 0) { s.patchScenario({ puddles: current.filter((_, i) => i !== hit) }); return; }
+      // A random size each time; if it does not fit, try the smallest one.
+      const radius = [randomPuddleRadius(), PUDDLE_RADIUS[0]].find((r) => canPlacePuddle(scene, x, z, r, true));
+      if (current.length >= MAX_PUDDLES || radius === undefined) {
+         useEditorStore.setState({ status: "No se puede crear un charco aquí (fuera del terreno o límite de charcos)" }); return;
+      }
+      s.patchScenario({ puddles: [...current, { x: Math.round(x * 100) / 100, z: Math.round(z * 100) / 100, radius }] });
+   };
+   return <WindModeContext.Provider value={windy}>
+      <TimeOfDayLighting hour={scene.hour} settings={scene.lighting}       weather={sky} />
+            {sky.rain && <Rain tiles={scene.tiles} seed={scene.seed} wind={particleWind} amount={sky.rainAmount} density={sky.rainDensity} />}
+            {sky.hail && <Hail scene={scene} amount={sky.hailAmount} />}
+            {sky.rain && <Puddles scene={scene} puddles={puddles} amount={sky.rainAmount} />}
+      {fogOpacity > 0 && <Mist tiles={scene.tiles} color={rainFogColor} opacity={fogOpacity} seed={scene.seed} />}
+      {fogOpacity > 0 && <RainFog color={rainFogColor} opacity={fogOpacity} size={scene.tiles * TILE_SIZE} />}
+      {atmosphere.particles.enabled && atmosphere.particles.amount > 0 && <WindParticles tiles={scene.tiles} hour={scene.hour} amount={Math.min(1, atmosphere.particles.amount * (windy?.amount ?? 1))} wind={particleWind} seed={scene.seed} lighting={scene.lighting} />}
+      {atmosphere.effects.enabled && <SceneEffects intensity={atmosphere.effects.intensity} hour={scene.hour} wind={particleWind} seed={scene.seed} sunColor={scene.lighting?.color} sunlight={sky.sunlight} />}
       <Bounds key={scene.id} fit={!interactive} clip={!interactive} margin={1.15}>
-         <group onClick={interactive && state.mode === "terrain" ? paint : undefined} onPointerLeave={() => setHover(null)} onPointerMove={interactive && state.mode === "terrain" && state.navigationTool === "edit" ? (event) => {
+         <group onClick={interactive && state.mode === "global" && state.puddleEdit && sky.rain ? editPuddle : interactive && state.mode === "terrain" ? paint : undefined} onPointerDown={hailPainting ? startHail : undefined} onPointerLeave={() => setHover(null)} onPointerMove={hailPainting ? paintHail : interactive && state.mode === "terrain" && state.navigationTool === "edit" ? (event) => {
             const ix = Math.round(event.point.x / TILE_SIZE), iz = Math.round(event.point.z / TILE_SIZE);
             setHover((previous) => previous?.[0] === ix && previous?.[1] === iz ? previous : [ix, iz]);
          } : undefined}>{scene.terrainStyle === "illustrated"
@@ -248,9 +323,15 @@ export default function EditorScene({ scene, interactive = false }: { scene: Sce
                {hasRiverCells && <ModularTerrain tiles={scene.tiles} cellAt={cellAt} includeCell={isRiverCell} heightAt={heightAt} tileType={tileType} stones={scene.stones ?? 0} gap={scene.gap ?? 0.035} />}
             </>}</group>
          {scene.stoneBorder && <TerrainStoneBorder scene={scene} />}
-         <EditorModels objects={groundedObjects} />
+         <EditorModels objects={groundedObjects} sheltering={atmosphere.weather === "hail" || atmosphere.weather === "hailstorm"} />
          {interactive && <SceneCamera scene={scene} objects={groundedObjects} />}
       </Bounds>
+      {interactive && state.mode === "global" && state.hailPaint !== "off" && Object.entries(hailDraft ?? scene.hailZones ?? {}).map(([key, zone]) => {
+         const [x, z] = key.split(",").map(Number);
+         return zone === "allow"
+            ? <TerrainHighlight key={key} scene={scene} x={x} z={z} selected />
+            : <TerrainHighlight key={key} scene={scene} x={x} z={z} selected color="#ef4444" edge="#f87171" opacity={0.42} />;
+      })}
       {interactive && state.mode === "terrain" && state.selectedTerrain.map(key => {
          const [x, z] = key.split(",").map(Number);
          return <TerrainHighlight key={key} scene={scene} x={x} z={z} selected />;
@@ -293,6 +374,7 @@ export default function EditorScene({ scene, interactive = false }: { scene: Sce
          {active && <SelectedModelOutline key={active.id} id={active.id} />}
          {state.mode === "placement" && active && (!state.draft || state.dragging) && <EditorGizmo object={{ ...active, position: [active.position[0], active.position[1] + groundHeight(active), active.position[2]] }} onDragStart={(event, axis) => beginDrag(active, event, axis)} onDragMove={move} onDragEnd={finish} />}
       </>}
-   </>;
+   </WindModeContext.Provider>;
 }
+
 

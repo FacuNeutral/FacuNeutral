@@ -83,23 +83,9 @@ function chippedCap(type: GroundTileType, gap: number) {
    return flat;
 }
 
-/** Top layer, centered on the origin and CAP_HEIGHT tall. Soil gets an outer rim and three furrow ridges. */
+/** Top layer, centered on the origin and CAP_HEIGHT tall. Soil uses the same flat chipped cap as dirt. */
 export function getCapGeometry(type: GroundTileType, gap = 0) {
-   return cached(`cap-${type}-${gap.toFixed(3)}`, () => {
-      if (type !== "soil") return chippedCap(type, gap);
-
-      const ridge = 0.16;
-      const baseHeight = CAP_HEIGHT - ridge + 0.04;
-      const top = HALF_CAP - ridge / 2;
-      const parts: BufferGeometry[] = [box(TILE_SIZE, baseHeight, TILE_SIZE, 0, -HALF_CAP + baseHeight / 2, 0, 0.05)];
-      const edge = TILE_SIZE / 2 - 0.05;
-      parts.push(box(TILE_SIZE, ridge, 0.1, 0, top, edge, 0.04), box(TILE_SIZE, ridge, 0.1, 0, top, -edge, 0.04));
-      parts.push(box(0.1, ridge, TILE_SIZE - 0.1, edge, top, 0, 0.04), box(0.1, ridge, TILE_SIZE - 0.1, -edge, top, 0, 0.04));
-      for (const z of [-0.44, 0, 0.44]) parts.push(box(1.3, ridge, 0.32, 0, top, z, 0.06));
-      const merged = mergeGeometries(parts);
-      parts.forEach((part) => part.dispose());
-      return merged;
-   });
+   return cached(`cap-${type}-${gap.toFixed(3)}`, () => chippedCap(type, gap));
 }
 
 /** Loose rocks on dirt and seeds on soil, different for each variant. Null when the type has none. */

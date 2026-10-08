@@ -41,7 +41,7 @@ src/application/canvas/
 │   ├── atmosphere.ts             # Per-scenario "Ambiente" defaults (shaders + wind particles)
 │   ├── effects/                  # Post-processing: AO, dappled sunlight/grade shader, bloom, vignette, tone mapping
 │   ├── lighting/                 # Ambient, sunlight, lamp illumination
-│   ├── particles/                # Instanced GPU wind particles (leaves, straw, grass, dust, pollen); rain
+│   ├── particles/                # Instanced GPU wind particles (leaves, straw, grass, dust, pollen); rain, hail
 │   └── weather/                  # wind.ts (shared deterministic wind), day/rain presets, fog
 ├── ui/                           # Menu, HUD, inspector, alerts, loading overlay
 ├── state/                        # Selection, weather, simulation controls
@@ -74,7 +74,7 @@ src/application/canvas/
 
 Keep physical lamps in `objects/primary`; their light effects belong to `environment/lighting`. Eggs are props, not movable characters.
 
-The optional scenario field `atmosphere` (editor Global → "Ambiente") toggles the post-processing stack (`environment/effects`, one balanced "Intensidad" slider mapped in `sceneEffectLevels.ts`) and the wind particles (`environment/particles/WindParticles.tsx`, "Cantidad" and "Viento"). Particle direction, size, opacity and mix are automatic presets in `windParticlePresets.ts`; both systems read the same wind from `environment/weather/wind.ts`.
+The optional scenario field `atmosphere` (editor Global → "Ambiente") toggles the post-processing stack (`environment/effects`, one balanced "Intensidad" slider mapped in `sceneEffectLevels.ts`) and the wind particles (`environment/particles/WindParticles.tsx`, "Cantidad" and "Viento"). Particle direction, size, opacity and mix are automatic presets in `windParticlePresets.ts`; both systems read the same wind from `environment/weather/wind.ts`. `atmosphere.weather` ("Clima del cielo": clear, overcast, rainy; tuned in `weather/weatherMode.ts`) tints the sky and dims the sun; rainy also adds `particles/Rain.tsx` streaks and a very soft `weather/RainFog.tsx` haze; hail and hailstorm (hail + rain) add `particles/Hail.tsx`, a capped pool of bouncing stones that land anywhere on ground except enclosures and vanish 5 s after landing. The optional scenario field `hailZones` (tile key → `allow`/`block`, painted by holding the click in the Global → Ambiente panel) lets violet cells restrict hail to themselves and red cells block it.
 
 ## Piece Contract
 

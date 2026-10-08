@@ -4,6 +4,7 @@ import type { Scenario } from "../../data/scenarioSchema";
 import { CLIFF_ROCK_GEOMETRIES } from "./cliffRockGeometry";
 import { scenarioSurface } from "./terrainSurface";
 import { TILE_SIZE } from "./terrain.types";
+import { sceneBounds } from "./sceneBounds";
 
 const material = new MeshStandardMaterial({ vertexColors: true, roughness: 0.95, flatShading: true });
 type Boulder = { position: [number, number, number]; size: [number, number, number]; angle: number };
@@ -29,12 +30,13 @@ tuftGeometry.computeVertexNormals();
 function BorderTufts({ scene, rocks }: { scene: Scenario; rocks: Boulder[] }) {
    const ref = useRef<InstancedMesh>(null);
    const tufts = useMemo(() => {
-      const start = -Math.floor(scene.tiles / 2);
-      const min = (start - 0.5) * TILE_SIZE + 0.18, max = (start + scene.tiles - 0.5) * TILE_SIZE - 0.18;
+      const b = sceneBounds(scene);
+      const min = (b.minX - 0.5) * TILE_SIZE + 0.18, max = (b.maxX + 0.5) * TILE_SIZE - 0.18;
+      const minZ = (b.minZ - 0.5) * TILE_SIZE + 0.18, maxZ = (b.maxZ + 0.5) * TILE_SIZE - 0.18;
       return rocks.flatMap((rock, index) => {
          if (index % 5 !== 2) return [];
          const x = Math.max(min, Math.min(max, rock.position[0] + Math.cos(rock.angle) * 0.58));
-         const z = Math.max(min, Math.min(max, rock.position[2] + Math.sin(rock.angle) * 0.58));
+         const z = Math.max(minZ, Math.min(maxZ, rock.position[2] + Math.sin(rock.angle) * 0.58));
          const ground = scenarioSurface(scene, x, z);
          return ground.present && ground.supportsObjects ? [{ x, z, y: ground.height + 0.015, angle: rock.angle }] : [];
       });
@@ -58,13 +60,15 @@ function BorderTufts({ scene, rocks }: { scene: Scenario; rocks: Boulder[] }) {
 
 /** Full-size boulders frame dry land; the exposed water perimeter stays open. */
 export function perimeterBoulders(scene: Scenario): Boulder[] {
-   const start = -Math.floor(scene.tiles / 2), end = start + scene.tiles - 1;
-   const min = (start - 0.5) * TILE_SIZE, max = (end + 0.5) * TILE_SIZE;
+   const b = sceneBounds(scene);
+   const minX = (b.minX - 0.5) * TILE_SIZE, maxX = (b.maxX + 0.5) * TILE_SIZE, minZ = (b.minZ - 0.5) * TILE_SIZE, maxZ = (b.maxZ + 0.5) * TILE_SIZE;
    const rocks: Boulder[] = [];
-   for (let side = 0; side < 4; side++) for (let i = 0; i < scene.tiles; i++) {
-      const along = (start + i) * TILE_SIZE;
-      const x = side === 0 || side === 3 ? along : side === 1 ? min + 0.2 : max - 0.2;
-      const z = side === 0 ? min + 0.2 : side === 3 ? max - 0.2 : along;
+   for (let side = 0; side < 4; side++) {
+      const from = side === 0 || side === 3 ? b.minX : b.minZ, count = (side === 0 || side === 3 ? b.maxX - b.minX : b.maxZ - b.minZ) + 1;
+      for (let i = 0; i < count; i++) {
+      const along = (from + i) * TILE_SIZE;
+      const x = side === 0 || side === 3 ? along : side === 1 ? minX + 0.2 : maxX - 0.2;
+      const z = side === 0 ? minZ + 0.2 : side === 3 ? maxZ - 0.2 : along;
       const surface = scenarioSurface(scene, x, z);
       if (!surface.present || (surface.waterLevel !== undefined && !surface.supportsObjects)) continue;
       const noise = 0.5 + 0.5 * Math.sin(i * 31 + side * 17);
@@ -72,6 +76,7 @@ export function perimeterBoulders(scene: Scenario): Boulder[] {
       const base = Math.max(surface.height, surface.waterLevel ?? surface.height);
       rocks.push({ position: [x, base + height * 0.35, z],
          size: [1.25 + noise * 0.3, height, 1.05 + noise * 0.35], angle: i * 0.7 + side });
+      }
    }
    return rocks;
 }

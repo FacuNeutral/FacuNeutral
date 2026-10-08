@@ -1,4 +1,4 @@
-import type { Scenario, TerrainCell } from "../../data/scenarioSchema";
+﻿import type { Scenario, TerrainCell } from "../../data/scenarioSchema";
 import { scenarioSurface } from "./terrainSurface";
 import { TILE_SIZE } from "./terrain.types";
 
@@ -15,7 +15,7 @@ export const RIVER_BED = -0.38;
 
 /** Editable terrain pieces blend into the original ground level at their dry edges. */
 export function createModularTile(id: ModularTileId, orientation: 0 | 90 | 180 | 270 = 0, growth: VegetationStage = 0): TerrainCell {
-   if (isTerrainVegetation(id)) return { present: true, type: id === "tomatoes" || id === "wheat" ? "dirt" : "grass", height: 0,
+   if (isTerrainVegetation(id)) return { present: true, type: id === "tomatoes" || id === "wheat" || id === "sunflowers-dirt" ? "dirt" : "grass", height: 0,
       surface: Array(25).fill(0), profile: "flat", orientation, vegetation: id, ...(vegetationStages(id) ? { growth } : {}) };
    const surface: number[] = [];
    for (let z = 0; z <= 4; z++) for (let x = 0; x <= 4; x++) {

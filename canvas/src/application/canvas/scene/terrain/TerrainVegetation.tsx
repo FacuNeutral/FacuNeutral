@@ -1,6 +1,8 @@
 import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { InstancedMesh, Object3D } from "three";
 import { vegetationModel } from "../../objects/environmental/terrain-vegetation/vegetationModel";
+import VegetationInstances from "../../shared/VegetationInstances";
+import { TERRAIN_PLANT_WIND_SCALE } from "../../environment/weather/windMode";
 import { vegetationPlacements, type VegetationPlacement } from "./vegetationPlacements";
 import type { TerrainProps } from "./Terrain";
 
@@ -28,6 +30,13 @@ function PlantBatch({ placements }: { placements: VegetationPlacement[] }) {
    return <instancedMesh key={capacity} ref={ref} name={`vegetation-${type}-${stage}`} args={[model.geometry, model.material, capacity]} dispose={null} castShadow receiveShadow raycast={() => null} />;
 }
 
+function SwayingBatch({ placements }: { placements: VegetationPlacement[] }) {
+   const { type, stage } = placements[0];
+   const model = vegetationModel(type, stage);
+   const entries = useMemo(() => placements.map((plant, i) => ({ id: `${type}-${stage}-${i}`, position: plant.position, rotationY: plant.rotationY, scale: plant.scale })), [placements, type, stage]);
+   return <VegetationInstances name={`vegetation-${type}-${stage}`} geometry={model.geometry} material={model.material} placements={entries} windScale={TERRAIN_PLANT_WIND_SCALE} breezeScale={0.5} interactive={false} />;
+}
+
 export default function TerrainVegetation({ tiles, cellAt, heightAt, tileType, includeCell, relief, seed }: TerrainProps) {
    const batches = useMemo(() => {
       const groups = new Map<string, VegetationPlacement[]>();
@@ -37,5 +46,8 @@ export default function TerrainVegetation({ tiles, cellAt, heightAt, tileType, i
       }
       return [...groups.entries()];
    }, [tiles, cellAt, heightAt, tileType, includeCell, relief, seed]);
-   return <group name="terrain-vegetation">{batches.map(([key, placements]) => <PlantBatch key={key} placements={placements} />)}</group>;
+   // Ground grass belongs to the terrain and never sways.
+   return <group name="terrain-vegetation">{batches.map(([key, placements]) => placements[0].type === "tall-grass"
+      ? <PlantBatch key={key} placements={placements} />
+      : <SwayingBatch key={key} placements={placements} />)}</group>;
 }

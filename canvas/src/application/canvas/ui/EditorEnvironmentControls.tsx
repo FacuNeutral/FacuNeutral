@@ -2,6 +2,9 @@ import { useEditorStore } from "@/zustand/editor/editor.store";
 import type { Scenario } from "../data/scenarioSchema";
 import { resolveAtmosphere } from "../environment/atmosphere";
 import { NEUTRAL_SUN_TINT } from "../environment/lighting/timeOfDay";
+import { WIND_MODE_SETTINGS, type WindMode } from "../environment/weather/windMode";
+import { WEATHER_MODES, WEATHER_SETTINGS, type WeatherMode } from "../environment/weather/weatherMode";
+import { resolvePuddles } from "../scene/terrain/puddles";
 
 const input = "editor-input";
 export function LightingControls({ scene }: { scene: Scenario }) {
@@ -16,6 +19,41 @@ export function LightingControls({ scene }: { scene: Scenario }) {
       <label className="flex items-center justify-between text-sm">Color del sol<input aria-label="Color del sol" type="color" value={lighting.color} onChange={(e) => patch({ lighting: { ...lighting, color: e.target.value } })} /></label>
       <label className="flex gap-2 text-sm"><input type="checkbox" checked={lighting.shadows} onChange={(e) => patch({ lighting: { ...lighting, shadows: e.target.checked } })} />Sombras</label>
    </section>;
+}
+function PuddleControls({ scene }: { scene: Scenario }) {
+   const patch = useEditorStore((s) => s.patchScenario);
+   const editing = useEditorStore((s) => s.puddleEdit);
+   const set = useEditorStore((s) => s.set);
+   const count = resolvePuddles(scene).length;
+   return <div className="space-y-1 text-sm">
+      <div className="editor-summary-row"><span>Charcos</span><strong>{count}{scene.puddles ? " (editados)" : " (automáticos)"}</strong></div>
+      <button className="editor-button" aria-pressed={editing} onClick={() => set({ puddleEdit: !editing, navigationTool: "edit" })}>{editing ? "Terminar edición" : "Editar charcos"}</button>
+      {editing && <p className="editor-info">Haz clic en el suelo para agregar un charco de tamaño aleatorio o sobre uno existente para quitarlo. Los automáticos evitan edificios, agua y pendientes; los manuales pueden ir en cualquier parte del terreno.</p>}
+      <button className="editor-button" disabled={!count} onClick={() => patch({ puddles: [] })}>Quitar todos</button>
+      <button className="editor-button" disabled={!scene.puddles} onClick={() => patch({ puddles: undefined })}>Restablecer automáticos</button>
+   </div>;
+}
+const HAIL_BRUSHES = [
+   { id: "allow", label: "Pintar donde cae (violeta)" },
+   { id: "block", label: "Pintar donde no cae (rojo)" },
+   { id: "erase", label: "Borrar zona" },
+] as const;
+function HailControls({ scene }: { scene: Scenario }) {
+   const patch = useEditorStore((s) => s.patchScenario);
+   const { hailPaint, hailBrush, set } = useEditorStore();
+   const zones = Object.values(scene.hailZones ?? {});
+   const allowed = zones.filter((zone) => zone === "allow").length, blocked = zones.length - allowed;
+   return <div className="space-y-1 text-sm">
+      <div className="editor-summary-row"><span>Zonas</span><strong>{allowed} violeta · {blocked} rojo</strong></div>
+      {HAIL_BRUSHES.map((brush) => <button key={brush.id} className="editor-button" aria-pressed={hailPaint === brush.id} onClick={() => set({ hailPaint: hailPaint === brush.id ? "off" : brush.id, navigationTool: "edit" })}>{brush.label}</button>)}
+      {hailPaint !== "off" && <>
+         <label className="block">Pincel: {hailBrush * 2 + 1}×{hailBrush * 2 + 1}
+            <input className={input} type="range" min="0" max="4" step="1" aria-label="Tamaño del pincel de granizo" value={hailBrush} onChange={(e) => set({ hailBrush: +e.target.value })} />
+         </label>
+         <p className="editor-info">Mantén el clic y arrastra sobre el suelo. Si pintas zonas violetas, el granizo cae solo en ellas; las rojas nunca reciben granizo. Sin pintar, cae en todo el suelo menos dentro del corral.</p>
+      </>}
+      <button className="editor-button" disabled={!zones.length} onClick={() => patch({ hailZones: undefined })}>Quitar todas las zonas</button>
+   </div>;
 }
 export function AtmosphereControls({ scene }: { scene: Scenario }) {
    const patch = useEditorStore((s) => s.patchScenario);
@@ -42,6 +80,30 @@ export function AtmosphereControls({ scene }: { scene: Scenario }) {
          </label>
          <p className="editor-info">Hojas, paja, pasto, polvo y polen con dirección, tamaño, opacidad y mezcla automáticos. El viento ajusta velocidad y fuerza de las ráfagas.</p>
       </section>
+      <section className="editor-card">
+         <h3>Clima del cielo</h3>
+         <label className="block text-sm">Estado
+            <select className={input} aria-label="Clima del cielo" value={atmosphere.weather ?? "clear"} onChange={(e) => patch({ atmosphere: { ...atmosphere, weather: e.target.value as WeatherMode } })}>
+               {WEATHER_MODES.map((mode) => <option key={mode} value={mode}>{WEATHER_SETTINGS[mode].label}</option>)}
+            </select>
+         </label>
+         {atmosphere.weather && atmosphere.weather !== "clear" && <label className="block text-sm">Niebla: {percent(atmosphere.fog ?? WEATHER_SETTINGS[atmosphere.weather].fog)}
+            <input className={input} type="range" min="0" max="1" step="0.05" aria-label="Intensidad de niebla" value={atmosphere.fog ?? WEATHER_SETTINGS[atmosphere.weather].fog} onChange={(e) => patch({ atmosphere: { ...atmosphere, fog: +e.target.value } })} />
+         </label>}
+         {(atmosphere.weather === "drizzle" || atmosphere.weather === "rainy" || atmosphere.weather === "hailstorm") && <PuddleControls scene={scene} />}
+         {(atmosphere.weather === "hail" || atmosphere.weather === "hailstorm") && <HailControls scene={scene} />}
+         <p className="editor-info">Nublado apaga el sol, desatura el cielo y suma niebla. Lluvioso suma adem�s lluvia y m�s niebla.</p>
+      </section>
+      <section className="editor-card">
+         <h3>Clima ventoso</h3>
+         <label className="block text-sm">Modo
+            <select className={input} aria-label="Modo de viento" value={atmosphere.windMode ?? "off"} onChange={(e) => patch({ atmosphere: { ...atmosphere, windMode: e.target.value as WindMode } })}>
+               <option value="off">Desactivado</option>
+               {(["windy", "gale"] as const).map((mode) => <option key={mode} value={mode}>{WIND_MODE_SETTINGS[mode].label}</option>)}
+            </select>
+         </label>
+         <p className="editor-info">Se aplica por encima de todo: mueve flores, trigales, tomates, plantas, árboles y partículas por igual.</p>
+      </section>
    </>;
 }
 export function TerrainControls({ scene }: { scene: Scenario }) {
@@ -61,3 +123,5 @@ export function TerrainControls({ scene }: { scene: Scenario }) {
       <p className="editor-info">Estos valores afectan el terreno base. Las baldosas editadas conservan sus cambios hasta restaurarlas desde la barra inferior.</p>
    </section>;
 }
+
+

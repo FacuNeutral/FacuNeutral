@@ -1,6 +1,21 @@
 import { useState } from "react";
 import type { SceneObject } from "../data/scenarioSchema";
 import { animationOptions, resolvedAnimation } from "../shared/editorAnimations";
+import { MAX_COVER_LIFT, resolveCoverLifts } from "../objects/primary/crop-cover/CropCover.types";
+
+export function CoverLiftControls({ variant, rollerLift, edgeLift, onChange }: {
+   variant?: string; rollerLift?: number; edgeLift?: number; onChange: (patch: { rollerLift?: number; edgeLift?: number }) => void;
+}) {
+   const { lift, edge } = resolveCoverLifts(variant === "garden" ? "garden" : "bed", rollerLift, edgeLift);
+   return <div className="space-y-3">
+      <label className="editor-slider-label">Altura del rollo: {lift.toFixed(2)} m
+         <input aria-label="Altura del rollo" type="range" min="0" max={MAX_COVER_LIFT} step="0.01" value={lift} onChange={(e) => onChange({ rollerLift: +e.target.value, edgeLift: edge })} />
+      </label>
+      <label className="editor-slider-label">Altura del borde libre: {edge.toFixed(2)} m
+         <input aria-label="Altura del borde libre" type="range" min="0" max={MAX_COVER_LIFT} step="0.01" value={edge} onChange={(e) => onChange({ rollerLift: lift, edgeLift: +e.target.value })} />
+      </label>
+   </div>;
+}
 
 export function EditorSizeControls({ object, sizeBase = 1, onChange, onBaseChange }: {
    object: SceneObject; sizeBase?: number; onChange: (size: number) => void; onBaseChange?: (size: number) => boolean;
@@ -32,6 +47,7 @@ export default function EditorObjectControls({ object, onChange, sizeBase = 1, o
          {options.map((a) => <option key={a.id} value={a.id}>{a.label}</option>)}
       </select></label>}
       {object.animation === "strong-wind" && <label className="block text-sm">Intensidad del viento<input className="w-full" type="range" min="1" max="4" step="0.1" value={object.windIntensity ?? 4} onChange={(e) => onChange({ windIntensity: +e.target.value })} /></label>}
+      {object.object === "crop-cover" && <CoverLiftControls variant={object.variant} rollerLift={object.rollerLift} edgeLift={object.edgeLift} onChange={onChange} />}
       {object.object === "farmer" && <fieldset className="space-y-1"><legend className="text-sm">Animaciones secundarias</legend>{(["blink", "mouth"] as const).map((key) => <label className="flex gap-2 text-sm" key={key}>
          <input type="checkbox" checked={(object.secondary ?? ["blink", "mouth"]).includes(key)} onChange={(e) => { const current = object.secondary ?? ["blink", "mouth"]; onChange({ secondary: e.target.checked ? [...current, key] : current.filter((a) => a !== key) }); }} />{key === "blink" ? "Pestañeo" : "Boca"}
       </label>)}</fieldset>}

@@ -12,8 +12,10 @@ import { MIN_OBJECT_SIZE, MAX_OBJECT_SIZE, sandboxDimensions, objectSize } from 
 import { sandboxLayout } from "../scene/config/sandboxLayout";
 import { isVegetation, MAX_WIND_INTENSITY, MIN_WIND_INTENSITY, windIntensity, type VegetationAnimation } from "../shared/vegetationMotion";
 import type { SupplyAnimation } from "../objects/primary/supply-system/SupplySystem.types";
+import { CoverLiftControls } from "./EditorObjectControls";
+import type { CropCoverAnimation } from "../objects/primary/crop-cover/CropCover.types";
 
-export type SandboxObject = "chicken" | "farmer" | "round-leaf" | "long-leaf" | "rock" | "tree" | "flowers" | "house" | "nesting-box" | "supply-system" | "enclosure" | "cube" | "none";
+export type SandboxObject = "chicken" | "farmer" | "round-leaf" | "long-leaf" | "rock" | "tree" | "flowers" | "house" | "nesting-box" | "supply-system" | "crop-cover" | "enclosure" | "cube" | "none";
 
 const isBird = (object: SandboxObject) => object === "chicken";
 const isAnimated = (object: SandboxObject) => isBird(object) || object === "farmer";
@@ -44,10 +46,12 @@ export interface SandboxSlot {
    /** Uniform multiplier of the object's realistic default dimensions; the pivot stays grounded. */
    size: number;
    variant?: SandboxVariant;
-   animation: ChickenAnimation | FarmerAnimation | VegetationAnimation | SupplyAnimation;
+   animation: ChickenAnimation | FarmerAnimation | VegetationAnimation | SupplyAnimation | CropCoverAnimation;
    tankLevel?: number;
    containerLevel?: number;
    windIntensity?: number;
+   rollerLift?: number;
+   edgeLift?: number;
    /** Secondary animations left on; they run together with the main one. */
    secondary: FarmerSecondaryAnimation[];
 }
@@ -81,6 +85,7 @@ const ENTITIES: { id: SandboxObject; label: string }[] = [
 
 const ENVIRONMENT_OBJECTS: { id: SandboxObject; label: string }[] = [
    { id: "supply-system", label: "Tanque y contenedor" },
+   { id: "crop-cover", label: "Toldo de cultivo" },
    { id: "enclosure", label: "Paredes y cercas" },
    { id: "house", label: "Casa" },
    { id: "nesting-box", label: "Nidal" },
@@ -106,6 +111,13 @@ const SUPPLY_ANIMATIONS: { id: SupplyAnimation; label: string }[] = [
    { id: "fill", label: "Llenar" },
    { id: "drain", label: "Vaciar" },
    { id: "cycle", label: "Ciclo llenar / vaciar" },
+];
+
+const CROP_COVER_ANIMATIONS: { id: CropCoverAnimation; label: string }[] = [
+   { id: "covered", label: "Cubierto" },
+   { id: "rolled", label: "Enrollado" },
+   { id: "cover", label: "Cubrir (animación)" },
+   { id: "roll", label: "Enrollar (animación)" },
 ];
 
 const VEGETATION_ANIMATIONS: { id: VegetationAnimation; label: string }[] = [
@@ -382,9 +394,9 @@ export default function SandboxControls({ value, onChange }: SandboxControlsProp
          )}
          <OptionGroup<string>
             title="Animación / estado"
-            options={slot.object === "supply-system" ? SUPPLY_ANIMATIONS : isVegetation(slot.object) ? VEGETATION_ANIMATIONS : slot.object === "farmer" ? FARMER_ANIMATIONS : slot.object === "chicken" && slot.variant === "rooster" ? ANIMATIONS : ANIMATIONS.filter((a) => a.id !== "crow")}
+            options={slot.object === "supply-system" ? SUPPLY_ANIMATIONS : slot.object === "crop-cover" ? CROP_COVER_ANIMATIONS : isVegetation(slot.object) ? VEGETATION_ANIMATIONS : slot.object === "farmer" ? FARMER_ANIMATIONS : slot.object === "chicken" && slot.variant === "rooster" ? ANIMATIONS : ANIMATIONS.filter((a) => a.id !== "crow")}
             selected={slot.animation}
-            disabled={!isAnimated(slot.object) && !isVegetation(slot.object) && slot.object !== "supply-system"}
+            disabled={!isAnimated(slot.object) && !isVegetation(slot.object) && slot.object !== "supply-system" && slot.object !== "crop-cover"}
             onSelect={(animation) => updateSlot({ animation: animation as SandboxSlot["animation"] })}
          />
          {slot.object === "supply-system" && (
@@ -409,6 +421,12 @@ export default function SandboxControls({ value, onChange }: SandboxControlsProp
                   <button type="button" onClick={() => updateSlot({ tankLevel: 1, containerLevel: 1, animation: "manual" })} className="rounded border border-neutral-600 px-2 py-1 text-xs">Llenos</button>
                </div>
                <p className="text-xs text-neutral-400">Los niveles son independientes. Ajustarlos activa el modo manual. Llenar toma 3 segundos y vaciar 6; el ciclo dura 9 segundos. Al vaciarse quedan pequeños charcos de agua o algunos granos de maíz.</p>
+            </section>
+         )}
+         {slot.object === "crop-cover" && (
+            <section className="space-y-4 rounded-md border border-neutral-700 p-3">
+               <h2 className="text-xs font-semibold uppercase tracking-wider text-amber-300">Alturas del toldo</h2>
+               <CoverLiftControls variant={slot.variant} rollerLift={slot.rollerLift} edgeLift={slot.edgeLift} onChange={updateSlot} />
             </section>
          )}
          {isVegetation(slot.object) && slot.animation === "strong-wind" && (

@@ -2,17 +2,18 @@ import { z } from "zod";
 import { VEGETATION_TYPES } from "../shared/terrainVegetation";
 
 export const SCENARIO_IDS = ["main-1", "main-3", "main-4", "testing"] as const;
-export const animationSchema = z.enum(["idle", "walk", "peck", "sleep", "flap", "crow", "wait", "run", "shoo", "build", "long-jump", "jump", "static", "strong-wind", "manual", "fill", "drain", "cycle"]);
+export const animationSchema = z.enum(["idle", "walk", "peck", "sleep", "flap", "crow", "wait", "run", "shoo", "build", "long-jump", "jump", "static", "strong-wind", "manual", "fill", "drain", "cycle", "rolled", "covered", "roll", "cover"]);
 export const objectDefaultsSchema = z.object({ size: z.number().min(0.25).max(3), animation: animationSchema,
    sizeBase: z.number().min(0.25).max(3).optional(),
    secondary: z.array(z.enum(["blink", "mouth"])).optional(), windIntensity: z.number().min(1).max(4).optional() });
 export const objectSchema = z.object({
    id: z.string().min(1).max(120),
-   object: z.enum(["chicken", "farmer", "round-leaf", "long-leaf", "rock", "tree", "flowers", "house", "nesting-box", "supply-system", "enclosure", "cube"]),
-   variant: z.enum(["wall", "wall-window", "wall-corner", "fence", "fence-corner", "gate", "double-gate", "plain", "moss", "apple", "peach", "white-slate", "brick-terracotta", "soil", "straw", "eggs", "water", "corn", "brown", "white", "rooster"]).optional(),
+   object: z.enum(["chicken", "farmer", "round-leaf", "long-leaf", "rock", "tree", "flowers", "house", "nesting-box", "supply-system", "crop-cover", "enclosure", "cube"]),
+   variant: z.enum(["wall", "wall-window", "wall-corner", "fence", "fence-corner", "gate", "double-gate", "plain", "moss", "apple", "peach", "white-slate", "brick-terracotta", "soil", "straw", "eggs", "water", "corn", "brown", "white", "rooster", "bed", "garden"]).optional(),
    position: z.tuple([z.number().finite().min(-100).max(100), z.number().finite().min(-10).max(30), z.number().finite().min(-100).max(100)]).transform((p) => p as [number, number, number]),
    rotation: z.union([z.literal(0), z.literal(45), z.literal(90), z.literal(135), z.literal(180), z.literal(225), z.literal(270), z.literal(315)]),
    animation: animationSchema.optional(), secondary: z.array(z.enum(["blink", "mouth"])).optional(), windIntensity: z.number().min(1).max(4).optional(),
+   rollerLift: z.number().min(0).max(1.5).optional(), edgeLift: z.number().min(0).max(1.5).optional(),
    size: z.number().min(0.25).max(3), free: z.boolean(), open: z.boolean().optional(),
 }).superRefine((object, ctx) => {
    if ((object.object === "enclosure" || object.object === "house") && object.rotation % 90 !== 0) {
@@ -33,17 +34,31 @@ export type TerrainCell = z.infer<typeof terrainCellSchema>;
 export const atmosphereSchema = z.object({
    effects: z.object({ enabled: z.boolean(), intensity: z.number().min(0).max(1) }),
    particles: z.object({ enabled: z.boolean(), amount: z.number().min(0).max(1), wind: z.number().min(0).max(1) }),
+   /** Windy weather applied on top of everything else; absent means off. */
+   windMode: z.enum(["off", "windy", "gale"]).optional(),
+    /** Sky weather; absent means clear. */
+    weather: z.enum(["clear", "overcast", "drizzle", "rainy", "hail", "hailstorm"]).optional(),
+    /** Fog opacity override in [0, 1]; absent uses the weather preset. */
+    fog: z.number().min(0).max(1).optional(),
 });
 export type AtmosphereSettings = z.infer<typeof atmosphereSchema>;
+/** Rain puddle in world units; shown only while it rains. */
+export const puddleSchema = z.object({ x: z.number().finite().min(-100).max(100), z: z.number().finite().min(-100).max(100), radius: z.number().min(0.1).max(1.5) });
+export type Puddle = z.infer<typeof puddleSchema>;
 export const scenarioSchema = z.object({ id: z.enum(SCENARIO_IDS), name: z.string().min(1).max(100),
    hour: z.number().min(0).max(24), ground: z.enum(["context", "grass", "dirt", "stone", "soil"]),
    relief: z.enum(["flat", "mountains", "ridges"]).optional(), seed: z.number().int().min(1).max(99999).optional(),
    gap: z.number().min(0).max(0.085).optional(), stones: z.number().min(0).max(1).optional(),
    terrainStyle: z.enum(["classic", "illustrated", "riverbank"]).optional(),
    stoneBorder: z.boolean().optional(),
+   bounds: z.object({ minX: z.number().int(), maxX: z.number().int(), minZ: z.number().int(), maxZ: z.number().int() }).optional(),
    terrainCells: z.record(z.string().regex(/^-?\d+,-?\d+$/), terrainCellSchema).optional(),
    lighting: z.object({ ambient: z.number().min(0).max(4), sun: z.number().min(0).max(4), color: z.string().regex(/^#[0-9a-fA-F]{6}$/), shadows: z.boolean() }).optional(),
    atmosphere: atmosphereSchema.optional(),
+   /** Hand-edited puddles; absent means automatic placement. */
+   puddles: z.array(puddleSchema).max(200).optional(),
+   /** Hand-painted hail zones by tile key: allow (violet) or block (red); absent means hail falls everywhere except enclosures. */
+   hailZones: z.record(z.string().regex(/^-?\d+,-?\d+$/), z.enum(["allow", "block"])).optional(),
    defaults: z.record(z.string(), objectDefaultsSchema).optional(),
    tiles: z.number().int().min(4).max(40), objects: z.array(objectSchema).max(1000),
 }).superRefine((scene, ctx) => {
@@ -61,3 +76,5 @@ export const databaseSchema = z.preprocess((value) => {
 export type SceneObject = z.infer<typeof objectSchema>;
 export type Scenario = z.infer<typeof scenarioSchema>;
 export type ScenarioDatabase = z.infer<typeof databaseSchema>;
+
+

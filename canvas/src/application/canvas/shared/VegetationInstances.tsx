@@ -4,6 +4,7 @@ import { DynamicDrawUsage, Float32BufferAttribute, InstancedBufferAttribute, Ins
 import type { BufferGeometry, Material, MeshStandardMaterial } from "three";
 import type { EnvironmentPlacement } from "./environmentModel";
 import type { VegetationMotionProps } from "./vegetationMotion";
+import { useWindMode } from "../environment/weather/windMode";
 import { MAX_WIND_INTENSITY, STATIC_WIND_STRENGTH, vegetationStrength } from "./vegetationMotion";
 
 type VegetationPlacement = EnvironmentPlacement & VegetationMotionProps;
@@ -35,7 +36,7 @@ vec2 vegetationBend(float y) {
 }
 `;
 
-export default function VegetationInstances({ geometry, material, placements, name, heightFalloff = true, strengthScale = 1 }: {
+export default function VegetationInstances({ geometry, material, placements, name, heightFalloff = true, strengthScale = 1, windScale = 1, breezeScale = 1, interactive = true }: {
    geometry: BufferGeometry;
    material: MeshStandardMaterial;
    placements: VegetationPlacement[];
@@ -44,7 +45,14 @@ export default function VegetationInstances({ geometry, material, placements, na
    heightFalloff?: boolean;
    /** Scale wind amplitude for this model, including its baseline breeze. */
    strengthScale?: number;
+   /** Scales the default breeze (outside windy mode) for this model. */
+   breezeScale?: number;
+   /** Scales the global windy-mode amplitude for this model. */
+   windScale?: number;
+   /** Non-interactive batches are skipped by pointer raycasting. */
+   interactive?: boolean;
 }) {
+   const windy = useWindMode();
    const count = placements.length;
    const resources = useMemo(() => {
       const animatedGeometry = geometry.clone();
@@ -53,7 +61,7 @@ export default function VegetationInstances({ geometry, material, placements, na
       }
       animatedGeometry.computeBoundingBox();
       const height = Math.max(0.01, animatedGeometry.boundingBox!.max.y);
-      const strengths = new InstancedBufferAttribute(new Float32Array(count).fill(STATIC_WIND_STRENGTH * strengthScale), 1).setUsage(DynamicDrawUsage);
+      const strengths = new InstancedBufferAttribute(new Float32Array(count).fill(STATIC_WIND_STRENGTH * strengthScale * breezeScale), 1).setUsage(DynamicDrawUsage);
       animatedGeometry.setAttribute("vegetationStrength", strengths);
       animatedGeometry.boundingBox!.expandByScalar(height * WIND_BOUNDS_MARGIN * strengthScale);
       animatedGeometry.computeBoundingSphere();
@@ -100,18 +108,20 @@ export default function VegetationInstances({ geometry, material, placements, na
          mesh.instanceMatrix.needsUpdate = true;
          mesh.computeBoundingSphere();
       };
-      const advance = (delta: number, entries: VegetationPlacement[]) => {
+      if (!interactive) mesh.raycast = () => {};
+      const advance = (delta: number, entries: VegetationPlacement[], globalWind: number | null) => {
          uniforms.vegetationTime.value += delta;
          const blend = 1 - Math.exp(-delta * 3);
          entries.forEach(({ animation, windIntensity }, index) => {
-            const target = vegetationStrength(animation, windIntensity) * strengthScale;
+            // Windy mode sits on top of the per-object animation; 
+            const target = globalWind !== null ? vegetationStrength("strong-wind", globalWind) * strengthScale * windScale : vegetationStrength(animation, windIntensity) * strengthScale * breezeScale;
             const current = strengths.getX(index);
             strengths.setX(index, current + (target - current) * blend);
          });
          strengths.needsUpdate = true;
       };
       return { mesh, animatedGeometry, surface, depth, distance, updatePlacements, advance };
-   }, [geometry, material, count, name, heightFalloff, strengthScale]);
+   }, [geometry, material, count, name, heightFalloff, strengthScale, windScale, breezeScale, interactive]);
 
    useLayoutEffect(() => resources.updatePlacements(placements), [placements, resources]);
 
@@ -123,7 +133,7 @@ export default function VegetationInstances({ geometry, material, placements, na
       resources.distance.dispose();
    }, [resources]);
 
-   useFrame((_, delta) => resources.advance(delta, placements));
+   useFrame((_, delta) => resources.advance(delta, placements, windy?.vegetation ?? null));
 
    if (!count) return null;
    return <primitive object={resources.mesh} dispose={null} onClick={(event: { instanceId?: number; stopPropagation: () => void }) => {
