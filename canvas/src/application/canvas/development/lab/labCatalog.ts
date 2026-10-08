@@ -1,0 +1,101 @@
+//* @type Config
+//* @context Canvas
+//* @utility Catalog of testable models for the model test lab (derived from the sandbox variants), view presets and persisted lab state.
+
+import type { SandboxObject, SandboxSlot } from "../../ui/SandboxControls";
+import { FARMER_SECONDARY_ANIMATIONS } from "../../objects/entities/farmer/Farmer.types";
+import { SANDBOX_VARIANTS, changeSandboxObject, changeSandboxVariant } from "../../scene/config/sandboxVariants";
+import type { GroundTileType } from "../../scene/terrain/terrain.types";
+
+export const LAB_MAX_TILES = 8;
+
+/** Add every new model here (an object without variants needs only its label). Models without a review show as "new". */
+const LAB_OBJECTS: { object: SandboxObject; label: string }[] = [
+   { object: "enclosure", label: "Cerco" },
+   { object: "supply-system", label: "Suministro" },
+   { object: "house", label: "Casa" },
+   { object: "nesting-box", label: "Nidal" },
+   { object: "crop-cover", label: "Toldo" },
+   { object: "rock", label: "Roca" },
+   { object: "tree", label: "Árbol" },
+   { object: "chicken", label: "Gallina" },
+   { object: "farmer", label: "Granjera" },
+   { object: "flowers", label: "Flores" },
+   { object: "round-leaf", label: "Planta hoja redonda" },
+   { object: "long-leaf", label: "Planta hoja larga" },
+];
+
+export interface LabModel { id: string; label: string; object: SandboxObject; variant?: string }
+
+export const LAB_MODELS: LabModel[] = LAB_OBJECTS.flatMap(({ object, label }): LabModel[] => {
+   const variants = SANDBOX_VARIANTS[object];
+   if (!variants) return [{ id: object, label, object }];
+   return variants.map((variant) => ({ id: `${object}:${variant.id}`, label: `${label} · ${variant.label}`, object, variant: variant.id }));
+});
+
+export function labSlot(model: LabModel): SandboxSlot {
+   const base: SandboxSlot = { object: "none", size: 1, animation: "idle", secondary: [...FARMER_SECONDARY_ANIMATIONS] };
+   const slot = changeSandboxObject(base, model.object);
+   return model.variant ? changeSandboxVariant(slot, model.variant as NonNullable<SandboxSlot["variant"]>) : slot;
+}
+
+export type LabViewId = "top" | "front" | "back" | "left" | "right" | "bottom" | "iso";
+
+export const LAB_VIEWS: { id: LabViewId; label: string; key: string; direction: [number, number, number] }[] = [
+   { id: "top", label: "Arriba", key: "1", direction: [0, 1, 0.0001] },
+   { id: "front", label: "Frente", key: "2", direction: [0, 0.18, 1] },
+   { id: "back", label: "Atrás", key: "3", direction: [0, 0.18, -1] },
+   { id: "left", label: "Izquierda", key: "4", direction: [-1, 0.18, 0] },
+   { id: "right", label: "Derecha", key: "5", direction: [1, 0.18, 0] },
+   { id: "bottom", label: "Abajo", key: "6", direction: [0, -1, 0.0001] },
+   { id: "iso", label: "Iso", key: "7", direction: [1, 1, 1] },
+];
+
+export type LabReview = "checked" | "bug";
+
+export interface LabState {
+   modelId: string;
+   view: LabViewId;
+   effects: boolean;
+   tiles: number;
+   ground: GroundTileType;
+   hour: number;
+   reviews: Record<string, LabReview>;
+}
+
+const STORAGE_KEY = "poultry-track:model-lab";
+const MODE_KEY = "poultry-track:canvas-mode";
+
+export type CanvasMode = "lab" | "sandbox" | "editor";
+
+export const DEFAULT_LAB_STATE: LabState = { modelId: LAB_MODELS[0].id, view: "iso", effects: false, tiles: 4, ground: "grass", hour: 12, reviews: {} };
+
+export function loadLabState(): LabState {
+   try {
+      const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "{}") as Partial<LabState>;
+      const state = { ...DEFAULT_LAB_STATE, ...saved };
+      if (!LAB_MODELS.some((model) => model.id === state.modelId)) state.modelId = DEFAULT_LAB_STATE.modelId;
+      state.tiles = Math.min(LAB_MAX_TILES, Math.max(1, Math.round(state.tiles)));
+      return state;
+   } catch {
+      return DEFAULT_LAB_STATE;
+   }
+}
+
+export function saveLabState(state: LabState) {
+   try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch { /* storage unavailable */ }
+}
+
+/** Last canvas mode; the lab is the default so a fresh open shows it directly. */
+export function loadCanvasMode(): CanvasMode {
+   try {
+      const mode = localStorage.getItem(MODE_KEY);
+      return mode === "sandbox" || mode === "editor" || mode === "lab" ? mode : "lab";
+   } catch {
+      return "lab";
+   }
+}
+
+export function saveCanvasMode(mode: CanvasMode) {
+   try { localStorage.setItem(MODE_KEY, mode); } catch { /* storage unavailable */ }
+}

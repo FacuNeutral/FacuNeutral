@@ -14,7 +14,7 @@ const KEYS = ["desaturate", "darken", "sun", "ambient", "sunlight", "fog", "rain
 export interface SmoothedWeather extends WeatherSettings {
    /** 0â€“1 rain strength while rain is starting or stopping. */
    rainAmount: number;
-   /** 0–1 hail strength while hail is starting or stopping. */
+   /** 0-1 hail strength while hail is starting or stopping. */
    hailAmount: number;
 }
 

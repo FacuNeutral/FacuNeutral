@@ -15,7 +15,9 @@ Two entry scenes share the same viewport (`core/CanvasViewport.tsx`: orthographi
 | Scene | File | Purpose |
 | --- | --- | --- |
 | `Canvas` | `Canvas.tsx` | Normal scene |
-| `CanvasSandBox` | `development/CanvasSandBox.tsx` | Testing scene to validate renders in isolation |
+| `CanvasSandBox` | `development/CanvasSandBox.tsx` | Testing scene to validate renders in isolation; hosts the Model Test Lab, the sandbox and the scenario editor |
+
+`CanvasSandBox` remembers the last mode (`lab`, `sandbox` or `editor`) in `localStorage` (`poultry-track:canvas-mode`) and opens the Model Test Lab by default. The lab (`development/ModelTestLab.tsx`, `development/lab/`) shows one model on at most 8x8 tiles with fixed views (top, front, back, left, right, bottom, iso; bottom hides ground and background), plain or shader rendering, and a per-model review list (`new`, checked, bug) persisted in `localStorage`. Every created or modified model is tested there (skill `model-lab-testing`).
 
 `src/pages/CanvasPage.tsx` (route `/`) picks one with a ternary driven by the Vite variable `VITE_CANVAS_SANDBOX`: `"true"` mounts `CanvasSandBox`; anything else (default `false`) mounts `Canvas`. Set it in `.env`; `.env.example` ships it as `false`. Restart the dev server after changing it. The former landing now lives at `/landing`.
 
@@ -52,7 +54,7 @@ src/application/canvas/
 │   ├── textures/
 │   ├── audio/
 │   └── manifest.ts               # Typed asset URLs and metadata
-└── development/                  # CanvasSandBox, test-only fixtures (test cube, previews), component catalog
+└── development/                  # CanvasSandBox, ModelTestLab + lab/ (catalog, model renderer, camera rig), test-only fixtures, component catalog
 ```
 
 ## Canvas and Scene

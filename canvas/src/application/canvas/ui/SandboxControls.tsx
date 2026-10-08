@@ -139,6 +139,12 @@ const ANIMATIONS: { id: ChickenAnimation; label: string }[] = [
    { id: "crow", label: "Cantar" },
 ];
 
+/** Animation or state choices that apply to the slot's object. */
+export function sandboxAnimationOptions(slot: Pick<SandboxSlot, "object" | "variant">): { id: string; label: string }[] {
+   return slot.object === "supply-system" ? SUPPLY_ANIMATIONS : slot.object === "crop-cover" ? CROP_COVER_ANIMATIONS : isVegetation(slot.object) ? VEGETATION_ANIMATIONS : slot.object === "farmer" ? FARMER_ANIMATIONS
+      : isBird(slot.object) ? (slot.variant === "rooster" ? ANIMATIONS : ANIMATIONS.filter((a) => a.id !== "crow")) : [];
+}
+
 interface OptionGroupProps<T extends string> {
     title?: string;
    options: { id: T; label: string }[];

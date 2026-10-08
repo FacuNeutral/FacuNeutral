@@ -38,11 +38,21 @@ import type { SupplyAnimation } from "../objects/primary/supply-system/SupplySys
 import ScenarioEditor from "../ui/ScenarioEditor";
 import { useEditorStore } from "@/zustand/editor/editor.store";
 import EditorScene from "../scene/EditorScene";
+import ModelTestLab from "./ModelTestLab";
+import { loadCanvasMode, saveCanvasMode } from "./lab/labCatalog";
 
 export default function CanvasSandBox() {
+   // The saved mode wins over the Vite start flag and is applied before the first render, so the editor never flashes.
+   const [initialMode] = useState(() => {
+      const mode = loadCanvasMode();
+      useEditorStore.getState().set({ editing: mode === "editor" });
+      return mode;
+   });
    const editing = useEditorStore((s) => s.editing);
    const mainScene = useEditorStore((s) => s.db.scenarios.find((p) => p.id === "main-3")!);
+   const [labOpen, setLabOpen] = useState(initialMode !== "sandbox");
    useEffect(() => { void useEditorStore.getState().load(); }, []);
+   useEffect(() => { saveCanvasMode(editing ? "editor" : labOpen ? "lab" : "sandbox"); }, [editing, labOpen]);
    const [controls, setControls] = useState<SandboxControlsState>(() => createSandboxScenario("main"));
 
    const layout = sandboxLayout(controls);
@@ -66,10 +76,12 @@ export default function CanvasSandBox() {
    );
 
    if (editing) return <ScenarioEditor />;
+   if (labOpen) return <ModelTestLab onSandbox={() => setLabOpen(false)} onEditor={() => useEditorStore.getState().set({ editing: true })} />;
    return (
       <div className="relative flex h-full w-full">
          <button className="absolute left-4 top-4 z-10 rounded bg-amber-400 px-4 py-2 text-sm font-semibold text-neutral-950" onClick={() => useEditorStore.getState().set({ editing: true })}>Editar escenario</button>
-         <div className="h-full min-w-0 flex-1">
+                  <button className="absolute left-44 top-4 z-10 rounded border border-neutral-500 bg-neutral-900 px-4 py-2 text-sm font-semibold text-neutral-100" onClick={() => setLabOpen(true)}>Pruebas de modelos</button>
+                  <div className="h-full min-w-0 flex-1">
             <CanvasViewport>
                {controls.scene === "main" ? <EditorScene scene={mainScene} /> : <>
                <TimeOfDayLighting hour={controls.hour} />
