@@ -10,6 +10,8 @@ import { useCallback, useState, useEffect } from "react";
 import CanvasViewport from "../core/CanvasViewport";
 import TimeOfDayLighting from "../environment/lighting/TimeOfDayLighting";
 import type { ChickenAnimation } from "../objects/entities/chicken/Chicken.types";
+import Duck from "../objects/entities/duck/Duck";
+import type { DuckAnimation } from "../objects/entities/duck/Duck.types";
 import Chicken from "../objects/entities/chicken/Chicken";
 import Rooster from "../objects/entities/chicken/Rooster";
 import Farmer from "../objects/entities/farmer/Farmer";
@@ -87,7 +89,7 @@ export default function CanvasSandBox() {
                {controls.scene === "main" ? <EditorScene scene={mainScene} /> : <>
                <TimeOfDayLighting hour={controls.hour} />
                <Terrain tiles={layout.tiles} relief={controls.relief} tileType={tileType} seed={controls.seed} gap={controls.gap} stones={controls.stones} />
-               <Bounds key={`${controls.scene ?? "preview"}-${controls.slots.map((slot) => slot.object).join("-")}`} fit clip margin={1.3}>
+               <Bounds key={`${controls.scene ?? "preview"}-${controls.slots.map((slot) => slot.object).join("-")}`} fit margin={1.3}>
                {controls.scene === "main" && <MainEnclosure relief={controls.relief} seed={controls.seed} />}
                {ENCLOSURE_VARIANTS.map((variant) => <EnclosureInstances key={variant} variant={variant} placements={placementsFor("enclosure", variant)} />)}
                <RockInstances variant="plain" placements={placementsFor("rock", "plain")} />
@@ -104,11 +106,12 @@ export default function CanvasSandBox() {
                   <CropPlantInstances key={variant} variant={variant} plants={controls.slots.flatMap((slot, i) =>
                      slot.object === variant ? [{ id: `${variant}-test-${i}`, position: slotPosition(i), scale: sandboxScale(slot), animation: vegetationAnimation(slot.animation), windIntensity: slot.windIntensity }] : [])} />
                ))}
-               {controls.slots.map(({ object, variant, animation, secondary }, i) => (
+               {controls.slots.map(({ object, variant, animation }, i) => (
                   <group key={i} position={slotPosition(i)} scale={sandboxScale(controls.slots[i])}>
+                     {object === "duck" && <Duck animation={(animation === "crow" ? "idle" : animation) as DuckAnimation} />}
                      {object === "chicken" && variant !== "rooster" && <Chicken scale={1} id={`hen-test-${i}`} animation={(animation === "crow" ? "idle" : animation) as ChickenAnimation} variant={variant === "white" ? "white" : "brown"} />}
                      {object === "chicken" && variant === "rooster" && <Rooster scale={1} id={`rooster-test-${i}`} animation={animation as ChickenAnimation} />}
-                     {object === "farmer" && <Farmer scale={1} id={`farmer-test-${i}`} animation={animation as FarmerAnimation} secondary={secondary} />}
+                     {object === "farmer" && <Farmer scale={1} id={`farmer-test-${i}`} animation={animation as FarmerAnimation} />}
                      {object === "cube" && <TestCube />}
                      {object === "crop-cover" && <CropCover id={`crop-cover-test-${i}`} variant={variant === "garden" ? "garden" : "bed"} animation={animation as CropCoverAnimation} rollerLift={controls.slots[i].rollerLift} edgeLift={controls.slots[i].edgeLift} />}
                      {object === "supply-system" && <SupplySystem id={`supply-test-${i}`} variant={variant === "corn" ? "corn" : "water"}

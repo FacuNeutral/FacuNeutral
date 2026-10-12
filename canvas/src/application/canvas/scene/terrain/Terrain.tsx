@@ -5,12 +5,14 @@
 import { useLayoutEffect, useMemo, useRef } from "react";
 import { Color, MeshStandardMaterial, Object3D, type InstancedMesh, type Material } from "three";
 import { getCapGeometry, getColumnGeometry, getPropsGeometry } from "./groundGeometry";
-import { getCapSideTexture, getColumnTexture, getTopTexture, TILE_VARIANTS } from "./groundTextures";
+import { getCapSideTexture, getColumnTexture, getGrassColumnTexture, getGrassSideTexture, getGrassTopTexture, getTopTexture, GRASS_SIDE_VARIANTS, GRASS_TOP_VARIANTS, TILE_VARIANTS } from "./groundTextures";
+import { useTerrainTextureQuality, type TextureQuality } from "../../state/terrainTextureQuality";
+import { tuneTerrainMaterial } from "../../state/terrainTextureTuning";
 import { CAP_HEIGHT, DEFAULT_TILE_GAP, MAX_TILE_GAP, MAX_TILES, TILE_DEPTH, TILE_SIZE, type GroundTileType, type TerrainRelief } from "./terrain.types";
 import { tileHeight } from "./terrainHeight";
 import type { TerrainCell } from "../../data/scenarioSchema";
 import TerrainVegetation from "./TerrainVegetation";
-import { terrainVariant, terrainStoneRank } from "./terrainVariation";
+import { terrainVariant, terrainSideVariant, terrainStoneRank } from "./terrainVariation";
 
 export interface TerrainProps {
    /** Tiles per side (clamped to 1..MAX_TILES). */
@@ -34,6 +36,8 @@ interface TileInstance {
    z: number;
    height: number;
    variant: number;
+   /** Grass only: variant of the side wall, picked independently from the top. */
+   sideVariant: number;
    /** Stable 0..1 value: the tile shows its stones while it is below the stone density. */
    stoneRank: number;
 }
@@ -46,12 +50,16 @@ const COLUMN_INSET_RATIO = 0.7;
 
 // Shared by every instance and never disposed.
 const capMaterials = new Map<string, Material | Material[]>();
-let columnMaterial: MeshStandardMaterial | undefined;
+const columnMaterials = new Map<string, MeshStandardMaterial>();
 let propsMaterial: MeshStandardMaterial | undefined;
 
 // Box face order: +x, -x, +y (top), -y, +z, -z.
-function getCapMaterial(type: GroundTileType, variant: number) {
-   const key = `${type}-${variant}`;
+/** Grass tiles combine one top and one side variant per batch; other types use a single variant index. */
+const variantCount = (type: GroundTileType) => type === "grass" ? GRASS_TOP_VARIANTS * GRASS_SIDE_VARIANTS : TILE_VARIANTS;
+const grassVariantIndex = (top: number, side: number) => (top % GRASS_TOP_VARIANTS) * GRASS_SIDE_VARIANTS + (side % GRASS_SIDE_VARIANTS);
+
+function getCapMaterial(type: GroundTileType, variant: number, quality: TextureQuality) {
+   const key = `${type}-${variant}-${type === "grass" ? quality : ""}`;
    let material = capMaterials.get(key);
    if (!material) {
       // Soil ("cultivos" brush) matches the cultivated dirt of the modular terrain: flat #a9682e vertex color, no map.
@@ -60,25 +68,36 @@ function getCapMaterial(type: GroundTileType, variant: number) {
          ? new MeshStandardMaterial({ color: new Color("#a9682e").multiplyScalar(0.94), roughness: 1 })
          : new MeshStandardMaterial({ map: getTopTexture(textureType, variant), roughness: 0.95 });
       const side = new MeshStandardMaterial({ map: getCapSideTexture(textureType), roughness: 0.95 });
+      if (type === "grass") {
+         const grassTop = tuneTerrainMaterial(new MeshStandardMaterial({ map: getGrassTopTexture(quality, Math.floor(variant / GRASS_SIDE_VARIANTS)), roughness: 1 }), "grass");
+         const grassSide = tuneTerrainMaterial(new MeshStandardMaterial({ map: getGrassSideTexture(quality, variant % GRASS_SIDE_VARIANTS), roughness: 1 }), "grass");
+         material = [grassSide, grassSide, grassTop, grassSide, grassSide, grassSide];
+         capMaterials.set(key, material);
+         return material;
+      }
       material = [side, side, top, side, side, side];
       capMaterials.set(key, material);
    }
    return material;
 }
 
-function getColumnMaterial() {
-   if (!columnMaterial) {
-      columnMaterial = new MeshStandardMaterial({ map: getColumnTexture(), roughness: 1 });
+function getColumnMaterial(type: GroundTileType, quality: TextureQuality) {
+   const key = type === "grass" ? `grass-${quality}` : "ground-column";
+   let material = columnMaterials.get(key);
+   if (!material) {
+      material = new MeshStandardMaterial({ map: type === "grass" ? getGrassColumnTexture(quality) : getColumnTexture(), roughness: 1 });
       // Repeat the wall texture once per tile of height instead of stretching it over tall columns.
-      columnMaterial.onBeforeCompile = (shader) => {
+      material.onBeforeCompile = (shader) => {
          shader.vertexShader = shader.vertexShader.replace(
             "#include <uv_vertex>",
             `#include <uv_vertex>\n#if defined(USE_MAP) && defined(USE_INSTANCING)\nvMapUv.y *= length(instanceMatrix[1].xyz) / ${TILE_SIZE.toFixed(2)};\n#endif`,
          );
       };
-      columnMaterial.customProgramCacheKey = () => "ground-column";
+      material.customProgramCacheKey = () => key;
+      if (type === "grass") tuneTerrainMaterial(material, "grass");
+      columnMaterials.set(key, material);
    }
-   return columnMaterial;
+   return material;
 }
 
 function getPropsMaterial() {
@@ -88,7 +107,7 @@ function getPropsMaterial() {
 
 const dummy = new Object3D();
 
-function ColumnBatch({ type, tiles, castShadow, gap }: { type: GroundTileType; tiles: TileInstance[]; castShadow: boolean; gap: number }) {
+function ColumnBatch({ type, tiles, castShadow, gap, quality }: { type: GroundTileType; tiles: TileInstance[]; castShadow: boolean; gap: number; quality: TextureQuality }) {
    const ref = useRef<InstancedMesh>(null);
 
    useLayoutEffect(() => {
@@ -109,11 +128,11 @@ function ColumnBatch({ type, tiles, castShadow, gap }: { type: GroundTileType; t
    }, [tiles, type, gap]);
 
    return (
-      <instancedMesh key={tiles.length} ref={ref} args={[undefined, undefined, tiles.length]} geometry={getColumnGeometry()} material={getColumnMaterial()} castShadow={castShadow} receiveShadow />
+      <instancedMesh key={tiles.length} ref={ref} args={[undefined, undefined, tiles.length]} geometry={getColumnGeometry()} material={getColumnMaterial(type, quality)} castShadow={castShadow} receiveShadow />
    );
 }
 
-function CapBatch({ type, variant, tiles, castShadow, gap, stones }: { type: GroundTileType; variant: number; tiles: TileInstance[]; castShadow: boolean; gap: number; stones: number }) {
+function CapBatch({ type, variant, tiles, castShadow, gap, stones, quality }: { type: GroundTileType; variant: number; tiles: TileInstance[]; castShadow: boolean; gap: number; stones: number; quality: TextureQuality }) {
    const capRef = useRef<InstancedMesh>(null);
    const propsRef = useRef<InstancedMesh>(null);
    const props = getPropsGeometry(type, variant);
@@ -141,7 +160,7 @@ function CapBatch({ type, variant, tiles, castShadow, gap, stones }: { type: Gro
             ref={capRef}
             args={[undefined, undefined, tiles.length]}
             geometry={getCapGeometry(type, gap) ?? undefined}
-            material={getCapMaterial(type, variant)}
+            material={getCapMaterial(type, variant, quality)}
             castShadow={castShadow}
             receiveShadow
          />
@@ -172,6 +191,7 @@ export default function Terrain({ tiles, heightAt, cellAt, includeCell, relief =
    const stones = Math.max(0, Math.min(1, stonesProp));
    const gap = Math.max(0, Math.min(MAX_TILE_GAP, gapProp));
    const count = Math.max(1, Math.min(MAX_TILES, Math.round(tiles)));
+   const quality = useTerrainTextureQuality((state) => state.quality);
 
    const batches = useMemo(() => {
       const groups = new Map<GroundTileType, TileInstance[]>();
@@ -181,14 +201,15 @@ export default function Terrain({ tiles, heightAt, cellAt, includeCell, relief =
             if (cellAt?.(ix, iz)?.present === false || (includeCell && !includeCell(ix, iz))) continue;
             const type = tileType(ix, iz);
             const list = groups.get(type) ?? [];
-            list.push({ x: ix * TILE_SIZE, z: iz * TILE_SIZE, height: heightAt?.(ix, iz) ?? tileHeight(relief, ix, iz, seed), variant: terrainVariant(ix, iz), stoneRank: terrainStoneRank(ix, iz) });
+            list.push({ x: ix * TILE_SIZE, z: iz * TILE_SIZE, height: heightAt?.(ix, iz) ?? tileHeight(relief, ix, iz, seed), variant: terrainVariant(ix, iz), sideVariant: terrainSideVariant(ix, iz), stoneRank: terrainStoneRank(ix, iz) });
             groups.set(type, list);
          }
       }
       return [...groups.entries()].map(([type, list]) => ({
          type,
          list,
-         variants: Array.from({ length: TILE_VARIANTS }, (_, variant) => list.filter((tile) => tile.variant === variant)),
+         variants: Array.from({ length: variantCount(type) }, (_, variant) =>
+            list.filter((tile) => (type === "grass" ? grassVariantIndex(tile.variant, tile.sideVariant) : tile.variant) === variant)),
       }));
    }, [count, relief, tileType, seed, heightAt, cellAt, includeCell]);
 
@@ -199,9 +220,9 @@ export default function Terrain({ tiles, heightAt, cellAt, includeCell, relief =
          <TerrainVegetation tiles={count} heightAt={heightAt} cellAt={cellAt} includeCell={includeCell} relief={relief} tileType={tileType} seed={seed} />
          {batches.map(({ type, list, variants }) => (
             <group key={type}>
-               <ColumnBatch type={type} tiles={list} castShadow={castShadow} gap={gap} />
+               <ColumnBatch type={type} tiles={list} castShadow={castShadow} gap={gap} quality={quality} />
                {variants.map((variantTiles, variant) =>
-                  variantTiles.length ? <CapBatch key={variant} type={type} variant={variant} tiles={variantTiles} castShadow={castShadow} gap={gap} stones={stones} /> : null,
+                  variantTiles.length ? <CapBatch key={variant} type={type} variant={variant} tiles={variantTiles} castShadow={castShadow} gap={gap} stones={stones} quality={quality} /> : null,
                )}
             </group>
          ))}

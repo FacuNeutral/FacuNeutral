@@ -2,13 +2,12 @@ import type { SceneObject } from "../data/scenarioSchema";
 import type { SandboxSlot } from "../ui/SandboxControls";
 
 export function animationOptions(object: SceneObject["object"], variant?: string): { id: SandboxSlot["animation"]; label: string }[] {
-   if (object === "chicken") return [
+   if (object === "chicken" || object === "duck") return [
       { id: "idle", label: "Reposo" }, { id: "walk", label: "Caminar" }, { id: "peck", label: "Picotear" },
-      { id: "sleep", label: "Dormir" }, { id: "flap", label: "Aletear" }, ...(variant === "rooster" ? [{ id: "crow" as const, label: "Cantar" }] : []),
+      { id: "sleep", label: "Dormir" }, { id: "flap", label: "Aletear" }, ...(object === "chicken" && variant === "rooster" ? [{ id: "crow" as const, label: "Cantar" }] : []),
    ];
    if (object === "farmer") return [
-      { id: "wait", label: "Espera" }, { id: "walk", label: "Caminar" }, { id: "run", label: "Correr" },
-      { id: "jump", label: "Saltar" }, { id: "long-jump", label: "Salto largo" }, { id: "shoo", label: "Espantar" }, { id: "build", label: "Construir" },
+      { id: "idle", label: "Reposo" }, { id: "walk", label: "Caminar" }, { id: "relax", label: "Relajada" }, { id: "herding", label: "Arrear animales" },
    ];
    if (object === "supply-system") return [{ id: "manual", label: "Manual" }, { id: "fill", label: "Llenar" }, { id: "drain", label: "Vaciar" }, { id: "cycle", label: "Ciclo" }];
    if (object === "crop-cover") return [{ id: "covered", label: "Cubierto" }, { id: "rolled", label: "Enrollado" }, { id: "cover", label: "Cubrir (animación)" }, { id: "roll", label: "Enrollar (animación)" }];

@@ -5,6 +5,8 @@ import { NEUTRAL_SUN_TINT } from "../environment/lighting/timeOfDay";
 import { WIND_MODE_SETTINGS, type WindMode } from "../environment/weather/windMode";
 import { WEATHER_MODES, WEATHER_SETTINGS, type WeatherMode } from "../environment/weather/weatherMode";
 import { resolvePuddles } from "../scene/terrain/puddles";
+import TextureTuningControls from "./TextureTuningControls";
+import { TEXTURE_QUALITIES, TEXTURE_QUALITY_LABELS, useTerrainTextureQuality, type TextureQuality } from "../state/terrainTextureQuality";
 
 const input = "editor-input";
 export function LightingControls({ scene }: { scene: Scenario }) {
@@ -108,6 +110,7 @@ export function AtmosphereControls({ scene }: { scene: Scenario }) {
 }
 export function TerrainControls({ scene }: { scene: Scenario }) {
    const s = useEditorStore();
+   const quality = useTerrainTextureQuality((state) => state.quality), setQuality = useTerrainTextureQuality((state) => state.setQuality);
    return <section className="editor-card">
       <h3>Terreno base</h3>
       <label className="block text-sm">Baldosas por lado (4–40)<input className={input} type="number" min="4" max="40" value={scene.tiles} onChange={(e) => s.patchScenario({ tiles: +e.target.value })} /></label>
@@ -118,8 +121,14 @@ export function TerrainControls({ scene }: { scene: Scenario }) {
          <option value="flat">Plano</option><option value="mountains">Montañas</option><option value="ridges">Sierras</option>
       </select></label>
       <label className="block text-sm">Semilla<input className={input} type="number" min="1" max="99999" value={scene.seed ?? 1} onChange={(e) => s.patchScenario({ seed: +e.target.value })} /></label>
+      <label className="block text-sm">Calidad de texturas (pasto)<select aria-label="Calidad de texturas" className={input} value={quality} onChange={(e) => setQuality(e.target.value as TextureQuality)}>
+         {TEXTURE_QUALITIES.map((id) => <option key={id} value={id}>{TEXTURE_QUALITY_LABELS[id]}</option>)}
+      </select></label>
+      <TextureTuningControls group="grass" className={input} />
       <label className="block text-sm">Separación: {(scene.gap ?? 0.035).toFixed(3)}<input className={input} type="range" min="0" max="0.085" step="0.005" value={scene.gap ?? 0.035} onChange={(e) => s.patchScenario({ gap: +e.target.value })} /></label>
       <label className="block text-sm">Piedras: {Math.round((scene.stones ?? 0) * 100)}%<input className={input} type="range" min="0" max="1" step="0.05" value={scene.stones ?? 0} onChange={(e) => s.patchScenario({ stones: +e.target.value })} /></label>
+      <label className="block text-sm">Altura de base-bg: {(scene.baseBgOffset ?? 0).toFixed(2)}<input className={input} type="range" min="-5" max="2" step="0.05" value={scene.baseBgOffset ?? 0} onChange={(e) => s.patchScenario({ baseBgOffset: +e.target.value })} /></label>
+      <label className="block text-sm">Grosor de base-bg: {(scene.baseBgThickness ?? 0.6).toFixed(2)}<input className={input} type="range" min="0.05" max="5" step="0.05" value={scene.baseBgThickness ?? 0.6} onChange={(e) => s.patchScenario({ baseBgThickness: +e.target.value })} /></label>
       <p className="editor-info">Estos valores afectan el terreno base. Las baldosas editadas conservan sus cambios hasta restaurarlas desde la barra inferior.</p>
    </section>;
 }

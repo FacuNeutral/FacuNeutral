@@ -27,7 +27,7 @@ export function defaultSandboxVariant(object: SandboxObject): SandboxVariant | u
 
 /** Reset incompatible animation and variant state whenever the object changes. */
 export function changeSandboxObject(slot: SandboxSlot, object: SandboxObject): SandboxSlot {
-   return { ...slot, object, size: 1, variant: defaultSandboxVariant(object), animation: object === "supply-system" ? "manual" : object === "crop-cover" ? "covered" : isVegetation(object) ? "static" : object === "farmer" ? "wait" : "idle", windIntensity: undefined,
+   return { ...slot, object, size: 1, variant: defaultSandboxVariant(object), animation: object === "supply-system" ? "manual" : object === "crop-cover" ? "covered" : isVegetation(object) ? "static" : "idle", windIntensity: undefined,
       tankLevel: object === "supply-system" ? 0.7 : undefined, containerLevel: object === "supply-system" ? 0.7 : undefined };
 }
 

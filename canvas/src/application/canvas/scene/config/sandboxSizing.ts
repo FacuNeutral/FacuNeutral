@@ -42,7 +42,8 @@ export function sandboxDimensions(slot: Pick<SandboxSlot, "object" | "variant">)
       case "farmer": return { scale: 1.7 / 2.3, height: 1.7, width: 0.65, depth: 0.6, groundOffset: 0 };
       case "chicken": return slot.variant === "rooster"
          ? { scale: 0.60 / 1.85, height: 0.60, width: 0.65, depth: 0.35, groundOffset: 0 }
-         : { scale: 0.45 / 1.33, height: 0.45, width: 0.55, depth: 0.3, groundOffset: 0 };
+         : { scale: 0.45, height: 0.45, width: 0.45 * 0.614 / 0.95, depth: 0.45 * 0.894 / 0.95, groundOffset: 0 };
+      case "duck": return { scale: 0.6, height: 0.6, width: 0.6 * 10026 / 14599, depth: 0.6 * 16383 / 14599, groundOffset: 0 };
       case "cube": return { scale: 1, height: 1, width: 1, depth: 1, groundOffset: 0 };
       case "none": return { scale: 1, height: 0, width: 0, depth: 0, groundOffset: 0 };
    }

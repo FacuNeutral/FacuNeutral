@@ -13,16 +13,16 @@ describe("sandbox variant transitions", () => {
    it("resets incompatible variant and animation when switching object types", () => {
       const slot = { ...createSandboxScenario("flock").slots[2], animation: "crow" as const };
       expect(changeSandboxObject(slot, "tree")).toMatchObject({ object: "tree", variant: "apple", animation: "static" });
-      expect(changeSandboxObject(slot, "farmer")).toMatchObject({ object: "farmer", variant: undefined, animation: "wait" });
+      expect(changeSandboxObject(slot, "farmer")).toMatchObject({ object: "farmer", variant: undefined, animation: "idle" });
    });
 
    it("keeps scenario variant edits isolated from other slots and preset templates", () => {
       const state = createSandboxScenario("flock");
       state.slots[0] = changeSandboxVariant(state.slots[0], "rooster");
-      state.slots[0].secondary.length = 0;
+      state.slots[0].size = 0.8;
       expect(state.slots[1].variant).toBe("white");
       expect(createSandboxScenario("flock").slots.map((slot) => slot.variant)).toEqual(["brown", "white", "rooster"]);
-      expect(createSandboxScenario("flock").slots[0].secondary.length).toBeGreaterThan(0);
+      expect(createSandboxScenario("flock").slots[0].size).toBe(1);
    });
 
    it("defaults vegetation and trees to a gentle breeze and clears incompatible wind state", () => {

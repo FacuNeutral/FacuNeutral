@@ -1,9 +1,11 @@
-﻿//* @type Helper
+//* @type Helper
 //* @context Canvas
 //* @utility Procedural low-poly faceted textures for the top and sides of each ground tile type, with several variants per type.
 
-import { CanvasTexture, LinearFilter, LinearMipmapLinearFilter, RepeatWrapping, SRGBColorSpace } from "three";
-import type { GroundTileType } from "./terrain.types";
+import { CanvasTexture, LinearFilter, LinearMipmapLinearFilter, MirroredRepeatWrapping, RepeatWrapping, SRGBColorSpace } from "three";
+import { grassTileTextures } from "../../assets/manifest";
+import type { TextureQuality } from "../../state/terrainTextureQuality";
+import { CAP_HEIGHT, TILE_SIZE, type GroundTileType } from "./terrain.types";
 
 const SIZE = 128;
 
@@ -131,6 +133,78 @@ export function getTopTexture(type: GroundTileType, variant: number) {
             }
          }
       });
+   });
+}
+
+/** Number of top and side variants offered for the textured grass tile. */
+export const GRASS_TOP_VARIANTS = grassTileTextures.full.top.length;
+export const GRASS_SIDE_VARIANTS = grassTileTextures.full.side.length;
+
+/** Fixed-size canvas filled once the image is decoded, so the GPU texture is never resized after upload. */
+function paintImage(url: string, width: number, height: number, source: (image: HTMLImageElement) => [number, number, number, number], mirrored = false) {
+   const canvas = document.createElement("canvas");
+   canvas.width = width;
+   canvas.height = height;
+   const texture = new CanvasTexture(canvas);
+   texture.colorSpace = SRGBColorSpace;
+   texture.magFilter = LinearFilter;
+   texture.minFilter = LinearMipmapLinearFilter;
+   texture.anisotropy = 8;
+   texture.wrapS = texture.wrapT = mirrored ? MirroredRepeatWrapping : RepeatWrapping;
+   const image = new Image();
+   image.onload = () => {
+      const [sx, sy, sw, sh] = source(image);
+      canvas.getContext("2d")?.drawImage(image, sx, sy, sw, sh, 0, 0, width, height);
+      texture.needsUpdate = true;
+   };
+   image.src = url;
+   return texture;
+}
+
+/** Share of the side image that covers the cap wall, so the grass fringe keeps its real proportions. */
+const SIDE_ASPECT = 750 / 2000;
+const CAP_SIDE_SHARE = CAP_HEIGHT / (TILE_SIZE * SIDE_ASPECT);
+
+/** Textured grass top, one image per tile. */
+export function getGrassTopTexture(quality: TextureQuality, variant: number) {
+   const index = variant % GRASS_TOP_VARIANTS;
+   return cached(`grass-top-${quality}-${index}`, () => {
+      const size = quality === "full" ? 768 : 512;
+      return paintImage(grassTileTextures[quality].top[index], size, size, (image) => [0, 0, image.naturalWidth, image.naturalHeight]);
+   });
+}
+
+/** Top slice of the side image (grass fringe plus a little dirt) matching the cap height. */
+export function getGrassSideTexture(quality: TextureQuality, variant: number) {
+   const index = variant % GRASS_SIDE_VARIANTS;
+   return cached(`grass-side-${quality}-${index}`, () => {
+      const width = quality === "full" ? 1024 : 512;
+      return paintImage(grassTileTextures[quality].side[index], width, Math.round(width * CAP_HEIGHT / TILE_SIZE), (image) => [0, 0, image.naturalWidth, image.naturalHeight * CAP_SIDE_SHARE]);
+   });
+}
+
+/** Whole side image: grass fringe on top, dirt below. Repeats along the edge and mirrors vertically for walls taller than one image. */
+export function getGrassWallTexture(quality: TextureQuality, variant: number) {
+   const index = variant % GRASS_SIDE_VARIANTS;
+   return cached(`grass-wall-${quality}-${index}`, () => {
+      const width = quality === "full" ? 1024 : 512;
+      const texture = paintImage(grassTileTextures[quality].side[index], width, Math.round(width * SIDE_ASPECT), (image) => [0, 0, image.naturalWidth, image.naturalHeight]);
+      texture.wrapT = MirroredRepeatWrapping;
+      return texture;
+   });
+}
+
+/** World height covered by one repetition of the side image over a tile-wide edge. */
+export const GRASS_WALL_HEIGHT = TILE_SIZE * SIDE_ASPECT;
+
+/** Fringe-free dirt crop of the side image, mirrored so tall columns tile seamlessly. */
+export function getGrassColumnTexture(quality: TextureQuality) {
+   return cached(`grass-column-${quality}`, () => {
+      const size = quality === "full" ? 512 : 256;
+      return paintImage(grassTileTextures[quality].side[0], size, size, (image) => {
+         const sh = image.naturalHeight * 0.6;
+         return [(image.naturalWidth - sh) / 2, image.naturalHeight * 0.4, sh, sh];
+      }, true);
    });
 }
 

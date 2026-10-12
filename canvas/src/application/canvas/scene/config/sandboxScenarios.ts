@@ -1,5 +1,4 @@
 import { MAIN_TERRAIN_TILES } from "./mainScene";
-import { FARMER_SECONDARY_ANIMATIONS } from "../../objects/entities/farmer/Farmer.types";
 import { DEFAULT_TILE_GAP } from "../terrain/terrain.types";
 import type { SandboxControlsState, SandboxSlot } from "../../ui/SandboxControls";
 import { defaultSandboxVariant } from "./sandboxVariants";
@@ -8,7 +7,7 @@ import { isVegetation } from "../../shared/vegetationMotion";
 type ScenarioId = "main" | "walls-and-fences" | "environment" | "orchard" | "rocks" | "flock" | "farmer-and-hen" | "nesting-boxes" | "houses" | "supply-systems" | "crop-covers";
 
 const slot = (object: SandboxSlot["object"], animation: SandboxSlot["animation"] = isVegetation(object) ? "static" : "idle", variant = defaultSandboxVariant(object)): SandboxSlot => ({
-   object, variant, animation, size: 1, secondary: [...FARMER_SECONDARY_ANIMATIONS],
+   object, variant, animation, size: 1,
 });
 
 export const SANDBOX_SCENARIOS: { id: ScenarioId; label: string; state: SandboxControlsState }[] = [
@@ -68,14 +67,14 @@ export const SANDBOX_SCENARIOS: { id: ScenarioId; label: string; state: SandboxC
    {
       id: "farmer-and-hen", label: "Gallina y granjera",
       state: { hour: 12, ground: "grass", relief: "flat", tiles: 7, gap: DEFAULT_TILE_GAP, seed: 1,
-         slots: [slot("chicken"), slot("farmer", "wait")], activeSlot: 0 },
+         slots: [slot("chicken"), slot("farmer", "idle")], activeSlot: 0 },
    },
 ];
 
 /** Fresh controls for every load so editing a scenario never changes its preset. */
 export function createSandboxScenario(id: ScenarioId): SandboxControlsState {
    const { state } = SANDBOX_SCENARIOS.find((scenario) => scenario.id === id)!;
-   return { ...state, slots: state.slots.map((entry) => ({ ...entry, secondary: [...entry.secondary] })) };
+   return { ...state, slots: state.slots.map((entry) => ({ ...entry })) };
 }
 
 export function selectedSandboxScenario(value: SandboxControlsState): ScenarioId | "" {

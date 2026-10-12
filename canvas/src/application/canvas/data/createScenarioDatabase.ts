@@ -2,6 +2,7 @@ import type { ScenarioDatabase, SceneObject } from "./scenarioSchema";
 import { MAIN_ENCLOSURE, MAIN_HOUSES, MAIN_TERRAIN_TILES } from "../scene/config/mainScene";
 import { createRiverScenario } from "../scene/config/lateralRiver";
 
+
 /** Original project layout for migrations and deterministic fixtures; never resets saved scenes. */
 export function createScenarioDatabase(): ScenarioDatabase {
    const objects: SceneObject[] = Object.entries(MAIN_ENCLOSURE).flatMap(([variant, placements]) => placements.map((p) => ({

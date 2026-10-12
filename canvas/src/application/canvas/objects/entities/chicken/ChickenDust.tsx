@@ -6,7 +6,8 @@ import { useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import { BoxGeometry, MeshStandardMaterial, type Mesh } from "three";
 
-export const FLAP_RATE = 2.2;
+import { BIRD_FLAP_RATE } from "../../../shared/birdAnimation";
+export const FLAP_RATE = BIRD_FLAP_RATE;
 
 const COUNT = 14;
 const LIFETIME = 0.55;

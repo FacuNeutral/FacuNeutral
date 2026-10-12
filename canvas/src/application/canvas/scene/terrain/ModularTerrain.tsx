@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import { useTexture } from "@react-three/drei";
-import { BufferGeometry, Color, Float32BufferAttribute, InstancedMesh, MeshStandardMaterial, MirroredRepeatWrapping, RepeatWrapping, Object3D, SRGBColorSpace } from "three";
+import { BufferGeometry, Color, Float32BufferAttribute, InstancedMesh, MeshStandardMaterial, MirroredRepeatWrapping, RepeatWrapping, Object3D, SRGBColorSpace, type Texture } from "three";
 import type { TerrainProps } from "./Terrain";
 import { CAP_HEIGHT, DEFAULT_TILE_GAP, MAX_TILE_GAP, TILE_DEPTH, TILE_SIZE } from "./terrain.types";
 import { cellSurfaceHeight } from "./terrainSurface";
@@ -11,15 +11,21 @@ import TerrainVegetation from "./TerrainVegetation";
 import AquaticWildlife from "../../objects/environmental/aquatic-wildlife/AquaticWildlife";
 import { aquaticPlacements } from "./aquaticPlacements";
 import { CLIFF_ROCK_GEOMETRIES } from "./cliffRockGeometry";
-import { getTopTexture, TILE_VARIANTS } from "./groundTextures";
+import { getGrassTopTexture, getGrassWallTexture, GRASS_SIDE_VARIANTS, GRASS_TOP_VARIANTS, GRASS_WALL_HEIGHT, TILE_VARIANTS } from "./groundTextures";
+import { useTerrainTextureQuality } from "../../state/terrainTextureQuality";
+import { tuneTerrainMaterial } from "../../state/terrainTextureTuning";
 import { getPropsGeometry, terrainRimInset } from "./groundGeometry";
-import { terrainVariant, terrainStoneRank } from "./terrainVariation";
+import { terrainVariant, terrainSideVariant, terrainStoneRank } from "./terrainVariation";
 
 type Point = [number, number, number, number]; // x, y, z, path coverage
 type Bucket = { positions: number[]; colors: number[]; uv: number[] };
 type Block = { x: number; y: number; z: number; sx: number; sy: number; sz: number; shade: number };
+/** Cached grass textures shared by every terrain instance. */
+const sharedMaps = new Set<Texture>();
 const wallMaterial = new MeshStandardMaterial({ vertexColors: true, roughness: 0.95, flatShading: true });
 const LOOSE_STONES_BUCKET = 7 + TILE_VARIANTS - 1;
+/** Textured grass walls, one bucket per side variant, placed after the loose stones. */
+const GRASS_WALL_BUCKET = LOOSE_STONES_BUCKET + 1;
 
 /** Clip triangles into actual shoreline/path polygons rather than layering square decals. */
 function clip(points: Point[], value: (p: Point) => number, threshold: number, above: boolean) {
@@ -43,6 +49,14 @@ function emit(bucket: Bucket, polygon: Point[], color: string, variation: number
       bucket.uv.push(p[0] / TILE_SIZE + 0.5, p[2] / TILE_SIZE + 0.5);
    }
 }
+/** Wall quad [top a, top b, bottom b, bottom a]; u follows the edge segment, v hangs from the top of each column. */
+function emitWall(bucket: Bucket, quad: Point[], u0: number, u1: number) {
+   // Canvas textures are flipped, so v = 1 is the image top (grass fringe) and v decreases downwards.
+   const u = [u0, u1, u1, u0], v = [1, 1, 1 - (quad[1][1] - quad[2][1]) / GRASS_WALL_HEIGHT, 1 - (quad[0][1] - quad[3][1]) / GRASS_WALL_HEIGHT];
+   for (const i of [0, 1, 2, 0, 2, 3]) {
+      bucket.positions.push(quad[i][0], quad[i][1], quad[i][2]); bucket.colors.push(1, 1, 1); bucket.uv.push(u[i], v[i]);
+   }
+}
 function geometry(bucket: Bucket) {
    const g = new BufferGeometry();
    g.setAttribute("position", new Float32BufferAttribute(bucket.positions, 3));
@@ -52,7 +66,7 @@ function geometry(bucket: Bucket) {
 }
 export function buildTerrain({ tiles, cellAt, heightAt, tileType, includeCell, stones = 1, gap: gapProp = DEFAULT_TILE_GAP }: TerrainProps) {
    const gap = Math.max(0, Math.min(MAX_TILE_GAP, gapProp));
-   const buckets = Array.from({ length: LOOSE_STONES_BUCKET + 1 }, (): Bucket => ({ positions: [], colors: [], uv: [] }));
+   const buckets = Array.from({ length: GRASS_WALL_BUCKET + GRASS_SIDE_VARIANTS }, (): Bucket => ({ positions: [], colors: [], uv: [] }));
    const blocks: Block[] = [], rocks: Block[] = [], grid: number[] = [];
    const start = -Math.floor(tiles / 2);
    const present = (x: number, z: number) => x >= start && z >= start && x < start + tiles && z < start + tiles && cellAt?.(x, z)?.present !== false;
@@ -71,7 +85,7 @@ export function buildTerrain({ tiles, cellAt, heightAt, tileType, includeCell, s
       if (!present(ix, iz) || (includeCell && !includeCell(ix, iz))) continue;
       const cell = cellAt?.(ix, iz), level = cell?.waterLevel;
       const type = tileType(ix, iz);
-      const variant = terrainVariant(ix, iz), grassBucket = variant === 0 ? 0 : 6 + variant;
+      const variant = terrainVariant(ix, iz), wallBucket = buckets[GRASS_WALL_BUCKET + terrainSideVariant(ix, iz)], grassBucket = variant === 0 ? 0 : 6 + variant;
       const shoreHeight = (level ?? 0.26) + 0.08;
       // Cultivated dirt always carries the tan seed pebbles of soil; other ground keeps its seeded loose rocks.
       const cultivated = !!cell?.vegetation && type === "dirt";
@@ -132,7 +146,7 @@ export function buildTerrain({ tiles, cellAt, heightAt, tileType, includeCell, s
             emit(buckets[2], wet, "#c4b88b", variation);
             const botanicalShade = cell?.vegetation ? 0.79 + 0.3 * (0.5 + 0.5 * Math.sin(x * 13 + z * 7 + (triangle[0] === a ? 3 : 8))) : variation;
             if (cell?.vegetation && type === "grass") {
-               emit(buckets[6], clip(dry, p => p[3], 0.5, false), "#9bb921", botanicalShade);
+               emit(buckets[grassBucket], clip(dry, p => p[3], 0.5, false), "#ffffff", botanicalShade);
                emit(buckets[1], clip(dry, p => p[3], 0.5, true), "#fff3d2", variation);
             } else if (type === "grass") {
                emit(buckets[grassBucket], clip(dry, p => p[3], 0.5, false), "#ffffff", 1);
@@ -184,10 +198,12 @@ export function buildTerrain({ tiles, cellAt, heightAt, tileType, includeCell, s
          const lowB = neighbour ? sample(ix + side.dx, iz + side.dz, nuvB[0], nuvB[1])[1] : -TILE_DEPTH;
          if (neighbour && gap > 0) {
             // Close the chipped cap sides even when adjacent surfaces share the same height.
-            emit(buckets[3], [a, b, [b[0], b[1] - CAP_HEIGHT, b[2], 0], [a[0], a[1] - CAP_HEIGHT, a[2], 0]], "#936039", 1);
+            const closing: Point[] = [a, b, [b[0], b[1] - CAP_HEIGHT, b[2], 0], [a[0], a[1] - CAP_HEIGHT, a[2], 0]];
+            if (type === "grass") emitWall(wallBucket, closing, t, end); else emit(buckets[3], closing, "#936039", 1);
          }
          if (a[1] > lowA + 0.001 || b[1] > lowB + 0.001) {
-            emit(buckets[3], [a, b, [b[0], Math.min(b[1], lowB), b[2], 0], [a[0], Math.min(a[1], lowA), a[2], 0]], "#936039", 1);
+            const exposed: Point[] = [a, b, [b[0], Math.min(b[1], lowB), b[2], 0], [a[0], Math.min(a[1], lowA), a[2], 0]];
+            if (type === "grass") emitWall(wallBucket, exposed, t, end); else emit(buckets[3], exposed, "#936039", 1);
             const bottom = Math.max(lowA, lowB), top = Math.min(a[1], b[1]) - 0.12;
             // Paired spans pack much larger stones; vertical courses vary by column.
             const paired = Math.abs(a[1]-b[1])<0.001 && Math.abs(lowA-lowB)<0.001;
@@ -208,13 +224,6 @@ export function buildTerrain({ tiles, cellAt, heightAt, tileType, includeCell, s
                }
                y+=height;
             }
-         }
-         if (type === "grass" && a[1] >= shoreHeight && b[1] >= shoreHeight && a[3] < 0.5 && b[3] < 0.5 && (a[1] > lowA + 0.01 || b[1] > lowB + 0.01)) {
-            const lip=0.13+0.075*(0.5+0.5*Math.sin(ix*31+iz*19+s*11));
-            const aa: Point=[a[0]+side.dx*0.06,a[1],a[2]+side.dz*0.06,0];
-            const bb: Point=[b[0]+side.dx*0.06,b[1],b[2]+side.dz*0.06,0];
-            emit(buckets[6],[a,b,bb,aa],"#bfd733",1);
-            emit(buckets[6], [aa, bb, [bb[0]-side.dx*0.018, bb[1]-lip, bb[2]-side.dz*0.018, 0], [(aa[0]+bb[0])/2, (aa[1]+bb[1])/2-lip*1.25, (aa[2]+bb[2])/2, 0], [aa[0], aa[1]-lip*0.8, aa[2], 0]], "#a3bd24", 1);
          }
          if (!neighbour && level !== undefined && a[1] < level && b[1] < level) {
             emit(buckets[4], [[a[0], level, a[2], 0], [b[0], level, b[2], 0], b, a], "#ffffff", 1);
@@ -256,18 +265,19 @@ function RockBatch({ blocks, organic, variant }: { blocks: Block[]; organic: boo
 
 export default function ModularTerrain(props: TerrainProps) {
    const sourceTextures = useTexture([meadowTextures.grass, meadowTextures.path]);
+   const quality = useTerrainTextureQuality((state) => state.quality);
    const elapsed = useRef(0);
    const materials = useMemo(() => {
       const textures = sourceTextures.map(texture => texture.clone());
       const time = { value: 0 };
       for (const texture of textures) { texture.wrapS = texture.wrapT = MirroredRepeatWrapping; texture.colorSpace = SRGBColorSpace; texture.needsUpdate = true; }
       textures[0].dispose();
-      const grasses = Array.from({ length: TILE_VARIANTS }, (_, variant) => {
-         const map = getTopTexture("grass", variant).clone();
-         map.wrapS = map.wrapT = RepeatWrapping;
-         map.needsUpdate = true;
-         return new MeshStandardMaterial({ map, vertexColors: true, roughness: 0.95 });
-      });
+      // Grass textures are shared through the texture cache, so they are never disposed here.
+      const grasses = Array.from({ length: TILE_VARIANTS }, (_, variant) =>
+         tuneTerrainMaterial(new MeshStandardMaterial({ map: getGrassTopTexture(quality, variant % GRASS_TOP_VARIANTS), vertexColors: true, roughness: 1 }), "grass"));
+      const walls = Array.from({ length: GRASS_SIDE_VARIANTS }, (_, variant) =>
+         tuneTerrainMaterial(new MeshStandardMaterial({ map: getGrassWallTexture(quality, variant), vertexColors: true, roughness: 1 }), "grass"));
+      sharedMaps.clear(); [...grasses, ...walls].forEach(m => sharedMaps.add(m.map!));
       const path = new MeshStandardMaterial({ map: textures[1], vertexColors: true, roughness: 1 });
       const rock = new MeshStandardMaterial({ vertexColors: true, roughness: 1, flatShading: true });
       const soil = rock.clone();
@@ -308,14 +318,14 @@ export default function ModularTerrain(props: TerrainProps) {
       };
       water.customProgramCacheKey = () => "illustrated-river-v2";
       const pebbles = new MeshStandardMaterial({ vertexColors: true, roughness: 0.9 });
-      return [grasses[0], path, rock, soil, water, soil, rim, ...grasses.slice(1), pebbles];
-   }, [sourceTextures]);
+      return [grasses[0], path, rock, soil, water, soil, rim, ...grasses.slice(1), pebbles, ...walls];
+   }, [sourceTextures, quality]);
    const { tiles, cellAt, heightAt, tileType, includeCell, stones, gap } = props;
    const built = useMemo(() => buildTerrain({ tiles, cellAt, heightAt, tileType, includeCell, stones, gap }), [tiles, cellAt, heightAt, tileType, includeCell, stones, gap]);
    const wildlife = useMemo(() => aquaticPlacements({ tiles, cellAt, includeCell }), [tiles, cellAt, includeCell]);
    useFrame((_, delta) => { elapsed.current += delta; setRiverTime(materials[4], elapsed.current); });
    useEffect(() => () => { built.surfaces.forEach(g => g.dispose()); built.lines.dispose(); }, [built]);
-   useEffect(() => () => { new Set(materials).forEach(m => { m.map?.dispose(); m.dispose(); }); }, [materials]);
+   useEffect(() => () => { new Set(materials).forEach(m => { if (m.map && !sharedMaps.has(m.map)) m.map.dispose(); m.dispose(); }); }, [materials]);
    return <group name="illustrated-terrain">
       <TerrainVegetation {...props} />
       {built.surfaces.map((g, i) => <mesh key={i} geometry={g} material={materials[i]} receiveShadow castShadow={i !== 4} />)}
