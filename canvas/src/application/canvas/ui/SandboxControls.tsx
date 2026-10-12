@@ -5,7 +5,7 @@
 import * as Tabs from "@radix-ui/react-tabs";
 import { MAX_TILE_GAP, MAX_TILES, type GroundTileType, type TerrainRelief } from "../scene/terrain/terrain.types";
 import type { ChickenAnimation } from "../objects/entities/chicken/Chicken.types";
-import { FARMER_SECONDARY_ANIMATIONS, type FarmerAnimation, type FarmerSecondaryAnimation } from "../objects/entities/farmer/Farmer.types";
+import type { FarmerAnimation } from "../objects/entities/farmer/Farmer.types";
 import { SANDBOX_SCENARIOS, createSandboxScenario, selectedSandboxScenario } from "../scene/config/sandboxScenarios";
 import { SANDBOX_VARIANTS, changeSandboxObject, changeSandboxVariant, defaultSandboxVariant, type SandboxVariant } from "../scene/config/sandboxVariants";
 import { MIN_OBJECT_SIZE, MAX_OBJECT_SIZE, sandboxDimensions, objectSize } from "../scene/config/sandboxSizing";
@@ -15,9 +15,9 @@ import type { SupplyAnimation } from "../objects/primary/supply-system/SupplySys
 import { CoverLiftControls } from "./EditorObjectControls";
 import type { CropCoverAnimation } from "../objects/primary/crop-cover/CropCover.types";
 
-export type SandboxObject = "chicken" | "farmer" | "round-leaf" | "long-leaf" | "rock" | "tree" | "flowers" | "house" | "nesting-box" | "supply-system" | "crop-cover" | "enclosure" | "cube" | "none";
+export type SandboxObject = "duck" | "chicken" | "farmer" | "round-leaf" | "long-leaf" | "rock" | "tree" | "flowers" | "house" | "nesting-box" | "supply-system" | "crop-cover" | "enclosure" | "cube" | "none";
 
-const isBird = (object: SandboxObject) => object === "chicken";
+const isBird = (object: SandboxObject) => object === "chicken" || object === "duck";
 const isAnimated = (object: SandboxObject) => isBird(object) || object === "farmer";
 
 export interface SandboxControlsState {
@@ -52,8 +52,6 @@ export interface SandboxSlot {
    windIntensity?: number;
    rollerLift?: number;
    edgeLift?: number;
-   /** Secondary animations left on; they run together with the main one. */
-   secondary: FarmerSecondaryAnimation[];
 }
 
 export const MAX_SLOTS = 5;
@@ -79,6 +77,7 @@ const RELIEFS: { id: TerrainRelief; label: string }[] = [
 
 const ENTITIES: { id: SandboxObject; label: string }[] = [
    { id: "chicken", label: "Gallina" },
+   { id: "duck", label: "Pato" },
    { id: "farmer", label: "Granjera" },
    { id: "none", label: "Ninguno" },
 ];
@@ -98,12 +97,10 @@ const ENVIRONMENT_OBJECTS: { id: SandboxObject; label: string }[] = [
 ];
 
 const FARMER_ANIMATIONS: { id: FarmerAnimation; label: string }[] = [
-   { id: "wait", label: "Espera" },
+   { id: "idle", label: "Reposo" },
    { id: "walk", label: "Caminar" },
-   { id: "run", label: "Correr" },
-   { id: "long-jump", label: "Salto largo" },
-   { id: "shoo", label: "Espantar animales" },
-   { id: "build", label: "Construir" },
+   { id: "relax", label: "Relajada" },
+   { id: "herding", label: "Arrear animales" },
 ];
 
 const SUPPLY_ANIMATIONS: { id: SupplyAnimation; label: string }[] = [
@@ -123,11 +120,6 @@ const CROP_COVER_ANIMATIONS: { id: CropCoverAnimation; label: string }[] = [
 const VEGETATION_ANIMATIONS: { id: VegetationAnimation; label: string }[] = [
    { id: "static", label: "estatica" },
    { id: "strong-wind", label: "Viento" },
-];
-
-const FARMER_SECONDARY: { id: FarmerSecondaryAnimation; label: string }[] = [
-   { id: "blink", label: "Pestañeo" },
-   { id: "mouth", label: "Boca" },
 ];
 
 const ANIMATIONS: { id: ChickenAnimation; label: string }[] = [
@@ -180,30 +172,6 @@ function OptionGroup<T extends string>({ title, options, selected, onSelect, dis
 }
 
 /** Multi-select group: every option is independent, so any mix can be active. */
-function ToggleGroup<T extends string>({ title, options, active, onToggle, disabled }: { title: string; options: { id: T; label: string }[]; active: readonly T[]; onToggle: (id: T) => void; disabled?: boolean }) {
-   return (
-      <section className={disabled ? "opacity-40" : undefined}>
-         <h2 className="mb-2 text-xs font-semibold uppercase tracking-wider text-neutral-400">{title}</h2>
-         <div className="grid grid-cols-2 gap-2">
-            {options.map(({ id, label }) => (
-               <button
-                  key={id}
-                  type="button"
-                  disabled={disabled}
-                  aria-pressed={active.includes(id)}
-                  onClick={() => onToggle(id)}
-                  className={`rounded-md border px-3 py-2 text-sm transition-colors disabled:cursor-not-allowed ${
-                     active.includes(id) ? "border-emerald-400 bg-emerald-400/15 text-emerald-300" : "border-neutral-700 bg-neutral-800 text-neutral-500 hover:border-neutral-500"
-                  }`}
-               >
-                  {label}
-               </button>
-            ))}
-         </div>
-      </section>
-   );
-}
-
 function formatHour(hour: number) {
    const h = Math.floor(hour) % 24;
    const m = Math.floor((hour % 1) * 60);
@@ -248,7 +216,7 @@ export default function SandboxControls({ value, onChange }: SandboxControlsProp
    const updateSlot = (patch: Partial<SandboxSlot>) =>
       onChange({ ...value, slots: value.slots.map((s, i) => (i === value.activeSlot ? { ...s, ...patch } : s)) });
    const addSlot = () =>
-      onChange({ ...value, slots: [...value.slots, { object: "cube", size: 1, animation: "idle", secondary: [...FARMER_SECONDARY_ANIMATIONS] }], activeSlot: value.slots.length });
+      onChange({ ...value, slots: [...value.slots, { object: "cube", size: 1, animation: "idle" }], activeSlot: value.slots.length });
 
    const removeSlot = (index: number) => {
       const slots = value.slots.filter((_, i) => i !== index);
@@ -450,13 +418,6 @@ export default function SandboxControls({ value, onChange }: SandboxControlsProp
                </div>
             </section>
          )}
-         <ToggleGroup
-            title="Animaciones secundarias"
-            options={FARMER_SECONDARY}
-            active={slot.secondary}
-            disabled={slot.object !== "farmer"}
-            onToggle={(id) => updateSlot({ secondary: slot.secondary.includes(id) ? slot.secondary.filter((s) => s !== id) : [...slot.secondary, id] })}
-         />
       </aside>
    );
 }

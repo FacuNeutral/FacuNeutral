@@ -2,18 +2,19 @@ import { z } from "zod";
 import { VEGETATION_TYPES } from "../shared/terrainVegetation";
 
 export const SCENARIO_IDS = ["main-1", "main-3", "main-4", "testing"] as const;
-export const animationSchema = z.enum(["idle", "walk", "peck", "sleep", "flap", "crow", "wait", "run", "shoo", "build", "long-jump", "jump", "static", "strong-wind", "manual", "fill", "drain", "cycle", "rolled", "covered", "roll", "cover"]);
+export const animationSchema = z.enum(["idle", "walk", "peck", "sleep", "flap", "crow", "relax", "herding", "static", "strong-wind", "manual", "fill", "drain", "cycle", "rolled", "covered", "roll", "cover"]).catch("idle");
 export const objectDefaultsSchema = z.object({ size: z.number().min(0.25).max(3), animation: animationSchema,
    sizeBase: z.number().min(0.25).max(3).optional(),
-   secondary: z.array(z.enum(["blink", "mouth"])).optional(), windIntensity: z.number().min(1).max(4).optional() });
+   windIntensity: z.number().min(1).max(4).optional() });
 export const objectSchema = z.object({
    id: z.string().min(1).max(120),
-   object: z.enum(["chicken", "farmer", "round-leaf", "long-leaf", "rock", "tree", "flowers", "house", "nesting-box", "supply-system", "crop-cover", "enclosure", "cube"]),
+   object: z.enum(["duck", "chicken", "farmer", "round-leaf", "long-leaf", "rock", "tree", "flowers", "house", "nesting-box", "supply-system", "crop-cover", "enclosure", "cube"]),
    variant: z.enum(["wall", "wall-window", "wall-corner", "fence", "fence-corner", "gate", "double-gate", "plain", "moss", "apple", "peach", "white-slate", "brick-terracotta", "soil", "straw", "eggs", "water", "corn", "brown", "white", "rooster", "bed", "garden"]).optional(),
    position: z.tuple([z.number().finite().min(-100).max(100), z.number().finite().min(-10).max(30), z.number().finite().min(-100).max(100)]).transform((p) => p as [number, number, number]),
    rotation: z.union([z.literal(0), z.literal(45), z.literal(90), z.literal(135), z.literal(180), z.literal(225), z.literal(270), z.literal(315)]),
-   animation: animationSchema.optional(), secondary: z.array(z.enum(["blink", "mouth"])).optional(), windIntensity: z.number().min(1).max(4).optional(),
+   animation: animationSchema.optional(), windIntensity: z.number().min(1).max(4).optional(),
    rollerLift: z.number().min(0).max(1.5).optional(), edgeLift: z.number().min(0).max(1.5).optional(),
+   surface: z.object({ roughness: z.number().min(0).max(5).optional(), reflection: z.number().min(0).max(6).optional() }).optional(),
    size: z.number().min(0.25).max(3), free: z.boolean(), open: z.boolean().optional(),
 }).superRefine((object, ctx) => {
    if ((object.object === "enclosure" || object.object === "house") && object.rotation % 90 !== 0) {

@@ -47,9 +47,15 @@ export default function EditorObjectControls({ object, onChange, sizeBase = 1, o
          {options.map((a) => <option key={a.id} value={a.id}>{a.label}</option>)}
       </select></label>}
       {object.animation === "strong-wind" && <label className="block text-sm">Intensidad del viento<input className="w-full" type="range" min="1" max="4" step="0.1" value={object.windIntensity ?? 4} onChange={(e) => onChange({ windIntensity: +e.target.value })} /></label>}
+      {(object.object === "duck" || object.object === "farmer") && <div className="space-y-3">
+         <label className="editor-slider-label">Brillo (rugosidad): {object.surface?.roughness === undefined ? "original" : object.surface.roughness.toFixed(2)}
+            <input aria-label="Rugosidad" type="range" min="0" max="5" step="0.05" value={object.surface?.roughness ?? 0.7} onChange={(e) => onChange({ surface: { ...object.surface, roughness: +e.target.value } })} />
+         </label>
+         <label className="editor-slider-label">Reflejo: {object.surface?.reflection === undefined ? "original" : object.surface.reflection.toFixed(2)}
+            <input aria-label="Reflejo" type="range" min="0" max="6" step="0.1" value={object.surface?.reflection ?? 1} onChange={(e) => onChange({ surface: { ...object.surface, reflection: +e.target.value } })} />
+         </label>
+         {object.surface && <button type="button" className="editor-button" onClick={() => onChange({ surface: undefined })}>Restablecer acabado</button>}
+      </div>}
       {object.object === "crop-cover" && <CoverLiftControls variant={object.variant} rollerLift={object.rollerLift} edgeLift={object.edgeLift} onChange={onChange} />}
-      {object.object === "farmer" && <fieldset className="space-y-1"><legend className="text-sm">Animaciones secundarias</legend>{(["blink", "mouth"] as const).map((key) => <label className="flex gap-2 text-sm" key={key}>
-         <input type="checkbox" checked={(object.secondary ?? ["blink", "mouth"]).includes(key)} onChange={(e) => { const current = object.secondary ?? ["blink", "mouth"]; onChange({ secondary: e.target.checked ? [...current, key] : current.filter((a) => a !== key) }); }} />{key === "blink" ? "Pestañeo" : "Boca"}
-      </label>)}</fieldset>}
    </div>;
 }

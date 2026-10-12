@@ -31,6 +31,8 @@ import { NestingBoxInstances } from "../objects/primary/nesting-box/NestingBox";
 import { EnclosureInstances } from "../objects/primary/enclosure/Enclosure";
 import { SANDBOX_VARIANTS } from "./config/sandboxVariants";
 import type { EnclosureVariant } from "../objects/primary/enclosure/enclosureModel";
+import Duck from "../objects/entities/duck/Duck";
+import type { DuckAnimation } from "../objects/entities/duck/Duck.types";
 import Chicken from "../objects/entities/chicken/Chicken";
 import Rooster from "../objects/entities/chicken/Rooster";
 import Farmer from "../objects/entities/farmer/Farmer";
@@ -67,10 +69,11 @@ export function EditorModels({ objects, sheltering }: { objects: SceneObject[]; 
          <EnclosureInstances variant={id as EnclosureVariant} placements={placements("enclosure", id, false)} />
          <EnclosureInstances variant={id as EnclosureVariant} open placements={placements("enclosure", id, true)} />
       </group>)}
-      {objects.filter((o) => ["chicken", "farmer", "cube", "supply-system", "crop-cover"].includes(o.object)).map((o) => <group key={o.id} userData={{ sceneObjectId: o.id }} position={o.position} rotation={[0, o.rotation * Math.PI / 180, 0]} scale={sandboxScale(objectSlot(o))}>
+      {objects.filter((o) => ["duck", "chicken", "farmer", "cube", "supply-system", "crop-cover"].includes(o.object)).map((o) => <group key={o.id} userData={{ sceneObjectId: o.id }} position={o.position} rotation={[0, o.rotation * Math.PI / 180, 0]} scale={sandboxScale(objectSlot(o))}>
          <Suspense fallback={null}>
+            {o.object === "duck" && <Duck surface={o.surface} animation={resolvedAnimation(o) as DuckAnimation} />}
             {o.object === "chicken" && (o.variant === "rooster" ? <Rooster id={o.id} scale={1} animation={resolvedAnimation(o) as ChickenAnimation} /> : <Chicken id={o.id} scale={1} variant={o.variant === "white" ? "white" : "brown"} animation={resolvedAnimation(o) as ChickenAnimation} />)}
-            {o.object === "farmer" && <Farmer id={o.id} scale={1} animation={resolvedAnimation(o) as FarmerAnimation} secondary={o.secondary} />}
+            {o.object === "farmer" && <Farmer id={o.id} scale={1} surface={o.surface} animation={resolvedAnimation(o) as FarmerAnimation} />}
             {o.object === "cube" && <TestCube />}
             {o.object === "crop-cover" && <CropCover id={o.id} variant={o.variant === "garden" ? "garden" : "bed"} animation={resolvedAnimation(o) as CropCoverAnimation} rollerLift={o.rollerLift} edgeLift={o.edgeLift} sheltering={sheltering} />}
             {o.object === "supply-system" && <SupplySystem id={o.id} variant={o.variant === "corn" ? "corn" : "water"} animation={resolvedAnimation(o) as SupplyAnimation} tankLevel={0.7} containerLevel={0.7} />}

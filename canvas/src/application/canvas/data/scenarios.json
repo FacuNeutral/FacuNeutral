@@ -943,11 +943,7 @@
             -3
           ],
           "rotation": 315,
-          "animation": "wait",
-          "secondary": [
-            "blink",
-            "mouth"
-          ],
+          "animation": "idle",
           "size": 1,
           "free": false,
           "open": false
@@ -983,7 +979,7 @@
     {
       "id": "main-3",
       "name": "Escenario real",
-      "hour": 7,
+      "hour": 12,
       "ground": "grass",
       "gap": 0.01,
       "stones": 0.1,
@@ -11015,23 +11011,23 @@
         }
       },
       "lighting": {
-        "ambient": 1,
-        "sun": 1,
-        "color": "#ffc4ac",
+        "ambient": 1.05,
+        "sun": 1.25,
+        "color": "#c8b2fa",
         "shadows": true
       },
       "atmosphere": {
         "effects": {
           "enabled": true,
-          "intensity": 0.4
+          "intensity": 0.5
         },
         "particles": {
           "enabled": true,
-          "amount": 0.15,
+          "amount": 0.1,
           "wind": 0.45
         },
         "windMode": "windy",
-        "weather": "hail",
+        "weather": "clear",
         "fog": 0.25
       },
       "puddles": [
@@ -11750,9 +11746,9 @@
       },
       "defaults": {
         "chicken": {
-          "size": 1.7,
+          "size": 1.55,
           "animation": "idle",
-          "sizeBase": 1.7
+          "sizeBase": 1.55
         },
         "supply-system": {
           "size": 1.55,
@@ -11766,7 +11762,7 @@
         },
         "farmer": {
           "size": 1.1,
-          "animation": "wait",
+          "animation": "idle",
           "sizeBase": 1.1
         },
         "round-leaf": {
@@ -12250,7 +12246,7 @@
           ],
           "rotation": 225,
           "animation": "peck",
-          "size": 1.7,
+          "size": 1.55,
           "free": true,
           "open": false
         },
@@ -12300,12 +12296,13 @@
           "object": "chicken",
           "variant": "rooster",
           "position": [
-            -4.5,
+            -6.75,
             0,
-            -4.5
+            0
           ],
           "rotation": 0,
-          "size": 1.55,
+          "animation": "peck",
+          "size": 2.85,
           "free": false,
           "open": false
         },
@@ -12313,18 +12310,18 @@
           "id": "dded6919-2871-4f3f-a7a5-188182375b2b",
           "object": "farmer",
           "position": [
-            -6,
+            1.9035400934103484,
             0,
-            -3
+            -1.2550296023291878
           ],
           "rotation": 315,
-          "animation": "wait",
-          "secondary": [
-            "blink",
-            "mouth"
-          ],
-          "size": 1.1,
-          "free": false,
+          "animation": "idle",
+          "surface": {
+            "roughness": 0.75,
+            "reflection": 1.2
+          },
+          "size": 1.6,
+          "free": true,
           "open": false
         },
         {
@@ -12343,16 +12340,17 @@
         {
           "id": "6f0d5f6b-4823-4263-8582-aeef77af8e97",
           "object": "chicken",
-          "variant": "white",
+          "variant": "brown",
           "position": [
-            -1.5,
+            -4.5,
             0,
-            -4.5
+            9
           ],
           "rotation": 0,
-          "animation": "flap",
-          "size": 1.7,
-          "free": false
+          "animation": "idle",
+          "size": 1.55,
+          "free": false,
+          "open": false
         },
         {
           "id": "7e8a62c3-bda0-49b3-ada2-7b2a3e01c756",
@@ -12364,6 +12362,7 @@
             -6
           ],
           "rotation": 0,
+          "animation": "drain",
           "size": 1.55,
           "free": false
         },
@@ -12377,7 +12376,7 @@
             -6
           ],
           "rotation": 0,
-          "animation": "manual",
+          "animation": "drain",
           "size": 1.55,
           "free": false,
           "open": false
@@ -12479,9 +12478,9 @@
           "object": "tree",
           "variant": "apple",
           "position": [
-            -0.51750499308298,
+            -0.5080977445319306,
             0,
-            0.13679327105226236
+            0.14282352287359856
           ],
           "rotation": 45,
           "size": 1.1,
@@ -12651,7 +12650,7 @@
           ],
           "rotation": 0,
           "animation": "sleep",
-          "size": 1.7,
+          "size": 1.55,
           "free": true
         },
         {
@@ -12874,11 +12873,28 @@
             6.75
           ],
           "rotation": 0,
-          "animation": "cover",
+          "animation": "roll",
           "rollerLift": 0.77,
           "edgeLift": 0.77,
           "size": 1,
           "free": true
+        },
+        {
+          "id": "5075bffd-fb38-479e-a2fd-e68ab16dec37",
+          "object": "duck",
+          "position": [
+            -6,
+            0,
+            10.5
+          ],
+          "rotation": 90,
+          "animation": "walk",
+          "surface": {
+            "roughness": 4.55,
+            "reflection": 1.7
+          },
+          "size": 1.35,
+          "free": false
         }
       ]
     },

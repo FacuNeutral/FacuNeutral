@@ -5,6 +5,8 @@
 import { forwardRef, useMemo } from "react";
 import type { Group } from "three";
 import type { ChickenAnimation } from "../../objects/entities/chicken/Chicken.types";
+import Duck from "../../objects/entities/duck/Duck";
+import type { DuckAnimation } from "../../objects/entities/duck/Duck.types";
 import Chicken from "../../objects/entities/chicken/Chicken";
 import Rooster from "../../objects/entities/chicken/Rooster";
 import Farmer from "../../objects/entities/farmer/Farmer";
@@ -38,7 +40,7 @@ const LabModel = forwardRef<Group, { slot: SandboxSlot }>(function LabModel({ sl
       return (geometry ? geometryGroundHeight(geometry, 0, 0, scale, "flat", 1) : 0) + sandboxDimensions(slot).groundOffset * slot.size;
    }, [slot, scale]);
    const placements = [{ id: "lab-model", position: [0, y, 0] as [number, number, number], scale, animation: vegetationAnimation(slot.animation), windIntensity: slot.windIntensity }];
-   const { object, variant, animation, secondary } = slot;
+   const { object, variant, animation } = slot;
 
    return (
       <group ref={ref}>
@@ -50,9 +52,10 @@ const LabModel = forwardRef<Group, { slot: SandboxSlot }>(function LabModel({ sl
          {object === "nesting-box" && <NestingBoxInstances variant={variant as NestingBoxVariant} placements={placements} />}
          {(object === "round-leaf" || object === "long-leaf") && <CropPlantInstances variant={object as CropPlantVariant} plants={placements} />}
          <group position={[0, y, 0]} scale={scale}>
+            {object === "duck" && <Duck animation={(animation === "crow" ? "idle" : animation) as DuckAnimation} />}
             {object === "chicken" && variant !== "rooster" && <Chicken scale={1} id="lab-hen" animation={(animation === "crow" ? "idle" : animation) as ChickenAnimation} variant={variant === "white" ? "white" : "brown"} />}
             {object === "chicken" && variant === "rooster" && <Rooster scale={1} id="lab-rooster" animation={animation as ChickenAnimation} />}
-            {object === "farmer" && <Farmer scale={1} id="lab-farmer" animation={animation as FarmerAnimation} secondary={secondary} />}
+            {object === "farmer" && <Farmer scale={1} id="lab-farmer" rotationY={-Math.PI / 2} animation={animation as FarmerAnimation} />}
             {object === "crop-cover" && <CropCover id="lab-crop-cover" variant={variant === "garden" ? "garden" : "bed"} animation={animation as CropCoverAnimation} />}
             {object === "supply-system" && <SupplySystem id="lab-supply" variant={variant === "corn" ? "corn" : "water"} animation={animation as SupplyAnimation} tankLevel={slot.tankLevel} containerLevel={slot.containerLevel} />}
          </group>

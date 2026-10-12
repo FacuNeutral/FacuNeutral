@@ -3,7 +3,7 @@ import { sandboxDimensions, sandboxGeometry, sandboxScale } from "./sandboxSizin
 import { TILE_SIZE } from "../terrain/terrain.types";
 import { sceneBounds } from "../terrain/sceneBounds";
 
-export const objectSlot = (o: SceneObject) => ({ ...o, animation: "idle" as const, secondary: [] });
+export const objectSlot = (o: SceneObject) => ({ ...o, animation: "idle" as const });
 export const isStructure = (o: Pick<SceneObject, "object">) => o.object === "enclosure" || o.object === "house";
 
 /** Bounds retain asymmetric model pivots, including the return on corner pieces. */

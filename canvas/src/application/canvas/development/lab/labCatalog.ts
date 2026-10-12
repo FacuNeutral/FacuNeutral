@@ -3,7 +3,6 @@
 //* @utility Catalog of testable models for the model test lab (derived from the sandbox variants), view presets and the lab state shape (persisted by the dev server in `.canvas-test/settings.json`).
 
 import type { SandboxObject, SandboxSlot } from "../../ui/SandboxControls";
-import { FARMER_SECONDARY_ANIMATIONS } from "../../objects/entities/farmer/Farmer.types";
 import { SANDBOX_VARIANTS, changeSandboxObject, changeSandboxVariant } from "../../scene/config/sandboxVariants";
 import type { GroundTileType } from "../../scene/terrain/terrain.types";
 
@@ -18,6 +17,7 @@ const LAB_OBJECTS: { object: SandboxObject; label: string }[] = [
    { object: "crop-cover", label: "Toldo" },
    { object: "rock", label: "Roca" },
    { object: "tree", label: "Árbol" },
+   { object: "duck", label: "Pato · GLB" },
    { object: "chicken", label: "Gallina" },
    { object: "farmer", label: "Granjera" },
    { object: "flowers", label: "Flores" },
@@ -34,7 +34,7 @@ export const LAB_MODELS: LabModel[] = LAB_OBJECTS.flatMap(({ object, label }): L
 });
 
 export function labSlot(model: LabModel): SandboxSlot {
-   const base: SandboxSlot = { object: "none", size: 1, animation: "idle", secondary: [...FARMER_SECONDARY_ANIMATIONS] };
+   const base: SandboxSlot = { object: "none", size: 1, animation: "idle" };
    const slot = changeSandboxObject(base, model.object);
    return model.variant ? changeSandboxVariant(slot, model.variant as NonNullable<SandboxSlot["variant"]>) : slot;
 }
