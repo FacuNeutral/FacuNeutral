@@ -1,3 +1,4 @@
+import ObjectAppearance from "../shared/ObjectAppearance";
 import { mainGroundType } from "../scene/config/mainScene";
 import MainEnclosure from "../scene/assemblies/MainEnclosure";
 import { EnclosureInstances } from "../objects/primary/enclosure/Enclosure";
@@ -91,31 +92,31 @@ export default function CanvasSandBox() {
                <Terrain tiles={layout.tiles} relief={controls.relief} tileType={tileType} seed={controls.seed} gap={controls.gap} stones={controls.stones} />
                <Bounds key={`${controls.scene ?? "preview"}-${controls.slots.map((slot) => slot.object).join("-")}`} fit margin={1.3}>
                {controls.scene === "main" && <MainEnclosure relief={controls.relief} seed={controls.seed} />}
-               {ENCLOSURE_VARIANTS.map((variant) => <EnclosureInstances key={variant} variant={variant} placements={placementsFor("enclosure", variant)} />)}
-               <RockInstances variant="plain" placements={placementsFor("rock", "plain")} />
-               <RockInstances variant="moss" placements={placementsFor("rock", "moss")} />
-               <TreeInstances variant="apple" placements={placementsFor("tree", "apple")} />
-               <TreeInstances variant="peach" placements={placementsFor("tree", "peach")} />
-               <FlowersInstances placements={placementsFor("flowers")} />
-               <HouseInstances variant="white-slate" placements={placementsFor("house", "white-slate")} />
-               <HouseInstances variant="brick-terracotta" placements={placementsFor("house", "brick-terracotta")} />
-               <NestingBoxInstances variant="soil" placements={placementsFor("nesting-box", "soil")} />
-               <NestingBoxInstances variant="straw" placements={placementsFor("nesting-box", "straw")} />
-               <NestingBoxInstances variant="eggs" placements={placementsFor("nesting-box", "eggs")} />
+               {ENCLOSURE_VARIANTS.map((variant) => <ObjectAppearance group="enclosure" key={variant}><EnclosureInstances key={variant} variant={variant} placements={placementsFor("enclosure", variant)} /></ObjectAppearance>)}
+               <ObjectAppearance group="rock"><RockInstances variant="plain" placements={placementsFor("rock", "plain")} /></ObjectAppearance>
+               <ObjectAppearance group="rock"><RockInstances variant="moss" placements={placementsFor("rock", "moss")} /></ObjectAppearance>
+               <ObjectAppearance group="tree"><TreeInstances variant="apple" placements={placementsFor("tree", "apple")} /></ObjectAppearance>
+               <ObjectAppearance group="tree"><TreeInstances variant="peach" placements={placementsFor("tree", "peach")} /></ObjectAppearance>
+               <ObjectAppearance group="flowers"><FlowersInstances placements={placementsFor("flowers")} /></ObjectAppearance>
+               <ObjectAppearance group="house"><HouseInstances variant="white-slate" placements={placementsFor("house", "white-slate")} /></ObjectAppearance>
+               <ObjectAppearance group="house"><HouseInstances variant="brick-terracotta" placements={placementsFor("house", "brick-terracotta")} /></ObjectAppearance>
+               <ObjectAppearance group="nesting-box"><NestingBoxInstances variant="soil" placements={placementsFor("nesting-box", "soil")} /></ObjectAppearance>
+               <ObjectAppearance group="nesting-box"><NestingBoxInstances variant="straw" placements={placementsFor("nesting-box", "straw")} /></ObjectAppearance>
+               <ObjectAppearance group="nesting-box"><NestingBoxInstances variant="eggs" placements={placementsFor("nesting-box", "eggs")} /></ObjectAppearance>
                {(["round-leaf", "long-leaf"] as CropPlantVariant[]).map((variant) => (
-                  <CropPlantInstances key={variant} variant={variant} plants={controls.slots.flatMap((slot, i) =>
-                     slot.object === variant ? [{ id: `${variant}-test-${i}`, position: slotPosition(i), scale: sandboxScale(slot), animation: vegetationAnimation(slot.animation), windIntensity: slot.windIntensity }] : [])} />
+                  <ObjectAppearance group={variant} key={variant}><CropPlantInstances key={variant} variant={variant} plants={controls.slots.flatMap((slot, i) =>
+                     slot.object === variant ? [{ id: `${variant}-test-${i}`, position: slotPosition(i), scale: sandboxScale(slot), animation: vegetationAnimation(slot.animation), windIntensity: slot.windIntensity }] : [])} /></ObjectAppearance>
                ))}
                {controls.slots.map(({ object, variant, animation }, i) => (
                   <group key={i} position={slotPosition(i)} scale={sandboxScale(controls.slots[i])}>
-                     {object === "duck" && <Duck animation={(animation === "crow" ? "idle" : animation) as DuckAnimation} />}
-                     {object === "chicken" && variant !== "rooster" && <Chicken scale={1} id={`hen-test-${i}`} animation={(animation === "crow" ? "idle" : animation) as ChickenAnimation} variant={variant === "white" ? "white" : "brown"} />}
-                     {object === "chicken" && variant === "rooster" && <Rooster scale={1} id={`rooster-test-${i}`} animation={animation as ChickenAnimation} />}
-                     {object === "farmer" && <Farmer scale={1} id={`farmer-test-${i}`} animation={animation as FarmerAnimation} />}
-                     {object === "cube" && <TestCube />}
-                     {object === "crop-cover" && <CropCover id={`crop-cover-test-${i}`} variant={variant === "garden" ? "garden" : "bed"} animation={animation as CropCoverAnimation} rollerLift={controls.slots[i].rollerLift} edgeLift={controls.slots[i].edgeLift} />}
-                     {object === "supply-system" && <SupplySystem id={`supply-test-${i}`} variant={variant === "corn" ? "corn" : "water"}
-                        animation={animation as SupplyAnimation} tankLevel={controls.slots[i].tankLevel} containerLevel={controls.slots[i].containerLevel} />}
+                     {object === "duck" && <ObjectAppearance group="duck"><Duck animation={(animation === "crow" ? "idle" : animation) as DuckAnimation} /></ObjectAppearance>}
+                     {object === "chicken" && variant !== "rooster" && <ObjectAppearance group="chicken"><Chicken scale={1} id={`hen-test-${i}`} animation={(animation === "crow" ? "idle" : animation) as ChickenAnimation} variant={variant === "white" ? "white" : "brown"} /></ObjectAppearance>}
+                     {object === "chicken" && variant === "rooster" && <ObjectAppearance group="chicken"><Rooster scale={1} id={`rooster-test-${i}`} animation={animation as ChickenAnimation} /></ObjectAppearance>}
+                     {object === "farmer" && <ObjectAppearance group="farmer"><Farmer scale={1} id={`farmer-test-${i}`} animation={animation as FarmerAnimation} /></ObjectAppearance>}
+                     {object === "cube" && <ObjectAppearance group="cube"><TestCube /></ObjectAppearance>}
+                     {object === "crop-cover" && <ObjectAppearance group="crop-cover"><CropCover id={`crop-cover-test-${i}`} variant={variant === "garden" ? "garden" : "bed"} animation={animation as CropCoverAnimation} rollerLift={controls.slots[i].rollerLift} edgeLift={controls.slots[i].edgeLift} /></ObjectAppearance>}
+                     {object === "supply-system" && <ObjectAppearance group="supply-system"><SupplySystem id={`supply-test-${i}`} variant={variant === "corn" ? "corn" : "water"}
+                        animation={animation as SupplyAnimation} tankLevel={controls.slots[i].tankLevel} containerLevel={controls.slots[i].containerLevel} /></ObjectAppearance>}
                   </group>
                ))}
                </Bounds>

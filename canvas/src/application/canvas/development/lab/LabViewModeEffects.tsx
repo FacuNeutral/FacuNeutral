@@ -14,8 +14,8 @@ export const SOLID_BACKGROUND = "#6b6b6b";
 const MAX_JOINTS = 1500;
 
 function overrideFor(mode: ViewMode): { material: Material; dispose: () => void } | null {
-   if (mode === "uv") { const material = new MeshStandardMaterial({ color: "#c9cbd9", flatShading: true, roughness: 1, metalness: 0, side: DoubleSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }); return { material, dispose: () => material.dispose() }; }
-   if (mode === "skeleton") { const material = new MeshBasicMaterial({ color: new Color("#6b7686"), wireframe: true, transparent: true, opacity: 0.28 }); return { material, dispose: () => material.dispose() }; }
+   if (mode === "uv") { const material = new MeshStandardMaterial({ color: "#c9cbd9", flatShading: true, roughness: 1, metalness: 0, side: DoubleSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }); material.userData.labPreview = true; return { material, dispose: () => material.dispose() }; }
+   if (mode === "skeleton") { const material = new MeshBasicMaterial({ color: new Color("#6b7686"), wireframe: true, transparent: true, opacity: 0.28 }); material.userData.labPreview = true; return { material, dispose: () => material.dispose() }; }
    return null;
 }
 

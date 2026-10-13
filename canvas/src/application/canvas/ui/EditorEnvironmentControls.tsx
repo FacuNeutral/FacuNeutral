@@ -5,7 +5,10 @@ import { NEUTRAL_SUN_TINT } from "../environment/lighting/timeOfDay";
 import { WIND_MODE_SETTINGS, type WindMode } from "../environment/weather/windMode";
 import { WEATHER_MODES, WEATHER_SETTINGS, type WeatherMode } from "../environment/weather/weatherMode";
 import { resolvePuddles } from "../scene/terrain/puddles";
+import { resolveUndulation } from "../scene/terrain/terrainSurface";
+import { DEFAULT_PEN_LITTER, resolveLitterZones } from "../scene/terrain/penLitter";
 import TextureTuningControls from "./TextureTuningControls";
+import { TEXTURE_GROUPS } from "../state/terrainTextureTuning";
 import { TEXTURE_QUALITIES, TEXTURE_QUALITY_LABELS, useTerrainTextureQuality, type TextureQuality } from "../state/terrainTextureQuality";
 
 const input = "editor-input";
@@ -108,23 +111,50 @@ export function AtmosphereControls({ scene }: { scene: Scenario }) {
       </section>
    </>;
 }
+export function PenLitterControls({ scene }: { scene: Scenario }) {
+   const s = useEditorStore(), settings = scene.penLitter ?? DEFAULT_PEN_LITTER;
+   const patch = (next: Partial<NonNullable<Scenario["penLitter"]>>) => s.patchScenario({ penLitter: { ...settings, ...next } });
+   return <section className="editor-card">
+      <h3>Piso del corral · paja y plumas</h3>
+      {(["straw", "feathers"] as const).map(key => <label key={key} className="block text-sm">{key === "straw" ? "Paja" : "Plumas"}: {Math.round(settings[key] * 100)}%
+         <input className={input} aria-label={key === "straw" ? "Cantidad de paja" : "Cantidad de plumas"} type="range" min="0" max="1" step="0.01" value={settings[key]} onChange={e => patch({ [key]: +e.target.value })} />
+      </label>)}
+      <div className="editor-summary-row"><span>Zonas pintadas</span><strong>{Object.values(resolveLitterZones(scene)).filter(Boolean).length}</strong></div>
+      {(["paint", "erase"] as const).map(tool => <button key={tool} className="editor-button" aria-pressed={s.litterPaint === tool} onClick={() => s.set({ litterPaint: s.litterPaint === tool ? "off" : tool, navigationTool: "edit", hailPaint: "off", puddleEdit: false })}>{tool === "paint" ? "Pintar zonas de generación" : "Borrar zonas de generación"}</button>)}
+      {s.litterPaint !== "off" && <>
+         <label className="block text-sm">Pincel: {s.litterBrush * 2 + 1} × {s.litterBrush * 2 + 1}<input className={input} aria-label="Tamaño del pincel de paja y plumas" type="range" min="0" max="4" step="1" value={s.litterBrush} onChange={e => s.set({ litterBrush: +e.target.value })} /></label>
+         <button className="editor-button" onClick={() => s.set({ litterPaint: "off" })}>Terminar pintura</button>
+      </>}
+      <button className="editor-button" onClick={() => patch({ zones: {} })}>Borrar todas las zonas</button>
+      <button className="editor-button" onClick={() => patch({ zones: undefined })}>Pintar todo el corral</button>
+      <p className="editor-info">Mantén el clic y arrastra sobre el piso. Solo se genera en las zonas pintadas de dorado. Por defecto cubre todo el corral; evita agua, huecos y estructuras.</p>
+   </section>;
+}
+
 export function TerrainControls({ scene }: { scene: Scenario }) {
    const s = useEditorStore();
+   const undulation = resolveUndulation(scene);
    const quality = useTerrainTextureQuality((state) => state.quality), setQuality = useTerrainTextureQuality((state) => state.setQuality);
    return <section className="editor-card">
       <h3>Terreno base</h3>
       <label className="block text-sm">Baldosas por lado (4–40)<input className={input} type="number" min="4" max="40" value={scene.tiles} onChange={(e) => s.patchScenario({ tiles: +e.target.value })} /></label>
       <label className="block text-sm">Suelo general<select className={input} value={scene.ground} onChange={(e) => s.patchScenario({ ground: e.target.value as Scenario["ground"] })}>
-         <option value="context">Distribución de la granja</option><option value="grass">Pasto</option><option value="dirt">Tierra</option><option value="stone">Piedra</option><option value="soil">Cultivo</option>
+         <option value="context">Distribución de la granja</option><option value="grass">Pasto</option><option value="dirt">Tierra</option><option value="stone">Piedra</option><option value="soil">Cultivo</option><option value="straw">Paja</option>
       </select></label>
       <label className="block text-sm">Relieve<select aria-label="Relieve" className={input} value={scene.relief ?? "flat"} onChange={(e) => s.patchScenario({ relief: e.target.value as Scenario["relief"] })}>
          <option value="flat">Plano</option><option value="mountains">Montañas</option><option value="ridges">Sierras</option>
       </select></label>
       <label className="block text-sm">Semilla<input className={input} type="number" min="1" max="99999" value={scene.seed ?? 1} onChange={(e) => s.patchScenario({ seed: +e.target.value })} /></label>
+      <h3>Ondulación suave<input type="checkbox" role="switch" className="editor-switch" aria-label="Activar ondulación del terreno" checked={undulation.enabled} onChange={(e) => s.patchScenario({ undulation: { ...undulation, enabled: e.target.checked } })} /></h3>
+      <label className="block text-sm">Graduación: {Math.round(undulation.intensity * 100)}%
+         <input className={input} type="range" min="0" max="1" step="0.01" aria-label="Graduación de la ondulación" disabled={!undulation.enabled} value={undulation.intensity} onChange={(e) => s.patchScenario({ undulation: { ...undulation, intensity: +e.target.value } })} />
+      </label>
+      <button className="editor-button" disabled={!undulation.enabled} onClick={() => s.patchScenario({ undulation: { ...undulation, seed: (undulation.seed + 1 + Math.floor(Math.random() * 99998)) % 99999 + 1 } })}>Nueva distribución aleatoria</button>
+      <p className="editor-info">Pequeñas ondulaciones en el suelo y los caminos, alrededor de su altura actual. Desactívalas para recuperar el terreno original; la playa y el agua conservan su forma.</p>
       <label className="block text-sm">Calidad de texturas (pasto)<select aria-label="Calidad de texturas" className={input} value={quality} onChange={(e) => setQuality(e.target.value as TextureQuality)}>
          {TEXTURE_QUALITIES.map((id) => <option key={id} value={id}>{TEXTURE_QUALITY_LABELS[id]}</option>)}
       </select></label>
-      <TextureTuningControls group="grass" className={input} />
+      {TEXTURE_GROUPS.map(group => <TextureTuningControls key={group} group={group} className={input} />)}
       <label className="block text-sm">Separación: {(scene.gap ?? 0.035).toFixed(3)}<input className={input} type="range" min="0" max="0.085" step="0.005" value={scene.gap ?? 0.035} onChange={(e) => s.patchScenario({ gap: +e.target.value })} /></label>
       <label className="block text-sm">Piedras: {Math.round((scene.stones ?? 0) * 100)}%<input className={input} type="range" min="0" max="1" step="0.05" value={scene.stones ?? 0} onChange={(e) => s.patchScenario({ stones: +e.target.value })} /></label>
       <label className="block text-sm">Altura de base-bg: {(scene.baseBgOffset ?? 0).toFixed(2)}<input className={input} type="range" min="-5" max="2" step="0.05" value={scene.baseBgOffset ?? 0} onChange={(e) => s.patchScenario({ baseBgOffset: +e.target.value })} /></label>

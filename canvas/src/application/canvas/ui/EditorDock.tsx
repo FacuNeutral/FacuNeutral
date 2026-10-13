@@ -1,6 +1,6 @@
 import { forwardRef, useEffect, useState, type ReactNode, type KeyboardEvent, type ButtonHTMLAttributes } from "react";
 import * as Popover from "@radix-ui/react-popover";
-import { Box, Check, ChevronLeft, ChevronRight, CircleDashed, Focus, Globe, Grid3X3, Hand, Home, Layers, Lightbulb, Moon, MoreHorizontal, MousePointer2, Move, Redo2, RotateCcw, RotateCw, Scaling, Settings2, Sparkles, Sun, Sunrise, Sunset, Trash2, Undo2 } from "lucide-react";
+import { Box, Check, ChevronLeft, ChevronRight, CircleDashed, Focus, Globe, Grid3X3, Hand, Home, Layers, Lightbulb, Moon, MoreHorizontal, MousePointer2, Move, Redo2, RotateCcw, RotateCw, Scaling, Settings2, Sparkles, Sprout, Sun, Sunrise, Sunset, Trash2, Undo2, Waves } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { useEditorStore } from "@/zustand/editor/editor.store";
 import type { Scenario, SceneObject } from "../data/scenarioSchema";
@@ -8,7 +8,7 @@ import { presetLighting, TIME_OF_DAY_HOURS } from "../environment/lighting/timeO
 import { isStructure } from "../scene/config/editorPlacement";
 import { EditorSizeControls } from "./EditorObjectControls";
 
-import { SOILS, TERRAIN_TOOLS, type GlobalPanel } from "./editorToolOptions";
+import { PAINT_TEXTURES, SOILS, TERRAIN_TOOLS, type GlobalPanel } from "./editorToolOptions";
 import { MODULAR_TILES } from "../scene/terrain/modularTilePresets";
 
 const Tool = forwardRef<HTMLButtonElement, { label: string; icon: LucideIcon; active?: boolean } & ButtonHTMLAttributes<HTMLButtonElement>>(function Tool({ label, icon: Icon, active, ...props }, ref) {
@@ -65,8 +65,10 @@ export default function EditorDock({ scene, selected, panel, onPanelChange }: { 
          </div>
          <div className="editor-tool-group editor-context-tools">
             {s.mode === "terrain" && TERRAIN_TOOLS.map(({ id, label, icon }) => id === "paint" ? <span key={id}>{popup("soil", label, icon, s.navigationTool === "edit" && s.terrainTool === id,
-               <>{SOILS.map((soil) => <Choice key={soil.id} label={soil.label} active={s.terrainPreset === "paint" && s.terrainType === soil.id} onClick={() => { s.set({ terrainType: soil.id, terrainPreset: "paint" }); close(); }}><span className={`editor-soil soil-${soil.id}`} /></Choice>)}
-                  {MODULAR_TILES.map(([preset, title]) => <Choice key={preset} label={title} active={s.terrainPreset === preset} onClick={() => { s.set({ terrainPreset: preset }); close(); }} />)}</>, blocked, () => { editing(); s.set({ terrainTool: "paint" }); })}</span>
+               <><p className="editor-menu-note">Suelos · mezcla automática</p>{SOILS.map((soil) => <Choice key={soil.id} label={soil.label} active={s.terrainPreset === "paint" && s.terrainType === soil.id && s.terrainTextureVariant === undefined} onClick={() => { s.set({ terrainType: soil.id, terrainPreset: "paint", terrainTextureVariant: undefined }); close(); }}><span className={`editor-soil soil-${soil.id}`} /></Choice>)}
+                  <p className="editor-menu-note">Texturas creadas</p>{PAINT_TEXTURES.map((texture) => <Choice key={texture.id} label={texture.label} active={s.terrainPreset === "paint" && s.terrainType === texture.type && s.terrainTextureVariant === texture.textureVariant} onClick={() => { s.set({ terrainType: texture.type, terrainPreset: "paint", terrainTextureVariant: texture.textureVariant }); close(); }}><span className="editor-soil" style={{ background: `url("${texture.image}") center / cover` }} /></Choice>)}
+                  <p className="editor-menu-note">Terrenos decorados y piezas</p>
+                  {MODULAR_TILES.map(([preset, title]) => <Choice key={preset} label={title} icon={preset.includes("water") || preset.includes("bank") ? Waves : preset === "border" ? Layers : Sprout} active={s.terrainPreset === preset} onClick={() => { s.set({ terrainPreset: preset }); close(); }} />)}</>, blocked, () => { editing(); s.set({ terrainTool: "paint" }); })}</span>
                : <Tool key={id} label={label} icon={icon} aria-keyshortcuts={id === "select" ? "S" : id === "lake" ? undefined : id === "raise" ? "E" : id === "lower" ? "Shift+E" : id === "flatten" ? "L" : "Shift+L"} active={s.navigationTool === "edit" && s.terrainTool === id} disabled={blocked} onClick={() => { close(); editing(); s.set({ terrainTool: id }); }} />)}
             {s.mode === "placement" && <>
                <Tool label="Seleccionar" icon={MousePointer2} aria-keyshortcuts="S" title="Seleccionar (S)" active={s.navigationTool === "edit" && s.objectTool === "select"} disabled={blocked} onClick={() => { close(); activateObject("select"); }} />

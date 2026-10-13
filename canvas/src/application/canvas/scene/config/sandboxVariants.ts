@@ -6,6 +6,7 @@ import type { HouseVariant } from "../../objects/primary/house/houseModel";
 import type { NestingBoxVariant } from "../../objects/primary/nesting-box/nestingBoxModel";
 import type { CropCoverVariant } from "../../objects/primary/crop-cover/CropCover.types";
 import { isVegetation } from "../../shared/vegetationMotion";
+import { treeAnimation } from "../../objects/environmental/tree/Tree.animations";
 import type { SupplyVariant } from "../../objects/primary/supply-system/SupplySystem.types";
 
 export type SandboxVariant = EnclosureVariant | RockVariant | TreeVariant | HouseVariant | NestingBoxVariant | SupplyVariant | CropCoverVariant | "brown" | "white" | "rooster";
@@ -27,11 +28,14 @@ export function defaultSandboxVariant(object: SandboxObject): SandboxVariant | u
 
 /** Reset incompatible animation and variant state whenever the object changes. */
 export function changeSandboxObject(slot: SandboxSlot, object: SandboxObject): SandboxSlot {
-   return { ...slot, object, size: 1, variant: defaultSandboxVariant(object), animation: object === "supply-system" ? "manual" : object === "crop-cover" ? "covered" : isVegetation(object) ? "static" : "idle", windIntensity: undefined,
+   return { ...slot, object, size: 1, variant: defaultSandboxVariant(object), animation: object === "tree" ? "Gentle Breeze" : object === "supply-system" ? "manual" : object === "crop-cover" ? "covered" : isVegetation(object) ? "static" : "idle", windIntensity: undefined,
       tankLevel: object === "supply-system" ? 0.7 : undefined, containerLevel: object === "supply-system" ? 0.7 : undefined };
 }
 
 export function changeSandboxVariant(slot: SandboxSlot, variant: SandboxVariant): SandboxSlot {
    if (!SANDBOX_VARIANTS[slot.object]?.some((option) => option.id === variant)) return slot;
-   return { ...slot, variant, animation: slot.object === "chicken" && variant !== "rooster" && slot.animation === "crow" ? "idle" : slot.animation };
+   const animation = slot.object === "tree"
+      ? variant === "apple" ? treeAnimation(slot.animation) : treeAnimation(slot.animation) === "Strong Gusts" ? "strong-wind" : "static"
+      : slot.object === "chicken" && variant !== "rooster" && slot.animation === "crow" ? "idle" : slot.animation;
+   return { ...slot, variant, animation };
 }

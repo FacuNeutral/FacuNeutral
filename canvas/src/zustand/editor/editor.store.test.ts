@@ -15,6 +15,38 @@ beforeEach(() => {
 const object = () => store.getState().db.scenarios.find((s) => s.id === "testing")!.objects[0];
 
 describe("editor slices and prototype history", () => {
+   it("persists a selected paint texture and restores automatic mixing through undo", async () => {
+      const scene = () => store.getState().db.scenarios.find(s => s.id === "testing")!;
+      store.getState().set({ terrainTool: "paint", terrainPreset: "paint", terrainType: "stone", terrainTextureVariant: 6 });
+      store.getState().applyTerrain(["0,0", "1,0"]);
+      expect(scene().terrainCells?.["0,0"]).toMatchObject({ type: "stone", textureVariant: 6 });
+      expect(scene().terrainCells?.["1,0"]).toMatchObject({ type: "stone", textureVariant: 6 });
+      const save = vi.spyOn(scenarioRepository, "save").mockResolvedValue(undefined);
+      await store.getState().save();
+      expect(save.mock.calls[0][0].scenarios.find(s => s.id === "testing")?.terrainCells?.["0,0"].textureVariant).toBe(6);
+      store.getState().set({ terrainTextureVariant: undefined });
+      store.getState().applyTerrain(["0,0"]);
+      expect(scene().terrainCells?.["0,0"].textureVariant).toBeUndefined();
+      store.getState().undo();
+      expect(scene().terrainCells?.["0,0"].textureVariant).toBe(6);
+      store.getState().redo();
+      expect(scene().terrainCells?.["0,0"].textureVariant).toBeUndefined();
+   });
+   it("preserves empty litter masks, independent amounts and painted zones through history and persistence", async () => {
+      const scene = () => store.getState().db.scenarios.find(s => s.id === "testing")!;
+      const settings = { straw: 0.6, feathers: 0.15, zones: { "0,0": true, "1,0": true } };
+      expect(store.getState().patchScenario({ penLitter: settings })).toBe(true);
+      expect(store.getState().patchScenario({ penLitter: { ...settings, zones: {} } })).toBe(true);
+      expect(scene().penLitter?.zones).toEqual({});
+      store.getState().undo(); expect(scene().penLitter).toEqual(settings);
+      store.getState().redo(); expect(scene().penLitter).toEqual({ ...settings, zones: {} });
+      const save = vi.spyOn(scenarioRepository, "save").mockResolvedValue(undefined);
+      await store.getState().save();
+      expect(save).toHaveBeenCalledWith(store.getState().db);
+      store.getState().set({ litterPaint: "paint" });
+      store.getState().selectScenario("main-3");
+      expect(store.getState().litterPaint).toBe("off");
+   });
    it("starts on the real scenario and enables editing only through the Vite flag", () => {
       vi.stubEnv("VITE_CANVAS_START_EDITING", undefined);
       expect(createEditorStore().getState().editing).toBe(false);

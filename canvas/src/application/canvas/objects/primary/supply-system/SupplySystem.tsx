@@ -5,12 +5,12 @@ import { seededNoise } from "../primaryGeometry";
 import { animatedSupplyLevel, clampSupplyLevel, SUPPLY_TANK_SCALE, SUPPLY_CONTAINER_SCALE, SUPPLY_CONTAINER_EXTENSION, type SupplyContentState } from "./SupplySystem.types";
 import { CONTAINER_WATER, KERNEL_GEOMETRY, KERNEL_MATERIAL, TANK_WATER, TANK_WATER_MATERIAL, VISOR_GEOMETRY, VISOR_MATERIAL, WATER_MATERIAL, WATER_PUDDLE_GEOMETRY,
    TANK_WOOD_GEOMETRY, TANK_METAL_GEOMETRY, TANK_SUPPORT_METAL_GEOMETRY, TANK_REST_OFFSET, CONTAINER_WOOD_GEOMETRY, CONTAINER_METAL_GEOMETRY, SUPPLY_METAL_MATERIAL, SUPPLY_WOOD_MATERIAL,
-   SUPPLY_PIPE_GEOMETRY, SUPPLY_COLLAR_GEOMETRY } from "./supplyGeometry";
+   SUPPLY_PIPE_GEOMETRY, SUPPLY_COLLAR_GEOMETRY, SUPPLY_TEXTURED_METAL_MATERIAL } from "./supplyGeometry";
 import type { EnvironmentModelProps } from "../../../shared/environmentModel";
 
 function kernelSamples(round: boolean) {
    const points: { x: number; y: number; z: number; seed: number }[] = [];
-   const spacing = round ? 0.112 : 0.095, layers = round ? 15 : 5;
+   const spacing = round ? 0.112 : 0.095, layers = round ? 2 : 1;
    const nx = round ? 11 : 26 + Math.floor(SUPPLY_CONTAINER_EXTENSION / spacing), nz = round ? 11 : 8;
    for (let layer = 0; layer < layers; layer++) for (let ix = 0; ix < nx; ix++) for (let iz = 0; iz < nz; iz++) {
       const seed = layer * nx * nz + ix * nz + iz + 1;
@@ -23,15 +23,25 @@ function kernelSamples(round: boolean) {
 }
 const SAMPLES = { tank: kernelSamples(true), container: kernelSamples(false) };
 
+/** A single shallow skin covers the visor, leaving the reservoir interior hollow. */
+const WINDOW_KERNELS = Array.from({ length: 16 * 7 }, (_, i) => {
+   const seed = i + 4001;
+   return { x: (i % 7 - 3) * 0.095 + (seededNoise(seed) - 0.5) * 0.016,
+      y: 0.055 + Math.floor(i / 7) * 0.096 + seededNoise(seed + 4) * 0.012, seed };
+}).sort((a, b) => a.y - b.y);
+
 function SupplyContent({ variant = "water", level = 0.7, animation = "manual", round }: SupplyContentState & { round: boolean }) {
    const water = useRef<Mesh>(null);
    const corn = useRef<InstancedMesh>(null);
    const residue = useRef<InstancedMesh>(null);
    const puddles = useRef<InstancedMesh>(null);
+   const windowCorn = useRef<InstancedMesh>(null);
+   const windowBacking = useRef<Mesh>(null);
    const elapsed = useRef(0), displayed = useRef(clampSupplyLevel(level));
    const startLevel = useRef(clampSupplyLevel(level)), previousLevel = useRef(level);
    const base = round ? 1.66 : 0.11, capacity = round ? 1.54 : 0.44;
    const samples = round ? SAMPLES.tank : SAMPLES.container;
+   const surfaceHeight = samples[samples.length - 1].y + (round ? 0.078 : 0.063) * 0.7;
    const geometry = useMemo(() => (round ? TANK_WATER : CONTAINER_WATER).clone(), [round]);
    const topVertices = useMemo(() => {
       const positions = geometry.getAttribute("position");
@@ -57,6 +67,19 @@ function SupplyContent({ variant = "water", level = 0.7, animation = "manual", r
       });
       corn.current!.instanceMatrix.needsUpdate = true;
       if (corn.current!.instanceColor) corn.current!.instanceColor.needsUpdate = true;
+      if (windowCorn.current) {
+         WINDOW_KERNELS.forEach((point, i) => {
+            transform.position.set(point.x, base + point.y, 0.55);
+            transform.rotation.set(point.seed * 1.7, point.seed * 0.9, point.seed * 0.3);
+            transform.scale.set(0.066, 0.071, 0.048);
+            transform.updateMatrix(); windowCorn.current!.setMatrixAt(i, transform.matrix);
+            color.setHSL(0.06 + seededNoise(point.seed + 10) * 0.055, 1, 0.43 + seededNoise(point.seed + 12) * 0.13);
+            windowCorn.current!.setColorAt(i, color);
+         });
+         windowCorn.current.instanceMatrix.needsUpdate = true;
+         if (windowCorn.current.instanceColor) windowCorn.current.instanceColor.needsUpdate = true;
+         windowCorn.current.computeBoundingSphere();
+      }
       for (let i = 0; i < 18; i++) {
          const angle = i * 2.39996, radius = Math.sqrt(seededNoise(i + 42)) * 0.5;
          transform.position.set(round ? Math.cos(angle) * radius : (seededNoise(i + 19) - 0.5) * (2.3 + SUPPLY_CONTAINER_EXTENSION),
@@ -108,16 +131,38 @@ function SupplyContent({ variant = "water", level = 0.7, animation = "manual", r
       positions.needsUpdate = true;
       geometry.computeVertexNormals();
       corn.current!.visible = variant === "corn";
-      // Reveal layers instead of vertically compressing kernels into flattened grains.
+      // Move intact surface layers with the level; remove grains only at the floor.
+      corn.current!.position.y = Math.max(0, fill * capacity - surfaceHeight);
       let count = 0;
       while (count < samples.length && samples[count].y <= fill * capacity) count++;
       corn.current!.count = count;
-      residue.current!.visible = variant === "corn";
+      if (windowCorn.current && windowBacking.current) {
+         const fillHeight = fill * capacity;
+         // Reveal whole visor rows so the surface follows the same short vertical steps.
+         let windowCount = 0;
+         while (windowCount < WINDOW_KERNELS.length && WINDOW_KERNELS[windowCount + 6].y <= fillHeight) windowCount += 7;
+         windowCorn.current.count = windowCount;
+         const lastWindowRow = windowCount ? WINDOW_KERNELS[windowCount - 1].y : 0;
+         const lastSurfaceLayer = count ? samples[count - 1].y : 0;
+         corn.current!.position.y = Math.max(0, lastWindowRow - lastSurfaceLayer);
+         corn.current!.visible = windowCorn.current.visible = windowBacking.current.visible = variant === "corn" && windowCount > 0;
+         const backingHeight = Math.min(fillHeight, lastWindowRow + 0.055);
+         windowBacking.current.position.y = base + backingHeight / 2;
+         windowBacking.current.scale.y = Math.max(0.001, backingHeight);
+      }
+      residue.current!.visible = variant === "corn" && (round || fill < 0.03);
    });
    return <group name={round ? "tank-content" : "container-content"}>
       <mesh ref={water} geometry={geometry} material={round ? TANK_WATER_MATERIAL : WATER_MATERIAL} renderOrder={1} />
       <instancedMesh ref={puddles} name="water-residue" args={[WATER_PUDDLE_GEOMETRY, WATER_MATERIAL, 12]} />
       <instancedMesh ref={corn} name="corn-fill" args={[KERNEL_GEOMETRY, KERNEL_MATERIAL, samples.length]} castShadow receiveShadow />
+      {round && <>
+         <mesh ref={windowBacking} name="corn-window-backing" position={[0, base, 0.51]} receiveShadow>
+            <boxGeometry args={[0.67, 1, 0.012]} />
+            <meshStandardMaterial color="#bb8c22" roughness={0.78} />
+         </mesh>
+         <instancedMesh ref={windowCorn} name="corn-window-skin" args={[KERNEL_GEOMETRY, KERNEL_MATERIAL, WINDOW_KERNELS.length]} castShadow receiveShadow />
+      </>}
       <instancedMesh ref={residue} name="corn-residue" args={[KERNEL_GEOMETRY, KERNEL_MATERIAL, 18]} castShadow receiveShadow />
    </group>;
 }
@@ -131,13 +176,13 @@ export function TankAndBase({ variant, level, animation, position, scale = 1, ro
       <instancedMesh name="tank-support-bolts" args={[TANK_SUPPORT_METAL_GEOMETRY, SUPPLY_METAL_MATERIAL, 1]} castShadow receiveShadow />
       {/* Face the fixed isometric view while keeping the support and outlet aligned with the trough. */}
       <group name="reservoir" position={[0, TANK_REST_OFFSET, 0]} rotation={[0, Math.PI / 4, 0]}>
-      <instancedMesh name="tank-metal" args={[TANK_METAL_GEOMETRY, SUPPLY_METAL_MATERIAL, 1]} castShadow receiveShadow />
+      <instancedMesh name="tank-metal" args={[TANK_METAL_GEOMETRY, SUPPLY_TEXTURED_METAL_MATERIAL, 1]} castShadow receiveShadow />
       <SupplyContent round variant={variant} level={level} animation={animation} />
       <mesh name="transparent-visor" geometry={VISOR_GEOMETRY} material={VISOR_MATERIAL} position={[0, 2.48, 0]} renderOrder={2} />
       </group>
       </group>
-      <instancedMesh name="outlet-collar" args={[SUPPLY_COLLAR_GEOMETRY, SUPPLY_METAL_MATERIAL, 1]} castShadow receiveShadow />
-      <instancedMesh name="elbow-outlet" args={[SUPPLY_PIPE_GEOMETRY, SUPPLY_METAL_MATERIAL, 1]} castShadow receiveShadow />
+      <instancedMesh name="outlet-collar" args={[SUPPLY_COLLAR_GEOMETRY, SUPPLY_TEXTURED_METAL_MATERIAL, 1]} castShadow receiveShadow />
+      <instancedMesh name="elbow-outlet" args={[SUPPLY_PIPE_GEOMETRY, SUPPLY_TEXTURED_METAL_MATERIAL, 1]} castShadow receiveShadow />
    </group>;
 }
 

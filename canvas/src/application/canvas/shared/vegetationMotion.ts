@@ -24,5 +24,5 @@ export function isVegetation(object: string): boolean {
 }
 
 export function vegetationAnimation(animation: string): VegetationAnimation {
-   return animation === "strong-wind" ? "strong-wind" : "static";
+   return animation === "strong-wind" || animation === "Strong Gusts" ? "strong-wind" : "static";
 }

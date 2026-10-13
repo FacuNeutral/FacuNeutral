@@ -21,6 +21,12 @@ function valueNoise(x: number, z: number, seed: number) {
    return top + (bottom - top) * sz;
 }
 
+/** Gentle signed ripples in tile coordinates, independent of the column relief. */
+export function groundRipple(x: number, z: number, seed: number) {
+   return (valueNoise(x * 0.65, z * 0.65, seed) - 0.5) * 0.75
+      + (valueNoise(x * 1.3, z * 1.3, seed + 17) - 0.5) * 0.25;
+}
+
 function fbm(x: number, z: number, seed: number) {
    return valueNoise(x, z, seed) * 0.6 + valueNoise(x * 2.1, z * 2.1, seed + 1) * 0.28 + valueNoise(x * 4.3, z * 4.3, seed + 2) * 0.12;
 }

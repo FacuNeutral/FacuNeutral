@@ -4,6 +4,7 @@
 //   node scripts/model-snapshots.mjs --status
 //   node scripts/model-snapshots.mjs --model chicken:brown [--mode auto|light|normal|exhaustive] [--animations walk,peck] [--fresh] [--only <test ids>] [--views front,iso] [--viewmodes uv,textured] [--url http://localhost:8080]
 //   node scripts/model-snapshots.mjs --set <modelId> <testId> <ok|false|pending> [note]
+//   Add --tuning <group>:<hue-degrees>:<brightness> to check color controls in an isolated browser.
 
 import { readFile } from "node:fs/promises";
 import path from "node:path";
@@ -62,6 +63,17 @@ if (flag("animations")) query.set("labAnimations", flag("animations"));
 for (const [name, param] of [["only", "labOnly"], ["views", "labViews"], ["viewmodes", "labViewModes"]]) if (flag(name)) query.set(param, flag(name));
 if (args.includes("--fresh")) query.set("labReset", "1");
 await page.addInitScript(() => localStorage.setItem("poultry-track:canvas-mode", "lab"));
+if (flag("tuning")) {
+   const [group, hueValue, brightnessValue] = flag("tuning").split(":");
+   const hue = Number(hueValue), brightness = Number(brightnessValue);
+   if (!group || hueValue === undefined || brightnessValue === undefined || !Number.isFinite(hue) || !Number.isFinite(brightness) || Math.abs(hue) > 180 || brightness < 0.5 || brightness > 1.5) {
+      await browser.close();
+      throw new Error("--tuning expects group:hue:brightness with hue -180..180 and brightness 0.5..1.5");
+   }
+   await page.addInitScript(({ group, hue, brightness }) => {
+      localStorage.setItem("poultry-track:terrain-texture-tuning", JSON.stringify({ [group]: { hue, brightness } }));
+   }, { group, hue, brightness });
+}
 await page.goto(`${base}/?${query}`, { waitUntil: "domcontentloaded" });
 
 const deadline = Date.now() + 15 * 60_000;

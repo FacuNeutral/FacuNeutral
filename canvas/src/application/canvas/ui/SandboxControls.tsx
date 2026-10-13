@@ -6,6 +6,7 @@ import * as Tabs from "@radix-ui/react-tabs";
 import { MAX_TILE_GAP, MAX_TILES, type GroundTileType, type TerrainRelief } from "../scene/terrain/terrain.types";
 import type { ChickenAnimation } from "../objects/entities/chicken/Chicken.types";
 import type { FarmerAnimation } from "../objects/entities/farmer/Farmer.types";
+import { TREE_ANIMATIONS, treeAnimation, type TreeAnimation } from "../objects/environmental/tree/Tree.animations";
 import { SANDBOX_SCENARIOS, createSandboxScenario, selectedSandboxScenario } from "../scene/config/sandboxScenarios";
 import { SANDBOX_VARIANTS, changeSandboxObject, changeSandboxVariant, defaultSandboxVariant, type SandboxVariant } from "../scene/config/sandboxVariants";
 import { MIN_OBJECT_SIZE, MAX_OBJECT_SIZE, sandboxDimensions, objectSize } from "../scene/config/sandboxSizing";
@@ -15,6 +16,7 @@ import type { SupplyAnimation } from "../objects/primary/supply-system/SupplySys
 import { CoverLiftControls } from "./EditorObjectControls";
 import type { CropCoverAnimation } from "../objects/primary/crop-cover/CropCover.types";
 import TextureTuningControls from "./TextureTuningControls";
+import { TEXTURE_GROUPS } from "../state/terrainTextureTuning";
 import { TEXTURE_QUALITIES, TEXTURE_QUALITY_LABELS, useTerrainTextureQuality } from "../state/terrainTextureQuality";
 
 export type SandboxObject = "duck" | "chicken" | "farmer" | "round-leaf" | "long-leaf" | "rock" | "tree" | "flowers" | "house" | "nesting-box" | "supply-system" | "crop-cover" | "enclosure" | "cube" | "none";
@@ -48,7 +50,7 @@ export interface SandboxSlot {
    /** Uniform multiplier of the object's realistic default dimensions; the pivot stays grounded. */
    size: number;
    variant?: SandboxVariant;
-   animation: ChickenAnimation | FarmerAnimation | VegetationAnimation | SupplyAnimation | CropCoverAnimation;
+   animation: ChickenAnimation | FarmerAnimation | VegetationAnimation | TreeAnimation | SupplyAnimation | CropCoverAnimation;
    tankLevel?: number;
    containerLevel?: number;
    windIntensity?: number;
@@ -68,6 +70,7 @@ const GROUNDS: { id: GroundTileType | "random" | "context"; label: string }[] = 
    { id: "dirt", label: "Tierra de corral" },
    { id: "stone", label: "Camino de piedra" },
    { id: "soil", label: "Tierra cultivada" },
+   { id: "straw", label: "Paja del corral" },
    { id: "random", label: "Aleatorio" },
 ];
 
@@ -135,7 +138,7 @@ const ANIMATIONS: { id: ChickenAnimation; label: string }[] = [
 
 /** Animation or state choices that apply to the slot's object. */
 export function sandboxAnimationOptions(slot: Pick<SandboxSlot, "object" | "variant">): { id: string; label: string }[] {
-   return slot.object === "supply-system" ? SUPPLY_ANIMATIONS : slot.object === "crop-cover" ? CROP_COVER_ANIMATIONS : isVegetation(slot.object) ? VEGETATION_ANIMATIONS : slot.object === "farmer" ? FARMER_ANIMATIONS
+   return slot.object === "tree" && slot.variant !== "peach" ? [...TREE_ANIMATIONS] : slot.object === "supply-system" ? SUPPLY_ANIMATIONS : slot.object === "crop-cover" ? CROP_COVER_ANIMATIONS : isVegetation(slot.object) ? VEGETATION_ANIMATIONS : slot.object === "farmer" ? FARMER_ANIMATIONS
       : isBird(slot.object) ? (slot.variant === "rooster" ? ANIMATIONS : ANIMATIONS.filter((a) => a.id !== "crow")) : [];
 }
 
@@ -242,7 +245,7 @@ export default function SandboxControls({ value, onChange }: SandboxControlsProp
          <OptionGroup title="Suelo" options={value.scene === "main" ? [{ id: "context" as const, label: "Según estructura" }, ...GROUNDS] : GROUNDS} selected={value.ground} onSelect={(ground) => onChange({ ...value, ground })} />
          <OptionGroup title="Terreno" options={RELIEFS} selected={value.relief} onSelect={(relief) => onChange({ ...value, relief })} />
          <OptionGroup title="Calidad de texturas (pasto)" options={TEXTURE_QUALITIES.map((id) => ({ id, label: TEXTURE_QUALITY_LABELS[id] }))} selected={textureQuality} onSelect={setTextureQuality} />
-         <section className="space-y-2 text-sm text-neutral-300"><TextureTuningControls group="grass" className="mt-1 h-2.5 w-full cursor-pointer" labelClassName="block text-xs text-neutral-300" /></section>
+         <section className="space-y-2 text-sm text-neutral-300">{TEXTURE_GROUPS.map(group => <TextureTuningControls key={group} group={group} className="mt-1 h-2.5 w-full cursor-pointer" labelClassName="block text-xs text-neutral-300" />)}</section>
          <section>
             <div className="mb-2 flex items-center justify-between">
                <h2 className="text-xs font-semibold uppercase tracking-wider text-neutral-400">Tamaño del plano</h2>
@@ -371,10 +374,11 @@ export default function SandboxControls({ value, onChange }: SandboxControlsProp
                <button type="button" onClick={() => updateSlot({ size: 1 })} className="mt-2 rounded-md border border-neutral-700 px-3 py-1.5 text-xs text-neutral-300 hover:border-neutral-500">Restablecer tamaño realista</button>
             </section>
          )}
+         {slot.object !== "none" && <TextureTuningControls group={slot.object} className="mt-1 w-full cursor-pointer" />}
          <OptionGroup<string>
             title="Animación / estado"
-            options={slot.object === "supply-system" ? SUPPLY_ANIMATIONS : slot.object === "crop-cover" ? CROP_COVER_ANIMATIONS : isVegetation(slot.object) ? VEGETATION_ANIMATIONS : slot.object === "farmer" ? FARMER_ANIMATIONS : slot.object === "chicken" && slot.variant === "rooster" ? ANIMATIONS : ANIMATIONS.filter((a) => a.id !== "crow")}
-            selected={slot.animation}
+            options={sandboxAnimationOptions(slot)}
+            selected={slot.object === "tree" && slot.variant !== "peach" ? treeAnimation(slot.animation) : slot.animation}
             disabled={!isAnimated(slot.object) && !isVegetation(slot.object) && slot.object !== "supply-system" && slot.object !== "crop-cover"}
             onSelect={(animation) => updateSlot({ animation: animation as SandboxSlot["animation"] })}
          />

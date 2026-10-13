@@ -1,7 +1,9 @@
 import type { SceneObject } from "../data/scenarioSchema";
 import type { SandboxSlot } from "../ui/SandboxControls";
+import { TREE_ANIMATIONS, treeAnimation } from "../objects/environmental/tree/Tree.animations";
 
 export function animationOptions(object: SceneObject["object"], variant?: string): { id: SandboxSlot["animation"]; label: string }[] {
+   if (object === "tree" && variant !== "peach") return [...TREE_ANIMATIONS];
    if (object === "chicken" || object === "duck") return [
       { id: "idle", label: "Reposo" }, { id: "walk", label: "Caminar" }, { id: "peck", label: "Picotear" },
       { id: "sleep", label: "Dormir" }, { id: "flap", label: "Aletear" }, ...(object === "chicken" && variant === "rooster" ? [{ id: "crow" as const, label: "Cantar" }] : []),
@@ -15,6 +17,7 @@ export function animationOptions(object: SceneObject["object"], variant?: string
    return [];
 }
 export function resolvedAnimation(o: Pick<SceneObject, "object" | "variant" | "animation">): SandboxSlot["animation"] {
+   if (o.object === "tree" && o.variant !== "peach") return treeAnimation(o.animation);
    const options = animationOptions(o.object, o.variant);
    return options.find((a) => a.id === o.animation)?.id ?? options[0]?.id ?? "idle";
 }

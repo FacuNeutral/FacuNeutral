@@ -25,13 +25,22 @@ const LAB_OBJECTS: { object: SandboxObject; label: string }[] = [
    { object: "long-leaf", label: "Planta hoja larga" },
 ];
 
-export interface LabModel { id: string; label: string; object: SandboxObject; variant?: string }
+export interface LabModel { id: string; label: string; object: SandboxObject; variant?: string; terrain?: "tiles" | "modular" | "straw-tiles" | "straw-modular" | "undulating" | "pen-litter" }
 
 export const LAB_MODELS: LabModel[] = LAB_OBJECTS.flatMap(({ object, label }): LabModel[] => {
    const variants = SANDBOX_VARIANTS[object];
    if (!variants) return [{ id: object, label, object }];
    return variants.map((variant) => ({ id: `${object}:${variant.id}`, label: `${label} · ${variant.label}`, object, variant: variant.id }));
 });
+
+LAB_MODELS.push(
+   { id: "terrain:pen-litter", label: "Corral · paja y plumas", object: "none", terrain: "pen-litter" },
+   { id: "terrain:undulating", label: "Terreno · ondulación suave", object: "none", terrain: "undulating" },
+   { id: "terrain:straw-tiles", label: "Terreno · paja", object: "none", terrain: "straw-tiles" },
+   { id: "terrain:straw-modular", label: "Terreno modular · paja", object: "none", terrain: "straw-modular" },
+   { id: "terrain:tiles", label: "Terreno · tierra y camino", object: "none", terrain: "tiles" },
+   { id: "terrain:modular", label: "Terreno modular · tierra y camino", object: "none", terrain: "modular" },
+);
 
 export function labSlot(model: LabModel): SandboxSlot {
    const base: SandboxSlot = { object: "none", size: 1, animation: "idle" };

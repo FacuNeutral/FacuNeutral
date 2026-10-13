@@ -1,9 +1,30 @@
 import type { Scenario, TerrainCell } from "../../data/scenarioSchema";
 import { TILE_SIZE } from "./terrain.types";
-import { tileHeight } from "./terrainHeight";
+import { groundRipple, tileHeight } from "./terrainHeight";
 import { sceneBounds } from "./sceneBounds";
 import type { SceneObject } from "../../data/scenarioSchema";
 import { footprint } from "../config/editorPlacement";
+
+export function resolveUndulation(scene: Pick<Scenario, "undulation" | "terrainStyle" | "seed">) {
+   return scene.undulation ?? { enabled: scene.terrainStyle === "riverbank", intensity: 0.35, seed: scene.seed ?? 1 };
+}
+
+/** Build a transient profile; disabling the effect restores the authored terrain exactly. */
+export function undulatingCell(scene: Pick<Scenario, "undulation" | "terrainStyle" | "seed" | "tiles" | "relief">, ix: number, iz: number, cell?: TerrainCell): TerrainCell | undefined {
+   const settings = resolveUndulation(scene);
+   if (!settings.enabled || settings.intensity === 0 || cell?.present === false || cell?.waterLevel !== undefined || cell?.profile === "terrace") return cell;
+   const fallback = tileHeight(scene.relief ?? "flat", ix, iz, scene.seed ?? 1);
+   const coastStart = -Math.floor(scene.tiles / 2) + scene.tiles - 6.5;
+   const surface = Array.from({ length: 25 }, (_, i) => {
+      const u = (i % 5) / 4, v = Math.floor(i / 5) / 4;
+      const x = ix - 0.5 + u, z = iz - 0.5 + v;
+      // Blend to zero before the existing beach so its shoreline and water remain intact.
+      const t = scene.terrainStyle === "riverbank" ? Math.max(0, Math.min(1, coastStart - z)) : 1;
+      const fade = t * t * (3 - 2 * t);
+      return cellSurfaceHeight(cell, u, v, fallback) + groundRipple(x, z, settings.seed) * 0.36 * settings.intensity * fade;
+   });
+   return { ...cell, surface, height: surface[12] };
+}
 
 /** Uses the same diagonal as the rendered facets; edits translate the entire profile. */
 export function cellSurfaceHeight(cell: TerrainCell | undefined, u: number, v: number, fallback: number) {
@@ -19,7 +40,7 @@ export function cellSurfaceHeight(cell: TerrainCell | undefined, u: number, v: n
 }
 export function scenarioSurface(scene: Scenario, x: number, z: number) {
    const ix = Math.round(x / TILE_SIZE), iz = Math.round(z / TILE_SIZE), b = sceneBounds(scene);
-   const cell = scene.terrainCells?.[`${ix},${iz}`];
+   const cell = undulatingCell(scene, ix, iz, scene.terrainCells?.[`${ix},${iz}`]);
    const present = ix >= b.minX && iz >= b.minZ && ix <= b.maxX && iz <= b.maxZ && cell?.present !== false;
    const height = cellSurfaceHeight(cell, x / TILE_SIZE - ix + 0.5, z / TILE_SIZE - iz + 0.5,
       tileHeight(scene.relief ?? "flat", ix, iz, scene.seed ?? 1));

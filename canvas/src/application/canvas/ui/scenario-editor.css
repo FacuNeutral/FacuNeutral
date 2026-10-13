@@ -98,3 +98,5 @@
 @media (max-width: 800px) { .editor-workspace:has(.editor-inspector.is-open) .editor-dock-area { visibility: hidden; } }
 @media (prefers-reduced-motion: reduce) { .editor-popover { animation: none; }.scenario-editor button, .editor-popover button { transition: none; } }
 
+
+.soil-straw { background: url("../assets/textures/straw/straw-01.png") center / cover; }

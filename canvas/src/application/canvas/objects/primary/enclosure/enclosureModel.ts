@@ -4,7 +4,9 @@ import { PrimaryBuilder, createPrimaryModel } from "../primaryGeometry";
 export const ENCLOSURE_VARIANTS = ["wall", "wall-window", "wall-corner", "fence", "fence-corner", "gate", "double-gate"] as const;
 export type EnclosureVariant = typeof ENCLOSURE_VARIANTS[number];
 export const ENCLOSURE_SPAN = 3;
-const wood = "#cb702a", edge = "#ed963f", cream = "#e6cda2", iron = "#606a70";
+export const ENCLOSURE_WOOD_COLOR = "#cb702a";
+export const ENCLOSURE_WOOD_EDGE_COLOR = "#ed963f";
+const wood = ENCLOSURE_WOOD_COLOR, edge = ENCLOSURE_WOOD_EDGE_COLOR, cream = "#e6cda2", iron = "#606a70";
 
 function buildEnclosure(variant: EnclosureVariant) {
    if (variant === "double-gate") return buildDoubleGate();

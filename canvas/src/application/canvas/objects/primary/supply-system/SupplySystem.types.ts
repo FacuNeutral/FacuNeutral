@@ -6,14 +6,16 @@ export type SupplyAnimation = "manual" | "fill" | "drain" | "cycle";
 /** Reference screenshot uses 35% scale; reservoir grows by 50%, outlet keeps that gauge. */
 export const SUPPLY_REFERENCE_SCALE = 0.35;
 export const SUPPLY_TANK_SCALE = SUPPLY_REFERENCE_SCALE * 1.5;
-export const SUPPLY_CONTAINER_SCALE: [number, number, number] = [0.56, SUPPLY_REFERENCE_SCALE, 0.45];
+export const SUPPLY_CONTAINER_SCALE: [number, number, number] = [0.56 * 1.1, SUPPLY_REFERENCE_SCALE * 1.1, 0.45 * 1.1];
 export const SUPPLY_CONTAINER_EXTENSION = 2.8;
-const containerShift = SUPPLY_CONTAINER_EXTENSION * SUPPLY_CONTAINER_SCALE[0] / 4;
+const containerShift = SUPPLY_CONTAINER_EXTENSION * 0.56 / 4;
 export const SUPPLY_TANK_X = -0.87 - containerShift;
-export const SUPPLY_CONTAINER_X = 0.44 + containerShift;
+// Keep the inlet end anchored while the enlarged trough grows away from the support.
+export const SUPPLY_CONTAINER_X = 0.44 + containerShift + (1.44 + SUPPLY_CONTAINER_EXTENSION / 2) * (SUPPLY_CONTAINER_SCALE[0] - 0.56);
 export const SUPPLY_PIPE_RADIUS = 0.085 * SUPPLY_REFERENCE_SCALE;
 export const SUPPLY_WORLD_DIMENSIONS = { scale: 1, height: 4.01 * SUPPLY_TANK_SCALE,
-   width: 2.55 + SUPPLY_CONTAINER_EXTENSION * SUPPLY_CONTAINER_SCALE[0], depth: 1.52 * SUPPLY_TANK_SCALE, groundOffset: 0 };
+   width: SUPPLY_CONTAINER_X + (1.44 + SUPPLY_CONTAINER_EXTENSION / 2) * SUPPLY_CONTAINER_SCALE[0] - SUPPLY_TANK_X + 0.76 * SUPPLY_TANK_SCALE,
+   depth: Math.max(1.52 * SUPPLY_TANK_SCALE, 1.14 * SUPPLY_CONTAINER_SCALE[2]), groundOffset: 0 };
 
 export interface SupplyContentState {
    variant?: SupplyVariant;

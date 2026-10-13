@@ -1,3 +1,4 @@
+import ObjectAppearance from "../shared/ObjectAppearance";
 import { Suspense, useRef, useEffect, useState, useCallback, useMemo } from "react";
 import { Bounds, Edges, useBounds } from "@react-three/drei";
 import { Box3, BufferGeometry, EdgesGeometry, Float32BufferAttribute, Group, InstancedMesh, LineBasicMaterial, LineSegments, Matrix4, Mesh, Plane, Vector3 } from "three";
@@ -51,8 +52,10 @@ import EditorGizmo, { type DragAxis } from "./EditorGizmo";
 import ModularTerrain from "./terrain/ModularTerrain";
 import BaseBg from "./terrain/BaseBg";
 import TerrainStoneBorder from "./terrain/TerrainStoneBorder";
-import { objectTerrainSupport, scenarioSurface } from "./terrain/terrainSurface";
+import { objectTerrainSupport, scenarioSurface, undulatingCell } from "./terrain/terrainSurface";
 import { sceneBounds } from "./terrain/sceneBounds";
+import PenLitter from "../objects/environmental/pen-litter/PenLitter";
+import { DEFAULT_PEN_LITTER, resolveLitterZones } from "./terrain/penLitter";
 
 
 
@@ -60,24 +63,24 @@ export function EditorModels({ objects, sheltering }: { objects: SceneObject[]; 
    const placements = (type: string, variant?: string, open?: boolean) => objects.filter((o) => o.object === type && (variant === undefined || o.variant === variant) && (open === undefined || !!o.open === open))
       .map((o) => ({ id: o.id, position: [o.position[0], o.position[1] + sandboxDimensions(objectSlot(o)).groundOffset * o.size, o.position[2]] as [number, number, number], rotationY: o.rotation * Math.PI / 180, scale: sandboxScale(objectSlot(o)), animation: vegetationAnimation(resolvedAnimation(o)), windIntensity: o.windIntensity }));
    return <>
-      <RockInstances variant="plain" placements={placements("rock", "plain")} /><RockInstances variant="moss" placements={placements("rock", "moss")} />
-      <TreeInstances variant="apple" placements={placements("tree", "apple")} /><TreeInstances variant="peach" placements={placements("tree", "peach")} />
-      <FlowersInstances placements={placements("flowers")} />
-      <CropPlantInstances variant="round-leaf" plants={placements("round-leaf")} /><CropPlantInstances variant="long-leaf" plants={placements("long-leaf")} />
-      <HouseInstances variant="white-slate" placements={placements("house", "white-slate")} /><HouseInstances variant="brick-terracotta" placements={placements("house", "brick-terracotta")} />
-      {(["soil", "straw", "eggs"] as const).map((v) => <NestingBoxInstances key={v} variant={v} placements={placements("nesting-box", v)} />)}
+      <ObjectAppearance group="rock"><RockInstances variant="plain" placements={placements("rock", "plain")} /></ObjectAppearance><ObjectAppearance group="rock"><RockInstances variant="moss" placements={placements("rock", "moss")} /></ObjectAppearance>
+      <ObjectAppearance group="tree"><TreeInstances variant="apple" placements={placements("tree", "apple")} /></ObjectAppearance><ObjectAppearance group="tree"><TreeInstances variant="peach" placements={placements("tree", "peach")} /></ObjectAppearance>
+      <ObjectAppearance group="flowers"><FlowersInstances placements={placements("flowers")} /></ObjectAppearance>
+      <ObjectAppearance group="round-leaf"><CropPlantInstances variant="round-leaf" plants={placements("round-leaf")} /></ObjectAppearance><ObjectAppearance group="long-leaf"><CropPlantInstances variant="long-leaf" plants={placements("long-leaf")} /></ObjectAppearance>
+      <ObjectAppearance group="house"><HouseInstances variant="white-slate" placements={placements("house", "white-slate")} /></ObjectAppearance><ObjectAppearance group="house"><HouseInstances variant="brick-terracotta" placements={placements("house", "brick-terracotta")} /></ObjectAppearance>
+      {(["soil", "straw", "eggs"] as const).map((v) => <ObjectAppearance group="nesting-box" key={v}><NestingBoxInstances key={v} variant={v} placements={placements("nesting-box", v)} /></ObjectAppearance>)}
       {SANDBOX_VARIANTS.enclosure!.map(({ id }) => <group key={id}>
-         <EnclosureInstances variant={id as EnclosureVariant} placements={placements("enclosure", id, false)} />
-         <EnclosureInstances variant={id as EnclosureVariant} open placements={placements("enclosure", id, true)} />
+         <ObjectAppearance group="enclosure"><EnclosureInstances variant={id as EnclosureVariant} placements={placements("enclosure", id, false)} /></ObjectAppearance>
+         <ObjectAppearance group="enclosure"><EnclosureInstances variant={id as EnclosureVariant} open placements={placements("enclosure", id, true)} /></ObjectAppearance>
       </group>)}
       {objects.filter((o) => ["duck", "chicken", "farmer", "cube", "supply-system", "crop-cover"].includes(o.object)).map((o) => <group key={o.id} userData={{ sceneObjectId: o.id }} position={o.position} rotation={[0, o.rotation * Math.PI / 180, 0]} scale={sandboxScale(objectSlot(o))}>
          <Suspense fallback={null}>
-            {o.object === "duck" && <Duck surface={o.surface} animation={resolvedAnimation(o) as DuckAnimation} />}
-            {o.object === "chicken" && (o.variant === "rooster" ? <Rooster id={o.id} scale={1} animation={resolvedAnimation(o) as ChickenAnimation} /> : <Chicken id={o.id} scale={1} variant={o.variant === "white" ? "white" : "brown"} animation={resolvedAnimation(o) as ChickenAnimation} />)}
-            {o.object === "farmer" && <Farmer id={o.id} scale={1} surface={o.surface} animation={resolvedAnimation(o) as FarmerAnimation} />}
-            {o.object === "cube" && <TestCube />}
-            {o.object === "crop-cover" && <CropCover id={o.id} variant={o.variant === "garden" ? "garden" : "bed"} animation={resolvedAnimation(o) as CropCoverAnimation} rollerLift={o.rollerLift} edgeLift={o.edgeLift} sheltering={sheltering} />}
-            {o.object === "supply-system" && <SupplySystem id={o.id} variant={o.variant === "corn" ? "corn" : "water"} animation={resolvedAnimation(o) as SupplyAnimation} tankLevel={0.7} containerLevel={0.7} />}
+            {o.object === "duck" && <ObjectAppearance group="duck"><Duck surface={o.surface} animation={resolvedAnimation(o) as DuckAnimation} /></ObjectAppearance>}
+            {o.object === "chicken" && (o.variant === "rooster" ? <ObjectAppearance group="chicken"><Rooster id={o.id} scale={1} animation={resolvedAnimation(o) as ChickenAnimation} /></ObjectAppearance> : <ObjectAppearance group="chicken"><Chicken id={o.id} scale={1} variant={o.variant === "white" ? "white" : "brown"} animation={resolvedAnimation(o) as ChickenAnimation} /></ObjectAppearance>)}
+            {o.object === "farmer" && <ObjectAppearance group="farmer"><Farmer id={o.id} scale={1} surface={o.surface} animation={resolvedAnimation(o) as FarmerAnimation} /></ObjectAppearance>}
+            {o.object === "cube" && <ObjectAppearance group="cube"><TestCube /></ObjectAppearance>}
+            {o.object === "crop-cover" && <ObjectAppearance group="crop-cover"><CropCover id={o.id} variant={o.variant === "garden" ? "garden" : "bed"} animation={resolvedAnimation(o) as CropCoverAnimation} rollerLift={o.rollerLift} edgeLift={o.edgeLift} sheltering={sheltering} /></ObjectAppearance>}
+            {o.object === "supply-system" && <ObjectAppearance group="supply-system"><SupplySystem id={o.id} variant={o.variant === "corn" ? "corn" : "water"} animation={resolvedAnimation(o) as SupplyAnimation} tankLevel={0.7} containerLevel={0.7} /></ObjectAppearance>}
          </Suspense>
       </group>)}
    </>;
@@ -190,15 +193,23 @@ export default function EditorScene({ scene, interactive = false }: { scene: Sce
    const { camera } = useThree();
    const [hover, setHover] = useState<[number, number] | null>(null);
    const state = useEditorStore();
+   const renderedCells = useMemo(() => {
+      const cells = new Map<string, ReturnType<typeof undulatingCell>>();
+      const b = sceneBounds({ tiles: scene.tiles, bounds: scene.bounds });
+      const terrain = { tiles: scene.tiles, undulation: scene.undulation, terrainStyle: scene.terrainStyle, relief: scene.relief, seed: scene.seed };
+      for (let z = b.minZ; z <= b.maxZ; z++) for (let x = b.minX; x <= b.maxX; x++)
+         cells.set(`${x},${z}`, undulatingCell(terrain, x, z, scene.terrainCells?.[`${x},${z}`]));
+      return cells;
+   }, [scene.terrainCells, scene.tiles, scene.bounds, scene.undulation, scene.terrainStyle, scene.relief, scene.seed]);
    const cellAt = useCallback((ix: number, iz: number) => {
-      const b = sceneBounds(scene);
-      return ix < b.minX || ix > b.maxX || iz < b.minZ || iz > b.maxZ ? { present: false } : scene.terrainCells?.[`${ix},${iz}`];
-   }, [scene.terrainCells, scene.tiles, scene.bounds]);
+      const b = sceneBounds({ tiles: scene.tiles, bounds: scene.bounds });
+      return ix < b.minX || ix > b.maxX || iz < b.minZ || iz > b.maxZ ? { present: false } : renderedCells.get(`${ix},${iz}`);
+   }, [renderedCells, scene.tiles, scene.bounds]);
    const heightAt = useCallback((ix: number, iz: number) => cellAt(ix, iz)?.height ?? tileHeight(scene.relief ?? "flat", ix, iz, scene.seed ?? 1), [cellAt, scene.relief, scene.seed]);
    const tileType = useCallback((ix: number, iz: number) => cellAt(ix, iz)?.type ?? (scene.ground === "context" ? mainGroundType(ix, iz) : scene.ground), [cellAt, scene.ground]);
    const isRiverCell = useCallback((x: number, z: number) => cellAt(x, z)?.waterLevel !== undefined || !!cellAt(x, z)?.surface || !!cellAt(x, z)?.vegetation, [cellAt]);
    const isLandCell = useCallback((x: number, z: number) => !isRiverCell(x, z), [isRiverCell]);
-   const hasRiverCells = useMemo(() => Object.values(scene.terrainCells ?? {}).some(cell => cell.waterLevel !== undefined || !!cell.surface || !!cell.vegetation), [scene.terrainCells]);
+   const hasRiverCells = useMemo(() => [...renderedCells.values()].some(cell => cell && (cell.waterLevel !== undefined || !!cell.surface || !!cell.vegetation)), [renderedCells]);
    const groundHeight = (o: SceneObject) => objectTerrainSupport(scene, o).height;
    const atmosphere = resolveAtmosphere(scene.atmosphere);
    const windy = windModeSettings(atmosphere.windMode);
@@ -207,7 +218,7 @@ export default function EditorScene({ scene, interactive = false }: { scene: Sce
    const fogOpacity = sky.fog > 0.005 ? sky.fog : 0;
    // Only the inputs that decide puddle spots; unrelated edits (hour, lighting) keep the same list.
    // eslint-disable-next-line react-hooks/exhaustive-deps
-   const puddles = useMemo(() => sky.rain ? withSatellites(scene, resolvePuddles(scene)) : [], [sky.rain, scene.puddles, scene.objects, scene.terrainCells, scene.tiles, scene.bounds, scene.relief, scene.seed, scene.terrainStyle]);
+   const puddles = useMemo(() => sky.rain ? withSatellites(scene, resolvePuddles(scene)) : [], [sky.rain, scene.puddles, scene.objects, scene.terrainCells, scene.tiles, scene.bounds, scene.relief, scene.seed, scene.terrainStyle, scene.undulation]);
    const particleWind = windy?.particles ?? atmosphere.particles.wind;
    const visible = scene.objects.filter((o) => !interactive || !state.isolated || isStructure(o) === (state.layer === "structures"));
    const objects = state.draft && interactive ? [...visible.filter((o) => o.id !== state.draft!.id), state.draft] : visible;
@@ -262,6 +273,42 @@ export default function EditorScene({ scene, interactive = false }: { scene: Sce
          s.set({ selectedTerrain: [...selected] });
       } else s.applyTerrain(s.terrainTool === "lake" ? [`${ix},${iz}`] : keys);
    };
+   const litterPainting = interactive && state.mode === "global" && state.navigationTool === "edit" && state.litterPaint !== "off";
+   const [litterDraft, setLitterDraft] = useState<Record<string, boolean> | null>(null);
+   const litterStroke = useRef<{ scenarioId: Scenario["id"]; zones: Record<string, boolean>; settings: NonNullable<Scenario["penLitter"]> } | null>(null);
+   const paintLitter = (e: ThreeEvent<PointerEvent>) => {
+      const s = useEditorStore.getState(), stroke = litterStroke.current;
+      if (!stroke || stroke.scenarioId !== s.scenarioId || s.litterPaint === "off" || s.navigationTool !== "edit") return;
+      e.stopPropagation();
+      const ix = Math.round(e.point.x / TILE_SIZE), iz = Math.round(e.point.z / TILE_SIZE);
+      let changed = false;
+      for (let x = ix - s.litterBrush; x <= ix + s.litterBrush; x++) for (let z = iz - s.litterBrush; z <= iz + s.litterBrush; z++) {
+         if (!scenarioSurface(scene, x * TILE_SIZE, z * TILE_SIZE).supportsObjects) continue;
+         const key = `${x},${z}`, enabled = s.litterPaint === "paint";
+         if (!!stroke.zones[key] === enabled) continue;
+         if (enabled) stroke.zones[key] = true; else delete stroke.zones[key];
+         changed = true;
+      }
+      if (changed) setLitterDraft({ ...stroke.zones });
+   };
+   const startLitter = (e: ThreeEvent<PointerEvent>) => {
+      const s = useEditorStore.getState();
+      if (e.button !== 0 || !s.ready || s.busy) return;
+      e.stopPropagation();
+      litterStroke.current = { scenarioId: scene.id, zones: { ...resolveLitterZones(scene) }, settings: scene.penLitter ?? DEFAULT_PEN_LITTER };
+      paintLitter(e);
+   };
+   useEffect(() => {
+      const end = () => {
+         const stroke = litterStroke.current; if (!stroke) return;
+         litterStroke.current = null; setLitterDraft(null);
+         const s = useEditorStore.getState();
+         if (s.scenarioId === stroke.scenarioId) s.patchScenario({ penLitter: { ...stroke.settings, zones: stroke.zones } });
+      };
+      window.addEventListener("pointerup", end); window.addEventListener("pointercancel", end);
+      return () => { window.removeEventListener("pointerup", end); window.removeEventListener("pointercancel", end); };
+   }, []);
+   useEffect(() => { litterStroke.current = null; setLitterDraft(null); }, [scene.id]);
    const hailPainting = interactive && state.mode === "global" && state.hailPaint !== "off" && sky.hail;
    const [hailDraft, setHailDraft] = useState<NonNullable<Scenario["hailZones"]> | null>(null);
    const hailStroke = useRef<NonNullable<Scenario["hailZones"]> | null>(null);
@@ -317,7 +364,7 @@ export default function EditorScene({ scene, interactive = false }: { scene: Sce
       {atmosphere.particles.enabled && atmosphere.particles.amount > 0 && <WindParticles tiles={scene.tiles} hour={scene.hour} amount={Math.min(1, atmosphere.particles.amount * (windy?.amount ?? 1))} wind={particleWind} seed={scene.seed} lighting={scene.lighting} />}
       {atmosphere.effects.enabled && <SceneEffects intensity={atmosphere.effects.intensity} hour={scene.hour} wind={particleWind} seed={scene.seed} sunColor={scene.lighting?.color} sunlight={sky.sunlight} />}
       <Bounds key={scene.id} fit={!interactive} clip={!interactive} margin={1.15}>
-         <group onClick={interactive && state.mode === "global" && state.puddleEdit && sky.rain ? editPuddle : interactive && state.mode === "terrain" ? paint : undefined} onPointerDown={hailPainting ? startHail : undefined} onPointerLeave={() => setHover(null)} onPointerMove={hailPainting ? paintHail : interactive && state.mode === "terrain" && state.navigationTool === "edit" ? (event) => {
+         <group onClick={interactive && state.mode === "global" && state.puddleEdit && sky.rain ? editPuddle : interactive && state.mode === "terrain" ? paint : undefined} onPointerDown={litterPainting ? startLitter : hailPainting ? startHail : undefined} onPointerLeave={() => setHover(null)} onPointerMove={litterPainting ? paintLitter : hailPainting ? paintHail : interactive && state.mode === "terrain" && state.navigationTool === "edit" ? (event) => {
             const ix = Math.round(event.point.x / TILE_SIZE), iz = Math.round(event.point.z / TILE_SIZE);
             setHover((previous) => previous?.[0] === ix && previous?.[1] === iz ? previous : [ix, iz]);
          } : undefined}>{scene.terrainStyle === "illustrated"
@@ -328,9 +375,14 @@ export default function EditorScene({ scene, interactive = false }: { scene: Sce
             </>}</group>
          <BaseBg scene={scene} offset={scene.baseBgOffset} thickness={scene.baseBgThickness} />
          {scene.stoneBorder && <TerrainStoneBorder scene={scene} />}
+         <PenLitter scene={litterDraft ? { ...scene, penLitter: { ...(scene.penLitter ?? DEFAULT_PEN_LITTER), zones: litterDraft } } : scene} />
          <EditorModels objects={groundedObjects} sheltering={atmosphere.weather === "hail" || atmosphere.weather === "hailstorm"} />
          {interactive && <SceneCamera scene={scene} objects={groundedObjects} />}
       </Bounds>
+      {litterPainting && Object.entries(litterDraft ?? resolveLitterZones(scene)).filter(([, enabled]) => enabled).map(([key]) => {
+         const [x, z] = key.split(",").map(Number);
+         return <TerrainHighlight key={`litter-${key}`} scene={scene} x={x} z={z} selected color="#d6aa45" edge="#ffe09b" opacity={0.3} />;
+      })}
       {interactive && state.mode === "global" && state.hailPaint !== "off" && Object.entries(hailDraft ?? scene.hailZones ?? {}).map(([key, zone]) => {
          const [x, z] = key.split(",").map(Number);
          return zone === "allow"

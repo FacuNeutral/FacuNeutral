@@ -62,10 +62,10 @@ export const createEditorDocumentSlice: EditorSlice<EditorDocumentSlice> = (set,
             if (state.terrainTool === "paint" && state.terrainPreset !== "paint") {
                const preset = createModularTile(state.terrainPreset, state.terrainOrientation, state.terrainGrowth);
                // Botanical paint preserves the existing surface, elevation and water.
-               cells[key] = preset.vegetation ? { ...cell, present: true, type: preset.type, vegetation: preset.vegetation, growth: preset.growth, orientation: preset.orientation } : preset;
+               cells[key] = preset.vegetation ? { ...cell, present: true, type: preset.type, textureVariant: undefined, vegetation: preset.vegetation, growth: preset.growth, orientation: preset.orientation } : preset;
                continue;
             }
-            if (state.terrainTool === "paint") { cell.type = state.terrainType; delete cell.vegetation; delete cell.growth; if (cell.path) cell.path = Array(25).fill(0); }
+            if (state.terrainTool === "paint") { cell.type = state.terrainType; cell.textureVariant = state.terrainTextureVariant; delete cell.vegetation; delete cell.growth; if (cell.path) cell.path = Array(25).fill(0); }
             else if (state.terrainTool === "flatten") { cell.height = 0; delete cell.surface; delete cell.waterLevel; cell.profile = "flat"; }
             else {
                const height = cell.height ?? tileHeight(scene.relief ?? "flat", x, z, scene.seed ?? 1);

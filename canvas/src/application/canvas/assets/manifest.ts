@@ -6,6 +6,9 @@ export const meadowTextures = {
    water: new URL("./textures/meadow-water.png", import.meta.url).href,
 };
 
+// User-provided galvanized metal base-color texture, 1254 x 1254 px.
+export const supplyMetalTextureUrl = new URL("./textures/metal/exec-beea8936-70d6-4678-ad41-30b0d6869e22.png", import.meta.url).href;
+
 // User-provided Meshy OBJ and base-color map; original dimensions and source in the adjacent JSON.
 export const duckVertexColorsUrl = new URL("./models/entities/duck-vertex-colors.glb", import.meta.url).href;
 
@@ -29,18 +32,63 @@ export const roosterModelUrl = new URL("./models/entities/rooster.glb", import.m
 // User-provided textured and animated farmer GLB.
 export const farmerModelUrl = new URL("./models/entities/farmer.glb", import.meta.url).href;
 
-// User-provided grass tile textures. Each quality lists its top and side variants; variant slots currently reuse the same image.
+// User-provided skinned tree GLB; provenance and dimensions in environmental/tree.json.
+export const treeModelUrl = new URL("./models/environmental/tree.glb", import.meta.url).href;
+
+// User-provided Meshy base-color atlas, 4096 x 4096 px; UV layout kept intact.
+// Source: discord-reset/tools/meshy-converter/textures/tree/Tree_BaseColor.jpg.
+// Selective foliage brightness is applied by the tree material at runtime.
+export const treeAuxiliaryTextureUrl = new URL("./textures/tree/tree-base-color-auxiliary.jpg", import.meta.url).href;
+
+// User-provided grass tile textures. Top variants are selected per tile; side slots share the same image.
 const grassUrls = {
    low: {
       top: new URL("./textures/grass/grass-top-low-1.jpg", import.meta.url).href,
+      topVariant: new URL("./textures/grass/grass-02-low.jpg", import.meta.url).href,
       side: new URL("./textures/grass/grass-side-low-1.jpg", import.meta.url).href,
    },
    full: {
       top: new URL("./textures/grass/grass-top-full-1.png", import.meta.url).href,
+      topVariant: new URL("./textures/grass/grass-02.png", import.meta.url).href,
       side: new URL("./textures/grass/grass-side-full-1.png", import.meta.url).href,
    },
 };
 export const grassTileTextures = {
-   low: { top: [grassUrls.low.top, grassUrls.low.top, grassUrls.low.top], side: [grassUrls.low.side, grassUrls.low.side, grassUrls.low.side] },
-   full: { top: [grassUrls.full.top, grassUrls.full.top, grassUrls.full.top], side: [grassUrls.full.side, grassUrls.full.side, grassUrls.full.side] },
+   low: { top: [grassUrls.low.top, grassUrls.low.topVariant], side: [grassUrls.low.side, grassUrls.low.side, grassUrls.low.side] },
+   full: { top: [grassUrls.full.top, grassUrls.full.topVariant], side: [grassUrls.full.side, grassUrls.full.side, grassUrls.full.side] },
+};
+// User-provided terrain textures; full PNGs and low-resolution JPEGs.
+export const dirtTileTextures = {
+   low: { top: [new URL("./textures/dirt/01_dirt-low.jpg", import.meta.url).href, new URL("./textures/dirt/02_dirt_variant-low.jpg", import.meta.url).href], side: new URL("./textures/dirt/dirt_side-low.jpg", import.meta.url).href },
+   full: { top: [new URL("./textures/dirt/01_dirt.png", import.meta.url).href, new URL("./textures/dirt/02_dirt_variant.png", import.meta.url).href], side: new URL("./textures/dirt/dirt_side.png", import.meta.url).href },
+};
+
+// User-provided terrain textures; full PNGs and low-resolution JPEGs.
+export const stoneTileTextures = {
+   low: { top: [new URL("./textures/stone/01_stone-low.jpg", import.meta.url).href, new URL("./textures/stone/02_stone_variant-low.jpg", import.meta.url).href], corner: new URL("./textures/stone/03_stone_grass_corner-low.jpg", import.meta.url).href, edge: new URL("./textures/stone/04_stone_grass_side_edge-low.jpg", import.meta.url).href },
+   full: { top: [new URL("./textures/stone/01_stone.png", import.meta.url).href, new URL("./textures/stone/02_stone_variant.png", import.meta.url).href], corner: new URL("./textures/stone/03_stone_grass_corner.png", import.meta.url).href, edge: new URL("./textures/stone/04_stone_grass_side_edge.png", import.meta.url).href },
+};
+
+// User-provided straw bedding textures, 1254 x 1254 px; the second variant includes feathers.
+export const strawTileTextures = {
+   low: [
+      new URL("./textures/straw/straw-01-low.jpg", import.meta.url).href,
+      new URL("./textures/straw/straw-02-low.jpg", import.meta.url).href,
+   ],
+   full: [
+      new URL("./textures/straw/straw-01.png", import.meta.url).href,
+      new URL("./textures/straw/straw-02.png", import.meta.url).href,
+   ],
+};
+
+// Companion tangent-space normal maps for the same straw/feather UVs; linear data.
+export const strawTileNormalTextures = {
+   low: [
+      new URL("./textures/straw/straw-01-normal-low.jpg", import.meta.url).href,
+      new URL("./textures/straw/straw-02-normal-low.jpg", import.meta.url).href,
+   ],
+   full: [
+      new URL("./textures/straw/straw-01-normal.png", import.meta.url).href,
+      new URL("./textures/straw/straw-02-normal.png", import.meta.url).href,
+   ],
 };

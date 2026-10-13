@@ -1,0 +1,56 @@
+import { useEffect, useRef, type ReactNode } from "react";
+import { useFrame } from "@react-three/fiber";
+import { Group, Material, Mesh } from "three";
+import { tuneTerrainMaterial, type ObjectTextureGroup } from "../state/terrainTextureTuning";
+
+/** Shares a type's color uniforms, while keeping cached and instanced source materials untouched. */
+export default function ObjectAppearance({ group, children }: { group: ObjectTextureGroup; children: ReactNode }) {
+   const root = useRef<Group>(null);
+   const sweep = useRef<(() => void) | null>(null);
+   useEffect(() => {
+      const materials = new Map<Material, Material>();
+      const owned = new Set<Material>();
+      const originals = new Map<Mesh, Material | Material[]>();
+      const prepare = (source: Material) => {
+         if (owned.has(source) || source.userData.labPreview) return source;
+         let material = materials.get(source);
+         if (!material) {
+            material = source.clone();
+            // Three.js cloning does not copy custom shader hooks (including vegetation wind).
+            material.onBeforeCompile = source.onBeforeCompile;
+            material.customProgramCacheKey = source.customProgramCacheKey;
+            tuneTerrainMaterial(material, source.userData.textureGroup === "supply-metal" ? "supply-metal" : group);
+            materials.set(source, material);
+            owned.add(material);
+         }
+         return material;
+      };
+      const apply = () => root.current?.traverse((node) => {
+         if (!(node instanceof Mesh) || node.userData.labEdge) return;
+         const current = node.material;
+         const list = Array.isArray(current) ? current : [current];
+         if (list.every((material) => owned.has(material) || material.userData.labPreview)) return;
+         originals.set(node, current);
+         node.material = Array.isArray(current) ? current.map(prepare) : prepare(current);
+      });
+      sweep.current = apply;
+      apply();
+      return () => {
+         sweep.current = null;
+         originals.forEach((original, mesh) => {
+            const list = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+            if (list.every((material) => owned.has(material))) mesh.material = original;
+         });
+         owned.forEach((material) => material.dispose());
+      };
+   }, [group]);
+   // Discover models mounted later by Suspense, without rebuilding materials on slider changes.
+   const elapsed = useRef(0);
+   useFrame((_, delta) => {
+      elapsed.current += delta;
+      if (elapsed.current < 0.1) return;
+      elapsed.current = 0;
+      sweep.current?.();
+   });
+   return <group ref={root}>{children}</group>;
+}

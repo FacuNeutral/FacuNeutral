@@ -1,7 +1,13 @@
+import ObjectAppearance from "../../shared/ObjectAppearance";
 //* @type Component
 //* @context Canvas
 //* @utility Renders one model at the origin of the lab, grounded and scaled like the sandbox does.
 
+import Terrain from "../../scene/terrain/Terrain";
+import PenLitter from "../../objects/environmental/pen-litter/PenLitter";
+import ModularTerrain from "../../scene/terrain/ModularTerrain";
+import { undulatingCell } from "../../scene/terrain/terrainSurface";
+import type { GroundTileType } from "../../scene/terrain/terrain.types";
 import { forwardRef, useMemo } from "react";
 import type { Group } from "three";
 import type { ChickenAnimation } from "../../objects/entities/chicken/Chicken.types";
@@ -33,7 +39,13 @@ import type { TreeVariant } from "../../objects/environmental/tree/treeModel";
 import type { HouseVariant } from "../../objects/primary/house/houseModel";
 import type { NestingBoxVariant } from "../../objects/primary/nesting-box/nestingBoxModel";
 
-const LabModel = forwardRef<Group, { slot: SandboxSlot }>(function LabModel({ slot }, ref) {
+// A three-cell-wide cross exercises interior, straight and corner path borders.
+const terrainLabType = (x: number, z: number): GroundTileType => Math.abs(x) <= 1 || Math.abs(z) <= 1 ? "stone" : x < 0 ? "soil" : "grass";
+// Selected paint textures alternate with automatic tiles to exercise both paths.
+const paintedLabCell = (x: number, z: number) => x >= 0 ? { textureVariant: Math.abs(x + z) % 2 } : undefined;
+const rippleLabCell = (x: number, z: number) => undulatingCell({ tiles: 7, undulation: { enabled: true, intensity: 0.35, seed: 1 } }, x, z);
+
+const LabModel = forwardRef<Group, { slot: SandboxSlot; terrain?: "tiles" | "modular" | "straw-tiles" | "straw-modular" | "undulating" | "pen-litter" }>(function LabModel({ slot, terrain }, ref) {
    const scale = sandboxScale(slot);
    const y = useMemo(() => {
       const geometry = sandboxGeometry(slot);
@@ -44,20 +56,29 @@ const LabModel = forwardRef<Group, { slot: SandboxSlot }>(function LabModel({ sl
 
    return (
       <group ref={ref}>
-         {object === "enclosure" && <EnclosureInstances variant={variant as EnclosureVariant} placements={placements} />}
-         {object === "rock" && <RockInstances variant={variant as RockVariant} placements={placements} />}
-         {object === "tree" && <TreeInstances variant={variant as TreeVariant} placements={placements} />}
-         {object === "flowers" && <FlowersInstances placements={placements} />}
-         {object === "house" && <HouseInstances variant={variant as HouseVariant} placements={placements} />}
-         {object === "nesting-box" && <NestingBoxInstances variant={variant as NestingBoxVariant} placements={placements} />}
-         {(object === "round-leaf" || object === "long-leaf") && <CropPlantInstances variant={object as CropPlantVariant} plants={placements} />}
+         {terrain === "pen-litter" && <>
+            <Terrain tiles={4} tileType={() => "straw"} stones={0} />
+            <PenLitter scene={{ id: "testing", name: "Litter lab", hour: 12, ground: "straw", tiles: 4, objects: [], penLitter: { straw: 0.65, feathers: 0.8 } }} />
+         </>}
+         {terrain === "undulating" && <ModularTerrain tiles={7} cellAt={rippleLabCell} tileType={terrainLabType} stones={0} gap={0} />}
+         {terrain === "straw-tiles" && <Terrain tiles={7} cellAt={paintedLabCell} tileType={() => "straw"} stones={0} />}
+         {terrain === "straw-modular" && <ModularTerrain tiles={7} cellAt={paintedLabCell} tileType={() => "straw"} stones={0} />}
+         {terrain === "tiles" && <Terrain tiles={7} cellAt={paintedLabCell} tileType={terrainLabType} stones={0} />}
+         {terrain === "modular" && <ModularTerrain tiles={7} cellAt={paintedLabCell} tileType={terrainLabType} stones={0} />}
+         {object === "enclosure" && <ObjectAppearance group="enclosure"><EnclosureInstances variant={variant as EnclosureVariant} placements={placements} /></ObjectAppearance>}
+         {object === "rock" && <ObjectAppearance group="rock"><RockInstances variant={variant as RockVariant} placements={placements} /></ObjectAppearance>}
+         {object === "tree" && <ObjectAppearance group="tree"><TreeInstances variant={variant as TreeVariant} placements={placements} /></ObjectAppearance>}
+         {object === "flowers" && <ObjectAppearance group="flowers"><FlowersInstances placements={placements} /></ObjectAppearance>}
+         {object === "house" && <ObjectAppearance group="house"><HouseInstances variant={variant as HouseVariant} placements={placements} /></ObjectAppearance>}
+         {object === "nesting-box" && <ObjectAppearance group="nesting-box"><NestingBoxInstances variant={variant as NestingBoxVariant} placements={placements} /></ObjectAppearance>}
+         {(object === "round-leaf" || object === "long-leaf") && <ObjectAppearance group={object as "round-leaf" | "long-leaf"}><CropPlantInstances variant={object as CropPlantVariant} plants={placements} /></ObjectAppearance>}
          <group position={[0, y, 0]} scale={scale}>
-            {object === "duck" && <Duck animation={(animation === "crow" ? "idle" : animation) as DuckAnimation} />}
-            {object === "chicken" && variant !== "rooster" && <Chicken scale={1} id="lab-hen" animation={(animation === "crow" ? "idle" : animation) as ChickenAnimation} variant={variant === "white" ? "white" : "brown"} />}
-            {object === "chicken" && variant === "rooster" && <Rooster scale={1} id="lab-rooster" animation={animation as ChickenAnimation} />}
-            {object === "farmer" && <Farmer scale={1} id="lab-farmer" rotationY={-Math.PI / 2} animation={animation as FarmerAnimation} />}
-            {object === "crop-cover" && <CropCover id="lab-crop-cover" variant={variant === "garden" ? "garden" : "bed"} animation={animation as CropCoverAnimation} />}
-            {object === "supply-system" && <SupplySystem id="lab-supply" variant={variant === "corn" ? "corn" : "water"} animation={animation as SupplyAnimation} tankLevel={slot.tankLevel} containerLevel={slot.containerLevel} />}
+            {object === "duck" && <ObjectAppearance group="duck"><Duck animation={(animation === "crow" ? "idle" : animation) as DuckAnimation} /></ObjectAppearance>}
+            {object === "chicken" && variant !== "rooster" && <ObjectAppearance group="chicken"><Chicken scale={1} id="lab-hen" animation={(animation === "crow" ? "idle" : animation) as ChickenAnimation} variant={variant === "white" ? "white" : "brown"} /></ObjectAppearance>}
+            {object === "chicken" && variant === "rooster" && <ObjectAppearance group="chicken"><Rooster scale={1} id="lab-rooster" animation={animation as ChickenAnimation} /></ObjectAppearance>}
+            {object === "farmer" && <ObjectAppearance group="farmer"><Farmer scale={1} id="lab-farmer" rotationY={-Math.PI / 2} animation={animation as FarmerAnimation} /></ObjectAppearance>}
+            {object === "crop-cover" && <ObjectAppearance group="crop-cover"><CropCover id="lab-crop-cover" variant={variant === "garden" ? "garden" : "bed"} animation={animation as CropCoverAnimation} /></ObjectAppearance>}
+            {object === "supply-system" && <ObjectAppearance group="supply-system"><SupplySystem id="lab-supply" variant={variant === "corn" ? "corn" : "water"} animation={animation as SupplyAnimation} tankLevel={slot.tankLevel} containerLevel={slot.containerLevel} /></ObjectAppearance>}
          </group>
       </group>
    );

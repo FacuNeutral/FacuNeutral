@@ -1,48 +1,78 @@
 //* @type Store
 //* @context Canvas
-//* @utility Hue shift and brightness of the terrain textures, one setting per texture group (grass for now). Values live in shared shader uniforms, so changing them never rebuilds materials. Remembered in localStorage.
+//* @utility Hue and brightness per terrain group and object type. Shared shader uniforms update live and are remembered in localStorage.
 
 import type { Material, WebGLProgramParametersWithUniforms } from "three";
 import { create } from "zustand";
 
-export const TEXTURE_GROUPS = ["grass"] as const;
-export type TextureGroup = typeof TEXTURE_GROUPS[number];
-export const TEXTURE_GROUP_LABELS: Record<TextureGroup, string> = { grass: "Pasto (todas sus variantes)" };
+export const TEXTURE_GROUPS = ["grass", "dirt", "stone", "straw"] as const;
+export const OBJECT_TEXTURE_GROUPS = ["duck", "chicken", "farmer", "round-leaf", "long-leaf", "rock", "tree", "flowers", "house", "nesting-box", "supply-system", "crop-cover", "enclosure", "cube"] as const;
+export type ObjectTextureGroup = typeof OBJECT_TEXTURE_GROUPS[number];
+const TUNING_GROUPS = [...TEXTURE_GROUPS, ...OBJECT_TEXTURE_GROUPS, "supply-metal"] as const;
+export type TextureGroup = typeof TUNING_GROUPS[number];
+export const TEXTURE_GROUP_LABELS: Record<TextureGroup, string> = {
+   grass: "Pasto (todas sus variantes)", dirt: "Tierra y cultivos", stone: "Camino de piedras", straw: "Paja del corral",
+   duck: "Patos", chicken: "Gallinas y gallos", farmer: "Granjera", "round-leaf": "Plantas de hoja redonda", "long-leaf": "Plantas de hoja larga",
+   rock: "Rocas", tree: "Árboles", flowers: "Flores", house: "Casas", "nesting-box": "Nidos", "supply-system": "Sistemas de suministro",
+   "crop-cover": "Cubiertas del huerto", enclosure: "Paredes, cercas y puertas", cube: "Cubo",
+   "supply-metal": "Metal del silo y caño",
+};
 
 export interface TextureTuning {
    /** Hue rotation in degrees, -180 to 180. */
    hue: number;
    /** Brightness multiplier: dark gray at the minimum, light gray at the maximum. */
    brightness: number;
+   metalness?: number;
+   roughness?: number;
+   reflection?: number;
+   textureStrength?: number;
+   /** Strength of the tree atlas's dark-green brightness lift, from 0 to 3. */
+   darkGreenLift?: number;
 }
 
 export const HUE_RANGE = 180;
 export const BRIGHTNESS_RANGE = [0.5, 1.5] as const;
 export const DEFAULT_TUNING: TextureTuning = { hue: 0, brightness: 1 };
+export const DEFAULT_TREE_TUNING: TextureTuning = { ...DEFAULT_TUNING, darkGreenLift: 1 };
+export const DEFAULT_METAL_TUNING: TextureTuning = { ...DEFAULT_TUNING, metalness: 0.95, roughness: 0.19, reflection: 1.8, textureStrength: 0.28 };
 
 const KEY = "poultry-track:terrain-texture-tuning";
 
 function initial(): Record<TextureGroup, TextureTuning> {
-   const result = Object.fromEntries(TEXTURE_GROUPS.map((group) => [group, { ...DEFAULT_TUNING }])) as Record<TextureGroup, TextureTuning>;
+   const result = Object.fromEntries(TUNING_GROUPS.map((group) => [group, { ...DEFAULT_TUNING }])) as Record<TextureGroup, TextureTuning>;
+   result["supply-metal"] = { ...DEFAULT_METAL_TUNING };
+   result.tree = { ...DEFAULT_TREE_TUNING };
    try {
       const stored = JSON.parse(localStorage.getItem(KEY) ?? "{}");
-      for (const group of TEXTURE_GROUPS) {
+      for (const group of TUNING_GROUPS) {
          const { hue, brightness } = stored[group] ?? {};
          if (typeof hue === "number") result[group].hue = Math.max(-HUE_RANGE, Math.min(HUE_RANGE, hue));
          if (typeof brightness === "number") result[group].brightness = Math.max(BRIGHTNESS_RANGE[0], Math.min(BRIGHTNESS_RANGE[1], brightness));
+         if (group === "tree" && Number.isFinite(stored[group]?.darkGreenLift)) {
+            result.tree.darkGreenLift = Math.max(0, Math.min(3, stored[group].darkGreenLift));
+         }
+         if (group === "supply-metal") for (const key of ["metalness", "roughness", "reflection", "textureStrength"] as const) {
+            const value = stored[group]?.[key];
+            if (Number.isFinite(value)) result[group][key] = Math.max(0, Math.min(key === "reflection" ? 4 : 1, value));
+         }
       }
    } catch { /* storage unavailable or corrupted */ }
    return result;
 }
 
-const uniforms = Object.fromEntries(TEXTURE_GROUPS.map((group) => [group, { hue: { value: 0 }, brightness: { value: 1 } }])) as
+const uniforms = Object.fromEntries(TUNING_GROUPS.map((group) => [group, { hue: { value: 0 }, brightness: { value: 1 } }])) as
    Record<TextureGroup, { hue: { value: number }; brightness: { value: number } }>;
+const metalUniforms = { metalness: { value: 0.95 }, roughness: { value: 0.19 }, reflection: { value: 1.8 }, textureStrength: { value: 0.28 } };
+export const treeFoliageUniforms = { darkGreenLift: { value: 1 } };
 
 function sync(tunings: Record<TextureGroup, TextureTuning>) {
-   for (const group of TEXTURE_GROUPS) {
+   treeFoliageUniforms.darkGreenLift.value = tunings.tree.darkGreenLift ?? DEFAULT_TREE_TUNING.darkGreenLift!;
+   for (const group of TUNING_GROUPS) {
       uniforms[group].hue.value = tunings[group].hue * Math.PI / 180;
       uniforms[group].brightness.value = tunings[group].brightness;
    }
+   for (const key of ["metalness", "roughness", "reflection", "textureStrength"] as const) metalUniforms[key].value = tunings["supply-metal"][key] ?? DEFAULT_METAL_TUNING[key]!;
 }
 
 interface TextureTuningState {
@@ -81,8 +111,19 @@ export function tuneTerrainMaterial<T extends Material>(material: T, group: Text
       previous.call(material, shader, renderer);
       shader.uniforms.textureHue = uniforms[group].hue;
       shader.uniforms.textureBrightness = uniforms[group].brightness;
-      shader.fragmentShader = "uniform float textureHue;\nuniform float textureBrightness;\n" + shader.fragmentShader.replace("#include <map_fragment>", `#include <map_fragment>${FRAGMENT}`);
+      if (group === "supply-metal") {
+         shader.uniforms.metalFinish = metalUniforms.metalness;
+         shader.uniforms.metalRoughness = metalUniforms.roughness;
+         shader.uniforms.metalTextureStrength = metalUniforms.textureStrength;
+         shader.uniforms.metalReflection = metalUniforms.reflection;
+         shader.fragmentShader = "uniform float metalFinish;\nuniform float metalRoughness;\nuniform float metalTextureStrength;\nuniform float metalReflection;\n" + shader.fragmentShader
+            .replace("#include <map_fragment>", "#include <map_fragment>\ndiffuseColor.rgb = mix(vec3(0.72, 0.76, 0.82), diffuseColor.rgb, metalTextureStrength);")
+            .replace("#include <metalnessmap_fragment>", "#include <metalnessmap_fragment>\nmetalnessFactor = metalFinish;")
+            .replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\nroughnessFactor = metalRoughness;")
+            .replace("#include <lights_fragment_maps>", "#include <lights_fragment_maps>\nradiance *= metalReflection;\niblIrradiance *= metalReflection;\n#ifdef USE_CLEARCOAT\nclearcoatRadiance *= metalReflection;\n#endif");
+      }
+      shader.fragmentShader = "uniform float textureHue;\nuniform float textureBrightness;\n" + shader.fragmentShader.replace("#include <color_fragment>", `#include <color_fragment>${FRAGMENT}`);
    };
-   material.customProgramCacheKey = () => `${previousKey.call(material)}|texture-tuning`;
+   material.customProgramCacheKey = () => `${previousKey.call(material)}|texture-tuning|${group}`;
    return material;
 }

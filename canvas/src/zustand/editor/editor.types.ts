@@ -16,8 +16,9 @@ export interface EditorUiState {
    selectedTerrain: string[];
    lakeRadius: number;
    lakePopulation: "random" | "empty" | "frog" | "fish";
-   terrainType: "grass" | "dirt" | "stone" | "soil";
+   terrainType: "grass" | "dirt" | "stone" | "soil" | "straw";
    terrainPreset: ModularTileId | "paint";
+   terrainTextureVariant: number | undefined;
    terrainOrientation: 0 | 90 | 180 | 270;
    terrainGrowth: 0 | 1 | 2 | 3;
    brushRadius: number;
@@ -32,6 +33,8 @@ export interface EditorUiState {
    /** Hail zone brush in the global environment panel: allow (violet), block (red), erase or off. */
    hailPaint: "off" | "allow" | "block" | "erase";
    hailBrush: number;
+   litterPaint: "off" | "paint" | "erase";
+   litterBrush: number;
 }
 export interface EditorUiSlice extends EditorUiState {
    set: (patch: Partial<EditorUiState>) => void;

@@ -3,16 +3,16 @@
 //* @utility Square terrain of beveled cube tiles; each tile has its own ground type, variant and column height. Tile (0, 0) is centered at the origin.
 
 import { useLayoutEffect, useMemo, useRef } from "react";
-import { Color, MeshStandardMaterial, Object3D, type InstancedMesh, type Material } from "three";
+import { MeshStandardMaterial, Object3D, type InstancedMesh, type Material } from "three";
 import { getCapGeometry, getColumnGeometry, getPropsGeometry } from "./groundGeometry";
-import { getCapSideTexture, getColumnTexture, getGrassColumnTexture, getGrassSideTexture, getGrassTopTexture, getTopTexture, GRASS_SIDE_VARIANTS, GRASS_TOP_VARIANTS, TILE_VARIANTS } from "./groundTextures";
+import { getStrawTopTexture, getDirtTopTexture, getDirtWallTexture, getStoneTopTexture, stoneGrassMask, STONE_TEXTURE_VARIANTS, getGrassColumnTexture, getGrassSideTexture, getGrassTopTexture, GRASS_SIDE_VARIANTS, GRASS_TOP_VARIANTS, TILE_VARIANTS } from "./groundTextures";
 import { useTerrainTextureQuality, type TextureQuality } from "../../state/terrainTextureQuality";
 import { tuneTerrainMaterial } from "../../state/terrainTextureTuning";
 import { CAP_HEIGHT, DEFAULT_TILE_GAP, MAX_TILE_GAP, MAX_TILES, TILE_DEPTH, TILE_SIZE, type GroundTileType, type TerrainRelief } from "./terrain.types";
 import { tileHeight } from "./terrainHeight";
 import type { TerrainCell } from "../../data/scenarioSchema";
 import TerrainVegetation from "./TerrainVegetation";
-import { terrainVariant, terrainSideVariant, terrainStoneRank } from "./terrainVariation";
+import { terrainGrassVariant, terrainStrawVariant, terrainVariant, terrainSideVariant, terrainStoneRank } from "./terrainVariation";
 
 export interface TerrainProps {
    /** Tiles per side (clamped to 1..MAX_TILES). */
@@ -43,7 +43,7 @@ interface TileInstance {
 }
 
 /** Share of the tile width covered by the top layer: all tiles share the same size, with no gaps. */
-const CAP_FILL: Record<GroundTileType, number> = { grass: 1, dirt: 1, stone: 1, soil: 1 };
+const CAP_FILL: Record<GroundTileType, number> = { grass: 1, dirt: 1, stone: 1, soil: 1, straw: 1 };
 
 /** The dirt column stays slightly narrower than the top layer, in proportion to the tile gap. */
 const COLUMN_INSET_RATIO = 0.7;
@@ -55,19 +55,13 @@ let propsMaterial: MeshStandardMaterial | undefined;
 
 // Box face order: +x, -x, +y (top), -y, +z, -z.
 /** Grass tiles combine one top and one side variant per batch; other types use a single variant index. */
-const variantCount = (type: GroundTileType) => type === "grass" ? GRASS_TOP_VARIANTS * GRASS_SIDE_VARIANTS : TILE_VARIANTS;
+const variantCount = (type: GroundTileType) => type === "grass" ? GRASS_TOP_VARIANTS * GRASS_SIDE_VARIANTS : type === "stone" ? STONE_TEXTURE_VARIANTS : type === "straw" ? 2 : TILE_VARIANTS;
 const grassVariantIndex = (top: number, side: number) => (top % GRASS_TOP_VARIANTS) * GRASS_SIDE_VARIANTS + (side % GRASS_SIDE_VARIANTS);
 
 function getCapMaterial(type: GroundTileType, variant: number, quality: TextureQuality) {
-   const key = `${type}-${variant}-${type === "grass" ? quality : ""}`;
+   const key = `${type}-${variant}-${quality}`;
    let material = capMaterials.get(key);
    if (!material) {
-      // Soil ("cultivos" brush) matches the cultivated dirt of the modular terrain: flat #a9682e vertex color, no map.
-      const cultivated = type === "soil", textureType = cultivated ? "dirt" : type;
-      const top = cultivated
-         ? new MeshStandardMaterial({ color: new Color("#a9682e").multiplyScalar(0.94), roughness: 1 })
-         : new MeshStandardMaterial({ map: getTopTexture(textureType, variant), roughness: 0.95 });
-      const side = new MeshStandardMaterial({ map: getCapSideTexture(textureType), roughness: 0.95 });
       if (type === "grass") {
          const grassTop = tuneTerrainMaterial(new MeshStandardMaterial({ map: getGrassTopTexture(quality, Math.floor(variant / GRASS_SIDE_VARIANTS)), roughness: 1 }), "grass");
          const grassSide = tuneTerrainMaterial(new MeshStandardMaterial({ map: getGrassSideTexture(quality, variant % GRASS_SIDE_VARIANTS), roughness: 1 }), "grass");
@@ -75,6 +69,10 @@ function getCapMaterial(type: GroundTileType, variant: number, quality: TextureQ
          capMaterials.set(key, material);
          return material;
       }
+      const top = tuneTerrainMaterial(new MeshStandardMaterial({
+         map: type === "straw" ? getStrawTopTexture(quality, variant) : type === "stone" ? getStoneTopTexture(quality, variant) : getDirtTopTexture(quality, variant), roughness: 1,
+      }), type === "straw" ? "straw" : type === "stone" ? "stone" : "dirt");
+      const side = tuneTerrainMaterial(new MeshStandardMaterial({ map: type === "stone" ? getStoneTopTexture(quality, variant % 2) : getDirtWallTexture(quality), roughness: 1 }), type === "straw" ? "straw" : type === "stone" ? "stone" : "dirt");
       material = [side, side, top, side, side, side];
       capMaterials.set(key, material);
    }
@@ -82,10 +80,10 @@ function getCapMaterial(type: GroundTileType, variant: number, quality: TextureQ
 }
 
 function getColumnMaterial(type: GroundTileType, quality: TextureQuality) {
-   const key = type === "grass" ? `grass-${quality}` : "ground-column";
+   const key = `${type}-${quality}`;
    let material = columnMaterials.get(key);
    if (!material) {
-      material = new MeshStandardMaterial({ map: type === "grass" ? getGrassColumnTexture(quality) : getColumnTexture(), roughness: 1 });
+      material = new MeshStandardMaterial({ map: type === "grass" ? getGrassColumnTexture(quality) : getDirtWallTexture(quality), roughness: 1 });
       // Repeat the wall texture once per tile of height instead of stretching it over tall columns.
       material.onBeforeCompile = (shader) => {
          shader.vertexShader = shader.vertexShader.replace(
@@ -94,7 +92,7 @@ function getColumnMaterial(type: GroundTileType, quality: TextureQuality) {
          );
       };
       material.customProgramCacheKey = () => key;
-      if (type === "grass") tuneTerrainMaterial(material, "grass");
+      tuneTerrainMaterial(material, type === "grass" ? "grass" : "dirt");
       columnMaterials.set(key, material);
    }
    return material;
@@ -177,16 +175,6 @@ function CapBatch({ type, variant, tiles, castShadow, gap, stones, quality }: { 
    );
 }
 
-function variantOf(ix: number, iz: number) {
-   const n = Math.sin(ix * 91.3 + iz * 47.7) * 24634.6345;
-   return Math.floor((n - Math.floor(n)) * TILE_VARIANTS);
-}
-
-function stoneRankOf(ix: number, iz: number) {
-   const n = Math.sin(ix * 12.9898 + iz * 78.233) * 43758.5453;
-   return n - Math.floor(n);
-}
-
 export default function Terrain({ tiles, heightAt, cellAt, includeCell, relief = "flat", tileType, seed = 1, gap: gapProp = DEFAULT_TILE_GAP, stones: stonesProp = 1 }: TerrainProps) {
    const stones = Math.max(0, Math.min(1, stonesProp));
    const gap = Math.max(0, Math.min(MAX_TILE_GAP, gapProp));
@@ -196,12 +184,17 @@ export default function Terrain({ tiles, heightAt, cellAt, includeCell, relief =
    const batches = useMemo(() => {
       const groups = new Map<GroundTileType, TileInstance[]>();
       const start = -Math.floor(count / 2);
+      const isGrass = (x: number, z: number) => x >= start && z >= start && x < start + count && z < start + count
+         && cellAt?.(x, z)?.present !== false && (!includeCell || includeCell(x, z)) && tileType(x, z) === "grass";
       for (let ix = start; ix < start + count; ix++) {
          for (let iz = start; iz < start + count; iz++) {
             if (cellAt?.(ix, iz)?.present === false || (includeCell && !includeCell(ix, iz))) continue;
             const type = tileType(ix, iz);
+            const paintedVariant = cellAt?.(ix, iz)?.textureVariant;
             const list = groups.get(type) ?? [];
-            list.push({ x: ix * TILE_SIZE, z: iz * TILE_SIZE, height: heightAt?.(ix, iz) ?? tileHeight(relief, ix, iz, seed), variant: terrainVariant(ix, iz), sideVariant: terrainSideVariant(ix, iz), stoneRank: terrainStoneRank(ix, iz) });
+            const automaticVariant = type === "grass" ? terrainGrassVariant(ix, iz) : type === "straw" ? terrainStrawVariant(ix, iz) : type === "stone" ? stoneGrassMask(ix, iz, isGrass) * 2 + terrainVariant(ix, iz) % 2 : terrainVariant(ix, iz);
+            const topVariantCount = type === "grass" ? GRASS_TOP_VARIANTS : variantCount(type);
+            list.push({ x: ix * TILE_SIZE, z: iz * TILE_SIZE, height: heightAt?.(ix, iz) ?? tileHeight(relief, ix, iz, seed), variant: paintedVariant === undefined ? automaticVariant : paintedVariant % topVariantCount, sideVariant: terrainSideVariant(ix, iz), stoneRank: terrainStoneRank(ix, iz) });
             groups.set(type, list);
          }
       }

@@ -5,6 +5,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Group } from "three";
 import CanvasViewport from "../core/CanvasViewport";
+import TextureTuningControls from "../ui/TextureTuningControls";
 import TimeOfDayLighting from "../environment/lighting/TimeOfDayLighting";
 import SceneEffects from "../environment/effects/SceneEffects";
 import Terrain from "../scene/terrain/Terrain";
@@ -22,7 +23,7 @@ import { LAB_LIGHTING, buildLabPlan, filterLabPlan, type LabPlanFilter, type Lab
 import { finishLabRun, loadLabState, saveLabSnapshot, saveLabState, startLabRun } from "./lab/labTestApi";
 import { DEFAULT_LAB_STATE, LAB_MAX_TILES, LAB_MODELS, LAB_VIEWS, labSlot, type LabReview, type LabState } from "./lab/labCatalog";
 
-const GROUND_LABELS: Record<GroundTileType, string> = { grass: "Pasto", dirt: "Tierra", stone: "Piedra", soil: "Cultivo" };
+const GROUND_LABELS: Record<GroundTileType, string> = { grass: "Pasto", dirt: "Tierra", stone: "Piedra", soil: "Cultivo", straw: "Paja" };
 const button = "rounded border px-2.5 py-1.5 text-xs font-medium transition-colors";
 const idle = "border-neutral-700 text-neutral-300 hover:border-neutral-500";
 const active = "border-amber-400 bg-amber-400 text-neutral-950";
@@ -192,9 +193,9 @@ export default function ModelTestLab({ onSandbox, onEditor }: { onSandbox: () =>
                <LabTestPanel modelId={model.id} modelLabel={model.label} refreshKey={resultsKey} running={running} />
                <CanvasViewport>
                   <Lights underside={underside} dark={dark} solid={viewMode === "uv"} hour={hour} rainy={rainy} />
-                  {!underside && !dark && <Terrain tiles={state.tiles} tileType={tileType} relief="flat" gap={0.01} stones={0} />}
+                  {!underside && !dark && !model.terrain && <Terrain tiles={state.tiles} tileType={tileType} relief="flat" gap={0.01} stones={0} />}
                   {rainy && !dark && <Rain tiles={state.tiles} />}
-                  <LabModel ref={target} slot={slot} />
+                  <LabModel ref={target} slot={slot} terrain={model.terrain} />
                   <LabViewModeEffects mode={viewMode} target={target} modelKey={`${model.id}-${state.tiles}`} />
                   <LabCameraRig target={target} view={view} revision={revision} modelKey={`${model.id}-${state.tiles}`} />
                   {effects && !dark && <SceneEffects intensity={0.7} hour={hour} wind={0.5} />}
@@ -203,6 +204,10 @@ export default function ModelTestLab({ onSandbox, onEditor }: { onSandbox: () =>
             </div>
 
             <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-neutral-800 bg-neutral-900 p-2 text-xs">
+               {slot.object !== "none" && <details className="min-w-56">
+                  <summary className="cursor-pointer">Tono e iluminación del objeto</summary>
+                  <TextureTuningControls group={slot.object} className="w-full cursor-pointer" labelClassName="block text-xs" />
+               </details>}
                <strong className="text-sm">{model.label}</strong>
                <button onClick={() => review(model.id, "checked")} className={`${button} ${current === "checked" ? "border-emerald-500 bg-emerald-600" : idle}`}>✔ Checked</button>
                <button onClick={() => review(model.id, "bug")} className={`${button} ${current === "bug" ? "border-red-500 bg-red-600" : idle}`}>🐞 Bug / imperfección</button>

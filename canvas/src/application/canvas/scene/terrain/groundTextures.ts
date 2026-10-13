@@ -2,8 +2,8 @@
 //* @context Canvas
 //* @utility Procedural low-poly faceted textures for the top and sides of each ground tile type, with several variants per type.
 
-import { CanvasTexture, LinearFilter, LinearMipmapLinearFilter, MirroredRepeatWrapping, RepeatWrapping, SRGBColorSpace } from "three";
-import { grassTileTextures } from "../../assets/manifest";
+import { CanvasTexture, LinearFilter, LinearMipmapLinearFilter, MirroredRepeatWrapping, NoColorSpace, RepeatWrapping, SRGBColorSpace } from "three";
+import { dirtTileTextures, stoneTileTextures, grassTileTextures, strawTileTextures, strawTileNormalTextures } from "../../assets/manifest";
 import type { TextureQuality } from "../../state/terrainTextureQuality";
 import { CAP_HEIGHT, TILE_SIZE, type GroundTileType } from "./terrain.types";
 
@@ -102,6 +102,7 @@ const TOP_STYLES: Record<GroundTileType, TopStyle> = {
    grass: { base: "#a9d52c", cells: 16, spread: 0.05 },
    dirt: { base: "#f0a042", cells: 25, spread: 0.05 },
    stone: { base: "#efe0c6", cells: 12, spread: 0.035 },
+   straw: { base: "#a77a3c", cells: 25, spread: 0.05 },
    soil: { base: "#a9682e", cells: 25, spread: 0.07 },
 };
 
@@ -141,12 +142,20 @@ export const GRASS_TOP_VARIANTS = grassTileTextures.full.top.length;
 export const GRASS_SIDE_VARIANTS = grassTileTextures.full.side.length;
 
 /** Fixed-size canvas filled once the image is decoded, so the GPU texture is never resized after upload. */
-function paintImage(url: string, width: number, height: number, source: (image: HTMLImageElement) => [number, number, number, number], mirrored = false) {
+function paintImage(url: string, width: number, height: number, source: (image: HTMLImageElement) => [number, number, number, number], mirrored = false, normalMap = false) {
    const canvas = document.createElement("canvas");
    canvas.width = width;
    canvas.height = height;
    const texture = new CanvasTexture(canvas);
-   texture.colorSpace = SRGBColorSpace;
+   texture.colorSpace = normalMap ? NoColorSpace : SRGBColorSpace;
+   if (normalMap) {
+      // A flat normal keeps lighting stable until the authored map has decoded.
+      const context = canvas.getContext("2d");
+      if (context) {
+         context.fillStyle = "rgb(128, 128, 255)";
+         context.fillRect(0, 0, width, height);
+      }
+   }
    texture.magFilter = LinearFilter;
    texture.minFilter = LinearMipmapLinearFilter;
    texture.anisotropy = 8;
@@ -245,3 +254,91 @@ export function getColumnTexture() {
 }
 
 
+
+/** Grass borders in image order: left (-X), top (-Z), right (+X), bottom (+Z). */
+export function stoneGrassMask(ix: number, iz: number, isGrass: (x: number, z: number) => boolean) {
+   return [[-1, 0], [0, -1], [1, 0], [0, 1]].reduce((mask, [dx, dz], side) =>
+      mask | (isGrass(ix + dx, iz + dz) ? 1 << side : 0), 0);
+}
+
+export const STONE_TEXTURE_VARIANTS = 32;
+const stoneImages = new Map<string, Promise<HTMLImageElement>>();
+function loadStoneImage(url: string) {
+   if (!stoneImages.has(url)) stoneImages.set(url, new Promise((resolve, reject) => {
+      const image = new Image(); image.onload = () => resolve(image);
+      image.onerror = () => reject(new Error(`Terrain texture failed: ${url}`)); image.src = url;
+   }));
+   return stoneImages.get(url)!;
+}
+
+export function getDirtTopTexture(quality: TextureQuality, variant: number) {
+   return cached(`dirt-top-${quality}-${variant % 2}`, () => {
+      const size = quality === "full" ? 768 : 512;
+      return paintImage(dirtTileTextures[quality].top[variant % 2], size, size, image => [0, 0, image.naturalWidth, image.naturalHeight]);
+   });
+}
+
+export function getDirtWallTexture(quality: TextureQuality) {
+   return cached(`dirt-wall-${quality}`, () => {
+      const width = quality === "full" ? 768 : 512;
+      return paintImage(dirtTileTextures[quality].side, width, Math.round(width * SIDE_ASPECT), image => [0, 0, image.naturalWidth, image.naturalHeight], true);
+   });
+}
+
+/** Compose each quadrant from the supplied corner, straight edge or interior image.
+ * This covers opposite borders, ends and isolated cells as well as single edges and corners. */
+export function getStoneTopTexture(quality: TextureQuality, variant: number) {
+   return cached(`stone-top-${quality}-${variant}`, () => {
+      const size = quality === "full" ? 768 : 512, mask = Math.floor(variant / 2);
+      const canvas = document.createElement("canvas"); canvas.width = canvas.height = size;
+      const texture = new CanvasTexture(canvas);
+      texture.colorSpace = SRGBColorSpace; texture.anisotropy = 8;
+      const urls = stoneTileTextures[quality];
+      Promise.all([urls.top[variant % 2], urls.edge, urls.corner].map(loadStoneImage)).then(([base, edge, corner]) => {
+         const ctx = canvas.getContext("2d"); if (!ctx) return;
+         const borders = [0, 1, 2, 3].filter(side => mask & (1 << side));
+         const cornerTurn = [0, 1, 2, 3].find(side => mask === ((1 << side) | (1 << ((side + 1) % 4))));
+         // Preserve the complete authored images for the common interior, edge and corner cases.
+         if (borders.length <= 1 || cornerTurn !== undefined) {
+            const source = cornerTurn !== undefined ? corner : borders.length ? edge : base;
+            const turns = cornerTurn ?? borders[0] ?? 0;
+            ctx.translate(size / 2, size / 2); ctx.rotate(turns * Math.PI / 2);
+            ctx.drawImage(source, -size / 2, -size / 2, size, size);
+            texture.needsUpdate = true; return;
+         }
+         // Adjacent sides meeting at each quadrant: NW, NE, SE, SW.
+         for (let quadrant = 0; quadrant < 4; quadrant++) {
+            const a = quadrant, b = (quadrant + 1) % 4;
+            const first = !!(mask & (1 << a)), second = !!(mask & (1 << b));
+            const source = first && second ? corner : first || second ? edge : base;
+            const turns = first && second ? quadrant : first ? a : second ? b : 0;
+            const x = quadrant === 1 || quadrant === 2 ? size / 2 : 0;
+            const y = quadrant >= 2 ? size / 2 : 0;
+            ctx.save(); ctx.beginPath(); ctx.rect(x, y, size / 2, size / 2); ctx.clip();
+            ctx.translate(size / 2, size / 2); ctx.rotate(turns * Math.PI / 2);
+            ctx.drawImage(source, -size / 2, -size / 2, size, size); ctx.restore();
+         }
+         texture.needsUpdate = true;
+      }).catch(error => console.error(error));
+      return texture;
+   });
+}
+
+/** Shared bedding maps at the selected texture resolution. */
+export function getStrawTopTexture(quality: TextureQuality, variant: number) {
+   const index = variant % strawTileTextures[quality].length;
+   return cached(`straw-top-${quality}-${index}`, () => {
+      const size = quality === "full" ? 768 : 512;
+      return paintImage(strawTileTextures[quality][index], size, size, image => [0, 0, image.naturalWidth, image.naturalHeight]);
+   });
+}
+
+/** Shared linear normal maps matching the bedding color maps in resolution and UVs. */
+export function getStrawTopNormalTexture(quality: TextureQuality, variant: number) {
+   const index = variant % strawTileNormalTextures[quality].length;
+   return cached(`straw-normal-${quality}-${index}`, () => {
+      const size = quality === "full" ? 768 : 512;
+      return paintImage(strawTileNormalTextures[quality][index], size, size,
+         image => [0, 0, image.naturalWidth, image.naturalHeight], false, true);
+   });
+}

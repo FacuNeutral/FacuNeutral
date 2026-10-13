@@ -2,7 +2,7 @@ import { z } from "zod";
 import { VEGETATION_TYPES } from "../shared/terrainVegetation";
 
 export const SCENARIO_IDS = ["main-1", "main-3", "main-4", "testing"] as const;
-export const animationSchema = z.enum(["idle", "walk", "peck", "sleep", "flap", "crow", "relax", "herding", "static", "strong-wind", "manual", "fill", "drain", "cycle", "rolled", "covered", "roll", "cover"]).catch("idle");
+export const animationSchema = z.enum(["idle", "walk", "peck", "sleep", "flap", "crow", "relax", "herding", "static", "strong-wind", "Gentle Breeze", "Strong Gusts", "manual", "fill", "drain", "cycle", "rolled", "covered", "roll", "cover"]).catch("idle");
 export const objectDefaultsSchema = z.object({ size: z.number().min(0.25).max(3), animation: animationSchema,
    sizeBase: z.number().min(0.25).max(3).optional(),
    windIntensity: z.number().min(1).max(4).optional() });
@@ -22,8 +22,9 @@ export const objectSchema = z.object({
    }
 });
 export const terrainCellSchema = z.object({
+   textureVariant: z.number().int().min(0).max(31).optional(),
    vegetation: z.enum(VEGETATION_TYPES).optional(), growth: z.number().int().min(0).max(3).optional(),
-   type: z.enum(["grass", "dirt", "stone", "soil"]).optional(), height: z.number().finite().min(-20).max(20).optional(),
+   type: z.enum(["grass", "dirt", "stone", "soil", "straw"]).optional(), height: z.number().finite().min(-20).max(20).optional(),
    present: z.boolean().optional(), surface: z.array(z.number().finite().min(-20).max(20)).length(25).optional(),
    path: z.array(z.number().min(0).max(1)).length(25).optional(), waterLevel: z.number().finite().min(-20).max(20).optional(),
    waterPopulation: z.enum(["empty", "frog", "fish"]).optional(),
@@ -47,12 +48,16 @@ export type AtmosphereSettings = z.infer<typeof atmosphereSchema>;
 export const puddleSchema = z.object({ x: z.number().finite().min(-100).max(100), z: z.number().finite().min(-100).max(100), radius: z.number().min(0.1).max(1.5) });
 export type Puddle = z.infer<typeof puddleSchema>;
 export const scenarioSchema = z.object({ id: z.enum(SCENARIO_IDS), name: z.string().min(1).max(100),
-   hour: z.number().min(0).max(24), ground: z.enum(["context", "grass", "dirt", "stone", "soil"]),
+   hour: z.number().min(0).max(24), ground: z.enum(["context", "grass", "dirt", "stone", "soil", "straw"]),
    relief: z.enum(["flat", "mountains", "ridges"]).optional(), seed: z.number().int().min(1).max(99999).optional(),
    gap: z.number().min(0).max(0.085).optional(), stones: z.number().min(0).max(1).optional(),
+   undulation: z.object({ enabled: z.boolean(), intensity: z.number().min(0).max(1), seed: z.number().int().min(1).max(99999) }).optional(),
       baseBgOffset: z.number().min(-5).max(2).optional(), baseBgThickness: z.number().min(0.05).max(5).optional(),
       terrainStyle: z.enum(["classic", "illustrated", "riverbank"]).optional(),
    stoneBorder: z.boolean().optional(),
+   /** Static pen floor litter; an absent mask fills the pen, an empty mask generates nothing. */
+   penLitter: z.object({ straw: z.number().min(0).max(1), feathers: z.number().min(0).max(1),
+      zones: z.record(z.string().regex(/^-?\d+,-?\d+$/), z.boolean()).optional() }).optional(),
    bounds: z.object({ minX: z.number().int(), maxX: z.number().int(), minZ: z.number().int(), maxZ: z.number().int() }).optional(),
    terrainCells: z.record(z.string().regex(/^-?\d+,-?\d+$/), terrainCellSchema).optional(),
    lighting: z.object({ ambient: z.number().min(0).max(4), sun: z.number().min(0).max(4), color: z.string().regex(/^#[0-9a-fA-F]{6}$/), shadows: z.boolean() }).optional(),

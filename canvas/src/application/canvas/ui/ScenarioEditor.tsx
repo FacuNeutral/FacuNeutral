@@ -9,10 +9,10 @@ import { SANDBOX_VARIANTS } from "../scene/config/sandboxVariants";
 import { footprint, isStructure, snapPosition } from "../scene/config/editorPlacement";
 import { sandboxDimensions } from "../scene/config/sandboxSizing";
 import { resolvedAnimation } from "../shared/editorAnimations";
-import { AtmosphereControls, LightingControls, TerrainControls } from "./EditorEnvironmentControls";
+import { AtmosphereControls, LightingControls, TerrainControls, PenLitterControls } from "./EditorEnvironmentControls";
 import EditorObjectControls from "./EditorObjectControls";
 import EditorDock from "./EditorDock";
-import { SOILS, TERRAIN_TOOLS, type GlobalPanel } from "./editorToolOptions";
+import { PAINT_TEXTURES, SOILS, TERRAIN_TOOLS, type GlobalPanel } from "./editorToolOptions";
 import { useEditorShortcuts } from "./useEditorShortcuts";
 import "./scenario-editor.css";
 import { MODULAR_TILES, type ModularTileId } from "../scene/terrain/modularTilePresets";
@@ -65,7 +65,7 @@ export default function ScenarioEditor() {
    const setLayer = (layer: "objects" | "structures") => {
       s.clearSelection(); s.set({ layer, catalogType: layer === "structures" ? "enclosure" : "tree" }); setSearch("");
    };
-   const panelChange = (next: GlobalPanel) => { setPanel(next); if (window.matchMedia("(max-width: 800px)").matches) setInspectorOpen(true); };
+   const panelChange = (next: GlobalPanel) => { setPanel(next); s.set({ litterPaint: "off" }); if (window.matchMedia("(max-width: 800px)").matches) setInspectorOpen(true); };
    const chooseModel = (variant: SceneObject["variant"]) => {
       s.set({ navigationTool: "edit", objectTool: "move" });
       if (selected) { s.replaceSelected(s.catalogType, variant); return; }
@@ -128,7 +128,7 @@ export default function ScenarioEditor() {
                   </section>
                   <section className="editor-card editor-terrain-summary">
                      <div className="editor-summary-row"><span>Herramienta</span><strong>{TERRAIN_TOOLS.find((tool) => tool.id === s.terrainTool)?.label}</strong></div>
-                     <div className="editor-summary-row"><span>Suelo del pincel</span><strong><span className={`editor-soil soil-${s.terrainType}`} />{SOILS.find((soil) => soil.id === s.terrainType)?.label}</strong></div>
+                     <div className="editor-summary-row"><span>Suelo del pincel</span><strong><span className={`editor-soil soil-${s.terrainType}`} />{s.terrainPreset !== "paint" ? MODULAR_TILES.find(([id]) => id === s.terrainPreset)?.[1] : PAINT_TEXTURES.find(texture => texture.type === s.terrainType && texture.textureVariant === s.terrainTextureVariant)?.label ?? SOILS.find((soil) => soil.id === s.terrainType)?.label}</strong></div>
                      <div className="editor-summary-row"><span>Pincel</span><strong>{s.brushRadius * 2 + 1} × {s.brushRadius * 2 + 1}</strong></div>
                      {(s.terrainTool === "raise" || s.terrainTool === "lower") && <div className="editor-summary-row"><span>Altura por clic</span><strong>{s.terrainTool === "lower" ? "−" : "+"}0,5</strong></div>}
                   </section>
@@ -138,7 +138,7 @@ export default function ScenarioEditor() {
                {s.mode === "global" && <>
                   {(panel === "hour" || panel === "lighting") && <LightingControls scene={scene} />}
                   {panel === "atmosphere" && <AtmosphereControls scene={scene} />}
-                  {panel === "terrain" && <TerrainControls scene={scene} />}
+                  {panel === "terrain" && <><TerrainControls scene={scene} /><PenLitterControls scene={scene} /></>}
                   {panel === "defaults" && <section className="editor-card">
                      <h3><SettingsIcon />Valores iniciales por tipo</h3>
                      <label>Tipo<select aria-label="Tipo para ajustes globales" value={s.catalogType} onChange={(event) => { s.set({ catalogType: event.target.value as typeof s.catalogType }); setConfirmDefaults(false); }}>{TYPES.map((type) => <option key={type.type} value={type.type}>{type.label}</option>)}</select></label>

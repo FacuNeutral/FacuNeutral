@@ -2,9 +2,9 @@
 //* @context Canvas
 //* @utility Shared types and constants for the cube-tile terrain.
 
-export type GroundTileType = "grass" | "dirt" | "stone" | "soil";
+export type GroundTileType = "grass" | "dirt" | "stone" | "soil" | "straw";
 
-export const GROUND_TILE_TYPES: GroundTileType[] = ["grass", "dirt", "stone", "soil"];
+export const GROUND_TILE_TYPES: GroundTileType[] = ["grass", "dirt", "stone", "soil", "straw"];
 
 export type TerrainRelief = "flat" | "mountains" | "ridges";
 
