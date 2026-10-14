@@ -25,7 +25,7 @@ const LAB_OBJECTS: { object: SandboxObject; label: string }[] = [
    { object: "long-leaf", label: "Planta hoja larga" },
 ];
 
-export interface LabModel { id: string; label: string; object: SandboxObject; variant?: string; terrain?: "tiles" | "modular" | "straw-tiles" | "straw-modular" | "undulating" | "pen-litter" }
+export interface LabModel { id: string; label: string; object: SandboxObject; variant?: string; terrain?: "tiles" | "modular" | "straw-tiles" | "straw-modular" | "undulating" | "pen-litter" | "rain-puddles" }
 
 export const LAB_MODELS: LabModel[] = LAB_OBJECTS.flatMap(({ object, label }): LabModel[] => {
    const variants = SANDBOX_VARIANTS[object];
@@ -34,6 +34,7 @@ export const LAB_MODELS: LabModel[] = LAB_OBJECTS.flatMap(({ object, label }): L
 });
 
 LAB_MODELS.push(
+   { id: "terrain:rain-puddles", label: "Terreno · charcos de lluvia", object: "none", terrain: "rain-puddles" },
    { id: "terrain:pen-litter", label: "Corral · paja y plumas", object: "none", terrain: "pen-litter" },
    { id: "terrain:undulating", label: "Terreno · ondulación suave", object: "none", terrain: "undulating" },
    { id: "terrain:straw-tiles", label: "Terreno · paja", object: "none", terrain: "straw-tiles" },

@@ -94,7 +94,7 @@ export default function CanvasSandBox() {
                {controls.scene === "main" && <MainEnclosure relief={controls.relief} seed={controls.seed} />}
                {ENCLOSURE_VARIANTS.map((variant) => <ObjectAppearance group="enclosure" key={variant}><EnclosureInstances key={variant} variant={variant} placements={placementsFor("enclosure", variant)} /></ObjectAppearance>)}
                <ObjectAppearance group="rock"><RockInstances variant="plain" placements={placementsFor("rock", "plain")} /></ObjectAppearance>
-               <ObjectAppearance group="rock"><RockInstances variant="moss" placements={placementsFor("rock", "moss")} /></ObjectAppearance>
+               <ObjectAppearance group="rock-moss"><RockInstances variant="moss" placements={placementsFor("rock", "moss")} /></ObjectAppearance>
                <ObjectAppearance group="tree"><TreeInstances variant="apple" placements={placementsFor("tree", "apple")} /></ObjectAppearance>
                <ObjectAppearance group="tree"><TreeInstances variant="peach" placements={placementsFor("tree", "peach")} /></ObjectAppearance>
                <ObjectAppearance group="flowers"><FlowersInstances placements={placementsFor("flowers")} /></ObjectAppearance>

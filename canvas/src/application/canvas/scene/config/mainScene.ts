@@ -11,7 +11,7 @@ export const MAIN_FOOTPRINT = { width: right - left, depth: front - back, area: 
    penArea: (divider - left) * (front - back), gardenArea: (right - divider) * (front - back) };
 export const MAIN_TERRAIN_TILES = 27;
 export const MAIN_ENCLOSURE: Record<EnclosureVariant, EnvironmentPlacement[]> = {
-   wall: [], "wall-window": [], "wall-corner": [], fence: [], "fence-corner": [], gate: [], "double-gate": [],
+   wall: [], "wall-window": [], "wall-corner": [], fence: [], "fence-corner": [], gate: [], "double-gate": [], "metal-fence": [], "metal-gate": [],
 };
 const segment = (variant: EnclosureVariant, x: number, z: number, rotationY = 0) =>
    MAIN_ENCLOSURE[variant].push({ id: `main-${variant}-${x}-${z}`, position: [x, 0, z], rotationY });

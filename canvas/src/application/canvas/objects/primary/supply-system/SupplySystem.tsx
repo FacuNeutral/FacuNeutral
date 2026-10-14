@@ -1,12 +1,14 @@
-import { useEffect, useMemo, useRef } from "react";
+import { setWaterTime } from "../../../shared/waterMaterial";
+import { Suspense, useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import { Color, InstancedMesh, MathUtils, Mesh, Object3D } from "three";
 import { seededNoise } from "../primaryGeometry";
 import { animatedSupplyLevel, clampSupplyLevel, SUPPLY_TANK_SCALE, SUPPLY_CONTAINER_SCALE, SUPPLY_CONTAINER_EXTENSION, type SupplyContentState } from "./SupplySystem.types";
 import { CONTAINER_WATER, KERNEL_GEOMETRY, KERNEL_MATERIAL, TANK_WATER, TANK_WATER_MATERIAL, VISOR_GEOMETRY, VISOR_MATERIAL, WATER_MATERIAL, WATER_PUDDLE_GEOMETRY,
-   TANK_WOOD_GEOMETRY, TANK_METAL_GEOMETRY, TANK_SUPPORT_METAL_GEOMETRY, TANK_REST_OFFSET, CONTAINER_WOOD_GEOMETRY, CONTAINER_METAL_GEOMETRY, SUPPLY_METAL_MATERIAL, SUPPLY_WOOD_MATERIAL,
+   TANK_WOOD_GEOMETRY, TANK_VISOR_FRAME_GEOMETRY, TANK_SUPPORT_METAL_GEOMETRY, TANK_REST_OFFSET, CONTAINER_WOOD_GEOMETRY, CONTAINER_METAL_GEOMETRY, SUPPLY_METAL_MATERIAL, SUPPLY_WOOD_MATERIAL,
    SUPPLY_PIPE_GEOMETRY, SUPPLY_COLLAR_GEOMETRY, SUPPLY_TEXTURED_METAL_MATERIAL } from "./supplyGeometry";
 import type { EnvironmentModelProps } from "../../../shared/environmentModel";
+import SiloReservoir from "./SiloReservoir";
 
 function kernelSamples(round: boolean) {
    const points: { x: number; y: number; z: number; seed: number }[] = [];
@@ -46,7 +48,7 @@ function SupplyContent({ variant = "water", level = 0.7, animation = "manual", r
    const topVertices = useMemo(() => {
       const positions = geometry.getAttribute("position");
       return Array.from({ length: positions.count }, (_, i) => i).filter((i) => positions.getY(i) === 1)
-         .map(index => ({ index, relief: seededNoise(positions.getX(index) * 173.3 + positions.getZ(index) * 291.7) - 0.5 }));
+         .map(index => ({ index }));
    }, [geometry]);
    useEffect(() => () => geometry.dispose(), [geometry]);
    useEffect(() => {
@@ -107,7 +109,8 @@ function SupplyContent({ variant = "water", level = 0.7, animation = "manual", r
       residue.current!.computeBoundingSphere();
    }, [samples, base, round]);
 
-   useFrame((_, delta) => {
+   useFrame(({ clock }, delta) => {
+      setWaterTime(round ? TANK_WATER_MATERIAL : WATER_MATERIAL, clock.elapsedTime);
       elapsed.current += delta;
       const target = animatedSupplyLevel(startLevel.current, animation, elapsed.current);
       displayed.current = MathUtils.damp(displayed.current, target, 8, delta);
@@ -122,10 +125,9 @@ function SupplyContent({ variant = "water", level = 0.7, animation = "manual", r
       water.current!.scale.set(Math.sqrt(coverage), height, Math.sqrt(coverage));
       puddles.current!.visible = variant === "water" && fill < 0.03;
       const positions = geometry.getAttribute("position");
-      for (const { index, relief } of topVertices) {
+      for (const { index } of topVertices) {
          const phase = positions.getX(index) * 4 + positions.getZ(index) * 7 + elapsed.current * 1.2;
-         const wave = round ? Math.sin(phase) * Math.min(0.008, height * 0.08)
-            : (relief + Math.sin(phase) * 0.35) * Math.min(0.05, height * 0.15);
+         const wave = Math.sin(phase) * Math.min(0.008, height * 0.08);
          positions.setY(index, 1 + wave / height);
       }
       positions.needsUpdate = true;
@@ -176,7 +178,8 @@ export function TankAndBase({ variant, level, animation, position, scale = 1, ro
       <instancedMesh name="tank-support-bolts" args={[TANK_SUPPORT_METAL_GEOMETRY, SUPPLY_METAL_MATERIAL, 1]} castShadow receiveShadow />
       {/* Face the fixed isometric view while keeping the support and outlet aligned with the trough. */}
       <group name="reservoir" position={[0, TANK_REST_OFFSET, 0]} rotation={[0, Math.PI / 4, 0]}>
-      <instancedMesh name="tank-metal" args={[TANK_METAL_GEOMETRY, SUPPLY_TEXTURED_METAL_MATERIAL, 1]} castShadow receiveShadow />
+      <Suspense fallback={null}><SiloReservoir /></Suspense>
+      <instancedMesh name="silo-visor-frame" args={[TANK_VISOR_FRAME_GEOMETRY, SUPPLY_METAL_MATERIAL, 1]} castShadow receiveShadow />
       <SupplyContent round variant={variant} level={level} animation={animation} />
       <mesh name="transparent-visor" geometry={VISOR_GEOMETRY} material={VISOR_MATERIAL} position={[0, 2.48, 0]} renderOrder={2} />
       </group>

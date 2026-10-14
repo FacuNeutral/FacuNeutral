@@ -1,7 +1,8 @@
 import { BoxGeometry, CylinderGeometry, Mesh, MeshStandardMaterial, TorusGeometry, Vector3, type BufferGeometry } from "three";
 import { PrimaryBuilder, createPrimaryModel } from "../primaryGeometry";
+import { buildMetalEnclosure, METAL_GATE_HINGE } from "./metalEnclosureModel";
 
-export const ENCLOSURE_VARIANTS = ["wall", "wall-window", "wall-corner", "fence", "fence-corner", "gate", "double-gate"] as const;
+export const ENCLOSURE_VARIANTS = ["wall", "wall-window", "wall-corner", "fence", "fence-corner", "gate", "double-gate", "metal-fence", "metal-gate"] as const;
 export type EnclosureVariant = typeof ENCLOSURE_VARIANTS[number];
 export const ENCLOSURE_SPAN = 3;
 export const ENCLOSURE_WOOD_COLOR = "#cb702a";
@@ -9,6 +10,7 @@ export const ENCLOSURE_WOOD_EDGE_COLOR = "#ed963f";
 const wood = ENCLOSURE_WOOD_COLOR, edge = ENCLOSURE_WOOD_EDGE_COLOR, cream = "#e6cda2", iron = "#606a70";
 
 function buildEnclosure(variant: EnclosureVariant) {
+   if (variant === "metal-fence" || variant === "metal-gate") return buildMetalEnclosure(variant === "metal-gate");
    if (variant === "double-gate") return buildDoubleGate();
    const b = new PrimaryBuilder();
    const wall = variant.startsWith("wall");
@@ -163,14 +165,15 @@ export const createEnclosureModel = (variant: EnclosureVariant) => {
 };
 
 /** Rotate only the leaves from their closed pose; posts and shared geometry stay fixed. */
-export function poseGate(geometry: BufferGeometry, closed: BufferGeometry, variant: "gate" | "double-gate", progress: number) {
+export function poseGate(geometry: BufferGeometry, closed: BufferGeometry, variant: "gate" | "double-gate" | "metal-gate", progress: number) {
    const source = closed.getAttribute("position"), positions = geometry.getAttribute("position");
    const point = new Vector3(), axis = new Vector3(0, 1, 0);
    const angle = Math.max(0, Math.min(1, progress)) * Math.PI / 2;
    for (const part of closed.userData.parts as { name: string; start: number; count: number }[]) {
-      if (part.name.includes("post")) continue;
-      const side = variant === "gate" || part.name.startsWith("double-left") ? -1 : 1;
-      const hingeX = variant === "gate" ? -1.4 : side * 1.35;
+      if (part.name.includes("post") || part.name.startsWith("fixed-")) continue;
+      const side = variant === "metal-gate" ? (part.name.startsWith("metal-left") ? -1 : 1)
+         : variant !== "double-gate" || part.name.startsWith("double-left") ? -1 : 1;
+      const hingeX = variant === "metal-gate" ? side * METAL_GATE_HINGE : variant === "gate" ? -1.4 : side * 1.35;
       for (let i = part.start; i < part.start + part.count; i++) {
          point.fromBufferAttribute(source, i);
          point.x -= hingeX;
@@ -205,5 +208,9 @@ function openDoubleGate() {
    return model;
 }
 export const OPEN_DOUBLE_GATE_MODEL = openDoubleGate();
+const openMetalGate = buildMetalEnclosure(true);
+poseGate(openMetalGate.geometry, ENCLOSURE_MODELS["metal-gate"].geometry, "metal-gate", 1);
+export const OPEN_METAL_GATE_MODEL = openMetalGate;
 export const enclosureModel = (variant: EnclosureVariant, open = false) => open && variant === "gate" ? OPEN_GATE_MODEL
-   : open && variant === "double-gate" ? OPEN_DOUBLE_GATE_MODEL : ENCLOSURE_MODELS[variant];
+   : open && variant === "double-gate" ? OPEN_DOUBLE_GATE_MODEL
+   : open && variant === "metal-gate" ? OPEN_METAL_GATE_MODEL : ENCLOSURE_MODELS[variant];

@@ -6,6 +6,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Group } from "three";
 import CanvasViewport from "../core/CanvasViewport";
 import TextureTuningControls from "../ui/TextureTuningControls";
+import { objectTextureGroup } from "../state/terrainTextureTuning";
 import TimeOfDayLighting from "../environment/lighting/TimeOfDayLighting";
 import SceneEffects from "../environment/effects/SceneEffects";
 import Terrain from "../scene/terrain/Terrain";
@@ -206,7 +207,7 @@ export default function ModelTestLab({ onSandbox, onEditor }: { onSandbox: () =>
             <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-neutral-800 bg-neutral-900 p-2 text-xs">
                {slot.object !== "none" && <details className="min-w-56">
                   <summary className="cursor-pointer">Tono e iluminación del objeto</summary>
-                  <TextureTuningControls group={slot.object} className="w-full cursor-pointer" labelClassName="block text-xs" />
+                  <TextureTuningControls group={objectTextureGroup(slot.object, slot.variant)} className="w-full cursor-pointer" labelClassName="block text-xs" />
                </details>}
                <strong className="text-sm">{model.label}</strong>
                <button onClick={() => review(model.id, "checked")} className={`${button} ${current === "checked" ? "border-emerald-500 bg-emerald-600" : idle}`}>✔ Checked</button>

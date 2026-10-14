@@ -5,16 +5,23 @@
 import type { Material, WebGLProgramParametersWithUniforms } from "three";
 import { create } from "zustand";
 
-export const TEXTURE_GROUPS = ["grass", "dirt", "stone", "straw"] as const;
+export const TEXTURE_GROUPS = ["grass", "dirt", "stone", "straw", "water"] as const;
 export const OBJECT_TEXTURE_GROUPS = ["duck", "chicken", "farmer", "round-leaf", "long-leaf", "rock", "tree", "flowers", "house", "nesting-box", "supply-system", "crop-cover", "enclosure", "cube"] as const;
 export type ObjectTextureGroup = typeof OBJECT_TEXTURE_GROUPS[number];
-const TUNING_GROUPS = [...TEXTURE_GROUPS, ...OBJECT_TEXTURE_GROUPS, "supply-metal"] as const;
+const TUNING_GROUPS = [...TEXTURE_GROUPS, ...OBJECT_TEXTURE_GROUPS, "rock-moss", "supply-metal", "enclosure-metal"] as const;
 export type TextureGroup = typeof TUNING_GROUPS[number];
+/** Resolve the shared appearance controls, separating the two rock variants. */
+export function objectTextureGroup(object: ObjectTextureGroup, variant?: string): TextureGroup {
+   if (object === "enclosure" && variant?.startsWith("metal-")) return "enclosure-metal";
+   return object === "rock" && variant === "moss" ? "rock-moss" : object;
+}
 export const TEXTURE_GROUP_LABELS: Record<TextureGroup, string> = {
+   water: "Agua (lagos, depósito, contenedor y charcos)",
    grass: "Pasto (todas sus variantes)", dirt: "Tierra y cultivos", stone: "Camino de piedras", straw: "Paja del corral",
    duck: "Patos", chicken: "Gallinas y gallos", farmer: "Granjera", "round-leaf": "Plantas de hoja redonda", "long-leaf": "Plantas de hoja larga",
-   rock: "Rocas", tree: "Árboles", flowers: "Flores", house: "Casas", "nesting-box": "Nidos", "supply-system": "Sistemas de suministro",
-   "crop-cover": "Cubiertas del huerto", enclosure: "Paredes, cercas y puertas", cube: "Cubo",
+   rock: "Rocas sin musgo", "rock-moss": "Rocas con musgo", tree: "Árboles", flowers: "Flores", house: "Casas", "nesting-box": "Nidos", "supply-system": "Sistemas de suministro",
+   "crop-cover": "Cubiertas del huerto", enclosure: "Paredes, cercas y puertas de madera", cube: "Cubo",
+   "enclosure-metal": "Rejas y puertas metálicas",
    "supply-metal": "Metal del silo y caño",
 };
 
@@ -46,7 +53,8 @@ function initial(): Record<TextureGroup, TextureTuning> {
    try {
       const stored = JSON.parse(localStorage.getItem(KEY) ?? "{}");
       for (const group of TUNING_GROUPS) {
-         const { hue, brightness } = stored[group] ?? {};
+         // Preserve the previous shared rock adjustment until moss gets its own saved values.
+         const { hue, brightness } = stored[group] ?? (group === "rock-moss" ? stored.rock : undefined) ?? {};
          if (typeof hue === "number") result[group].hue = Math.max(-HUE_RANGE, Math.min(HUE_RANGE, hue));
          if (typeof brightness === "number") result[group].brightness = Math.max(BRIGHTNESS_RANGE[0], Math.min(BRIGHTNESS_RANGE[1], brightness));
          if (group === "tree" && Number.isFinite(stored[group]?.darkGreenLift)) {

@@ -36,6 +36,8 @@ export function vegetationPlacements({ tiles, cellAt, heightAt, includeCell, rel
          for (let row = 0; row < side; row++) for (let col = 0; col < side; col++) {
             const i = row * side + col;
             if (stage === 0 && type === "wheat" && (row === 2 || col === 2)) continue;
+            // Keep alternating grid positions to halve wheat density across the whole tile.
+            if (type === "wheat" && i % 2 === 0) continue;
             const px = (col / (side - 1) - 0.5) * 1.12 + (noise(i) - 0.5) * 0.06;
             const pz = (row / (side - 1) - 0.5) * 1.12 + (noise(i + 60) - 0.5) * 0.06;
             const state = type === "wheat" && stage === 3 ? (row > 2 && col > 1 ? 3 : 1) : stage;

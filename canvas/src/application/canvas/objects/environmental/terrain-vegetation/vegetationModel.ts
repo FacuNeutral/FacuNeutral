@@ -84,18 +84,18 @@ function wheat(parts: BufferGeometry[], stage: VegetationStage) {
       const height = (stage === 3 ? 0.09 : stage === 0 ? 0.36 : 0.56) * (0.8 + i * 0.065);
       const bend = stage === 2 ? 0.18 : 0.012;
       const end: Point = [x + bend, height, z];
-      stem(parts, [x, 0, z], end, 0.009, "#cb9b36");
+      stem(parts, [x, 0, z], end, 0.009, "#587927");
       if (stage === 3) {
-         leaf(parts, [x, 0.004, z], 0.10, 0.009, i * 2.4, 0.03, "#d9b24b");
+         leaf(parts, [x, 0.004, z], 0.10, 0.009, i * 2.4, 0.03, "#3f772a");
          continue;
       }
-      for (let j = 0; j < 3; j++) leaf(parts, [x + bend * j / 4, height * j / 4, z], 0.19, 0.026, i + j * 2.4, 0.85, "#cda037");
+      for (let j = 0; j < 3; j++) leaf(parts, [x + bend * j / 4, height * j / 4, z], 0.19, 0.026, i + j * 2.4, 0.85, "#3f772a");
       for (let j = 0; j < 5; j++) for (const side of [-1, 1]) {
          const position: Point = [end[0] + side * 0.019 + j * bend * 0.14, height + j * 0.027, z];
          const grain = new IcosahedronGeometry(1, 0);
          grain.scale(0.019, 0.037, 0.018); grain.rotateZ(-side * 0.45 - bend);
-         grain.translate(...position); parts.push(paintFacets(grain, j % 2 ? "#e9b444" : "#f3c85e", 0.08));
-         stem(parts, position, [position[0] + side * 0.024, position[1] + 0.06, z], 0.0015, "#eaca6b");
+         grain.translate(...position); parts.push(paintFacets(grain, "#ffca1c", 0.065));
+         stem(parts, position, [position[0] + side * 0.024, position[1] + 0.06, z], 0.0015, "#ffca1c");
       }
    }
 }

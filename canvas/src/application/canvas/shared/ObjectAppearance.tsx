@@ -1,10 +1,10 @@
 import { useEffect, useRef, type ReactNode } from "react";
 import { useFrame } from "@react-three/fiber";
 import { Group, Material, Mesh } from "three";
-import { tuneTerrainMaterial, type ObjectTextureGroup } from "../state/terrainTextureTuning";
+import { tuneTerrainMaterial, type TextureGroup } from "../state/terrainTextureTuning";
 
 /** Shares a type's color uniforms, while keeping cached and instanced source materials untouched. */
-export default function ObjectAppearance({ group, children }: { group: ObjectTextureGroup; children: ReactNode }) {
+export default function ObjectAppearance({ group, children }: { group: TextureGroup; children: ReactNode }) {
    const root = useRef<Group>(null);
    const sweep = useRef<(() => void) | null>(null);
    useEffect(() => {
@@ -19,7 +19,8 @@ export default function ObjectAppearance({ group, children }: { group: ObjectTex
             // Three.js cloning does not copy custom shader hooks (including vegetation wind).
             material.onBeforeCompile = source.onBeforeCompile;
             material.customProgramCacheKey = source.customProgramCacheKey;
-            tuneTerrainMaterial(material, source.userData.textureGroup === "supply-metal" ? "supply-metal" : group);
+            const materialGroup = source.userData.textureGroup;
+            if (materialGroup !== "water") tuneTerrainMaterial(material, materialGroup === "supply-metal" || materialGroup === "enclosure-metal" ? materialGroup : group);
             materials.set(source, material);
             owned.add(material);
          }

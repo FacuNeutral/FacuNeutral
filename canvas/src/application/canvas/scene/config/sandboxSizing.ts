@@ -1,6 +1,6 @@
 import { ENCLOSURE_MODELS, ENCLOSURE_VARIANTS, type EnclosureVariant } from "../../objects/primary/enclosure/enclosureModel";
 import type { Box3 } from "three";
-import { ROCK_MODELS } from "../../objects/environmental/rock/rockModel";
+import { ROCK_DIMENSIONS } from "../../objects/environmental/rock/rockModel";
 import { TREE_MODELS } from "../../objects/environmental/tree/treeModel";
 import { FLOWERS_MODEL } from "../../objects/environmental/flowers/flowersModel";
 import { CROP_GEOMETRIES } from "../../objects/environmental/crops/cropGeometry";
@@ -28,7 +28,7 @@ export function sandboxDimensions(slot: Pick<SandboxSlot, "object" | "variant">)
       }
       case "supply-system": return SUPPLY_WORLD_DIMENSIONS;
       case "crop-cover": return cropCoverDimensions(slot.variant === "garden" ? "garden" as CropCoverVariant : "bed");
-      case "rock": return fitHeight(ROCK_MODELS.plain.geometry.boundingBox!, 0.85);
+      case "rock": return ROCK_DIMENSIONS[slot.variant === "moss" ? "moss" : "plain"];
       case "tree": return slot.variant === "peach" ? fitHeight(TREE_MODELS.peach.geometry.boundingBox!, 3.8)
          : { scale: 1, height: 3.8, width: 2.7175, depth: 3.1734, groundOffset: 0 };
       case "flowers": return fitHeight(FLOWERS_MODEL.geometry.boundingBox!, 0.35);
@@ -61,7 +61,7 @@ export function sandboxScale(slot: SandboxSlot) {
 export function sandboxGeometry(slot: Pick<SandboxSlot, "object" | "variant">) {
    switch (slot.object) {
       case "enclosure": return ENCLOSURE_MODELS[ENCLOSURE_VARIANTS.includes(slot.variant as EnclosureVariant) ? slot.variant as EnclosureVariant : "fence"].geometry;
-      case "rock": return ROCK_MODELS[slot.variant === "moss" ? "moss" : "plain"].geometry;
+      case "rock": return undefined;
       case "tree": return slot.variant === "peach" ? TREE_MODELS.peach.geometry : undefined;
       case "flowers": return FLOWERS_MODEL.geometry;
       case "round-leaf": return CROP_GEOMETRIES["round-leaf"];

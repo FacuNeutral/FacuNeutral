@@ -9,6 +9,9 @@ export const meadowTextures = {
 // User-provided galvanized metal base-color texture, 1254 x 1254 px.
 export const supplyMetalTextureUrl = new URL("./textures/metal/exec-beea8936-70d6-4678-ad41-30b0d6869e22.png", import.meta.url).href;
 
+// User-provided Tripo silo with embedded PBR maps; original bounds: 0.5984 x 1 x 0.5986 meters.
+export const siloModelUrl = new URL("./models/entities/silo.glb", import.meta.url).href;
+
 // User-provided Meshy OBJ and base-color map; original dimensions and source in the adjacent JSON.
 export const duckVertexColorsUrl = new URL("./models/entities/duck-vertex-colors.glb", import.meta.url).href;
 
@@ -34,6 +37,13 @@ export const farmerModelUrl = new URL("./models/entities/farmer.glb", import.met
 
 // User-provided skinned tree GLB; provenance and dimensions in environmental/tree.json.
 export const treeModelUrl = new URL("./models/environmental/tree.glb", import.meta.url).href;
+
+// User-authored Tripo GLBs with embedded PBR textures; no third-party license asserted.
+// Original dimensions (meters): stone 0.9071 x 0.6807 x 0.9746; mossy stone 0.8230 x 0.7435 x 0.9775.
+export const rockModelUrls = {
+   plain: new URL("./models/entities/stone.glb", import.meta.url).href,
+   moss: new URL("./models/entities/mossy-stone.glb", import.meta.url).href,
+};
 
 // User-provided Meshy base-color atlas, 4096 x 4096 px; UV layout kept intact.
 // Source: discord-reset/tools/meshy-converter/textures/tree/Tree_BaseColor.jpg.

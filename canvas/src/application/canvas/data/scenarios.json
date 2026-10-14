@@ -994,8 +994,8 @@
       "terrainStyle": "riverbank",
       "stoneBorder": true,
       "penLitter": {
-        "straw": 0.64,
-        "feathers": 0.12
+        "straw": 0.54,
+        "feathers": 0.25
       },
       "bounds": {
         "minX": -15,
@@ -2476,9 +2476,7 @@
           "orientation": 0
         },
         "2,-2": {
-          "textureVariant": 0,
-          "vegetation": "tall-grass",
-          "growth": 1,
+          "vegetation": "seed-heads",
           "type": "grass",
           "height": 0,
           "present": true,
@@ -3428,18 +3426,22 @@
           "orientation": 0
         },
         "7,0": {
+          "textureVariant": 0,
           "type": "stone",
           "height": 0
         },
         "8,0": {
+          "textureVariant": 0,
           "type": "stone",
           "height": 0
         },
         "9,0": {
+          "textureVariant": 0,
           "type": "stone",
           "height": 0
         },
         "10,0": {
+          "textureVariant": 0,
           "type": "stone",
           "height": 0,
           "present": true,
@@ -3473,6 +3475,7 @@
           "profile": "flat"
         },
         "11,0": {
+          "textureVariant": 0,
           "type": "stone",
           "height": 0,
           "present": true,
@@ -3808,14 +3811,17 @@
           "orientation": 0
         },
         "7,1": {
+          "textureVariant": 0,
           "type": "stone",
           "height": 0
         },
         "8,1": {
+          "textureVariant": 0,
           "type": "stone",
           "height": 0
         },
         "9,1": {
+          "textureVariant": 0,
           "type": "stone",
           "height": 0,
           "present": true,
@@ -3849,6 +3855,7 @@
           "profile": "flat"
         },
         "10,1": {
+          "textureVariant": 0,
           "type": "stone",
           "height": 0,
           "present": true,
@@ -3882,6 +3889,7 @@
           "profile": "flat"
         },
         "11,1": {
+          "textureVariant": 0,
           "type": "stone",
           "height": 0,
           "present": true,
@@ -3958,8 +3966,7 @@
           "orientation": 0
         },
         "-3,2": {
-          "textureVariant": 0,
-          "vegetation": "blue-flowers",
+          "vegetation": "seed-heads",
           "type": "grass",
           "height": 0,
           "present": true,
@@ -4121,17 +4128,15 @@
           "orientation": 0
         },
         "3,2": {
-          "textureVariant": 0,
-          "vegetation": "tall-grass",
-          "growth": 1,
+          "vegetation": "blue-flowers",
           "type": "grass",
           "height": 0,
           "present": true,
           "orientation": 0
         },
         "4,2": {
-          "textureVariant": 0,
-          "vegetation": "blue-flowers",
+          "vegetation": "tall-grass",
+          "growth": 1,
           "type": "grass",
           "height": 0,
           "present": true,
@@ -6034,7 +6039,8 @@
           "orientation": 0
         },
         "6,8": {
-          "vegetation": "blue-flowers",
+          "vegetation": "tall-grass",
+          "growth": 1,
           "type": "grass",
           "height": 0.030721,
           "present": true,
@@ -6108,7 +6114,7 @@
         },
         "8,8": {
           "vegetation": "tall-grass",
-          "growth": 0,
+          "growth": 1,
           "type": "grass",
           "height": 0.25123,
           "present": true,
@@ -6144,6 +6150,8 @@
           "orientation": 0
         },
         "9,8": {
+          "vegetation": "tall-grass",
+          "growth": 0,
           "type": "grass",
           "height": 0.321213,
           "present": true,
@@ -6175,9 +6183,12 @@
             0.348198
           ],
           "waterLevel": -0.12,
-          "profile": "bank"
+          "profile": "bank",
+          "orientation": 0
         },
         "10,8": {
+          "vegetation": "tall-grass",
+          "growth": 1,
           "type": "grass",
           "height": 0.316779,
           "present": true,
@@ -6209,9 +6220,12 @@
             0.24939
           ],
           "waterLevel": -0.12,
-          "profile": "bank"
+          "profile": "bank",
+          "orientation": 0
         },
         "11,8": {
+          "vegetation": "tall-grass",
+          "growth": 1,
           "type": "grass",
           "height": 0.264215,
           "present": true,
@@ -6243,9 +6257,12 @@
             0.203558
           ],
           "waterLevel": -0.12,
-          "profile": "bank"
+          "profile": "bank",
+          "orientation": 0
         },
         "12,8": {
+          "vegetation": "tall-grass",
+          "growth": 1,
           "type": "grass",
           "height": 0.192985,
           "present": true,
@@ -6277,9 +6294,12 @@
             0.192368
           ],
           "waterLevel": -0.12,
-          "profile": "bank"
+          "profile": "bank",
+          "orientation": 0
         },
         "13,8": {
+          "vegetation": "tall-grass",
+          "growth": 1,
           "type": "grass",
           "height": 0.121501,
           "present": true,
@@ -6311,7 +6331,8 @@
             0.160745
           ],
           "waterLevel": -0.12,
-          "profile": "bank"
+          "profile": "bank",
+          "orientation": 0
         },
         "14,8": {
           "type": "grass",
@@ -6864,7 +6885,7 @@
         },
         "6,9": {
           "vegetation": "tall-grass",
-          "growth": 0,
+          "growth": 1,
           "type": "grass",
           "height": 0.449351,
           "present": true,
@@ -6901,7 +6922,7 @@
         },
         "7,9": {
           "vegetation": "tall-grass",
-          "growth": 0,
+          "growth": 1,
           "type": "grass",
           "height": 0.433477,
           "present": true,
@@ -6974,6 +6995,8 @@
           "orientation": 0
         },
         "9,9": {
+          "vegetation": "tall-grass",
+          "growth": 0,
           "type": "grass",
           "height": 0.022628,
           "present": true,
@@ -7005,9 +7028,12 @@
             -0.378544
           ],
           "waterLevel": -0.12,
-          "profile": "bank"
+          "profile": "bank",
+          "orientation": 0
         },
         "10,9": {
+          "vegetation": "tall-grass",
+          "growth": 1,
           "type": "grass",
           "height": -0.120279,
           "present": true,
@@ -7039,9 +7065,12 @@
             -0.38
           ],
           "waterLevel": -0.12,
-          "profile": "bank"
+          "profile": "bank",
+          "orientation": 0
         },
         "11,9": {
+          "vegetation": "tall-grass",
+          "growth": 0,
           "type": "grass",
           "height": -0.164374,
           "present": true,
@@ -7073,7 +7102,8 @@
             -0.38
           ],
           "waterLevel": -0.12,
-          "profile": "bank"
+          "profile": "bank",
+          "orientation": 0
         },
         "12,9": {
           "type": "grass",
@@ -7110,6 +7140,8 @@
           "profile": "bank"
         },
         "13,9": {
+          "vegetation": "tall-grass",
+          "growth": 0,
           "type": "grass",
           "height": -0.032122,
           "present": true,
@@ -7141,9 +7173,12 @@
             -0.291969
           ],
           "waterLevel": -0.12,
-          "profile": "bank"
+          "profile": "bank",
+          "orientation": 0
         },
         "14,9": {
+          "vegetation": "tall-grass",
+          "growth": 0,
           "type": "grass",
           "height": 0.082404,
           "present": true,
@@ -7175,7 +7210,8 @@
             -0.148048
           ],
           "waterLevel": -0.12,
-          "profile": "bank"
+          "profile": "bank",
+          "orientation": 0
         },
         "-15,10": {
           "type": "grass",
@@ -9953,6 +9989,8 @@
           "profile": "river"
         },
         "7,12": {
+          "vegetation": "tall-grass",
+          "growth": 0,
           "type": "grass",
           "height": -0.38,
           "present": true,
@@ -9984,7 +10022,8 @@
             -0.38
           ],
           "waterLevel": -0.12,
-          "profile": "river"
+          "profile": "river",
+          "orientation": 0
         },
         "8,12": {
           "type": "grass",
@@ -10226,12 +10265,14 @@
         },
         "7,7": {
           "vegetation": "tall-grass",
-          "growth": 0,
+          "growth": 1,
           "type": "grass",
           "present": true,
           "orientation": 0
         },
         "8,7": {
+          "vegetation": "tall-grass",
+          "growth": 0,
           "type": "grass",
           "height": 0,
           "present": true,
@@ -10482,6 +10523,7 @@
           "orientation": 0
         },
         "12,1": {
+          "textureVariant": 0,
           "type": "stone"
         },
         "0,7": {
@@ -10611,6 +10653,8 @@
           "profile": "flat"
         },
         "11,6": {
+          "vegetation": "tall-grass",
+          "growth": 0,
           "type": "grass",
           "height": 0,
           "present": true,
@@ -10642,7 +10686,8 @@
             0
           ],
           "waterPopulation": "empty",
-          "profile": "flat"
+          "profile": "flat",
+          "orientation": 0
         },
         "-14,-4": {
           "vegetation": "tall-grass",
@@ -10760,6 +10805,7 @@
           "vegetation": "tall-grass",
           "growth": 0,
           "type": "grass",
+          "height": 0.5,
           "present": true,
           "orientation": 90
         },
@@ -10767,6 +10813,7 @@
           "vegetation": "tall-grass",
           "growth": 0,
           "type": "grass",
+          "height": 0.5,
           "present": true,
           "orientation": 90
         },
@@ -10774,6 +10821,7 @@
           "vegetation": "tall-grass",
           "growth": 0,
           "type": "grass",
+          "height": 0.5,
           "present": true,
           "orientation": 90
         },
@@ -10781,6 +10829,7 @@
           "vegetation": "tall-grass",
           "growth": 0,
           "type": "grass",
+          "height": 0.5,
           "present": true,
           "orientation": 90
         },
@@ -10788,6 +10837,7 @@
           "vegetation": "tall-grass",
           "growth": 0,
           "type": "grass",
+          "height": 0.5,
           "present": true,
           "orientation": 90
         },
@@ -10795,6 +10845,7 @@
           "vegetation": "tall-grass",
           "growth": 0,
           "type": "grass",
+          "height": 0.5,
           "present": true,
           "orientation": 90
         },
@@ -10802,6 +10853,7 @@
           "vegetation": "tall-grass",
           "growth": 0,
           "type": "grass",
+          "height": 0.5,
           "present": true,
           "orientation": 90
         },
@@ -10811,174 +10863,231 @@
           "orientation": 90
         },
         "-10,-8": {
+          "textureVariant": 0,
           "type": "stone"
         },
         "-8,-8": {
+          "textureVariant": 0,
           "type": "stone"
         },
         "-7,-8": {
+          "textureVariant": 0,
           "type": "stone"
         },
         "-9,-8": {
+          "textureVariant": 0,
           "type": "stone"
         },
         "-6,-8": {
+          "textureVariant": 0,
           "type": "stone"
         },
         "-4,-8": {
+          "textureVariant": 0,
           "type": "stone"
         },
         "-5,-8": {
+          "textureVariant": 0,
           "type": "stone"
         },
         "-3,-8": {
+          "textureVariant": 0,
           "type": "stone"
         },
         "-1,-8": {
+          "textureVariant": 0,
           "type": "stone"
         },
         "0,-8": {
+          "textureVariant": 0,
           "type": "stone"
         },
         "-2,-8": {
+          "textureVariant": 0,
           "type": "stone"
         },
         "2,-8": {
+          "textureVariant": 0,
           "type": "stone"
         },
         "3,-8": {
+          "textureVariant": 0,
           "type": "stone"
         },
         "1,-8": {
+          "textureVariant": 0,
           "type": "stone"
         },
         "4,-8": {
+          "textureVariant": 0,
           "type": "stone"
         },
         "5,-8": {
+          "textureVariant": 0,
           "type": "stone"
         },
         "6,-8": {
+          "textureVariant": 0,
           "type": "stone"
         },
         "7,-8": {
+          "textureVariant": 0,
           "type": "stone"
         },
         "8,-8": {
+          "textureVariant": 0,
           "type": "stone"
         },
         "12,0": {
+          "textureVariant": 0,
           "type": "stone"
         },
         "13,0": {
+          "textureVariant": 0,
           "type": "stone"
         },
         "13,1": {
+          "textureVariant": 0,
           "type": "stone"
         },
         "13,-1": {
+          "textureVariant": 0,
           "type": "stone"
         },
         "13,-2": {
+          "textureVariant": 0,
           "type": "stone"
         },
         "13,-3": {
+          "textureVariant": 0,
           "type": "stone"
         },
         "13,-4": {
+          "textureVariant": 0,
           "type": "stone"
         },
         "13,-5": {
+          "textureVariant": 0,
           "type": "stone"
         },
         "13,-6": {
+          "textureVariant": 0,
           "type": "stone"
         },
         "13,-7": {
+          "textureVariant": 0,
           "type": "stone"
         },
         "13,-8": {
+          "textureVariant": 0,
           "type": "stone"
         },
         "12,-8": {
+          "textureVariant": 0,
           "type": "stone"
         },
         "11,-8": {
+          "textureVariant": 0,
           "type": "stone"
         },
         "9,-8": {
+          "textureVariant": 0,
           "type": "stone"
         },
         "10,-8": {
+          "textureVariant": 0,
           "type": "stone"
         },
         "12,-7": {
+          "textureVariant": 0,
           "type": "stone"
         },
         "11,-7": {
+          "textureVariant": 0,
           "type": "stone"
         },
         "9,-7": {
+          "textureVariant": 0,
           "type": "stone"
         },
         "7,-7": {
+          "textureVariant": 0,
           "type": "stone"
         },
         "8,-7": {
+          "textureVariant": 0,
           "type": "stone"
         },
         "10,-7": {
+          "textureVariant": 0,
           "type": "stone"
         },
         "5,-7": {
+          "textureVariant": 0,
           "type": "stone"
         },
         "4,-7": {
+          "textureVariant": 0,
           "type": "stone"
         },
         "3,-7": {
+          "textureVariant": 0,
           "type": "stone"
         },
         "2,-7": {
+          "textureVariant": 0,
           "type": "stone"
         },
         "6,-7": {
+          "textureVariant": 0,
           "type": "stone"
         },
         "1,-7": {
+          "textureVariant": 0,
           "type": "stone"
         },
         "0,-7": {
+          "textureVariant": 0,
           "type": "stone"
         },
         "-1,-7": {
+          "textureVariant": 0,
           "type": "stone"
         },
         "-2,-7": {
+          "textureVariant": 0,
           "type": "stone"
         },
         "-3,-7": {
+          "textureVariant": 0,
           "type": "stone"
         },
         "-4,-7": {
+          "textureVariant": 0,
           "type": "stone"
         },
         "-5,-7": {
+          "textureVariant": 0,
           "type": "stone"
         },
         "-6,-7": {
+          "textureVariant": 0,
           "type": "stone"
         },
         "-7,-7": {
+          "textureVariant": 0,
           "type": "stone"
         },
         "-8,-7": {
+          "textureVariant": 0,
           "type": "stone"
         },
         "-9,-7": {
+          "textureVariant": 0,
           "type": "stone"
         },
         "-10,-7": {
+          "textureVariant": 0,
           "type": "stone"
         },
         "8,-5": {
@@ -11116,7 +11225,8 @@
           "profile": "bank"
         },
         "13,6": {
-          "vegetation": "meadow",
+          "vegetation": "tall-grass",
+          "growth": 1,
           "type": "grass",
           "height": 0,
           "present": true,
@@ -11293,15 +11403,15 @@
         },
         "14,-6": {
           "textureVariant": 0,
-          "type": "grass"
+          "type": "stone"
         },
         "14,-7": {
           "textureVariant": 0,
-          "type": "grass"
+          "type": "stone"
         },
         "14,-8": {
           "textureVariant": 0,
-          "type": "grass"
+          "type": "stone"
         },
         "14,-9": {
           "textureVariant": 0,
@@ -11316,7 +11426,8 @@
           "type": "grass"
         },
         "12,7": {
-          "vegetation": "meadow",
+          "vegetation": "tall-grass",
+          "growth": 1,
           "type": "grass",
           "present": true,
           "orientation": 0
@@ -11363,6 +11474,89 @@
           "type": "grass",
           "present": true,
           "orientation": 0
+        },
+        "14,-2": {
+          "textureVariant": 0,
+          "type": "stone"
+        },
+        "14,-1": {
+          "textureVariant": 0,
+          "type": "stone"
+        },
+        "14,0": {
+          "textureVariant": 0,
+          "type": "stone"
+        },
+        "14,1": {
+          "textureVariant": 0,
+          "type": "stone"
+        },
+        "14,-3": {
+          "textureVariant": 0,
+          "type": "stone"
+        },
+        "14,-4": {
+          "textureVariant": 0,
+          "type": "stone"
+        },
+        "14,-5": {
+          "textureVariant": 0,
+          "type": "stone"
+        },
+        "-11,-7": {
+          "textureVariant": 0,
+          "type": "stone"
+        },
+        "-11,-8": {
+          "textureVariant": 0,
+          "type": "stone"
+        },
+        "12,6": {
+          "vegetation": "meadow",
+          "type": "grass",
+          "present": true,
+          "orientation": 0
+        },
+        "11,7": {
+          "vegetation": "meadow",
+          "type": "grass",
+          "present": true,
+          "orientation": 0
+        },
+        "10,7": {
+          "vegetation": "tall-grass",
+          "growth": 1,
+          "type": "grass",
+          "present": true,
+          "orientation": 0
+        },
+        "13,7": {
+          "vegetation": "tall-grass",
+          "growth": 0,
+          "type": "grass",
+          "present": true,
+          "orientation": 0
+        },
+        "14,6": {
+          "vegetation": "tall-grass",
+          "growth": 0,
+          "type": "grass",
+          "present": true,
+          "orientation": 0
+        },
+        "14,5": {
+          "vegetation": "tall-grass",
+          "growth": 0,
+          "type": "grass",
+          "present": true,
+          "orientation": 0
+        },
+        "13,5": {
+          "vegetation": "tall-grass",
+          "growth": 0,
+          "type": "grass",
+          "present": true,
+          "orientation": 0
         }
       },
       "lighting": {
@@ -11383,7 +11577,7 @@
         },
         "windMode": "windy",
         "weather": "clear",
-        "fog": 0.15
+        "fog": 0.2
       },
       "puddles": [
         {
@@ -12484,7 +12678,7 @@
           "variant": "fence",
           "position": [
             -8.25,
-            0,
+            -0.5,
             -5.25
           ],
           "rotation": 90,
@@ -12568,7 +12762,7 @@
           "variant": "fence",
           "position": [
             -8.25,
-            0,
+            -0.5,
             6.75
           ],
           "rotation": 90,
@@ -12771,7 +12965,7 @@
           "variant": "double-gate",
           "position": [
             9.75,
-            0,
+            -0.5,
             0.75
           ],
           "rotation": 90,
@@ -12797,18 +12991,6 @@
             -2.4194848047118285,
             0,
             -0.9547564614908737
-          ],
-          "rotation": 0,
-          "size": 1,
-          "free": true
-        },
-        {
-          "id": "35c9b9b2-ec5c-49a7-8db2-d6101dcc91b2",
-          "object": "long-leaf",
-          "position": [
-            -0.2229407186287562,
-            0,
-            0.80505123876714
           ],
           "rotation": 0,
           "size": 1,
@@ -12858,12 +13040,12 @@
           "object": "rock",
           "variant": "plain",
           "position": [
-            -0.19093004549065218,
+            0.05161421139831357,
             0,
-            0.6165707254112336
+            1.9153284362521292
           ],
           "rotation": 45,
-          "size": 0.8,
+          "size": 0.65,
           "free": true
         },
         {
@@ -13225,9 +13407,9 @@
           "id": "5075bffd-fb38-479e-a2fd-e68ab16dec37",
           "object": "duck",
           "position": [
-            -6,
+            -3,
             0,
-            4.5
+            3
           ],
           "rotation": 90,
           "animation": "walk",
@@ -13307,12 +13489,12 @@
           "object": "rock",
           "variant": "plain",
           "position": [
-            4.9,
+            0.12432400420003198,
             0,
-            -0.1
+            -2.0762482898877352
           ],
-          "rotation": 45,
-          "size": 0.8,
+          "rotation": 0,
+          "size": 0.65,
           "free": true
         },
         {
@@ -13320,12 +13502,12 @@
           "object": "rock",
           "variant": "plain",
           "position": [
-            7.6,
+            5.784204605497367,
             0,
-            3.9
+            0.6419916001546837
           ],
           "rotation": 45,
-          "size": 0.8,
+          "size": 0.65,
           "free": true
         },
         {
@@ -13333,24 +13515,12 @@
           "object": "rock",
           "variant": "plain",
           "position": [
-            -5.8,
+            -5.791220833317641,
             0,
-            6.8
+            4.69216064521193
           ],
           "rotation": 45,
-          "size": 0.8,
-          "free": true
-        },
-        {
-          "id": "garden-pattern-long-leaf-3",
-          "object": "long-leaf",
-          "position": [
-            -5.7,
-            0,
-            -3.45
-          ],
-          "rotation": 0,
-          "size": 1,
+          "size": 0.65,
           "free": true
         },
         {
@@ -13378,18 +13548,6 @@
           "free": true
         },
         {
-          "id": "garden-pattern-long-leaf-6",
-          "object": "long-leaf",
-          "position": [
-            3.175,
-            0,
-            -3.543
-          ],
-          "rotation": 135,
-          "size": 1,
-          "free": true
-        },
-        {
           "id": "garden-pattern-long-leaf-7",
           "object": "long-leaf",
           "position": [
@@ -13410,18 +13568,6 @@
             -1.007
           ],
           "rotation": 270,
-          "size": 1,
-          "free": true
-        },
-        {
-          "id": "garden-pattern-long-leaf-9",
-          "object": "long-leaf",
-          "position": [
-            0.076,
-            0,
-            -0.823
-          ],
-          "rotation": 0,
           "size": 1,
           "free": true
         },
@@ -13453,9 +13599,9 @@
           "id": "garden-pattern-long-leaf-12",
           "object": "long-leaf",
           "position": [
-            5.942,
+            7.972430226589481,
             0,
-            1.829
+            3.814656244960182
           ],
           "rotation": 0,
           "size": 1,
@@ -13470,18 +13616,6 @@
             1.778
           ],
           "rotation": 45,
-          "size": 1,
-          "free": true
-        },
-        {
-          "id": "garden-pattern-long-leaf-14",
-          "object": "long-leaf",
-          "position": [
-            -5.855,
-            0,
-            4.203
-          ],
-          "rotation": 90,
           "size": 1,
           "free": true
         },
@@ -13532,6 +13666,928 @@
           "rotation": 90,
           "size": 1,
           "free": true
+        },
+        {
+          "id": "3d0bf3e9-5edb-4242-9aa5-d0eb7b46d1ed",
+          "object": "rock",
+          "variant": "plain",
+          "position": [
+            5.686673362398043,
+            0,
+            -3.5377769359745947
+          ],
+          "rotation": 0,
+          "size": 0.65,
+          "free": true
+        },
+        {
+          "id": "c7784b55-662d-4b4d-b122-a7af0bcd294f",
+          "object": "rock",
+          "variant": "plain",
+          "position": [
+            -5.7988638685314555,
+            0,
+            -3.539367667568335
+          ],
+          "rotation": 0,
+          "size": 0.65,
+          "free": true
+        },
+        {
+          "id": "path-metal--11--8--1-0",
+          "object": "enclosure",
+          "variant": "metal-fence",
+          "position": [
+            -17.25,
+            0,
+            -12
+          ],
+          "rotation": 270,
+          "size": 1,
+          "free": false,
+          "open": false
+        },
+        {
+          "id": "path-metal--10--8-0--1",
+          "object": "enclosure",
+          "variant": "metal-fence",
+          "position": [
+            -15,
+            0,
+            -12.75
+          ],
+          "rotation": 180,
+          "size": 1,
+          "free": false,
+          "open": false
+        },
+        {
+          "id": "path-metal--9--8-0--1",
+          "object": "enclosure",
+          "variant": "metal-fence",
+          "position": [
+            -13.5,
+            0,
+            -12.75
+          ],
+          "rotation": 180,
+          "size": 1,
+          "free": false,
+          "open": false
+        },
+        {
+          "id": "path-metal--8--8-0--1",
+          "object": "enclosure",
+          "variant": "metal-fence",
+          "position": [
+            -12,
+            0,
+            -12.75
+          ],
+          "rotation": 180,
+          "size": 1,
+          "free": false,
+          "open": false
+        },
+        {
+          "id": "path-metal--7--8-0--1",
+          "object": "enclosure",
+          "variant": "metal-fence",
+          "position": [
+            -10.5,
+            0,
+            -12.75
+          ],
+          "rotation": 180,
+          "size": 1,
+          "free": false,
+          "open": false
+        },
+        {
+          "id": "path-metal--6--8-0--1",
+          "object": "enclosure",
+          "variant": "metal-fence",
+          "position": [
+            -9,
+            0,
+            -12.75
+          ],
+          "rotation": 180,
+          "size": 1,
+          "free": false,
+          "open": false
+        },
+        {
+          "id": "path-metal--5--8-0--1",
+          "object": "enclosure",
+          "variant": "metal-fence",
+          "position": [
+            -7.5,
+            0,
+            -12.75
+          ],
+          "rotation": 180,
+          "size": 1,
+          "free": false,
+          "open": false
+        },
+        {
+          "id": "path-metal--4--8-0--1",
+          "object": "enclosure",
+          "variant": "metal-fence",
+          "position": [
+            -6,
+            0,
+            -12.75
+          ],
+          "rotation": 180,
+          "size": 1,
+          "free": false,
+          "open": false
+        },
+        {
+          "id": "path-metal--3--8-0--1",
+          "object": "enclosure",
+          "variant": "metal-fence",
+          "position": [
+            -4.5,
+            0,
+            -12.75
+          ],
+          "rotation": 180,
+          "size": 1,
+          "free": false,
+          "open": false
+        },
+        {
+          "id": "path-metal--2--8-0--1",
+          "object": "enclosure",
+          "variant": "metal-fence",
+          "position": [
+            -3,
+            0,
+            -12.75
+          ],
+          "rotation": 180,
+          "size": 1,
+          "free": false,
+          "open": false
+        },
+        {
+          "id": "path-metal--1--8-0--1",
+          "object": "enclosure",
+          "variant": "metal-fence",
+          "position": [
+            -1.5,
+            0,
+            -12.75
+          ],
+          "rotation": 180,
+          "size": 1,
+          "free": false,
+          "open": false
+        },
+        {
+          "id": "path-metal-0--8-0--1",
+          "object": "enclosure",
+          "variant": "metal-fence",
+          "position": [
+            0,
+            0,
+            -12.75
+          ],
+          "rotation": 180,
+          "size": 1,
+          "free": false,
+          "open": false
+        },
+        {
+          "id": "path-metal-1--8-0--1",
+          "object": "enclosure",
+          "variant": "metal-fence",
+          "position": [
+            1.5,
+            0,
+            -12.75
+          ],
+          "rotation": 180,
+          "size": 1,
+          "free": false,
+          "open": false
+        },
+        {
+          "id": "path-metal-2--8-0--1",
+          "object": "enclosure",
+          "variant": "metal-fence",
+          "position": [
+            3,
+            0,
+            -12.75
+          ],
+          "rotation": 180,
+          "size": 1,
+          "free": false,
+          "open": false
+        },
+        {
+          "id": "path-metal-3--8-0--1",
+          "object": "enclosure",
+          "variant": "metal-fence",
+          "position": [
+            4.5,
+            0,
+            -12.75
+          ],
+          "rotation": 180,
+          "size": 1,
+          "free": false,
+          "open": false
+        },
+        {
+          "id": "path-metal-4--8-0--1",
+          "object": "enclosure",
+          "variant": "metal-fence",
+          "position": [
+            6,
+            0,
+            -12.75
+          ],
+          "rotation": 180,
+          "size": 1,
+          "free": false,
+          "open": false
+        },
+        {
+          "id": "path-metal-5--8-0--1",
+          "object": "enclosure",
+          "variant": "metal-fence",
+          "position": [
+            7.5,
+            0,
+            -12.75
+          ],
+          "rotation": 180,
+          "size": 1,
+          "free": false,
+          "open": false
+        },
+        {
+          "id": "path-metal-6--8-0--1",
+          "object": "enclosure",
+          "variant": "metal-fence",
+          "position": [
+            9,
+            0,
+            -12.75
+          ],
+          "rotation": 180,
+          "size": 1,
+          "free": false,
+          "open": false
+        },
+        {
+          "id": "path-metal-7--8-0--1",
+          "object": "enclosure",
+          "variant": "metal-fence",
+          "position": [
+            10.5,
+            0,
+            -12.75
+          ],
+          "rotation": 180,
+          "size": 1,
+          "free": false,
+          "open": false
+        },
+        {
+          "id": "path-metal-8--8-0--1",
+          "object": "enclosure",
+          "variant": "metal-fence",
+          "position": [
+            12,
+            0,
+            -12.75
+          ],
+          "rotation": 180,
+          "size": 1,
+          "free": false,
+          "open": false
+        },
+        {
+          "id": "path-metal-9--8-0--1",
+          "object": "enclosure",
+          "variant": "metal-fence",
+          "position": [
+            13.5,
+            0,
+            -12.75
+          ],
+          "rotation": 180,
+          "size": 1,
+          "free": false,
+          "open": false
+        },
+        {
+          "id": "path-metal-10--8-0--1",
+          "object": "enclosure",
+          "variant": "metal-fence",
+          "position": [
+            15,
+            0,
+            -12.75
+          ],
+          "rotation": 180,
+          "size": 1,
+          "free": false,
+          "open": false
+        },
+        {
+          "id": "path-metal-11--8-0--1",
+          "object": "enclosure",
+          "variant": "metal-fence",
+          "position": [
+            16.5,
+            0,
+            -12.75
+          ],
+          "rotation": 180,
+          "size": 1,
+          "free": false,
+          "open": false
+        },
+        {
+          "id": "path-metal-12--8-0--1",
+          "object": "enclosure",
+          "variant": "metal-fence",
+          "position": [
+            18,
+            0,
+            -12.75
+          ],
+          "rotation": 180,
+          "size": 1,
+          "free": false,
+          "open": false
+        },
+        {
+          "id": "path-metal-13--8-0--1",
+          "object": "enclosure",
+          "variant": "metal-fence",
+          "position": [
+            19.5,
+            0,
+            -12.75
+          ],
+          "rotation": 180,
+          "size": 1,
+          "free": false,
+          "open": false
+        },
+        {
+          "id": "path-metal-14--8-0--1",
+          "object": "enclosure",
+          "variant": "metal-fence",
+          "position": [
+            21,
+            0,
+            -12.75
+          ],
+          "rotation": 180,
+          "size": 1,
+          "free": false,
+          "open": false
+        },
+        {
+          "id": "path-metal--11--7--1-0",
+          "object": "enclosure",
+          "variant": "metal-fence",
+          "position": [
+            -17.25,
+            0,
+            -10.5
+          ],
+          "rotation": 270,
+          "size": 1,
+          "free": false,
+          "open": false
+        },
+        {
+          "id": "path-metal--10--7-0-1",
+          "object": "enclosure",
+          "variant": "metal-fence",
+          "position": [
+            -15,
+            0,
+            -9.75
+          ],
+          "rotation": 0,
+          "size": 1,
+          "free": false,
+          "open": false
+        },
+        {
+          "id": "path-metal--9--7-0-1",
+          "object": "enclosure",
+          "variant": "metal-fence",
+          "position": [
+            -13.5,
+            0,
+            -9.75
+          ],
+          "rotation": 0,
+          "size": 1,
+          "free": false,
+          "open": false
+        },
+        {
+          "id": "path-metal--8--7-0-1",
+          "object": "enclosure",
+          "variant": "metal-fence",
+          "position": [
+            -12,
+            0,
+            -9.75
+          ],
+          "rotation": 0,
+          "size": 1,
+          "free": false,
+          "open": false
+        },
+        {
+          "id": "path-metal--7--7-0-1",
+          "object": "enclosure",
+          "variant": "metal-fence",
+          "position": [
+            -10.5,
+            0,
+            -9.75
+          ],
+          "rotation": 0,
+          "size": 1,
+          "free": false,
+          "open": false
+        },
+        {
+          "id": "path-metal--6--7-0-1",
+          "object": "enclosure",
+          "variant": "metal-fence",
+          "position": [
+            -9,
+            0,
+            -9.75
+          ],
+          "rotation": 0,
+          "size": 1,
+          "free": false,
+          "open": false
+        },
+        {
+          "id": "path-metal--5--7-0-1",
+          "object": "enclosure",
+          "variant": "metal-fence",
+          "position": [
+            -7.5,
+            0,
+            -9.75
+          ],
+          "rotation": 0,
+          "size": 1,
+          "free": false,
+          "open": false
+        },
+        {
+          "id": "path-metal--4--7-0-1",
+          "object": "enclosure",
+          "variant": "metal-fence",
+          "position": [
+            -6,
+            0,
+            -9.75
+          ],
+          "rotation": 0,
+          "size": 1,
+          "free": false,
+          "open": false
+        },
+        {
+          "id": "path-metal--3--7-0-1",
+          "object": "enclosure",
+          "variant": "metal-fence",
+          "position": [
+            -4.5,
+            0,
+            -9.75
+          ],
+          "rotation": 0,
+          "size": 1,
+          "free": false,
+          "open": false
+        },
+        {
+          "id": "path-metal--2--7-0-1",
+          "object": "enclosure",
+          "variant": "metal-fence",
+          "position": [
+            -3,
+            0,
+            -9.75
+          ],
+          "rotation": 0,
+          "size": 1,
+          "free": false,
+          "open": false
+        },
+        {
+          "id": "path-metal--1--7-0-1",
+          "object": "enclosure",
+          "variant": "metal-fence",
+          "position": [
+            -1.5,
+            0,
+            -9.75
+          ],
+          "rotation": 0,
+          "size": 1,
+          "free": false,
+          "open": false
+        },
+        {
+          "id": "path-metal-0--7-0-1",
+          "object": "enclosure",
+          "variant": "metal-fence",
+          "position": [
+            0,
+            0,
+            -9.75
+          ],
+          "rotation": 0,
+          "size": 1,
+          "free": false,
+          "open": false
+        },
+        {
+          "id": "path-metal-1--7-0-1",
+          "object": "enclosure",
+          "variant": "metal-fence",
+          "position": [
+            1.5,
+            0,
+            -9.75
+          ],
+          "rotation": 0,
+          "size": 1,
+          "free": false,
+          "open": false
+        },
+        {
+          "id": "path-metal-2--7-0-1",
+          "object": "enclosure",
+          "variant": "metal-fence",
+          "position": [
+            3,
+            0,
+            -9.75
+          ],
+          "rotation": 0,
+          "size": 1,
+          "free": false,
+          "open": false
+        },
+        {
+          "id": "path-metal-3--7-0-1",
+          "object": "enclosure",
+          "variant": "metal-fence",
+          "position": [
+            4.5,
+            0,
+            -9.75
+          ],
+          "rotation": 0,
+          "size": 1,
+          "free": false,
+          "open": false
+        },
+        {
+          "id": "path-metal-4--7-0-1",
+          "object": "enclosure",
+          "variant": "metal-fence",
+          "position": [
+            6,
+            0,
+            -9.75
+          ],
+          "rotation": 0,
+          "size": 1,
+          "free": false,
+          "open": false
+        },
+        {
+          "id": "path-metal-5--7-0-1",
+          "object": "enclosure",
+          "variant": "metal-fence",
+          "position": [
+            7.5,
+            0,
+            -9.75
+          ],
+          "rotation": 0,
+          "size": 1,
+          "free": false,
+          "open": false
+        },
+        {
+          "id": "path-metal-6--7-0-1",
+          "object": "enclosure",
+          "variant": "metal-fence",
+          "position": [
+            9,
+            0,
+            -9.75
+          ],
+          "rotation": 0,
+          "size": 1,
+          "free": false,
+          "open": false
+        },
+        {
+          "id": "path-metal-7--7-0-1",
+          "object": "enclosure",
+          "variant": "metal-fence",
+          "position": [
+            10.5,
+            0,
+            -9.75
+          ],
+          "rotation": 0,
+          "size": 1,
+          "free": false,
+          "open": false
+        },
+        {
+          "id": "path-metal-8--7-0-1",
+          "object": "enclosure",
+          "variant": "metal-fence",
+          "position": [
+            12,
+            0,
+            -9.75
+          ],
+          "rotation": 0,
+          "size": 1,
+          "free": false,
+          "open": false
+        },
+        {
+          "id": "path-metal-9--7-0-1",
+          "object": "enclosure",
+          "variant": "metal-fence",
+          "position": [
+            13.5,
+            0,
+            -9.75
+          ],
+          "rotation": 0,
+          "size": 1,
+          "free": false,
+          "open": false
+        },
+        {
+          "id": "path-metal-10--7-0-1",
+          "object": "enclosure",
+          "variant": "metal-fence",
+          "position": [
+            15,
+            0,
+            -9.75
+          ],
+          "rotation": 0,
+          "size": 1,
+          "free": false,
+          "open": false
+        },
+        {
+          "id": "path-metal-11--7-0-1",
+          "object": "enclosure",
+          "variant": "metal-fence",
+          "position": [
+            16.5,
+            0,
+            -9.75
+          ],
+          "rotation": 0,
+          "size": 1,
+          "free": false,
+          "open": false
+        },
+        {
+          "id": "path-metal-12--7-0-1",
+          "object": "enclosure",
+          "variant": "metal-fence",
+          "position": [
+            18,
+            0,
+            -9.75
+          ],
+          "rotation": 0,
+          "size": 1,
+          "free": false,
+          "open": false
+        },
+        {
+          "id": "path-metal-13--6--1-0",
+          "object": "enclosure",
+          "variant": "metal-fence",
+          "position": [
+            18.75,
+            0,
+            -9
+          ],
+          "rotation": 270,
+          "size": 1,
+          "free": false,
+          "open": false
+        },
+        {
+          "id": "path-metal-13--5--1-0",
+          "object": "enclosure",
+          "variant": "metal-fence",
+          "position": [
+            18.75,
+            0,
+            -7.5
+          ],
+          "rotation": 270,
+          "size": 1,
+          "free": false,
+          "open": false
+        },
+        {
+          "id": "path-metal-13--2--1-0",
+          "object": "enclosure",
+          "variant": "metal-fence",
+          "position": [
+            18.75,
+            0,
+            -3
+          ],
+          "rotation": 270,
+          "size": 1,
+          "free": false,
+          "open": false
+        },
+        {
+          "id": "path-metal-13--1--1-0",
+          "object": "enclosure",
+          "variant": "metal-fence",
+          "position": [
+            18.75,
+            0,
+            -1.5
+          ],
+          "rotation": 270,
+          "size": 1,
+          "free": false,
+          "open": false
+        },
+        {
+          "id": "path-metal-8-0-0--1",
+          "object": "enclosure",
+          "variant": "metal-fence",
+          "position": [
+            12,
+            0,
+            -0.75
+          ],
+          "rotation": 180,
+          "size": 1,
+          "free": false,
+          "open": false
+        },
+        {
+          "id": "path-metal-9-0-0--1",
+          "object": "enclosure",
+          "variant": "metal-fence",
+          "position": [
+            13.5,
+            0,
+            -0.75
+          ],
+          "rotation": 180,
+          "size": 1,
+          "free": false,
+          "open": false
+        },
+        {
+          "id": "path-metal-10-0-0--1",
+          "object": "enclosure",
+          "variant": "metal-fence",
+          "position": [
+            15,
+            0,
+            -0.75
+          ],
+          "rotation": 180,
+          "size": 1,
+          "free": false,
+          "open": false
+        },
+        {
+          "id": "path-metal-11-0-0--1",
+          "object": "enclosure",
+          "variant": "metal-fence",
+          "position": [
+            16.5,
+            0,
+            -0.75
+          ],
+          "rotation": 180,
+          "size": 1,
+          "free": false,
+          "open": false
+        },
+        {
+          "id": "path-metal-12-0-0--1",
+          "object": "enclosure",
+          "variant": "metal-fence",
+          "position": [
+            18,
+            0,
+            -0.75
+          ],
+          "rotation": 180,
+          "size": 1,
+          "free": false,
+          "open": false
+        },
+        {
+          "id": "path-metal-8-1-0-1",
+          "object": "enclosure",
+          "variant": "metal-fence",
+          "position": [
+            12,
+            0,
+            2.25
+          ],
+          "rotation": 0,
+          "size": 1,
+          "free": false,
+          "open": false
+        },
+        {
+          "id": "path-metal-9-1-0-1",
+          "object": "enclosure",
+          "variant": "metal-fence",
+          "position": [
+            13.5,
+            0,
+            2.25
+          ],
+          "rotation": 0,
+          "size": 1,
+          "free": false,
+          "open": false
+        },
+        {
+          "id": "path-metal-12-1-0-1",
+          "object": "enclosure",
+          "variant": "metal-fence",
+          "position": [
+            15,
+            0,
+            2.25
+          ],
+          "rotation": 0,
+          "size": 1,
+          "free": false,
+          "open": false
+        },
+        {
+          "id": "path-metal-13-1-0-1",
+          "object": "enclosure",
+          "variant": "metal-fence",
+          "position": [
+            19.5,
+            0,
+            2.25
+          ],
+          "rotation": 0,
+          "size": 1,
+          "free": false,
+          "open": false
+        },
+        {
+          "id": "path-metal-14-1-0-1",
+          "object": "enclosure",
+          "variant": "metal-fence",
+          "position": [
+            21,
+            0,
+            2.25
+          ],
+          "rotation": 0,
+          "size": 1,
+          "free": false,
+          "open": false
         }
       ]
     },

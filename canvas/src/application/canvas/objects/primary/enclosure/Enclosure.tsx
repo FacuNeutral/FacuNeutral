@@ -8,7 +8,7 @@ export interface EnclosureProps extends EnvironmentModelProps { variant?: Enclos
 export function EnclosureInstances({ variant = "fence", placements, open = false, castShadow = true, receiveShadow = true }: {
    variant?: EnclosureVariant; placements: EnvironmentPlacement[]; open?: boolean; castShadow?: boolean; receiveShadow?: boolean;
 }) {
-   if (variant === "gate" || variant === "double-gate") {
+   if (variant === "gate" || variant === "double-gate" || variant === "metal-gate") {
       return <AnimatedGateInstances key={variant} variant={variant} placements={placements} open={open} castShadow={castShadow} receiveShadow={receiveShadow} />;
    }
    return <>
@@ -19,7 +19,7 @@ export function EnclosureInstances({ variant = "fence", placements, open = false
 
 /** Each gate batch owns its animated geometry, while all its instances share the pose. */
 function AnimatedGateInstances({ variant, placements, open, castShadow, receiveShadow }: {
-   variant: "gate" | "double-gate"; placements: EnvironmentPlacement[]; open: boolean; castShadow: boolean; receiveShadow: boolean;
+   variant: "gate" | "double-gate" | "metal-gate"; placements: EnvironmentPlacement[]; open: boolean; castShadow: boolean; receiveShadow: boolean;
 }) {
    const closed = ENCLOSURE_MODELS[variant];
    const geometry = useMemo(() => closed.geometry.clone(), [closed]);

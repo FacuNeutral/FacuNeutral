@@ -16,6 +16,7 @@ import type { SupplyAnimation } from "../objects/primary/supply-system/SupplySys
 import { CoverLiftControls } from "./EditorObjectControls";
 import type { CropCoverAnimation } from "../objects/primary/crop-cover/CropCover.types";
 import TextureTuningControls from "./TextureTuningControls";
+import { objectTextureGroup } from "../state/terrainTextureTuning";
 import { TEXTURE_GROUPS } from "../state/terrainTextureTuning";
 import { TEXTURE_QUALITIES, TEXTURE_QUALITY_LABELS, useTerrainTextureQuality } from "../state/terrainTextureQuality";
 
@@ -374,7 +375,7 @@ export default function SandboxControls({ value, onChange }: SandboxControlsProp
                <button type="button" onClick={() => updateSlot({ size: 1 })} className="mt-2 rounded-md border border-neutral-700 px-3 py-1.5 text-xs text-neutral-300 hover:border-neutral-500">Restablecer tamaño realista</button>
             </section>
          )}
-         {slot.object !== "none" && <TextureTuningControls group={slot.object} className="mt-1 w-full cursor-pointer" />}
+         {slot.object !== "none" && <TextureTuningControls group={objectTextureGroup(slot.object, slot.variant)} className="mt-1 w-full cursor-pointer" />}
          <OptionGroup<string>
             title="Animación / estado"
             options={sandboxAnimationOptions(slot)}

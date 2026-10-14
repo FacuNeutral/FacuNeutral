@@ -3,6 +3,7 @@ import type { SceneObject } from "../data/scenarioSchema";
 import { animationOptions, resolvedAnimation } from "../shared/editorAnimations";
 import { MAX_COVER_LIFT, resolveCoverLifts } from "../objects/primary/crop-cover/CropCover.types";
 import TextureTuningControls from "./TextureTuningControls";
+import { objectTextureGroup } from "../state/terrainTextureTuning";
 
 export function CoverLiftControls({ variant, rollerLift, edgeLift, onChange }: {
    variant?: string; rollerLift?: number; edgeLift?: number; onChange: (patch: { rollerLift?: number; edgeLift?: number }) => void;
@@ -44,8 +45,8 @@ export default function EditorObjectControls({ object, onChange, sizeBase = 1, o
    const options = animationOptions(object.object, object.variant);
    return <div className="space-y-3">
       <EditorSizeControls object={object} sizeBase={sizeBase} onChange={(size) => onChange({ size })} onBaseChange={onBaseChange} />
-      <TextureTuningControls group={object.object} className="w-full cursor-pointer" labelClassName="editor-slider-label" />
-      <p className="editor-menu-note">El tono y el brillo se aplican a todos los objetos de este tipo.</p>
+      <TextureTuningControls group={objectTextureGroup(object.object, object.variant)} className="w-full cursor-pointer" labelClassName="editor-slider-label" />
+      <p className="editor-menu-note">{object.object === "rock" ? "El tono y el brillo se aplican solo a las rocas de esta variante." : "El tono y el brillo se aplican a todos los objetos de este tipo."}</p>
       {!!options.length && <label className="block text-sm">Animación inicial<select className="mt-1 w-full rounded bg-neutral-800 p-2" value={resolvedAnimation(object)} onChange={(e) => onChange({ animation: e.target.value as SceneObject["animation"] })}>
          {options.map((a) => <option key={a.id} value={a.id}>{a.label}</option>)}
       </select></label>}

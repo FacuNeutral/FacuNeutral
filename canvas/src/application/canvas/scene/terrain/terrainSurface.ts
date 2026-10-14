@@ -50,7 +50,9 @@ export function scenarioSurface(scene: Scenario, x: number, z: number) {
 /** Structures require support across their footprint; organic pieces use their root. */
 export function objectTerrainSupport(scene: Scenario, object: SceneObject) {
    const center = scenarioSurface(scene, object.position[0], object.position[2]);
-   if (scene.terrainStyle !== "illustrated" || !["house", "enclosure", "supply-system", "nesting-box"].includes(object.object)) return center;
+   // Fence endpoints can cross a raised tile even when the segment center is lower.
+   // Use the highest support for enclosures on every terrain style so the rails rise with the corner.
+   if (object.object !== "enclosure" && (scene.terrainStyle !== "illustrated" || !["house", "supply-system", "nesting-box"].includes(object.object))) return center;
    const b = footprint(object), surfaces = [center];
    for (const x of [b.minX + 0.02, b.maxX - 0.02]) for (const z of [b.minZ + 0.02, b.maxZ - 0.02])
       surfaces.push(scenarioSurface(scene, object.position[0] + x, object.position[2] + z));

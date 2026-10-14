@@ -7,6 +7,7 @@ import { useFrame } from "@react-three/fiber";
 import { CircleGeometry, InstancedMesh, MeshStandardMaterial, Object3D } from "three";
 import type { Puddle, Scenario } from "../../data/scenarioSchema";
 import { scenarioSurface } from "../../scene/terrain/terrainSurface";
+import { tuneTerrainMaterial } from "../../state/terrainTextureTuning";
 
 const MAX_INSTANCES = 1000;
 const LIFT = 0.018;
@@ -53,7 +54,7 @@ function createPuddleMaterial() {
       `);
    };
    material.customProgramCacheKey = () => "rain-puddle-v1";
-   return material;
+   return tuneTerrainMaterial(material, "water");
 }
 
 export default function Puddles({ scene, puddles, amount = 1 }: { scene: Scenario; puddles: Puddle[]; amount?: number }) {

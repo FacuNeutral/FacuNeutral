@@ -1,3 +1,4 @@
+import { createWaterMaterial } from "../../../shared/waterMaterial";
 import { BufferGeometry, CircleGeometry, Color, CylinderGeometry, Float32BufferAttribute, IcosahedronGeometry, MeshStandardMaterial, MeshPhysicalMaterial, DoubleSide, TubeGeometry, CatmullRomCurve3, Vector3, DataTexture, TextureLoader, RepeatWrapping, SRGBColorSpace, LinearFilter, LinearMipmapLinearFilter } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { CanvasTexture, EquirectangularReflectionMapping } from "three";
@@ -124,6 +125,7 @@ const containerMetal = (name: string) => name.startsWith("container-bolt-");
 export const TANK_WOOD_GEOMETRY = surfaceGeometry(TANK_MODEL, tankMetal, false);
 export const TANK_METAL_GEOMETRY = surfaceGeometry(TANK_MODEL, name => tankMetal(name) && !name.startsWith("support-bolt-"), true);
 export const TANK_SUPPORT_METAL_GEOMETRY = surfaceGeometry(TANK_MODEL, name => name.startsWith("support-bolt-"), true);
+export const TANK_VISOR_FRAME_GEOMETRY = surfaceGeometry(TANK_MODEL, name => name.startsWith("visor-"), true);
 // Seat the reservoir's lower rim directly on the top of the timber rails.
 export const TANK_REST_OFFSET = TANK_WOOD_GEOMETRY.boundingBox!.max.y - TANK_METAL_GEOMETRY.boundingBox!.min.y;
 export const CONTAINER_WOOD_GEOMETRY = surfaceGeometry(CONTAINER_MODEL, containerMetal, false);
@@ -202,8 +204,8 @@ export const VISOR_MATERIAL = new MeshPhysicalMaterial({ color: "#e2f4ff", trans
 
 export const KERNEL_GEOMETRY = new IcosahedronGeometry(1, 0);
 export const KERNEL_MATERIAL = new MeshStandardMaterial({ color: "#ffffff", flatShading: true, roughness: 0.78 });
-export const WATER_MATERIAL = new MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.72, metalness: 0, side: DoubleSide });
-export const TANK_WATER_MATERIAL = new MeshStandardMaterial({ vertexColors: true, roughness: 0.72, metalness: 0, side: DoubleSide });
+export const WATER_MATERIAL = createWaterMaterial();
+export const TANK_WATER_MATERIAL = createWaterMaterial();
 export const WATER_PUDDLE_GEOMETRY = paintFacets(new CircleGeometry(1, 24).rotateX(-Math.PI / 2), "#65c9ed", 0);
 const waterDeepColor = "#297ccb", waterSurfaceColor = "#61c8f0";
 

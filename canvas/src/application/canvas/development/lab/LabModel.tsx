@@ -1,10 +1,13 @@
 import ObjectAppearance from "../../shared/ObjectAppearance";
+import { objectTextureGroup } from "../../state/terrainTextureTuning";
 //* @type Component
 //* @context Canvas
 //* @utility Renders one model at the origin of the lab, grounded and scaled like the sandbox does.
 
 import Terrain from "../../scene/terrain/Terrain";
 import PenLitter from "../../objects/environmental/pen-litter/PenLitter";
+import Puddles from "../../environment/weather/Puddles";
+import type { LabModel as LabModelDefinition } from "./labCatalog";
 import ModularTerrain from "../../scene/terrain/ModularTerrain";
 import { undulatingCell } from "../../scene/terrain/terrainSurface";
 import type { GroundTileType } from "../../scene/terrain/terrain.types";
@@ -45,7 +48,7 @@ const terrainLabType = (x: number, z: number): GroundTileType => Math.abs(x) <= 
 const paintedLabCell = (x: number, z: number) => x >= 0 ? { textureVariant: Math.abs(x + z) % 2 } : undefined;
 const rippleLabCell = (x: number, z: number) => undulatingCell({ tiles: 7, undulation: { enabled: true, intensity: 0.35, seed: 1 } }, x, z);
 
-const LabModel = forwardRef<Group, { slot: SandboxSlot; terrain?: "tiles" | "modular" | "straw-tiles" | "straw-modular" | "undulating" | "pen-litter" }>(function LabModel({ slot, terrain }, ref) {
+const LabModel = forwardRef<Group, { slot: SandboxSlot; terrain?: LabModelDefinition["terrain"] }>(function LabModel({ slot, terrain }, ref) {
    const scale = sandboxScale(slot);
    const y = useMemo(() => {
       const geometry = sandboxGeometry(slot);
@@ -56,6 +59,9 @@ const LabModel = forwardRef<Group, { slot: SandboxSlot; terrain?: "tiles" | "mod
 
    return (
       <group ref={ref}>
+         {terrain === "rain-puddles" && <Puddles
+            scene={{ id: "testing", name: "Rain puddle lab", hour: 12, ground: "grass", tiles: 4, objects: [] }}
+            puddles={[{ x: -1.2, z: 0, radius: 0.7 }, { x: 0.7, z: 0.4, radius: 0.9 }, { x: 1.5, z: -1, radius: 0.35 }]} />}
          {terrain === "pen-litter" && <>
             <Terrain tiles={4} tileType={() => "straw"} stones={0} />
             <PenLitter scene={{ id: "testing", name: "Litter lab", hour: 12, ground: "straw", tiles: 4, objects: [], penLitter: { straw: 0.65, feathers: 0.8 } }} />
@@ -66,7 +72,7 @@ const LabModel = forwardRef<Group, { slot: SandboxSlot; terrain?: "tiles" | "mod
          {terrain === "tiles" && <Terrain tiles={7} cellAt={paintedLabCell} tileType={terrainLabType} stones={0} />}
          {terrain === "modular" && <ModularTerrain tiles={7} cellAt={paintedLabCell} tileType={terrainLabType} stones={0} />}
          {object === "enclosure" && <ObjectAppearance group="enclosure"><EnclosureInstances variant={variant as EnclosureVariant} placements={placements} /></ObjectAppearance>}
-         {object === "rock" && <ObjectAppearance group="rock"><RockInstances variant={variant as RockVariant} placements={placements} /></ObjectAppearance>}
+         {object === "rock" && <ObjectAppearance group={objectTextureGroup(object, variant)}><RockInstances variant={variant as RockVariant} placements={placements} /></ObjectAppearance>}
          {object === "tree" && <ObjectAppearance group="tree"><TreeInstances variant={variant as TreeVariant} placements={placements} /></ObjectAppearance>}
          {object === "flowers" && <ObjectAppearance group="flowers"><FlowersInstances placements={placements} /></ObjectAppearance>}
          {object === "house" && <ObjectAppearance group="house"><HouseInstances variant={variant as HouseVariant} placements={placements} /></ObjectAppearance>}

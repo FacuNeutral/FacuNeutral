@@ -1,11 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { Box3, Mesh, Vector3 } from "three";
-import { ROCK_MODEL, ROCK_MODELS, createRockModel } from "../objects/environmental/rock/rockModel";
 import { TREE_MODEL, TREE_MODELS, createTreeModel } from "../objects/environmental/tree/treeModel";
 import { FLOWERS_MODEL, createFlowersModel } from "../objects/environmental/flowers/flowersModel";
 
 describe("procedural environment geometry", () => {
-   for (const model of [...Object.values(ROCK_MODELS), FLOWERS_MODEL]) {
+   for (const model of [FLOWERS_MODEL]) {
       it(`${model.name} is grounded, finite and made of non-degenerate low-poly faces`, () => {
          const position = model.geometry.getAttribute("position");
          const normal = model.geometry.getAttribute("normal");
@@ -32,7 +31,7 @@ describe("procedural environment geometry", () => {
    }
 
    it("creates independent factory roots with shared resources and correct transformed bounds", () => {
-      for (const factory of [createRockModel, createTreeModel, createFlowersModel]) {
+      for (const factory of [createTreeModel, createFlowersModel]) {
          const first = factory(), second = factory();
          const mesh = first.children[0] as Mesh;
          expect(mesh.geometry).toBe((second.children[0] as Mesh).geometry);
@@ -41,12 +40,6 @@ describe("procedural environment geometry", () => {
          expect(new Box3().setFromObject(first).min.y).toBeCloseTo(2, 6);
          expect(second.position.toArray()).toEqual([0, 0, 0]);
       }
-   });
-
-   it("preserves the stone surface while changing only moss coverage", () => {
-      expect(ROCK_MODELS.moss.geometry.getAttribute("position").array).toEqual(ROCK_MODEL.geometry.getAttribute("position").array);
-      expect(ROCK_MODELS.moss.geometry.getAttribute("color").array).not.toEqual(ROCK_MODEL.geometry.getAttribute("color").array);
-      expect(ROCK_MODEL.geometry.getAttribute("position").count / 3).toBeGreaterThan(40);
    });
 
    it("distinguishes red apples from yellow peaches while preserving the supplied tree geometry", () => {

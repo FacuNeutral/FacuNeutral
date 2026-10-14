@@ -27,6 +27,10 @@ export function snapPosition(o: SceneObject, x: number, z: number): SceneObject[
    if (o.object === "enclosure") {
       // Both centerlines and segment endpoints lie on the terrain edge lattice.
       const edge = (v: number) => Math.round((v + TILE_SIZE / 2) / TILE_SIZE) * TILE_SIZE - TILE_SIZE / 2;
+      if (o.variant === "metal-fence") {
+         const center = (v: number) => Math.round(v / TILE_SIZE) * TILE_SIZE;
+         return o.rotation % 180 === 0 ? [center(x), o.position[1], edge(z)] : [edge(x), o.position[1], center(z)];
+      }
       return [edge(x), o.position[1], edge(z)];
    }
    const b = footprint(o);
