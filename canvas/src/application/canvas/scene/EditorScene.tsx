@@ -56,8 +56,8 @@ import { objectTerrainSupport, scenarioSurface, undulatingCell } from "./terrain
 import { sceneBounds } from "./terrain/sceneBounds";
 import PenLitter from "../objects/environmental/pen-litter/PenLitter";
 import { DEFAULT_PEN_LITTER, resolveLitterZones } from "./terrain/penLitter";
-
-
+import { EnvironmentalPropInstances } from "../objects/environmental/props/EnvironmentalProp";
+import { ENVIRONMENTAL_PROP_TYPES, type EnvironmentalPropType } from "../data/scenarioSchema";
 
 export function EditorModels({ objects, sheltering }: { objects: SceneObject[]; sheltering?: boolean }) {
    const placements = (type: string, variant?: string, open?: boolean) => objects.filter((o) => o.object === type && (variant === undefined || o.variant === variant) && (open === undefined || !!o.open === open))
@@ -69,6 +69,11 @@ export function EditorModels({ objects, sheltering }: { objects: SceneObject[]; 
       <ObjectAppearance group="round-leaf"><CropPlantInstances variant="round-leaf" plants={placements("round-leaf")} /></ObjectAppearance><ObjectAppearance group="long-leaf"><CropPlantInstances variant="long-leaf" plants={placements("long-leaf")} /></ObjectAppearance>
       <ObjectAppearance group="house"><HouseInstances variant="white-slate" placements={placements("house", "white-slate")} /></ObjectAppearance><ObjectAppearance group="house"><HouseInstances variant="brick-terracotta" placements={placements("house", "brick-terracotta")} /></ObjectAppearance>
       {(["soil", "straw", "eggs"] as const).map((v) => <ObjectAppearance group="nesting-box" key={v}><NestingBoxInstances key={v} variant={v} placements={placements("nesting-box", v)} /></ObjectAppearance>)}
+      {ENVIRONMENTAL_PROP_TYPES.map((type) => (
+         <ObjectAppearance group={type} key={type}>
+            <EnvironmentalPropInstances type={type} placements={placements(type)} />
+         </ObjectAppearance>
+      ))}
       {SANDBOX_VARIANTS.enclosure!.map(({ id }) => <group key={id}>
          <ObjectAppearance group="enclosure"><EnclosureInstances variant={id as EnclosureVariant} placements={placements("enclosure", id, false)} /></ObjectAppearance>
          <ObjectAppearance group="enclosure"><EnclosureInstances variant={id as EnclosureVariant} open placements={placements("enclosure", id, true)} /></ObjectAppearance>

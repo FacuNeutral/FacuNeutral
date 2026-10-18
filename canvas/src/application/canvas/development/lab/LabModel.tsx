@@ -39,8 +39,8 @@ import { geometryGroundHeight } from "../../shared/groundSupport";
 import { vegetationAnimation } from "../../shared/vegetationMotion";
 import type { RockVariant } from "../../objects/environmental/rock/rockModel";
 import type { TreeVariant } from "../../objects/environmental/tree/treeModel";
-import type { HouseVariant } from "../../objects/primary/house/houseModel";
-import type { NestingBoxVariant } from "../../objects/primary/nesting-box/nestingBoxModel";
+import { EnvironmentalPropInstances } from "../../objects/environmental/props/EnvironmentalProp";
+import { ENVIRONMENTAL_PROP_TYPES, type EnvironmentalPropType } from "../../data/scenarioSchema";
 
 // A three-cell-wide cross exercises interior, straight and corner path borders.
 const terrainLabType = (x: number, z: number): GroundTileType => Math.abs(x) <= 1 || Math.abs(z) <= 1 ? "stone" : x < 0 ? "soil" : "grass";
@@ -78,6 +78,11 @@ const LabModel = forwardRef<Group, { slot: SandboxSlot; terrain?: LabModelDefini
          {object === "house" && <ObjectAppearance group="house"><HouseInstances variant={variant as HouseVariant} placements={placements} /></ObjectAppearance>}
          {object === "nesting-box" && <ObjectAppearance group="nesting-box"><NestingBoxInstances variant={variant as NestingBoxVariant} placements={placements} /></ObjectAppearance>}
          {(object === "round-leaf" || object === "long-leaf") && <ObjectAppearance group={object as "round-leaf" | "long-leaf"}><CropPlantInstances variant={object as CropPlantVariant} plants={placements} /></ObjectAppearance>}
+         {ENVIRONMENTAL_PROP_TYPES.includes(object as EnvironmentalPropType) && (
+            <ObjectAppearance group={object as EnvironmentalPropType}>
+               <EnvironmentalPropInstances type={object as EnvironmentalPropType} placements={placements} />
+            </ObjectAppearance>
+         )}
          <group position={[0, y, 0]} scale={scale}>
             {object === "duck" && <ObjectAppearance group="duck"><Duck animation={(animation === "crow" ? "idle" : animation) as DuckAnimation} /></ObjectAppearance>}
             {object === "chicken" && variant !== "rooster" && <ObjectAppearance group="chicken"><Chicken scale={1} id="lab-hen" animation={(animation === "crow" ? "idle" : animation) as ChickenAnimation} variant={variant === "white" ? "white" : "brown"} /></ObjectAppearance>}

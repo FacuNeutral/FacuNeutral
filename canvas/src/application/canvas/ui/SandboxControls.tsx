@@ -20,7 +20,7 @@ import { objectTextureGroup } from "../state/terrainTextureTuning";
 import { TEXTURE_GROUPS } from "../state/terrainTextureTuning";
 import { TEXTURE_QUALITIES, TEXTURE_QUALITY_LABELS, useTerrainTextureQuality } from "../state/terrainTextureQuality";
 
-export type SandboxObject = "duck" | "chicken" | "farmer" | "round-leaf" | "long-leaf" | "rock" | "tree" | "flowers" | "house" | "nesting-box" | "supply-system" | "crop-cover" | "enclosure" | "cube" | "none";
+export type SandboxObject = "duck" | "chicken" | "farmer" | "round-leaf" | "long-leaf" | "rock" | "tree" | "flowers" | "house" | "nesting-box" | "supply-system" | "crop-cover" | "enclosure" | "cube" | "bags-chest" | "chicken-cage" | "feathers-bag" | "rack" | "straw-stack" | "tools" | "none";
 
 const isBird = (object: SandboxObject) => object === "chicken" || object === "duck";
 const isAnimated = (object: SandboxObject) => isBird(object) || object === "farmer";
@@ -96,6 +96,12 @@ const ENVIRONMENT_OBJECTS: { id: SandboxObject; label: string }[] = [
    { id: "nesting-box", label: "Nidal" },
    { id: "rock", label: "Roca" },
    { id: "tree", label: "Árbol" },
+   { id: "bags-chest", label: "Baúl con bolsas" },
+   { id: "chicken-cage", label: "Jaula de gallinas" },
+   { id: "feathers-bag", label: "Bolsa de plumas" },
+   { id: "rack", label: "Estante / Rack" },
+   { id: "straw-stack", label: "Pila de paja" },
+   { id: "tools", label: "Herramientas" },
    { id: "flowers", label: "Flores" },
    { id: "round-leaf", label: "Planta de hojas redondeadas" },
    { id: "long-leaf", label: "Planta de hojas largas" },

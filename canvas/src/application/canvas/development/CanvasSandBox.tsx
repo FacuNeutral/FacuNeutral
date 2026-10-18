@@ -22,7 +22,8 @@ import { GROUND_TILE_TYPES, type GroundTileType } from "../scene/terrain/terrain
 import SandboxControls, { type SandboxControlsState } from "../ui/SandboxControls";
 import TestCube from "./TestCube";
 import { CropPlantInstances } from "../objects/environmental/crops/CropPlants";
-import type { CropPlantVariant } from "../objects/environmental/crops/CropPlant.types";
+import { EnvironmentalPropInstances } from "../objects/environmental/props/EnvironmentalProp";
+import { ENVIRONMENTAL_PROP_TYPES, type EnvironmentalPropType } from "../data/scenarioSchema";
 import { createSandboxScenario } from "../scene/config/sandboxScenarios";
 import { RockInstances } from "../objects/environmental/rock/Rock";
 import { TreeInstances } from "../objects/environmental/tree/Tree";
@@ -103,6 +104,12 @@ export default function CanvasSandBox() {
                <ObjectAppearance group="nesting-box"><NestingBoxInstances variant="soil" placements={placementsFor("nesting-box", "soil")} /></ObjectAppearance>
                <ObjectAppearance group="nesting-box"><NestingBoxInstances variant="straw" placements={placementsFor("nesting-box", "straw")} /></ObjectAppearance>
                <ObjectAppearance group="nesting-box"><NestingBoxInstances variant="eggs" placements={placementsFor("nesting-box", "eggs")} /></ObjectAppearance>
+               {ENVIRONMENTAL_PROP_TYPES.map((type) => (
+                  <ObjectAppearance group={type} key={type}>
+                     <EnvironmentalPropInstances type={type} placements={controls.slots.flatMap((slot, i) =>
+                        slot.object === type ? [{ id: `${type}-test-${i}`, position: slotPosition(i), scale: sandboxScale(slot) }] : [])} />
+                  </ObjectAppearance>
+               ))}
                {(["round-leaf", "long-leaf"] as CropPlantVariant[]).map((variant) => (
                   <ObjectAppearance group={variant} key={variant}><CropPlantInstances key={variant} variant={variant} plants={controls.slots.flatMap((slot, i) =>
                      slot.object === variant ? [{ id: `${variant}-test-${i}`, position: slotPosition(i), scale: sandboxScale(slot), animation: vegetationAnimation(slot.animation), windIntensity: slot.windIntensity }] : [])} /></ObjectAppearance>

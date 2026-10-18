@@ -26,6 +26,12 @@ const TYPES = [
    { type: "duck", label: "Pato", category: "Personajes", icon: Feather },
    { type: "chicken", label: "Aves", category: "Personajes", icon: Feather }, { type: "farmer", label: "Granjera", category: "Personajes", icon: UserRound },
    { type: "tree", label: "Árboles", category: "Entorno", icon: TreePine }, { type: "rock", label: "Rocas", category: "Entorno", icon: Mountain },
+   { type: "bags-chest", label: "Baúl con bolsas", category: "Entorno", icon: Box },
+   { type: "chicken-cage", label: "Jaula de gallinas", category: "Entorno", icon: Box },
+   { type: "feathers-bag", label: "Bolsa de plumas", category: "Entorno", icon: Feather },
+   { type: "rack", label: "Estante / Rack", category: "Entorno", icon: Layers },
+   { type: "straw-stack", label: "Pila de paja", category: "Entorno", icon: Mountain },
+   { type: "tools", label: "Herramientas", category: "Entorno", icon: Box },
    { type: "flowers", label: "Flores", category: "Entorno", icon: Flower2 }, { type: "round-leaf", label: "Hojas redondas", category: "Entorno", icon: Leaf },
    { type: "long-leaf", label: "Hojas largas", category: "Entorno", icon: Sprout }, { type: "cube", label: "Cubo", category: "Pruebas", icon: Box },
 ] as const;

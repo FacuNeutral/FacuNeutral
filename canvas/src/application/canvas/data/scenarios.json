@@ -12318,6 +12318,21 @@
           "size": 1.65,
           "animation": "static",
           "sizeBase": 1.65
+        },
+        "straw-stack": {
+          "size": 1.5,
+          "animation": "idle",
+          "sizeBase": 1.5
+        },
+        "rack": {
+          "size": 1.85,
+          "animation": "idle",
+          "sizeBase": 1.85
+        },
+        "tools": {
+          "size": 2,
+          "animation": "idle",
+          "sizeBase": 2
         }
       },
       "tiles": 30,
@@ -14588,6 +14603,131 @@
           "size": 1,
           "free": false,
           "open": false
+        },
+        {
+          "id": "96b01aa3-1e59-48d9-8c31-13c1bd3d1a0c",
+          "object": "tools",
+          "position": [
+            -19.5,
+            0,
+            -5.25
+          ],
+          "rotation": 0,
+          "size": 2,
+          "free": false
+        },
+        {
+          "id": "66ff8c16-643b-49ba-91f4-406fb7340064",
+          "object": "rack",
+          "position": [
+            -16.258624812005337,
+            0,
+            -6.016464859912382
+          ],
+          "rotation": 0,
+          "size": 1.9425,
+          "free": true
+        },
+        {
+          "id": "9b92f2d5-7f4a-478b-ad79-350638cc4bb7",
+          "object": "bags-chest",
+          "position": [
+            -19.5,
+            0,
+            -2.25
+          ],
+          "rotation": 90,
+          "size": 1.75,
+          "free": false
+        },
+        {
+          "id": "a582633b-f1e0-423f-b172-b170e3176c01",
+          "object": "chicken-cage",
+          "position": [
+            -19.5,
+            0,
+            4.5
+          ],
+          "rotation": 180,
+          "size": 1.3,
+          "free": false
+        },
+        {
+          "id": "71cba450-e89f-4f9f-8cbd-4dc65d6bc51f",
+          "object": "straw-stack",
+          "position": [
+            -16.5,
+            0,
+            7.5
+          ],
+          "rotation": 0,
+          "animation": "idle",
+          "size": 1.5,
+          "free": false
+        },
+        {
+          "id": "8052ce62-2787-4ebe-853f-322345375f98",
+          "object": "straw-stack",
+          "position": [
+            -13.5,
+            0,
+            7.5
+          ],
+          "rotation": 0,
+          "animation": "idle",
+          "size": 1.5,
+          "free": false
+        },
+        {
+          "id": "ed7bde72-ec23-4f89-b227-67ed03e6f016",
+          "object": "straw-stack",
+          "position": [
+            -15,
+            0,
+            7.5
+          ],
+          "rotation": 0,
+          "animation": "idle",
+          "size": 1.5,
+          "free": false
+        },
+        {
+          "id": "928818fa-b2c5-4416-b4e5-3778beaf19c4",
+          "object": "rack",
+          "position": [
+            -14.004949568271012,
+            0,
+            -6.146570998210528
+          ],
+          "rotation": 0,
+          "size": 1.85,
+          "free": true
+        },
+        {
+          "id": "169cd69a-ed8d-4c80-9370-7565224b5271",
+          "object": "tools",
+          "position": [
+            -19.5,
+            0,
+            6.75
+          ],
+          "rotation": 0,
+          "size": 2,
+          "free": false
+        },
+        {
+          "id": "e1b85d86-d371-4000-badd-0e968a51b514",
+          "object": "nesting-box",
+          "variant": "eggs",
+          "position": [
+            -19.481996228108528,
+            0,
+            2.7752181758461845
+          ],
+          "rotation": 0,
+          "animation": "idle",
+          "size": 1.55,
+          "free": true
         }
       ]
     },

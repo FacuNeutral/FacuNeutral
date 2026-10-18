@@ -38,6 +38,16 @@ export const farmerModelUrl = new URL("./models/entities/farmer.glb", import.met
 // User-provided skinned tree GLB; provenance and dimensions in environmental/tree.json.
 export const treeModelUrl = new URL("./models/environmental/tree.glb", import.meta.url).href;
 
+// User-provided environmental models.
+export const environmentalModelUrls = {
+   "bags-chest": new URL("./models/environmental/bags-chest.glb", import.meta.url).href,
+   "chicken-cage": new URL("./models/environmental/chicken-cage.fbx", import.meta.url).href,
+   "feathers-bag": new URL("./models/environmental/feathers-bag.glb", import.meta.url).href,
+   rack: new URL("./models/environmental/rack.glb", import.meta.url).href,
+   "straw-stack": new URL("./models/environmental/straw-stack.fbx", import.meta.url).href,
+   tools: new URL("./models/environmental/tools.glb", import.meta.url).href,
+};
+
 // User-authored Tripo GLBs with embedded PBR textures; no third-party license asserted.
 // Original dimensions (meters): stone 0.9071 x 0.6807 x 0.9746; mossy stone 0.8230 x 0.7435 x 0.9775.
 export const rockModelUrls = {
