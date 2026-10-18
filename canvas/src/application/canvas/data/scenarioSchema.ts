@@ -9,7 +9,7 @@ export const objectDefaultsSchema = z.object({ size: z.number().min(0.25).max(3)
 export const objectSchema = z.object({
    id: z.string().min(1).max(120),
    object: z.enum(["duck", "chicken", "farmer", "round-leaf", "long-leaf", "rock", "tree", "flowers", "house", "nesting-box", "supply-system", "crop-cover", "enclosure", "cube"]),
-   variant: z.enum(["wall", "wall-window", "wall-corner", "fence", "fence-corner", "gate", "double-gate", "metal-fence", "metal-gate", "plain", "moss", "apple", "peach", "white-slate", "brick-terracotta", "soil", "straw", "eggs", "water", "corn", "brown", "white", "rooster", "bed", "garden"]).optional(),
+   variant: z.enum(["wall", "wall-window", "wall-corner", "fence", "fence-corner", "gate", "double-gate", "metal-fence", "metal-gate", "wall-brick-broken", "plain", "moss", "apple", "peach", "white-slate", "brick-terracotta", "soil", "straw", "eggs", "water", "corn", "brown", "white", "rooster", "bed", "garden"]).optional(),
    position: z.tuple([z.number().finite().min(-100).max(100), z.number().finite().min(-10).max(30), z.number().finite().min(-100).max(100)]).transform((p) => p as [number, number, number]),
    rotation: z.union([z.literal(0), z.literal(45), z.literal(90), z.literal(135), z.literal(180), z.literal(225), z.literal(270), z.literal(315)]),
    animation: animationSchema.optional(), windIntensity: z.number().min(1).max(4).optional(),

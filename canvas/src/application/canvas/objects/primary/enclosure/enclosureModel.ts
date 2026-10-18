@@ -1,8 +1,9 @@
 import { BoxGeometry, CylinderGeometry, Mesh, MeshStandardMaterial, TorusGeometry, Vector3, type BufferGeometry } from "three";
 import { PrimaryBuilder, createPrimaryModel } from "../primaryGeometry";
 import { buildMetalEnclosure, METAL_GATE_HINGE } from "./metalEnclosureModel";
+import { buildBrickWallBroken } from "./brickWallBrokenModel";
 
-export const ENCLOSURE_VARIANTS = ["wall", "wall-window", "wall-corner", "fence", "fence-corner", "gate", "double-gate", "metal-fence", "metal-gate"] as const;
+export const ENCLOSURE_VARIANTS = ["wall", "wall-window", "wall-corner", "fence", "fence-corner", "gate", "double-gate", "metal-fence", "metal-gate", "wall-brick-broken"] as const;
 export type EnclosureVariant = typeof ENCLOSURE_VARIANTS[number];
 export const ENCLOSURE_SPAN = 3;
 export const ENCLOSURE_WOOD_COLOR = "#cb702a";
@@ -10,6 +11,7 @@ export const ENCLOSURE_WOOD_EDGE_COLOR = "#ed963f";
 const wood = ENCLOSURE_WOOD_COLOR, edge = ENCLOSURE_WOOD_EDGE_COLOR, cream = "#e6cda2", iron = "#606a70";
 
 function buildEnclosure(variant: EnclosureVariant) {
+   if (variant === "wall-brick-broken") return buildBrickWallBroken();
    if (variant === "metal-fence" || variant === "metal-gate") return buildMetalEnclosure(variant === "metal-gate");
    if (variant === "double-gate") return buildDoubleGate();
    const b = new PrimaryBuilder();

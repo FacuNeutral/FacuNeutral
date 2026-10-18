@@ -56,5 +56,8 @@ export function objectTerrainSupport(scene: Scenario, object: SceneObject) {
    const b = footprint(object), surfaces = [center];
    for (const x of [b.minX + 0.02, b.maxX - 0.02]) for (const z of [b.minZ + 0.02, b.maxZ - 0.02])
       surfaces.push(scenarioSurface(scene, object.position[0] + x, object.position[2] + z));
-   return { ...center, height: Math.max(...surfaces.map(s => s.height)), supportsObjects: surfaces.every(s => s.supportsObjects) };
+   // Metal path edging rests on the lower ground, not on the raised lawn beside it.
+   const heights = surfaces.map(s => s.height);
+   const height = object.object === "enclosure" && object.variant === "metal-fence" ? Math.min(...heights) : Math.max(...heights);
+   return { ...center, height, supportsObjects: surfaces.every(s => s.supportsObjects) };
 }

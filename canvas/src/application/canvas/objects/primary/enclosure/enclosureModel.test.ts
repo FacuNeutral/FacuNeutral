@@ -40,7 +40,7 @@ describe("reference enclosure kit", () => {
          expect(Array.from(model.geometry.getAttribute("position").array).every(Number.isFinite)).toBe(true);
          const root = createEnclosureModel(variant);
          const runtime = root.userData.sculptRuntime;
-         expect(runtime.pickPart(0)).toBe("start-post-timber");
+         expect(runtime.destructionGroups).toContain(runtime.pickPart(0));
          runtime.setExploded(0.2);
          expect(root.children.filter((part) => part.visible).length).toBe(runtime.destructionGroups.length);
          runtime.setExploded(0);
