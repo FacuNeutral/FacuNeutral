@@ -2,7 +2,10 @@ import type { SceneObject } from "../data/scenarioSchema";
 import type { SandboxSlot } from "../ui/SandboxControls";
 import { TREE_ANIMATIONS, treeAnimation } from "../objects/environmental/tree/Tree.animations";
 
+import { FAN_SPEED_OPTIONS } from "../objects/primary/fan/Fan";
+
 export function animationOptions(object: SceneObject["object"], variant?: string): { id: SandboxSlot["animation"]; label: string }[] {
+   if (object === "fan" || (object === "enclosure" && variant === "wall-fan")) return FAN_SPEED_OPTIONS;
    if (object === "tree" && variant !== "peach") return [...TREE_ANIMATIONS];
    if (object === "chicken" || object === "duck") return [
       { id: "idle", label: "Reposo" }, { id: "walk", label: "Caminar" }, { id: "peck", label: "Picotear" },

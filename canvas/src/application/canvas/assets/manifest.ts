@@ -42,10 +42,12 @@ export const treeModelUrl = new URL("./models/environmental/tree.glb", import.me
 export const environmentalModelUrls = {
    "bags-chest": new URL("./models/environmental/bags-chest.glb", import.meta.url).href,
    "chicken-cage": new URL("./models/environmental/chicken-cage.fbx", import.meta.url).href,
+   fan: new URL("./models/environmental/fan.fbx", import.meta.url).href,
    "feathers-bag": new URL("./models/environmental/feathers-bag.glb", import.meta.url).href,
    rack: new URL("./models/environmental/rack.glb", import.meta.url).href,
    "straw-stack": new URL("./models/environmental/straw-stack.fbx", import.meta.url).href,
-   tools: new URL("./models/environmental/tools.glb", import.meta.url).href,
+   "tools-01": new URL("./models/environmental/tools-01.glb", import.meta.url).href,
+   "tools-02": new URL("./models/environmental/tools-02.fbx", import.meta.url).href,
 };
 
 // User-authored Tripo GLBs with embedded PBR textures; no third-party license asserted.

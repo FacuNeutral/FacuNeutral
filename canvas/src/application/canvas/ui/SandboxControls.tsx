@@ -13,14 +13,16 @@ import { MIN_OBJECT_SIZE, MAX_OBJECT_SIZE, sandboxDimensions, objectSize } from 
 import { sandboxLayout } from "../scene/config/sandboxLayout";
 import { isVegetation, MAX_WIND_INTENSITY, MIN_WIND_INTENSITY, windIntensity, type VegetationAnimation } from "../shared/vegetationMotion";
 import type { SupplyAnimation } from "../objects/primary/supply-system/SupplySystem.types";
-import { CoverLiftControls } from "./EditorObjectControls";
+import { CoverLiftControls, FanEffectControls } from "./EditorObjectControls";
 import type { CropCoverAnimation } from "../objects/primary/crop-cover/CropCover.types";
 import TextureTuningControls from "./TextureTuningControls";
 import { objectTextureGroup } from "../state/terrainTextureTuning";
 import { TEXTURE_GROUPS } from "../state/terrainTextureTuning";
 import { TEXTURE_QUALITIES, TEXTURE_QUALITY_LABELS, useTerrainTextureQuality } from "../state/terrainTextureQuality";
 
-export type SandboxObject = "duck" | "chicken" | "farmer" | "round-leaf" | "long-leaf" | "rock" | "tree" | "flowers" | "house" | "nesting-box" | "supply-system" | "crop-cover" | "enclosure" | "cube" | "bags-chest" | "chicken-cage" | "feathers-bag" | "rack" | "straw-stack" | "tools" | "none";
+import { FAN_SPEED_OPTIONS, type FanSpeed } from "../objects/primary/fan/Fan";
+
+export type SandboxObject = "duck" | "chicken" | "farmer" | "round-leaf" | "long-leaf" | "rock" | "tree" | "flowers" | "house" | "nesting-box" | "supply-system" | "crop-cover" | "enclosure" | "cube" | "bags-chest" | "chicken-cage" | "fan" | "feathers-bag" | "rack" | "straw-stack" | "tools" | "none";
 
 const isBird = (object: SandboxObject) => object === "chicken" || object === "duck";
 const isAnimated = (object: SandboxObject) => isBird(object) || object === "farmer";
@@ -51,8 +53,10 @@ export interface SandboxSlot {
    /** Uniform multiplier of the object's realistic default dimensions; the pivot stays grounded. */
    size: number;
    variant?: SandboxVariant;
-   animation: ChickenAnimation | FarmerAnimation | VegetationAnimation | TreeAnimation | SupplyAnimation | CropCoverAnimation;
+   animation: FanSpeed | ChickenAnimation | FarmerAnimation | VegetationAnimation | TreeAnimation | SupplyAnimation | CropCoverAnimation;
    tankLevel?: number;
+   fanLightOpacity?: number;
+   fanDustAmount?: number;
    containerLevel?: number;
    windIntensity?: number;
    rollerLift?: number;
@@ -98,6 +102,7 @@ const ENVIRONMENT_OBJECTS: { id: SandboxObject; label: string }[] = [
    { id: "tree", label: "Árbol" },
    { id: "bags-chest", label: "Baúl con bolsas" },
    { id: "chicken-cage", label: "Jaula de gallinas" },
+   { id: "fan", label: "Ventilador" },
    { id: "feathers-bag", label: "Bolsa de plumas" },
    { id: "rack", label: "Estante / Rack" },
    { id: "straw-stack", label: "Pila de paja" },
@@ -145,7 +150,7 @@ const ANIMATIONS: { id: ChickenAnimation; label: string }[] = [
 
 /** Animation or state choices that apply to the slot's object. */
 export function sandboxAnimationOptions(slot: Pick<SandboxSlot, "object" | "variant">): { id: string; label: string }[] {
-   return slot.object === "tree" && slot.variant !== "peach" ? [...TREE_ANIMATIONS] : slot.object === "supply-system" ? SUPPLY_ANIMATIONS : slot.object === "crop-cover" ? CROP_COVER_ANIMATIONS : isVegetation(slot.object) ? VEGETATION_ANIMATIONS : slot.object === "farmer" ? FARMER_ANIMATIONS
+   return slot.object === "fan" || (slot.object === "enclosure" && slot.variant === "wall-fan") ? FAN_SPEED_OPTIONS : slot.object === "tree" && slot.variant !== "peach" ? [...TREE_ANIMATIONS] : slot.object === "supply-system" ? SUPPLY_ANIMATIONS : slot.object === "crop-cover" ? CROP_COVER_ANIMATIONS : isVegetation(slot.object) ? VEGETATION_ANIMATIONS : slot.object === "farmer" ? FARMER_ANIMATIONS
       : isBird(slot.object) ? (slot.variant === "rooster" ? ANIMATIONS : ANIMATIONS.filter((a) => a.id !== "crow")) : [];
 }
 
@@ -383,12 +388,13 @@ export default function SandboxControls({ value, onChange }: SandboxControlsProp
          )}
          {slot.object !== "none" && <TextureTuningControls group={objectTextureGroup(slot.object, slot.variant)} className="mt-1 w-full cursor-pointer" />}
          <OptionGroup<string>
-            title="Animación / estado"
+            title={slot.object === "fan" || slot.variant === "wall-fan" ? "Velocidad del ventilador" : "Animación / estado"}
             options={sandboxAnimationOptions(slot)}
             selected={slot.object === "tree" && slot.variant !== "peach" ? treeAnimation(slot.animation) : slot.animation}
-            disabled={!isAnimated(slot.object) && !isVegetation(slot.object) && slot.object !== "supply-system" && slot.object !== "crop-cover"}
+            disabled={sandboxAnimationOptions(slot).length === 0}
             onSelect={(animation) => updateSlot({ animation: animation as SandboxSlot["animation"] })}
          />
+         {(slot.object === "fan" || slot.variant === "wall-fan") && <FanEffectControls fanLightOpacity={slot.fanLightOpacity} fanDustAmount={slot.fanDustAmount} onChange={updateSlot} />}
          {slot.object === "supply-system" && (
             <section className="space-y-4 rounded-md border border-neutral-700 p-3">
                <h2 className="text-xs font-semibold uppercase tracking-wider text-amber-300">Características únicas</h2>

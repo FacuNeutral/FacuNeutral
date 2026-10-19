@@ -6,7 +6,7 @@ import type { Material, WebGLProgramParametersWithUniforms } from "three";
 import { create } from "zustand";
 
 export const TEXTURE_GROUPS = ["grass", "dirt", "stone", "straw", "water"] as const;
-export const OBJECT_TEXTURE_GROUPS = ["duck", "chicken", "farmer", "round-leaf", "long-leaf", "rock", "tree", "flowers", "house", "nesting-box", "supply-system", "crop-cover", "enclosure", "cube", "bags-chest", "chicken-cage", "feathers-bag", "rack", "straw-stack", "tools"] as const;
+export const OBJECT_TEXTURE_GROUPS = ["duck", "chicken", "farmer", "round-leaf", "long-leaf", "rock", "tree", "flowers", "house", "nesting-box", "supply-system", "crop-cover", "enclosure", "cube", "bags-chest", "chicken-cage", "feathers-bag", "rack", "straw-stack", "tools", "fan"] as const;
 export type ObjectTextureGroup = typeof OBJECT_TEXTURE_GROUPS[number];
 const TUNING_GROUPS = [...TEXTURE_GROUPS, ...OBJECT_TEXTURE_GROUPS, "rock-moss", "supply-metal", "enclosure-metal"] as const;
 export type TextureGroup = typeof TUNING_GROUPS[number];
@@ -29,6 +29,7 @@ export const TEXTURE_GROUP_LABELS: Record<TextureGroup, string> = {
    rack: "Estante / rack de granja",
    "straw-stack": "Pila de paja",
    tools: "Herramientas de granja",
+   fan: "Ventilador de granja",
 };
 
 export interface TextureTuning {

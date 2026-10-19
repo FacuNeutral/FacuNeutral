@@ -19,6 +19,7 @@ const LAB_OBJECTS: { object: SandboxObject; label: string }[] = [
    { object: "tree", label: "Árbol" },
    { object: "bags-chest", label: "Baúl con bolsas" },
    { object: "chicken-cage", label: "Jaula de gallinas" },
+   { object: "fan", label: "Ventilador" },
    { object: "feathers-bag", label: "Bolsa de plumas" },
    { object: "rack", label: "Estante / Rack" },
    { object: "straw-stack", label: "Pila de paja" },

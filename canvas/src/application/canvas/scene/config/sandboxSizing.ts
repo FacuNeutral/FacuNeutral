@@ -51,7 +51,10 @@ export function sandboxDimensions(slot: Pick<SandboxSlot, "object" | "variant">)
       case "feathers-bag": return { scale: 1, height: 0.92, width: 0.91, depth: 1.00, groundOffset: 0 };
       case "rack": return { scale: 1, height: 0.98, width: 0.97, depth: 0.46, groundOffset: 0 };
       case "straw-stack": return { scale: 1, height: 0.95, width: 1.00, depth: 1.00, groundOffset: 0 };
-      case "tools": return { scale: 1, height: 1.00, width: 0.39, depth: 0.82, groundOffset: 0 };
+      case "tools": return slot.variant === "tools-02"
+         ? { scale: 1, height: 1.00, width: 0.85, depth: 0.50, groundOffset: 0 }
+         : { scale: 1, height: 1.00, width: 0.39, depth: 0.82, groundOffset: 0 };
+      case "fan": return { scale: 1, height: 1, width: 1, depth: 0.34, groundOffset: 0 };
       case "none": return { scale: 1, height: 0, width: 0, depth: 0, groundOffset: 0 };
    }
 }

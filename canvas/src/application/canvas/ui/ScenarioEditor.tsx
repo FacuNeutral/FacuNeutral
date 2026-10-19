@@ -1,6 +1,6 @@
 import { Suspense, useEffect, useState } from "react";
 import { Canvas } from "@react-three/fiber";
-import { Box, ChevronRight, Feather, Fence, Flower2, Globe, House, Layers, Leaf, Mountain, PanelRightClose, PanelRightOpen, Plus, Save, Search, Sprout, TreePine, UserRound, Waves, X } from "lucide-react";
+import { Box, ChevronRight, Feather, Fence, Flower2, Globe, House, Layers, Leaf, Mountain, PanelRightClose, PanelRightOpen, Plus, Save, Search, Sprout, TreePine, UserRound, Waves, Wind, X } from "lucide-react";
 import CanvasViewport from "../core/CanvasViewport";
 import EditorScene, { EditorModels } from "../scene/EditorScene";
 import { useEditorStore } from "@/zustand/editor/editor.store";
@@ -28,6 +28,7 @@ const TYPES = [
    { type: "tree", label: "Árboles", category: "Entorno", icon: TreePine }, { type: "rock", label: "Rocas", category: "Entorno", icon: Mountain },
    { type: "bags-chest", label: "Baúl con bolsas", category: "Entorno", icon: Box },
    { type: "chicken-cage", label: "Jaula de gallinas", category: "Entorno", icon: Box },
+   { type: "fan", label: "Ventilador", category: "Entorno", icon: Wind },
    { type: "feathers-bag", label: "Bolsa de plumas", category: "Entorno", icon: Feather },
    { type: "rack", label: "Estante / Rack", category: "Entorno", icon: Layers },
    { type: "straw-stack", label: "Pila de paja", category: "Entorno", icon: Mountain },

@@ -6,6 +6,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Group } from "three";
 import CanvasViewport from "../core/CanvasViewport";
 import TextureTuningControls from "../ui/TextureTuningControls";
+import { FanEffectControls } from "../ui/EditorObjectControls";
+import type { FanEffectSettings } from "../environment/effects/FanAtmosphere";
 import { objectTextureGroup } from "../state/terrainTextureTuning";
 import TimeOfDayLighting from "../environment/lighting/TimeOfDayLighting";
 import SceneEffects from "../environment/effects/SceneEffects";
@@ -69,6 +71,7 @@ export default function ModelTestLab({ onSandbox, onEditor }: { onSandbox: () =>
    const [resultsKey, setResultsKey] = useState(0);
    const { testMode, viewMode: settingsViewMode } = useCanvasTestSettings();
    const [animations, setAnimations] = useState<Record<string, string>>({});
+   const [fanEffects, setFanEffects] = useState<Record<string, FanEffectSettings>>({});
    const [revision, setRevision] = useState(0);
    const target = useRef<Group>(null);
    useEffect(() => {
@@ -84,10 +87,10 @@ export default function ModelTestLab({ onSandbox, onEditor }: { onSandbox: () =>
 
    const model = LAB_MODELS.find((entry) => entry.id === state.modelId)!;
    const slot = useMemo(() => {
-      const base = labSlot(model);
+      const base = { ...labSlot(model), ...fanEffects[model.id] };
       const animation = stage?.animation ?? animations[model.id];
       return animation ? { ...base, animation: animation as typeof base.animation } : base;
-   }, [model, animations, stage]);
+   }, [model, animations, stage, fanEffects]);
    const animationOptions = sandboxAnimationOptions(slot);
    const view = stage?.view ?? state.view;
    const viewMode = stage?.viewMode ?? settingsViewMode;
@@ -217,6 +220,8 @@ export default function ModelTestLab({ onSandbox, onEditor }: { onSandbox: () =>
                      {animationOptions.map((option) => <option key={option.id} value={option.id}>{option.label}</option>)}
                   </select></label>}
                <button disabled={running || testMode === "off"} title={testMode === "off" ? "Activa un modo de testing en la configuración inferior" : undefined} onClick={() => testMode !== "off" && void runTests(testMode, sandboxAnimationOptions(slot).map((option) => option.id))} className={`${button} ${idle} disabled:cursor-not-allowed disabled:opacity-40`}>▶ Ejecutar tests ({TEST_MODE_LABELS[testMode].label})</button>
+               {(slot.object === "fan" || slot.variant === "wall-fan") && <FanEffectControls fanLightOpacity={slot.fanLightOpacity} fanDustAmount={slot.fanDustAmount}
+                  onChange={(change) => setFanEffects((value) => ({ ...value, [model.id]: { ...value[model.id], ...change } }))} />}
                <label className="flex items-center gap-1.5">Suelo
                   <select className="rounded border border-neutral-700 bg-neutral-800 px-1.5 py-1" value={state.ground} onChange={(event) => patch({ ground: event.target.value as GroundTileType })}>
                      {GROUND_TILE_TYPES.map((type) => <option key={type} value={type}>{GROUND_LABELS[type]}</option>)}

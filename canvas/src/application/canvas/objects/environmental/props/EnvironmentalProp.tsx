@@ -7,9 +7,11 @@ import EnvironmentInstances from "../../../shared/EnvironmentInstances";
 import type { EnvironmentModel, EnvironmentModelProps, EnvironmentPlacement } from "../../../shared/environmentModel";
 import type { EnvironmentalPropType } from "../../../data/scenarioSchema";
 
+import { FanInstances, type FanPlacement } from "../../primary/fan/Fan";
+
 const preparedModels = new WeakMap<Object3D, EnvironmentModel[]>();
 
-function prepareObjectModels(root: Object3D, type: EnvironmentalPropType): EnvironmentModel[] {
+function prepareObjectModels(root: Object3D, key: string, sourceUrl: string): EnvironmentModel[] {
    const cached = preparedModels.get(root);
    if (cached) return cached;
    root.updateMatrixWorld(true);
@@ -22,6 +24,19 @@ function prepareObjectModels(root: Object3D, type: EnvironmentalPropType): Envir
    root.traverse((node) => {
       if (!(node instanceof Mesh)) return;
       const geometry = node.geometry.clone();
+      if (key === "tools-02") {
+         // This FBX contains zero-length normals that poison the post-processing buffers.
+         // Rebuild only those normals, preserving the authored shading elsewhere.
+         const authoredNormals = geometry.getAttribute("normal")?.clone();
+         geometry.computeVertexNormals();
+         const normals = geometry.getAttribute("normal");
+         if (authoredNormals) {
+            for (let i = 0; i < normals.count; i++) {
+               const x = authoredNormals.getX(i), y = authoredNormals.getY(i), z = authoredNormals.getZ(i);
+               if (x * x + y * y + z * z > 0) normals.setXYZ(i, x, y, z);
+            }
+         }
+      }
       geometry.applyMatrix4(node.matrixWorld);
       // Center along X/Z and ground the bottom at Y = 0
       geometry.translate(-center.x, -bounds.min.y, -center.z);
@@ -40,10 +55,10 @@ function prepareObjectModels(root: Object3D, type: EnvironmentalPropType): Envir
            });
 
       models.push({
-         name: `${type}-${models.length}`,
+         name: `${key}-${models.length}`,
          geometry,
          material: standardMaterial,
-         source: environmentalModelUrls[type],
+         source: sourceUrl,
       });
    });
 
@@ -51,14 +66,22 @@ function prepareObjectModels(root: Object3D, type: EnvironmentalPropType): Envir
    return models;
 }
 
-function LoadedGLBProp({ placements, type }: { placements: EnvironmentPlacement[]; type: "bags-chest" | "feathers-bag" | "rack" | "tools" }) {
+function LoadedGLBProp({
+   placements,
+   modelKey,
+   url,
+}: {
+   placements: FanPlacement[];
+   modelKey: string;
+   url: string;
+}) {
    const { scene } = useGLTF(
-      environmentalModelUrls[type],
+      url,
       true,
       true,
       (loader) => loader.setMeshoptDecoder(MeshoptDecoder)
    );
-   const parts = useMemo(() => prepareObjectModels(scene, type), [scene, type]);
+   const parts = useMemo(() => prepareObjectModels(scene, modelKey, url), [scene, modelKey, url]);
 
    return (
       <group dispose={null}>
@@ -69,9 +92,17 @@ function LoadedGLBProp({ placements, type }: { placements: EnvironmentPlacement[
    );
 }
 
-function LoadedFBXProp({ placements, type }: { placements: EnvironmentPlacement[]; type: "chicken-cage" | "straw-stack" }) {
-   const fbx = useFBX(environmentalModelUrls[type]);
-   const parts = useMemo(() => prepareObjectModels(fbx, type), [fbx, type]);
+function LoadedFBXProp({
+   placements,
+   modelKey,
+   url,
+}: {
+   placements: FanPlacement[];
+   modelKey: string;
+   url: string;
+}) {
+   const fbx = useFBX(url);
+   const parts = useMemo(() => prepareObjectModels(fbx, modelKey, url), [fbx, modelKey, url]);
 
    return (
       <group dispose={null}>
@@ -84,20 +115,41 @@ function LoadedFBXProp({ placements, type }: { placements: EnvironmentPlacement[
 
 export function EnvironmentalPropInstances({
    type,
+   variant,
    placements,
 }: {
    type: EnvironmentalPropType;
-   placements: EnvironmentPlacement[];
+   variant?: string;
+   placements: FanPlacement[];
 }) {
    if (!placements.length) return null;
+
+   if (type === "fan") return <FanInstances placements={placements} />;
+
+   if (type === "tools") {
+      const isVariant2 = variant === "tools-02";
+      const modelKey = isVariant2 ? "tools-02" : "tools-01";
+      const url = isVariant2 ? environmentalModelUrls["tools-02"] : environmentalModelUrls["tools-01"];
+      return (
+         <Suspense fallback={null}>
+            {isVariant2 ? (
+               <LoadedFBXProp modelKey={modelKey} url={url} placements={placements} />
+            ) : (
+               <LoadedGLBProp modelKey={modelKey} url={url} placements={placements} />
+            )}
+         </Suspense>
+      );
+   }
+
    const isFbx = type === "chicken-cage" || type === "straw-stack";
+   const url = environmentalModelUrls[type as keyof typeof environmentalModelUrls];
 
    return (
       <Suspense fallback={null}>
          {isFbx ? (
-            <LoadedFBXProp type={type as "chicken-cage" | "straw-stack"} placements={placements} />
+            <LoadedFBXProp modelKey={type} url={url} placements={placements} />
          ) : (
-            <LoadedGLBProp type={type as "bags-chest" | "feathers-bag" | "rack" | "tools"} placements={placements} />
+            <LoadedGLBProp modelKey={type} url={url} placements={placements} />
          )}
       </Suspense>
    );
@@ -106,7 +158,8 @@ export function EnvironmentalPropInstances({
 export default function EnvironmentalProp({
    id,
    type,
+   variant,
    ...props
-}: EnvironmentModelProps & { type: EnvironmentalPropType }) {
-   return <EnvironmentalPropInstances type={type} placements={[{ id: id ?? type, ...props }]} />;
+}: EnvironmentModelProps & { type: EnvironmentalPropType; variant?: string }) {
+   return <EnvironmentalPropInstances type={type} variant={variant} placements={[{ id: id ?? type, ...props }]} />;
 }

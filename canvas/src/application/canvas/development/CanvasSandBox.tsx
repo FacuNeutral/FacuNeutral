@@ -22,6 +22,7 @@ import { GROUND_TILE_TYPES, type GroundTileType } from "../scene/terrain/terrain
 import SandboxControls, { type SandboxControlsState } from "../ui/SandboxControls";
 import TestCube from "./TestCube";
 import { CropPlantInstances } from "../objects/environmental/crops/CropPlants";
+import type { CropPlantVariant } from "../objects/environmental/crops/CropPlant.types";
 import { EnvironmentalPropInstances } from "../objects/environmental/props/EnvironmentalProp";
 import { ENVIRONMENTAL_PROP_TYPES, type EnvironmentalPropType } from "../data/scenarioSchema";
 import { createSandboxScenario } from "../scene/config/sandboxScenarios";
@@ -67,7 +68,7 @@ export default function CanvasSandBox() {
    };
 
    const placementsFor = (object: "rock" | "tree" | "flowers" | "house" | "nesting-box" | "enclosure", variant?: SandboxVariant) => controls.slots.flatMap((slot, i) =>
-      slot.object === object && (variant === undefined || (slot.variant ?? (object === "house" ? "white-slate" : object === "nesting-box" ? "soil" : undefined)) === variant) ? [{ id: `${object}-test-${i}`, position: slotPosition(i), scale: sandboxScale(slot) * (controls.scene === "main" && slot.object === "house" ? 0.8 : 1), animation: vegetationAnimation(slot.animation), windIntensity: slot.windIntensity }] : []);
+      slot.object === object && (variant === undefined || (slot.variant ?? (object === "house" ? "white-slate" : object === "nesting-box" ? "soil" : undefined)) === variant) ? [{ id: `${object}-test-${i}`, position: slotPosition(i), scale: sandboxScale(slot) * (controls.scene === "main" && slot.object === "house" ? 0.8 : 1), fanSpeed: slot.animation, fanLightOpacity: slot.fanLightOpacity, fanDustAmount: slot.fanDustAmount, animation: vegetationAnimation(slot.animation), windIntensity: slot.windIntensity }] : []);
 
    const { ground, seed } = controls;
    const tileType = useCallback(
@@ -106,13 +107,17 @@ export default function CanvasSandBox() {
                <ObjectAppearance group="nesting-box"><NestingBoxInstances variant="eggs" placements={placementsFor("nesting-box", "eggs")} /></ObjectAppearance>
                {ENVIRONMENTAL_PROP_TYPES.map((type) => (
                   <ObjectAppearance group={type} key={type}>
-                     <EnvironmentalPropInstances type={type} placements={controls.slots.flatMap((slot, i) =>
-                        slot.object === type ? [{ id: `${type}-test-${i}`, position: slotPosition(i), scale: sandboxScale(slot) }] : [])} />
+                     <EnvironmentalPropInstances type={type} variant={type === "tools" ? "tools-01" : undefined} placements={controls.slots.flatMap((slot, i) =>
+                        slot.object === type && slot.variant !== "tools-02" ? [{ id: `${type}-test-${i}`, position: slotPosition(i), scale: sandboxScale(slot), fanSpeed: slot.animation, fanLightOpacity: slot.fanLightOpacity, fanDustAmount: slot.fanDustAmount }] : [])} />
+                     {type === "tools" && (
+                        <EnvironmentalPropInstances type="tools" variant="tools-02" placements={controls.slots.flatMap((slot, i) =>
+                           slot.object === "tools" && slot.variant === "tools-02" ? [{ id: `tools-02-test-${i}`, position: slotPosition(i), scale: sandboxScale(slot), fanSpeed: slot.animation, fanLightOpacity: slot.fanLightOpacity, fanDustAmount: slot.fanDustAmount }] : [])} />
+                     )}
                   </ObjectAppearance>
                ))}
                {(["round-leaf", "long-leaf"] as CropPlantVariant[]).map((variant) => (
                   <ObjectAppearance group={variant} key={variant}><CropPlantInstances key={variant} variant={variant} plants={controls.slots.flatMap((slot, i) =>
-                     slot.object === variant ? [{ id: `${variant}-test-${i}`, position: slotPosition(i), scale: sandboxScale(slot), animation: vegetationAnimation(slot.animation), windIntensity: slot.windIntensity }] : [])} /></ObjectAppearance>
+                     slot.object === variant ? [{ id: `${variant}-test-${i}`, position: slotPosition(i), scale: sandboxScale(slot), fanSpeed: slot.animation, fanLightOpacity: slot.fanLightOpacity, fanDustAmount: slot.fanDustAmount, animation: vegetationAnimation(slot.animation), windIntensity: slot.windIntensity }] : [])} /></ObjectAppearance>
                ))}
                {controls.slots.map(({ object, variant, animation }, i) => (
                   <group key={i} position={slotPosition(i)} scale={sandboxScale(controls.slots[i])}>

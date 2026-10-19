@@ -2,11 +2,12 @@ import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import EnvironmentInstances from "../../../shared/EnvironmentInstances";
 import type { EnvironmentModelProps, EnvironmentPlacement } from "../../../shared/environmentModel";
+import { FanInstances, type FanPlacement, type FanSpeed } from "../fan/Fan";
 import { ENCLOSURE_MODELS, WINDOW_GLASS_MODEL, enclosureModel, poseGate, type EnclosureVariant } from "./enclosureModel";
 
-export interface EnclosureProps extends EnvironmentModelProps { variant?: EnclosureVariant; open?: boolean }
+export interface EnclosureProps extends EnvironmentModelProps { variant?: EnclosureVariant; open?: boolean; fanSpeed?: FanSpeed }
 export function EnclosureInstances({ variant = "fence", placements, open = false, castShadow = true, receiveShadow = true }: {
-   variant?: EnclosureVariant; placements: EnvironmentPlacement[]; open?: boolean; castShadow?: boolean; receiveShadow?: boolean;
+   variant?: EnclosureVariant; placements: FanPlacement[]; open?: boolean; castShadow?: boolean; receiveShadow?: boolean;
 }) {
    if (variant === "gate" || variant === "double-gate" || variant === "metal-gate") {
       return <AnimatedGateInstances key={variant} variant={variant} placements={placements} open={open} castShadow={castShadow} receiveShadow={receiveShadow} />;
@@ -14,6 +15,7 @@ export function EnclosureInstances({ variant = "fence", placements, open = false
    return <>
       <EnvironmentInstances model={enclosureModel(variant, open)} placements={placements} castShadow={castShadow} receiveShadow={receiveShadow} />
       {variant === "wall-window" && <EnvironmentInstances model={WINDOW_GLASS_MODEL} placements={placements} castShadow={false} receiveShadow={false} />}
+      {variant === "wall-fan" && <FanInstances placements={placements} mounted />}
    </>;
 }
 

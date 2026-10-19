@@ -162,7 +162,7 @@ export default function CropCover({ variant = "bed", animation = "covered", roll
       <mesh position={[-length / 2 - 0.29, railHeight + lift + 0.13, centerZ]} rotation={[0, 0, Math.PI / 2]} material={METAL_MATERIAL}>
          <cylinderGeometry args={[0.025, 0.025, 0.08, 6]} />
       </mesh>
-      {[0, 1, 2].flatMap((k) => [-1, 1].map((side) => <mesh key={k * 2 + side} ref={(mesh) => { if (mesh) frameParts.current[k * 2 + (side > 0 ? 1 : 0)] = mesh; }}
+      {[0, 1, 2].flatMap((k) => [-1, 1].map((side) => <mesh key={`frame-${k}-${side}`} ref={(mesh) => { if (mesh) frameParts.current[k * 2 + (side > 0 ? 1 : 0)] = mesh; }}
          position={[side * sheetHalf, 0, 0]} material={FRAME_MATERIAL} castShadow>
          <cylinderGeometry args={[0.018, 0.018, 1, 6]} />
       </mesh>))}

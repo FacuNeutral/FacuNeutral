@@ -26,7 +26,9 @@ import { RockInstances } from "../../objects/environmental/rock/Rock";
 import { TreeInstances } from "../../objects/environmental/tree/Tree";
 import { FlowersInstances } from "../../objects/environmental/flowers/Flowers";
 import { HouseInstances } from "../../objects/primary/house/House";
+import type { HouseVariant } from "../../objects/primary/house/houseModel";
 import { NestingBoxInstances } from "../../objects/primary/nesting-box/NestingBox";
+import type { NestingBoxVariant } from "../../objects/primary/nesting-box/nestingBoxModel";
 import { EnclosureInstances } from "../../objects/primary/enclosure/Enclosure";
 import type { EnclosureVariant } from "../../objects/primary/enclosure/enclosureModel";
 import CropCover from "../../objects/primary/crop-cover/CropCover";
@@ -54,7 +56,7 @@ const LabModel = forwardRef<Group, { slot: SandboxSlot; terrain?: LabModelDefini
       const geometry = sandboxGeometry(slot);
       return (geometry ? geometryGroundHeight(geometry, 0, 0, scale, "flat", 1) : 0) + sandboxDimensions(slot).groundOffset * slot.size;
    }, [slot, scale]);
-   const placements = [{ id: "lab-model", position: [0, y, 0] as [number, number, number], scale, animation: vegetationAnimation(slot.animation), windIntensity: slot.windIntensity }];
+   const placements = [{ id: "lab-model", position: [0, y, 0] as [number, number, number], scale, fanSpeed: slot.animation, fanLightOpacity: slot.fanLightOpacity, fanDustAmount: slot.fanDustAmount, animation: vegetationAnimation(slot.animation), windIntensity: slot.windIntensity }];
    const { object, variant, animation } = slot;
 
    return (
@@ -80,7 +82,7 @@ const LabModel = forwardRef<Group, { slot: SandboxSlot; terrain?: LabModelDefini
          {(object === "round-leaf" || object === "long-leaf") && <ObjectAppearance group={object as "round-leaf" | "long-leaf"}><CropPlantInstances variant={object as CropPlantVariant} plants={placements} /></ObjectAppearance>}
          {ENVIRONMENTAL_PROP_TYPES.includes(object as EnvironmentalPropType) && (
             <ObjectAppearance group={object as EnvironmentalPropType}>
-               <EnvironmentalPropInstances type={object as EnvironmentalPropType} placements={placements} />
+               <EnvironmentalPropInstances type={object as EnvironmentalPropType} variant={variant} placements={placements} />
             </ObjectAppearance>
          )}
          <group position={[0, y, 0]} scale={scale}>

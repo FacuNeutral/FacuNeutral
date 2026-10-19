@@ -61,7 +61,7 @@ import { ENVIRONMENTAL_PROP_TYPES, type EnvironmentalPropType } from "../data/sc
 
 export function EditorModels({ objects, sheltering }: { objects: SceneObject[]; sheltering?: boolean }) {
    const placements = (type: string, variant?: string, open?: boolean) => objects.filter((o) => o.object === type && (variant === undefined || o.variant === variant) && (open === undefined || !!o.open === open))
-      .map((o) => ({ id: o.id, position: [o.position[0], o.position[1] + sandboxDimensions(objectSlot(o)).groundOffset * o.size, o.position[2]] as [number, number, number], rotationY: o.rotation * Math.PI / 180, scale: sandboxScale(objectSlot(o)), animation: vegetationAnimation(resolvedAnimation(o)), windIntensity: o.windIntensity }));
+      .map((o) => ({ id: o.id, position: [o.position[0], o.position[1] + sandboxDimensions(objectSlot(o)).groundOffset * o.size, o.position[2]] as [number, number, number], rotationY: o.rotation * Math.PI / 180, scale: sandboxScale(objectSlot(o)), fanSpeed: resolvedAnimation(o), fanLightOpacity: o.fanLightOpacity, fanDustAmount: o.fanDustAmount, animation: vegetationAnimation(resolvedAnimation(o)), windIntensity: o.windIntensity }));
    return <>
       <ObjectAppearance group="rock"><RockInstances variant="plain" placements={placements("rock", "plain")} /></ObjectAppearance><ObjectAppearance group="rock-moss"><RockInstances variant="moss" placements={placements("rock", "moss")} /></ObjectAppearance>
       <ObjectAppearance group="tree"><TreeInstances variant="apple" placements={placements("tree", "apple")} /></ObjectAppearance><ObjectAppearance group="tree"><TreeInstances variant="peach" placements={placements("tree", "peach")} /></ObjectAppearance>
@@ -70,9 +70,17 @@ export function EditorModels({ objects, sheltering }: { objects: SceneObject[]; 
       <ObjectAppearance group="house"><HouseInstances variant="white-slate" placements={placements("house", "white-slate")} /></ObjectAppearance><ObjectAppearance group="house"><HouseInstances variant="brick-terracotta" placements={placements("house", "brick-terracotta")} /></ObjectAppearance>
       {(["soil", "straw", "eggs"] as const).map((v) => <ObjectAppearance group="nesting-box" key={v}><NestingBoxInstances key={v} variant={v} placements={placements("nesting-box", v)} /></ObjectAppearance>)}
       {ENVIRONMENTAL_PROP_TYPES.map((type) => (
-         <ObjectAppearance group={type} key={type}>
-            <EnvironmentalPropInstances type={type} placements={placements(type)} />
-         </ObjectAppearance>
+         type === "tools" ? (
+            <ObjectAppearance group={type} key={type}>
+               <EnvironmentalPropInstances type="tools" variant="tools-01" placements={placements("tools", "tools-01")} />
+               <EnvironmentalPropInstances type="tools" variant="tools-02" placements={placements("tools", "tools-02")} />
+               <EnvironmentalPropInstances type="tools" variant="tools-01" placements={placements("tools", undefined)} />
+            </ObjectAppearance>
+         ) : (
+            <ObjectAppearance group={type} key={type}>
+               <EnvironmentalPropInstances type={type} placements={placements(type)} />
+            </ObjectAppearance>
+         )
       ))}
       {SANDBOX_VARIANTS.enclosure!.map(({ id }) => <group key={id}>
          <ObjectAppearance group="enclosure"><EnclosureInstances variant={id as EnclosureVariant} placements={placements("enclosure", id, false)} /></ObjectAppearance>

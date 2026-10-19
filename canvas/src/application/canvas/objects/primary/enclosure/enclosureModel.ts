@@ -1,9 +1,9 @@
-import { BoxGeometry, CylinderGeometry, Mesh, MeshStandardMaterial, TorusGeometry, Vector3, type BufferGeometry } from "three";
+import { BoxGeometry, CylinderGeometry, ExtrudeGeometry, Mesh, MeshStandardMaterial, Path, Shape, TorusGeometry, Vector3, type BufferGeometry } from "three";
 import { PrimaryBuilder, createPrimaryModel } from "../primaryGeometry";
 import { buildMetalEnclosure, METAL_GATE_HINGE } from "./metalEnclosureModel";
 import { buildBrickWallBroken } from "./brickWallBrokenModel";
 
-export const ENCLOSURE_VARIANTS = ["wall", "wall-window", "wall-corner", "fence", "fence-corner", "gate", "double-gate", "metal-fence", "metal-gate", "wall-brick-broken"] as const;
+export const ENCLOSURE_VARIANTS = ["wall", "wall-window", "wall-fan", "wall-corner", "fence", "fence-corner", "gate", "double-gate", "metal-fence", "metal-gate", "wall-brick-broken"] as const;
 export type EnclosureVariant = typeof ENCLOSURE_VARIANTS[number];
 export const ENCLOSURE_SPAN = 3;
 export const ENCLOSURE_WOOD_COLOR = "#cb702a";
@@ -57,6 +57,35 @@ function buildEnclosure(variant: EnclosureVariant) {
             for (const y of [0.83, 1.83]) b.box(`window-frame-${y}`, [1.776, 0.12, 0.24], [0, y, 0], edge);
             b.box("window-sill", [1.9, 0.09, 0.34], [0, 0.745, 0], edge);
             b.box("window-mullion", [0.055, 0.88, 0.16], [0, 1.33, 0], wood);
+         } else if (variant === "wall-fan") {
+            // Precompensate the wall kit's Y scale to keep the opening and collar circular.
+            const panel = new Shape();
+            panel.moveTo(-1.38, 0); panel.lineTo(1.38, 0);
+            panel.lineTo(1.38, 2.08); panel.lineTo(-1.38, 2.08); panel.closePath();
+            const hole = new Path();
+            // Recess the plaster behind the sleeve: coincident bore surfaces cause striped z-fighting.
+            hole.absarc(0, 0, 0.575, 0, Math.PI * 2, true);
+            const holePoints = hole.getPoints(64).map((point) => { point.y = (point.y + 0.9) / 0.8; return point; });
+            panel.holes.push(new Path(holePoints));
+            const plaster = new ExtrudeGeometry(panel, { depth: 0.14, bevelEnabled: false, curveSegments: 64 });
+            plaster.translate(0, 0, -0.07);
+            b.add("fan-perforated-plaster", plaster, cream, 0.035);
+            const collar = new Shape();
+            collar.absarc(0, 0, 0.64, 0, Math.PI * 2, false);
+            const bore = new Path(); bore.absarc(0, 0, 0.56, 0, Math.PI * 2, true);
+            collar.holes.push(bore);
+            const sleeve = new ExtrudeGeometry(collar, { depth: 0.22, bevelEnabled: false, curveSegments: 48 });
+            sleeve.scale(1, 1 / 0.8, 1); sleeve.translate(0, 0.9 / 0.8, -0.11);
+            b.add("fan-gray-collar", sleeve, "#7c8386", 0.025);
+            for (let i = 0; i < 6; i++) {
+               const angle = i * Math.PI / 3;
+               for (const side of [-1, 1]) {
+                  const bolt = new CylinderGeometry(0.026, 0.03, 0.018, 8);
+                  bolt.rotateX(Math.PI / 2); bolt.scale(1, 1 / 0.8, 1);
+                  bolt.translate(Math.cos(angle) * 0.602, (0.9 + Math.sin(angle) * 0.602) / 0.8, side * 0.119);
+                  b.add(`fan-collar-bolt-${i}-${side}`, bolt, iron);
+               }
+            }
          } else {
             const panel = new BoxGeometry(2.76, 2.08, 0.14, 8, 5, 1);
             panel.translate(0, 1.04, 0);

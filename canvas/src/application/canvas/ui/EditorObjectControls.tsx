@@ -4,6 +4,20 @@ import { animationOptions, resolvedAnimation } from "../shared/editorAnimations"
 import { MAX_COVER_LIFT, resolveCoverLifts } from "../objects/primary/crop-cover/CropCover.types";
 import TextureTuningControls from "./TextureTuningControls";
 import { objectTextureGroup } from "../state/terrainTextureTuning";
+import { DEFAULT_FAN_DUST_AMOUNT, DEFAULT_FAN_LIGHT_OPACITY, type FanEffectSettings } from "../environment/effects/FanAtmosphere";
+
+export function FanEffectControls({ fanLightOpacity = DEFAULT_FAN_LIGHT_OPACITY, fanDustAmount = DEFAULT_FAN_DUST_AMOUNT, onChange }: FanEffectSettings & { onChange: (patch: FanEffectSettings) => void }) {
+   return <div className="space-y-2 text-xs">
+      <label className="block">Transparencia de la luz: {Math.round((1 - fanLightOpacity) * 100)}%
+         <input aria-label="Transparencia de la luz" className="block w-full accent-amber-400" type="range" min="0" max="1" step="0.01"
+            value={1 - fanLightOpacity} onChange={(event) => onChange({ fanLightOpacity: 1 - Number(event.target.value) })} />
+      </label>
+      <label className="block">Cantidad de polvo: {Math.round(fanDustAmount * 100)}%
+         <input aria-label="Cantidad de polvo" className="block w-full accent-amber-400" type="range" min="0" max="1" step="0.01"
+            value={fanDustAmount} onChange={(event) => onChange({ fanDustAmount: Number(event.target.value) })} />
+      </label>
+   </div>;
+}
 
 export function CoverLiftControls({ variant, rollerLift, edgeLift, onChange }: {
    variant?: string; rollerLift?: number; edgeLift?: number; onChange: (patch: { rollerLift?: number; edgeLift?: number }) => void;
@@ -47,9 +61,10 @@ export default function EditorObjectControls({ object, onChange, sizeBase = 1, o
       <EditorSizeControls object={object} sizeBase={sizeBase} onChange={(size) => onChange({ size })} onBaseChange={onBaseChange} />
       <TextureTuningControls group={objectTextureGroup(object.object, object.variant)} className="w-full cursor-pointer" labelClassName="editor-slider-label" />
       <p className="editor-menu-note">{object.object === "rock" ? "El tono y el brillo se aplican solo a las rocas de esta variante." : "El tono y el brillo se aplican a todos los objetos de este tipo."}</p>
-      {!!options.length && <label className="block text-sm">Animación inicial<select className="mt-1 w-full rounded bg-neutral-800 p-2" value={resolvedAnimation(object)} onChange={(e) => onChange({ animation: e.target.value as SceneObject["animation"] })}>
+      {!!options.length && <label className="block text-sm">{object.object === "fan" || object.variant === "wall-fan" ? "Velocidad del ventilador" : "Animación inicial"}<select className="mt-1 w-full rounded bg-neutral-800 p-2" value={resolvedAnimation(object)} onChange={(e) => onChange({ animation: e.target.value as SceneObject["animation"] })}>
          {options.map((a) => <option key={a.id} value={a.id}>{a.label}</option>)}
       </select></label>}
+      {(object.object === "fan" || object.variant === "wall-fan") && <FanEffectControls fanLightOpacity={object.fanLightOpacity} fanDustAmount={object.fanDustAmount} onChange={onChange} />}
       {object.animation === "strong-wind" && <label className="block text-sm">Intensidad del viento<input className="w-full" type="range" min="1" max="4" step="0.1" value={object.windIntensity ?? 4} onChange={(e) => onChange({ windIntensity: +e.target.value })} /></label>}
       {(object.object === "duck" || object.object === "farmer") && <div className="space-y-3">
          <label className="editor-slider-label">Brillo (rugosidad): {object.surface?.roughness === undefined ? "original" : object.surface.roughness.toFixed(2)}
