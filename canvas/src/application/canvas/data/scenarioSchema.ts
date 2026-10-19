@@ -1,21 +1,24 @@
 import { z } from "zod";
 import { VEGETATION_TYPES } from "../shared/terrainVegetation";
+import { materializePathLanterns } from "../scene/config/pathLanterns";
 
 export const SCENARIO_IDS = ["main-1", "main-3", "main-4", "testing"] as const;
 export const animationSchema = z.enum(["off", "low", "high", "idle", "walk", "peck", "sleep", "flap", "crow", "relax", "herding", "static", "strong-wind", "Gentle Breeze", "Strong Gusts", "manual", "fill", "drain", "cycle", "rolled", "covered", "roll", "cover"]).catch("idle");
 export const objectDefaultsSchema = z.object({ size: z.number().min(0.25).max(3), animation: animationSchema,
    sizeBase: z.number().min(0.25).max(3).optional(),
+   lightIntensity: z.number().min(0).max(4).optional(),
    windIntensity: z.number().min(1).max(4).optional() });
 export const ENVIRONMENTAL_PROP_TYPES = ["bags-chest", "chicken-cage", "feathers-bag", "rack", "straw-stack", "tools", "fan"] as const;
 export type EnvironmentalPropType = typeof ENVIRONMENTAL_PROP_TYPES[number];
 
 export const objectSchema = z.object({
    id: z.string().min(1).max(120),
-   object: z.enum(["duck", "chicken", "farmer", "round-leaf", "long-leaf", "rock", "tree", "flowers", "house", "nesting-box", "supply-system", "crop-cover", "enclosure", "cube", ...ENVIRONMENTAL_PROP_TYPES]),
+   object: z.enum(["duck", "chicken", "farmer", "round-leaf", "long-leaf", "rock", "tree", "flowers", "house", "nesting-box", "supply-system", "crop-cover", "enclosure", "cube", "path-lantern", ...ENVIRONMENTAL_PROP_TYPES]),
    variant: z.enum(["wall", "wall-window", "wall-fan", "wall-corner", "fence", "fence-corner", "gate", "double-gate", "metal-fence", "metal-gate", "wall-brick-broken", "plain", "moss", "apple", "peach", "white-slate", "brick-terracotta", "soil", "straw", "eggs", "water", "corn", "brown", "white", "rooster", "bed", "garden", "tools-01", "tools-02"]).optional(),
    position: z.tuple([z.number().finite().min(-100).max(100), z.number().finite().min(-10).max(30), z.number().finite().min(-100).max(100)]).transform((p) => p as [number, number, number]),
    rotation: z.union([z.literal(0), z.literal(45), z.literal(90), z.literal(135), z.literal(180), z.literal(225), z.literal(270), z.literal(315)]),
    animation: animationSchema.optional(), windIntensity: z.number().min(1).max(4).optional(),
+   lightIntensity: z.number().min(0).max(4).optional(),
    rollerLift: z.number().min(0).max(1.5).optional(), edgeLift: z.number().min(0).max(1.5).optional(),
    fanLightOpacity: z.number().min(0).max(1).optional(), fanDustAmount: z.number().min(0).max(1).optional(),
    surface: z.object({ roughness: z.number().min(0).max(5).optional(), reflection: z.number().min(0).max(6).optional() }).optional(),
@@ -38,7 +41,11 @@ export const terrainCellSchema = z.object({
 export type TerrainCell = z.infer<typeof terrainCellSchema>;
 /** Post-processing shaders and wind-blown particles; every value in [0, 1]. */
 export const atmosphereSchema = z.object({
-   effects: z.object({ enabled: z.boolean(), intensity: z.number().min(0).max(1) }),
+   effects: z.object({ enabled: z.boolean(), intensity: z.number().min(0).max(1),
+      grain: z.number().min(0).max(1).optional(),
+      smoothing: z.number().min(0).max(1).optional(),
+   }),
+   groundDust: z.number().min(0).max(1).optional(),
    particles: z.object({ enabled: z.boolean(), amount: z.number().min(0).max(1), wind: z.number().min(0).max(1) }),
    /** Windy weather applied on top of everything else; absent means off. */
    windMode: z.enum(["off", "windy", "gale"]).optional(),
@@ -59,12 +66,14 @@ export const scenarioSchema = z.object({ id: z.enum(SCENARIO_IDS), name: z.strin
       baseBgOffset: z.number().min(-5).max(2).optional(), baseBgThickness: z.number().min(0.05).max(5).optional(),
       terrainStyle: z.enum(["classic", "illustrated", "riverbank"]).optional(),
    stoneBorder: z.boolean().optional(),
+   /** Explicit fence-post lamps; absent preserves the original path arrangement. */
+   lanterns: z.array(z.object({ fenceId: z.string().min(1).max(120), end: z.union([z.literal(-1), z.literal(1)]) })).max(2000).optional(),
    /** Static pen floor litter; an absent mask fills the pen, an empty mask generates nothing. */
    penLitter: z.object({ straw: z.number().min(0).max(1), feathers: z.number().min(0).max(1),
       zones: z.record(z.string().regex(/^-?\d+,-?\d+$/), z.boolean()).optional() }).optional(),
    bounds: z.object({ minX: z.number().int(), maxX: z.number().int(), minZ: z.number().int(), maxZ: z.number().int() }).optional(),
    terrainCells: z.record(z.string().regex(/^-?\d+,-?\d+$/), terrainCellSchema).optional(),
-   lighting: z.object({ ambient: z.number().min(0).max(4), sun: z.number().min(0).max(4), color: z.string().regex(/^#[0-9a-fA-F]{6}$/), shadows: z.boolean() }).optional(),
+   lighting: z.object({ ambient: z.number().min(0).max(4), sun: z.number().min(0).max(4), color: z.string().regex(/^#[0-9a-fA-F]{6}$/), shadows: z.boolean(), lanternIntensity: z.number().min(0).max(4).optional() }).optional(),
    atmosphere: atmosphereSchema.optional(),
    /** Hand-edited puddles; absent means automatic placement. */
    puddles: z.array(puddleSchema).max(200).optional(),
@@ -83,7 +92,7 @@ export const databaseSchema = z.preprocess((value) => {
    if (!value || typeof value !== "object" || !("scenarios" in value) || !Array.isArray(value.scenarios)) return value;
    if (value.scenarios.length !== 5 || !value.scenarios.some(scene => scene?.id === "main-2")) return value;
    return { ...value, scenarios: value.scenarios.filter(scene => scene?.id !== "main-2") };
-}, activeDatabaseSchema);
+}, activeDatabaseSchema).transform(db => ({ ...db, scenarios: db.scenarios.map(materializePathLanterns) }));
 export type SceneObject = z.infer<typeof objectSchema>;
 export type Scenario = z.infer<typeof scenarioSchema>;
 export type ScenarioDatabase = z.infer<typeof databaseSchema>;

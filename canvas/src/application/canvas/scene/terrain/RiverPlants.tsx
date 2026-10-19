@@ -4,6 +4,7 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import type { TerrainProps } from "./Terrain";
 import { TILE_SIZE } from "./terrain.types";
 import { cellSurfaceHeight } from "./terrainSurface";
+import { bankGrassGeometry, bankGrassMaterial } from "../../objects/environmental/grass-tuft/bankGrass";
 
 const padShape = new Shape();
 padShape.moveTo(0, 0);
@@ -106,7 +107,7 @@ export function isCoastalReed(cell: Parameters<typeof cellSurfaceHeight>[0], u: 
    return [[-0.12, 0], [0.12, 0], [0, -0.12], [0, 0.12]].some(([du, dv]) =>
       cellSurfaceHeight(cell, u + du, v + dv, 0) < cell.waterLevel!);
 }
-function Batch({ plants, variant = "cut" }: { plants: Plant[]; variant?: "cut" | "round" | "weed" | "reeds" | "flower" | "pistil" }) {
+function Batch({ plants, variant = "cut" }: { plants: Plant[]; variant?: "cut" | "round" | "weed" | "reeds" | "flower" | "pistil" | "grass" }) {
    const ref = useRef<InstancedMesh>(null);
    useLayoutEffect(() => {
       const mesh = ref.current; if (!mesh) return;
@@ -114,15 +115,15 @@ function Batch({ plants, variant = "cut" }: { plants: Plant[]; variant?: "cut" |
       plants.forEach((p,i) => { o.position.set(p.x,p.y,p.z); o.rotation.y=p.angle; o.scale.setScalar(p.size); o.updateMatrix(); mesh.setMatrixAt(i,o.matrix); });
       mesh.instanceMatrix.needsUpdate=true; mesh.computeBoundingSphere();
    },[plants]);
-   const geometries = { cut: pad, round: roundPad, weed, reeds: reed, flower: flowerGeometry, pistil: pistilGeometry };
-   const material = variant === "reeds" ? reedMaterial : variant === "weed" ? weedMaterial : variant === "flower" || variant === "pistil" ? ornamentMaterial : padMaterial;
+   const geometries = { cut: pad, round: roundPad, weed, reeds: reed, flower: flowerGeometry, pistil: pistilGeometry, grass: bankGrassGeometry };
+   const material = variant === "grass" ? bankGrassMaterial : variant === "reeds" ? reedMaterial : variant === "weed" ? weedMaterial : variant === "flower" || variant === "pistil" ? ornamentMaterial : padMaterial;
    return <instancedMesh name={`water-plants-${variant}`} key={plants.length} ref={ref} args={[geometries[variant], material, plants.length]} dispose={null} castShadow receiveShadow />;
 }
 
 /** Bank plants are derived from the edited terrain, so they never float over removed cells. */
 export default function RiverPlants({ tiles, cellAt, includeCell, platforms = [] }: Pick<TerrainProps,"tiles" | "cellAt" | "includeCell"> & { platforms?: WaterPlant[] }) {
    const plants = useMemo(() => {
-      const reeds: Plant[] = [], pads: Plant[] = [], rounds: Plant[] = [], weeds: Plant[] = [], start = -Math.floor(tiles/2);
+      const reeds: Plant[] = [], grass: Plant[] = [], pads: Plant[] = [], rounds: Plant[] = [], weeds: Plant[] = [], start = -Math.floor(tiles/2);
       for (let z=start; z<start+tiles; z++) for (let x=start; x<start+tiles; x++) {
          const cell=cellAt?.(x,z); if (cell?.present===false || cell?.waterLevel===undefined || (includeCell && !includeCell(x,z))) continue;
          for (let i=0;i<4;i++) {
@@ -134,12 +135,22 @@ export default function RiverPlants({ tiles, cellAt, includeCell, platforms = []
                (random > 0.98 ? weeds : random > 0.955 ? rounds : pads).push(p);
             }
          }
+         // Probe the narrow dry bank independently; aquatic samples sit farther out in the water.
+         for (let i = 0; i < 16; i++) {
+            const u = (i % 4 + 0.5) / 4, v = (Math.floor(i / 4) + 0.5) / 4;
+            const h = cellSurfaceHeight(cell, u, v, 0);
+            const n = Math.sin(x * 53 + z * 97 + i * 31) * 43758.5453, r = n - Math.floor(n);
+            if (h <= cell.waterLevel + 0.06 || h >= cell.waterLevel + 0.23 || r < 0.55
+               || (cell.path?.[Math.round(v * 4) * 5 + Math.round(u * 4)] ?? 0) > 0.3) continue;
+            grass.push({ x: (x + u - 0.5) * TILE_SIZE, y: h + 0.012, z: (z + v - 0.5) * TILE_SIZE,
+               size: 0.8 + r * 0.4, angle: r * Math.PI * 2 });
+         }
       }
       const decorated = [...pads, ...rounds, ...weeds];
       const flowers = decorated.filter(p => Math.sin(p.angle * 31) > 0.55);
       const pistils = decorated.filter(p => Math.sin(p.angle * 31) < -0.6);
-      return {reeds,pads: [...pads, ...platforms],rounds,weeds,flowers,pistils};
+      return {reeds,grass,pads: [...pads, ...platforms],rounds,weeds,flowers,pistils};
    },[tiles,cellAt,includeCell,platforms]);
    return <group name="river-plants"><Batch plants={plants.reeds} variant="reeds" /><Batch plants={plants.pads} /><Batch plants={plants.rounds} variant="round" /><Batch plants={plants.weeds} variant="weed" />
-      <Batch plants={plants.flowers} variant="flower" /><Batch plants={plants.pistils} variant="pistil" /></group>;
+      <Batch plants={plants.grass} variant="grass" /><Batch plants={plants.flowers} variant="flower" /><Batch plants={plants.pistils} variant="pistil" /></group>;
 }

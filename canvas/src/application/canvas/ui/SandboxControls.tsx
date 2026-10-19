@@ -22,7 +22,7 @@ import { TEXTURE_QUALITIES, TEXTURE_QUALITY_LABELS, useTerrainTextureQuality } f
 
 import { FAN_SPEED_OPTIONS, type FanSpeed } from "../objects/primary/fan/Fan";
 
-export type SandboxObject = "duck" | "chicken" | "farmer" | "round-leaf" | "long-leaf" | "rock" | "tree" | "flowers" | "house" | "nesting-box" | "supply-system" | "crop-cover" | "enclosure" | "cube" | "bags-chest" | "chicken-cage" | "fan" | "feathers-bag" | "rack" | "straw-stack" | "tools" | "none";
+export type SandboxObject = "duck" | "chicken" | "farmer" | "round-leaf" | "long-leaf" | "rock" | "tree" | "flowers" | "house" | "nesting-box" | "supply-system" | "crop-cover" | "enclosure" | "cube" | "bags-chest" | "chicken-cage" | "fan" | "feathers-bag" | "rack" | "straw-stack" | "tools" | "path-lantern" | "none";
 
 const isBird = (object: SandboxObject) => object === "chicken" || object === "duck";
 const isAnimated = (object: SandboxObject) => isBird(object) || object === "farmer";
@@ -93,6 +93,7 @@ const ENTITIES: { id: SandboxObject; label: string }[] = [
 ];
 
 const ENVIRONMENT_OBJECTS: { id: SandboxObject; label: string }[] = [
+   { id: "path-lantern", label: "Farola" },
    { id: "supply-system", label: "Tanque y contenedor" },
    { id: "crop-cover", label: "Toldo de cultivo" },
    { id: "enclosure", label: "Paredes y cercas" },

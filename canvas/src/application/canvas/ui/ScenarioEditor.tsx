@@ -1,16 +1,17 @@
 import { Suspense, useEffect, useState } from "react";
 import { Canvas } from "@react-three/fiber";
-import { Box, ChevronRight, Feather, Fence, Flower2, Globe, House, Layers, Leaf, Mountain, PanelRightClose, PanelRightOpen, Plus, Save, Search, Sprout, TreePine, UserRound, Waves, Wind, X } from "lucide-react";
+import { Box, ChevronRight, Feather, Fence, Flower2, Globe, House, Layers, Leaf, Lightbulb, Mountain, PanelRightClose, PanelRightOpen, Plus, Save, Search, Sprout, TreePine, UserRound, Waves, Wind, X } from "lucide-react";
 import CanvasViewport from "../core/CanvasViewport";
 import EditorScene, { EditorModels } from "../scene/EditorScene";
 import { useEditorStore } from "@/zustand/editor/editor.store";
 import type { SceneObject } from "../data/scenarioSchema";
 import { SANDBOX_VARIANTS } from "../scene/config/sandboxVariants";
-import { footprint, isStructure, snapPosition } from "../scene/config/editorPlacement";
+import { editorLayer, footprint, isStructure, snapPosition } from "../scene/config/editorPlacement";
 import { sandboxDimensions } from "../scene/config/sandboxSizing";
 import { resolvedAnimation } from "../shared/editorAnimations";
 import { AtmosphereControls, LightingControls, TerrainControls, PenLitterControls } from "./EditorEnvironmentControls";
 import EditorObjectControls from "./EditorObjectControls";
+import { mountLanternOnNearbyPost } from "../scene/config/lanternPlacement";
 import EditorDock from "./EditorDock";
 import { PAINT_TEXTURES, SOILS, TERRAIN_TOOLS, type GlobalPanel } from "./editorToolOptions";
 import { useEditorShortcuts } from "./useEditorShortcuts";
@@ -20,6 +21,7 @@ import { vegetationStages } from "../shared/terrainVegetation";
 import ModularTilePreview from "../development/ModularTilePreview";
 
 const TYPES = [
+   { type: "path-lantern", label: "Farolas", category: "Estructuras", icon: Lightbulb },
    { type: "enclosure", label: "Paredes y cercas", category: "Estructuras", icon: Fence }, { type: "house", label: "Casas", category: "Estructuras", icon: House },
    { type: "supply-system", label: "Agua y maíz", category: "Equipamiento", icon: Waves }, { type: "nesting-box", label: "Nidales", category: "Equipamiento", icon: Box },
    { type: "crop-cover", label: "Toldo de cultivo", category: "Equipamiento", icon: Sprout },
@@ -72,12 +74,12 @@ export default function ScenarioEditor() {
    const setLayer = (layer: "objects" | "structures") => {
       s.clearSelection(); s.set({ layer, catalogType: layer === "structures" ? "enclosure" : "tree" }); setSearch("");
    };
-   const panelChange = (next: GlobalPanel) => { setPanel(next); s.set({ litterPaint: "off" }); if (window.matchMedia("(max-width: 800px)").matches) setInspectorOpen(true); };
+   const panelChange = (next: GlobalPanel) => { setPanel(next); s.set({ litterPaint: "off", lanternEdit: false }); if (window.matchMedia("(max-width: 800px)").matches) setInspectorOpen(true); };
    const chooseModel = (variant: SceneObject["variant"]) => {
       s.set({ navigationTool: "edit", objectTool: "move" });
       if (selected) { s.replaceSelected(s.catalogType, variant); return; }
-      const object: SceneObject = { id: crypto.randomUUID(), object: s.catalogType, variant, position: [0, 0, 0], rotation: 0, free: false, size: 1, ...scene.defaults?.[s.catalogType] };
-      object.position = snapPosition(object, 0, 0); s.set({ draft: object, selectedId: null }); setInspectorOpen(false);
+      const object: SceneObject = { id: crypto.randomUUID(), object: s.catalogType, variant, position: [0, 0, 0], rotation: 0, free: s.catalogType === "path-lantern", size: 1, ...scene.defaults?.[s.catalogType] };
+      object.position = snapPosition(object, 0, 0); s.set({ draft: mountLanternOnNearbyPost(scene, object), selectedId: null }); setInspectorOpen(false);
    };
    return <div className="scenario-editor">
       <header className="editor-header">
@@ -163,6 +165,7 @@ export default function ScenarioEditor() {
                      <div className="editor-selected-model"><Thumbnail object={{ ...selected, position: [0, 0, 0], rotation: 0 }} /><div><strong>{TYPES.find((type) => type.type === selected.object)?.label}</strong><p>{SANDBOX_VARIANTS[selected.object]?.find((variant) => variant.id === selected.variant)?.label ?? selected.variant}</p></div><button className="editor-icon-button" aria-label="Deseleccionar objeto" onClick={s.clearSelection}><X size={14} /></button></div>
                      <h4>Transformación</h4><EditorObjectControls object={selected} onChange={s.patchSelected} sizeBase={scene.defaults?.[selected.object]?.sizeBase ?? 1} onBaseChange={(size) => s.setSizeBase(selected.object, size)} />
                      <div className="editor-coordinates">{(["X", "Y", "Z"] as const).map((axis, index) => <label key={axis} className={`axis-${axis.toLowerCase()}`}>{axis}<input aria-label={`Posición ${axis}`} type="number" step={index === 1 ? 0.5 : selected.free ? 0.1 : 1.5} min={index === 1 ? -10 : -100} max={index === 1 ? 30 : 100} value={+selected.position[index].toFixed(3)} onChange={(event) => { const position: SceneObject["position"] = [...selected.position]; position[index] = +event.target.value; s.patchSelected({ position }); }} /></label>)}</div>
+                     {selected.object === "path-lantern" && <p className="editor-info">Al acercarlo a una reja metálica, el farol se coloca automáticamente sobre el poste más cercano.</p>}
                      <p className="editor-info">Rotación {selected.rotation}° · {isStructure(selected) ? "Estructura: cuadrícula y giros de 90°" : selected.free ? "Movimiento libre" : "Movimiento en cuadrícula"}</p>
                      {["gate", "double-gate", "metal-gate"].includes(selected.variant ?? "") && <label className="editor-check"><input type="checkbox" checked={!!selected.open} onChange={(event) => s.patchSelected({ open: event.target.checked })} />Puerta abierta</label>}
                   </section> : <div className="editor-empty"><Box size={28} /><p>Selecciona un objeto de la escena o agrega uno del catálogo.</p></div>}
@@ -170,7 +173,7 @@ export default function ScenarioEditor() {
                      <h3>Catálogo<button className="editor-icon-button" aria-label="Agregar un nuevo objeto" title="Deseleccionar para agregar" onClick={s.clearSelection}><Plus size={16} /></button></h3>
                      <div className="editor-segments"><button aria-pressed={s.layer === "objects"} onClick={() => setLayer("objects")}>Objetos</button><button aria-pressed={s.layer === "structures"} onClick={() => setLayer("structures")}>Estructuras</button></div>
                      <label className="editor-search"><Search size={15} /><input aria-label="Buscar objetos" placeholder="Buscar objetos…" value={search} onChange={(event) => setSearch(event.target.value)} /></label>
-                     <div className="editor-category-grid">{TYPES.filter((type) => (selected || (s.layer === "structures") === isStructure({ object: type.type })) && type.label.toLocaleLowerCase().includes(search.toLocaleLowerCase())).map(({ type, label, icon: Icon }) => <button key={type} className={s.catalogType === type ? "is-active" : ""} aria-pressed={s.catalogType === type} onClick={() => s.set({ catalogType: type })}><span><Icon size={23} strokeWidth={1.5} /></span><small>{label}</small></button>)}</div>
+                     <div className="editor-category-grid">{TYPES.filter((type) => (selected || s.layer === editorLayer({ object: type.type })) && type.label.toLocaleLowerCase().includes(search.toLocaleLowerCase())).map(({ type, label, icon: Icon }) => <button key={type} className={s.catalogType === type ? "is-active" : ""} aria-pressed={s.catalogType === type} onClick={() => s.set({ catalogType: type })}><span><Icon size={23} strokeWidth={1.5} /></span><small>{label}</small></button>)}</div>
                      <h4>{catalog.label} · Variantes</h4>
                      {selected && <p className="editor-info">Elige una variante para reemplazar el seleccionado. + agrega un objeto nuevo.</p>}
                      <div className="editor-variant-grid">{variants.map(({ id, label }) => {
@@ -179,7 +182,7 @@ export default function ScenarioEditor() {
                      })}</div>
                   </section>
                   <section className="editor-card"><h3>Vista y capas</h3><label className="editor-check"><input type="checkbox" checked={s.isolated} onChange={(event) => s.set({ isolated: event.target.checked })} />Ocultar la otra capa</label></section>
-                  <details className="editor-card"><summary>Objetos del escenario ({scene.objects.length})</summary><div className="editor-object-list">{scene.objects.filter((object) => isStructure(object) === (s.layer === "structures")).map((object, index) => <button key={object.id} aria-pressed={s.selectedId === object.id} onClick={() => { s.select(object.id); s.set({ navigationTool: "edit" }); }}>{TYPES.find((type) => type.type === object.object)?.label} · {object.variant ?? index + 1}</button>)}</div></details>
+                  <details className="editor-card"><summary>Objetos del escenario ({scene.objects.length})</summary><div className="editor-object-list">{scene.objects.filter((object) => editorLayer(object) === s.layer).map((object, index) => <button key={object.id} aria-pressed={s.selectedId === object.id} onClick={() => { s.select(object.id); s.set({ navigationTool: "edit" }); }}>{TYPES.find((type) => type.type === object.object)?.label} · {object.variant ?? index + 1}</button>)}</div></details>
                </>}
                <details className="editor-card editor-project-tools" onToggle={(event) => { if (event.currentTarget.open) void s.listBackups(); }}><summary>Proyecto e historial<span>{s.past.length + s.future.length}/200</span></summary><button className="editor-button" onClick={() => void s.backup()}>Crear backup</button><label>Restaurar backup<select aria-label="Backup" value={s.backupName} onChange={(event) => s.set({ backupName: event.target.value })}><option value="">Seleccionar backup</option>{s.backups.map((name) => <option key={name} value={name}>{name}</option>)}</select></label><p className="editor-info">Restaura todos los escenarios. Antes se respalda el estado actual.</p><button className="editor-button" disabled={!s.backupName} onClick={() => void s.restore(s.backupName)}>Restaurar todos los escenarios</button></details>
             </fieldset>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canPlace, snapPosition, footprint } from "./editorPlacement";
+import { canPlace, editorLayer, isStructure, snapPosition, footprint } from "./editorPlacement";
 import { databaseSchema, type SceneObject } from "../../data/scenarioSchema";
 import { createScenarioDatabase } from "../../data/createScenarioDatabase";
 import { MAIN_ENCLOSURE, MAIN_HOUSES } from "./mainScene";
@@ -7,6 +7,13 @@ import { MAIN_ENCLOSURE, MAIN_HOUSES } from "./mainScene";
 const cube = (patch: Partial<SceneObject> = {}): SceneObject => ({ id: "a", object: "cube", position: [0, 0, 0], rotation: 0, size: 1, free: false, ...patch });
 const seed = createScenarioDatabase();
 describe("scenario editor placement", () => {
+   it("includes lamps in construction while preserving free placement and diagonal rotation", () => {
+      const lamp = cube({ object: "path-lantern", free: true, rotation: 45 });
+      expect(editorLayer(lamp)).toBe("structures");
+      expect(isStructure(lamp)).toBe(false);
+      expect(snapPosition(lamp, 1.39, 2.99)).toEqual([1.39, 0, 2.99]);
+      expect(databaseSchema.safeParse({ ...seed, scenarios: seed.scenarios.map(scene => scene.id === "testing" ? { ...scene, objects: [lamp] } : scene) }).success).toBe(true);
+   });
    it("preserves original main placements, copies them to the river map and keeps other scenes empty", () => {
       const db = databaseSchema.parse(seed);
       expect(db.scenarios).toHaveLength(4);

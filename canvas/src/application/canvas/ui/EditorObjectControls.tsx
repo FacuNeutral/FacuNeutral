@@ -59,6 +59,9 @@ export default function EditorObjectControls({ object, onChange, sizeBase = 1, o
    const options = animationOptions(object.object, object.variant);
    return <div className="space-y-3">
       <EditorSizeControls object={object} sizeBase={sizeBase} onChange={(size) => onChange({ size })} onBaseChange={onBaseChange} />
+      {object.object === "path-lantern" && <label className="editor-slider-label">Intensidad de esta farola: {(object.lightIntensity ?? 1).toFixed(2)}×
+         <input aria-label="Intensidad de esta farola" type="range" min="0" max="4" step="0.05" value={object.lightIntensity ?? 1} onChange={event => onChange({ lightIntensity: +event.target.value })} />
+      </label>}
       <TextureTuningControls group={objectTextureGroup(object.object, object.variant)} className="w-full cursor-pointer" labelClassName="editor-slider-label" />
       <p className="editor-menu-note">{object.object === "rock" ? "El tono y el brillo se aplican solo a las rocas de esta variante." : "El tono y el brillo se aplican a todos los objetos de este tipo."}</p>
       {!!options.length && <label className="block text-sm">{object.object === "fan" || object.variant === "wall-fan" ? "Velocidad del ventilador" : "Animación inicial"}<select className="mt-1 w-full rounded bg-neutral-800 p-2" value={resolvedAnimation(object)} onChange={(e) => onChange({ animation: e.target.value as SceneObject["animation"] })}>

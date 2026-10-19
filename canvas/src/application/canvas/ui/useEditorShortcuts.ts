@@ -10,7 +10,7 @@ export function useEditorShortcuts() {
          const target = event.target as HTMLElement;
          if (target.closest("input, select, textarea, [contenteditable=true]")) return;
          const state = useEditorStore.getState();
-         if (event.key === "Escape") { event.preventDefault(); state.clearSelection(); return; }
+         if (event.key === "Escape") { event.preventDefault(); state.clearSelection(); state.set({ lanternEdit: false }); return; }
          const key = event.key.toLowerCase();
          if ((event.ctrlKey || event.metaKey) && !event.altKey && key === "z") {
             event.preventDefault(); (event.shiftKey ? state.redo : state.undo)(); return;

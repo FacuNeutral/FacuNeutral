@@ -6,6 +6,9 @@ import { sceneBounds } from "../terrain/sceneBounds";
 export const objectSlot = (o: SceneObject) => ({ ...o, animation: "idle" as const });
 export const isStructure = (o: Pick<SceneObject, "object">) => o.object === "enclosure" || o.object === "house";
 
+/** Construction catalog membership is independent of grid and rotation constraints. */
+export const editorLayer = (o: Pick<SceneObject, "object">) => isStructure(o) || o.object === "path-lantern" ? "structures" : "objects";
+
 /** Bounds retain asymmetric model pivots, including the return on corner pieces. */
 export function footprint(o: SceneObject) {
    const slot = objectSlot(o), geometry = sandboxGeometry(slot), scale = sandboxScale(slot);

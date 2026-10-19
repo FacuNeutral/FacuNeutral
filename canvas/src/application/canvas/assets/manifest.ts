@@ -62,22 +62,26 @@ export const rockModelUrls = {
 // Selective foliage brightness is applied by the tree material at runtime.
 export const treeAuxiliaryTextureUrl = new URL("./textures/tree/tree-base-color-auxiliary.jpg", import.meta.url).href;
 
-// User-provided grass tile textures. Top variants are selected per tile; side slots share the same image.
+// AI-generated painted grass based on user references; no third-party license asserted.
+// Full tops: 1254 x 1254; sides: 2048 x 768. Low tops: 512 x 512; sides: 512 x 192.
+// Golden olive and moss green variants have matching side images.
 const grassUrls = {
    low: {
       top: new URL("./textures/grass/grass-top-low-1.jpg", import.meta.url).href,
       topVariant: new URL("./textures/grass/grass-02-low.jpg", import.meta.url).href,
       side: new URL("./textures/grass/grass-side-low-1.jpg", import.meta.url).href,
+      sideVariant: new URL("./textures/grass/grass-side-low-2.jpg", import.meta.url).href,
    },
    full: {
       top: new URL("./textures/grass/grass-top-full-1.png", import.meta.url).href,
       topVariant: new URL("./textures/grass/grass-02.png", import.meta.url).href,
       side: new URL("./textures/grass/grass-side-full-1.png", import.meta.url).href,
+      sideVariant: new URL("./textures/grass/grass-side-full-2.png", import.meta.url).href,
    },
 };
 export const grassTileTextures = {
-   low: { top: [grassUrls.low.top, grassUrls.low.topVariant], side: [grassUrls.low.side, grassUrls.low.side, grassUrls.low.side] },
-   full: { top: [grassUrls.full.top, grassUrls.full.topVariant], side: [grassUrls.full.side, grassUrls.full.side, grassUrls.full.side] },
+   low: { top: [grassUrls.low.top, grassUrls.low.topVariant], side: [grassUrls.low.side, grassUrls.low.sideVariant] },
+   full: { top: [grassUrls.full.top, grassUrls.full.topVariant], side: [grassUrls.full.side, grassUrls.full.sideVariant] },
 };
 // User-provided terrain textures; full PNGs and low-resolution JPEGs.
 export const dirtTileTextures = {

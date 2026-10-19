@@ -1,11 +1,12 @@
 //* @type Component
 //* @context Canvas
-//* @utility Realistic post-processing stack (ambient occlusion, dappled sunlight grade, bloom, vignette, tone mapping) balanced from one intensity value.
+//* @utility Balanced scene grade with independent film grain, edge smoothing and optional atmosphere effects.
 
 import { useEffect, useMemo } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
-import { Bloom, EffectComposer, N8AO, ToneMapping, Vignette } from "@react-three/postprocessing";
-import { ToneMappingMode } from "postprocessing";
+import { Bloom, EffectComposer, FXAA, N8AO, Noise, ToneMapping, Vignette } from "@react-three/postprocessing";
+import { BlendFunction, ToneMappingMode } from "postprocessing";
+import type { ReactNode } from "react";
 import { resolveTimeOfDay } from "../lighting/timeOfDay";
 import { windDirection, windTravel } from "../weather/wind";
 import { SunlightGradeEffect } from "./SunlightGradeEffect";
@@ -21,9 +22,13 @@ export interface SceneEffectsProps {
    sunColor?: string;
    /** 0–1 multiplier for the dappled sunlight; clouds reduce it. */
    sunlight?: number;
+   grain?: number;
+   smoothing?: number;
+   enabled?: boolean;
+   children?: ReactNode;
 }
 
-export default function SceneEffects({ intensity, hour, wind, seed = 1, sunColor, sunlight = 1 }: SceneEffectsProps) {
+export default function SceneEffects({ intensity, hour, wind, seed = 1, sunColor, sunlight = 1, grain = 0.18, smoothing = 0.75, enabled = true, children }: SceneEffectsProps) {
    const camera = useThree((state) => state.camera);
    const grade = useMemo(() => new SunlightGradeEffect(camera), [camera]);
    useEffect(() => () => grade.dispose(), [grade]);
@@ -43,10 +48,13 @@ export default function SceneEffects({ intensity, hour, wind, seed = 1, sunColor
    });
 
    return <EffectComposer multisampling={4}>
-      <N8AO halfRes quality="medium" aoRadius={levels.ao.radius} distanceFalloff={1} intensity={levels.ao.intensity} color="#1b1309" />
-      <primitive object={grade} dispose={null} />
-      <Bloom mipmapBlur intensity={levels.bloom.intensity} luminanceThreshold={levels.bloom.threshold} luminanceSmoothing={0.25} />
-      <Vignette darkness={levels.vignette.darkness} offset={levels.vignette.offset} />
+      {enabled && <N8AO halfRes quality="medium" aoRadius={levels.ao.radius} distanceFalloff={1} intensity={levels.ao.intensity} color="#1b1309" />}
+      {enabled && <primitive object={grade} dispose={null} />}
+      {children}
+      {enabled && <Bloom mipmapBlur intensity={levels.bloom.intensity} luminanceThreshold={levels.bloom.threshold} luminanceSmoothing={0.25} />}
+      {enabled && <Vignette darkness={levels.vignette.darkness} offset={levels.vignette.offset} />}
       <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />
+      {enabled && smoothing > 0 && <FXAA opacity={smoothing} />}
+      {enabled && grain > 0 && <Noise blendFunction={BlendFunction.SOFT_LIGHT} opacity={grain * 0.16} />}
    </EffectComposer>;
 }

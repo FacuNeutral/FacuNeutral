@@ -8,12 +8,16 @@ import { resolvePuddles } from "../scene/terrain/puddles";
 import { resolveUndulation } from "../scene/terrain/terrainSurface";
 import { DEFAULT_PEN_LITTER, resolveLitterZones } from "../scene/terrain/penLitter";
 import TextureTuningControls from "./TextureTuningControls";
+import { pathLanternPlacements } from "../scene/config/pathLanterns";
 import { TEXTURE_GROUPS } from "../state/terrainTextureTuning";
 import { TEXTURE_QUALITIES, TEXTURE_QUALITY_LABELS, useTerrainTextureQuality, type TextureQuality } from "../state/terrainTextureQuality";
 
 const input = "editor-input";
 export function LightingControls({ scene }: { scene: Scenario }) {
    const patch = useEditorStore((s) => s.patchScenario);
+   const editing = useEditorStore((s) => s.lanternEdit);
+   const set = useEditorStore((s) => s.set);
+   const count = pathLanternPlacements(scene.objects, scene.lanterns).length + scene.objects.filter(object => object.object === "path-lantern").length;
    const lighting = scene.lighting ?? { ambient: 1, sun: 1, color: NEUTRAL_SUN_TINT, shadows: true };
    return <section className="editor-card">
       <h3>Iluminación general</h3>
@@ -21,6 +25,14 @@ export function LightingControls({ scene }: { scene: Scenario }) {
       {(["ambient", "sun"] as const).map((key) => <label key={key} className="block text-sm">{key === "ambient" ? "Luz ambiente" : "Intensidad solar"}: {lighting[key].toFixed(2)}×
          <input className={input} type="range" min="0" max="4" step="0.05" value={lighting[key]} onChange={(e) => patch({ lighting: { ...lighting, [key]: +e.target.value } })} />
       </label>)}
+      <label className="block text-sm">Luz de faroles: {(lighting.lanternIntensity ?? 1).toFixed(2)}×
+         <input aria-label="Luz de todos los faroles" className={input} type="range" min="0" max="4" step="0.05" value={lighting.lanternIntensity ?? 1} onChange={(e) => patch({ lighting: { ...lighting, lanternIntensity: +e.target.value } })} />
+      </label>
+      <div className="editor-summary-row"><span>Faroles colocados</span><strong>{count}</strong></div>
+      <button className="editor-button" onClick={() => { useEditorStore.getState().clearSelection(); set({ mode: "placement", layer: "structures", catalogType: "path-lantern", navigationTool: "edit" }); }}>Ver farolas en Estructuras</button>
+      <button className="editor-button" aria-pressed={editing} onClick={() => set({ lanternEdit: !editing, navigationTool: "edit", puddleEdit: false, hailPaint: "off", litterPaint: "off" })}>{editing ? "Terminar edición de faroles" : "Colocar / quitar faroles"}</button>
+      <p className="editor-info">{editing ? "Haz clic en los marcadores de los postes metálicos: violeta coloca un farol; dorado lo quita. Usa Cámara para recorrer el escenario." : "Selecciona una farola en Estructuras para moverla, escalarla y ajustar su intensidad. Este control regula la luz de todas; 0 las apaga."}</p>
+      <button className="editor-button" disabled={!count} onClick={() => patch({ lanterns: [], objects: scene.objects.filter(object => object.object !== "path-lantern") })}>Quitar todos los faroles</button>
       <label className="flex items-center justify-between text-sm">Color del sol<input aria-label="Color del sol" type="color" value={lighting.color} onChange={(e) => patch({ lighting: { ...lighting, color: e.target.value } })} /></label>
       <label className="flex gap-2 text-sm"><input type="checkbox" checked={lighting.shadows} onChange={(e) => patch({ lighting: { ...lighting, shadows: e.target.checked } })} />Sombras</label>
    </section>;
@@ -74,6 +86,17 @@ export function AtmosphereControls({ scene }: { scene: Scenario }) {
             <input className={input} type="range" min="0" max="1" step="0.05" disabled={!effects.enabled} value={effects.intensity} onChange={(e) => setEffects({ intensity: +e.target.value })} />
          </label>
          <p className="editor-info">Oclusión ambiental, luz solar moteada, brillo, viñeta y gradación cálida ajustados en conjunto.</p>
+         {(["grain", "smoothing"] as const).map(key => <label key={key} className="block text-sm">{key === "grain" ? "Grano fino de película" : "Suavizado de bordes"}: {percent(effects[key])}
+            <input className={input} aria-label={key === "grain" ? "Grano fino de película" : "Suavizado de bordes"} type="range" min="0" max="1" step="0.01" disabled={!effects.enabled} value={effects[key]} onChange={e => setEffects({ [key]: +e.target.value })} />
+         </label>)}
+         <p className="editor-info">0 desactiva cada acabado; el suavizado conserva los detalles y el grano se aplica al final.</p>
+      </section>
+      <section className="editor-card">
+         <h3>Polvo sobre el suelo</h3>
+         <label className="block text-sm">Neblina suave: {percent(atmosphere.groundDust)}
+            <input className={input} aria-label="Polvo sobre el suelo" type="range" min="0" max="1" step="0.01" value={atmosphere.groundDust} onChange={e => patch({ atmosphere: { ...atmosphere, groundDust: +e.target.value } })} />
+         </label>
+         <p className="editor-info">Capa tenue de polvo que sigue el terreno y deriva con el viento. 0 la elimina; funciona con cualquier clima.</p>
       </section>
       <section className="editor-card">
          <h3>Partículas<input type="checkbox" role="switch" className="editor-switch" aria-label="Activar partículas" checked={particles.enabled} onChange={(e) => setParticles({ enabled: e.target.checked })} /></h3>

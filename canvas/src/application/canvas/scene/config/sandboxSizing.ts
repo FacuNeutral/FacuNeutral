@@ -27,6 +27,7 @@ export function sandboxDimensions(slot: Pick<SandboxSlot, "object" | "variant">)
          return fitHeight(bounds, bounds.max.y - bounds.min.y);
       }
       case "supply-system": return SUPPLY_WORLD_DIMENSIONS;
+      case "path-lantern": return { scale: 1, height: 0.845, width: 0.37, depth: 0.37, groundOffset: 0 };
       case "crop-cover": return cropCoverDimensions(slot.variant === "garden" ? "garden" as CropCoverVariant : "bed");
       case "rock": return ROCK_DIMENSIONS[slot.variant === "moss" ? "moss" : "plain"];
       case "tree": return slot.variant === "peach" ? fitHeight(TREE_MODELS.peach.geometry.boundingBox!, 3.8)

@@ -289,7 +289,7 @@ export function getDirtWallTexture(quality: TextureQuality) {
  * This covers opposite borders, ends and isolated cells as well as single edges and corners. */
 export function getStoneTopTexture(quality: TextureQuality, variant: number) {
    return cached(`stone-top-${quality}-${variant}`, () => {
-      const size = quality === "full" ? 768 : 512, mask = Math.floor(variant / 2);
+      const size = quality === "full" ? 1024 : 512, mask = Math.floor(variant / 2);
       const canvas = document.createElement("canvas"); canvas.width = canvas.height = size;
       const texture = new CanvasTexture(canvas);
       texture.colorSpace = SRGBColorSpace; texture.anisotropy = 8;

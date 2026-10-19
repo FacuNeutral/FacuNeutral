@@ -30,6 +30,7 @@ export interface EditorUiState {
    backupName: string;
    /** Click-to-edit rain puddles in the global environment panel. */
    puddleEdit: boolean;
+   lanternEdit: boolean;
    /** Hail zone brush in the global environment panel: allow (violet), block (red), erase or off. */
    hailPaint: "off" | "allow" | "block" | "erase";
    hailBrush: number;

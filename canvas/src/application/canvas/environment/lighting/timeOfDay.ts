@@ -67,7 +67,7 @@ export const NEUTRAL_SUN_TINT = "#fff3de";
 
 /** Manual "Luz" panel values applied with a preset; unlisted presets use their sun color at 1×. */
 const PRESET_LIGHTING_OVERRIDES: Partial<Record<TimeOfDay, { ambient: number; sun: number; color: string }>> = {
-   day: { ambient: 1.05, sun: 1.25, color: "#c8b2fa" },
+   day: { ambient: 1.05, sun: 1.25, color: NEUTRAL_SUN_TINT },
    night: { ambient: 1.3, sun: 1.75, color: "#7b3aff" },
 };
 

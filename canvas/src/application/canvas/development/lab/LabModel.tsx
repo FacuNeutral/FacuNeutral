@@ -9,6 +9,10 @@ import PenLitter from "../../objects/environmental/pen-litter/PenLitter";
 import Puddles from "../../environment/weather/Puddles";
 import type { LabModel as LabModelDefinition } from "./labCatalog";
 import ModularTerrain from "../../scene/terrain/ModularTerrain";
+import TerrainStoneBorder from "../../scene/terrain/TerrainStoneBorder";
+import { createModularTile } from "../../scene/terrain/modularTilePresets";
+import PathLantern from "../../objects/primary/path-lantern/PathLantern";
+import PathLanternLights from "../../environment/lighting/PathLanternLights";
 import { undulatingCell } from "../../scene/terrain/terrainSurface";
 import type { GroundTileType } from "../../scene/terrain/terrain.types";
 import { forwardRef, useMemo } from "react";
@@ -49,6 +53,14 @@ const terrainLabType = (x: number, z: number): GroundTileType => Math.abs(x) <= 
 // Selected paint textures alternate with automatic tiles to exercise both paths.
 const paintedLabCell = (x: number, z: number) => x >= 0 ? { textureVariant: Math.abs(x + z) % 2 } : undefined;
 const rippleLabCell = (x: number, z: number) => undulatingCell({ tiles: 7, undulation: { enabled: true, intensity: 0.35, seed: 1 } }, x, z);
+const landscapeCell = (x: number) => x === -1 ? createModularTile("bank") : x === -2 ? createModularTile("water") : { height: 0 };
+const landscapeType = (x: number): GroundTileType => x === 1 ? "stone" : "grass";
+const landscapeScene = { id: "testing" as const, name: "Landscape lab", hour: 12, ground: "grass" as const, tiles: 5, objects: [],
+   terrainCells: Object.fromEntries(Array.from({ length: 25 }, (_, i) => {
+      const x = i % 5 - 2, z = Math.floor(i / 5) - 2;
+      return [`${x},${z}`, { ...landscapeCell(x), type: landscapeType(x) }];
+   })) };
+const landscapeLamps = [0.75, 2.25].map((x, i) => ({ id: `lab-lantern-${i}`, position: [x, 0.69, 2.25] as [number, number, number] }));
 
 const LabModel = forwardRef<Group, { slot: SandboxSlot; terrain?: LabModelDefinition["terrain"] }>(function LabModel({ slot, terrain }, ref) {
    const scale = sandboxScale(slot);
@@ -61,6 +73,13 @@ const LabModel = forwardRef<Group, { slot: SandboxSlot; terrain?: LabModelDefini
 
    return (
       <group ref={ref}>
+         {terrain === "landscape" && <>
+            <ModularTerrain tiles={5} cellAt={landscapeCell} tileType={landscapeType} stones={0} />
+            <TerrainStoneBorder scene={landscapeScene} />
+            <EnclosureInstances variant="metal-fence" placements={[{ id: "lab-lamp-fence", position: [1.5, 0, 2.25] }]} />
+            <PathLantern placements={landscapeLamps} />
+            <PathLanternLights placements={landscapeLamps} hour={12} />
+         </>}
          {terrain === "rain-puddles" && <Puddles
             scene={{ id: "testing", name: "Rain puddle lab", hour: 12, ground: "grass", tiles: 4, objects: [] }}
             puddles={[{ x: -1.2, z: 0, radius: 0.7 }, { x: 0.7, z: 0.4, radius: 0.9 }, { x: 1.5, z: -1, radius: 0.35 }]} />}
@@ -74,6 +93,10 @@ const LabModel = forwardRef<Group, { slot: SandboxSlot; terrain?: LabModelDefini
          {terrain === "tiles" && <Terrain tiles={7} cellAt={paintedLabCell} tileType={terrainLabType} stones={0} />}
          {terrain === "modular" && <ModularTerrain tiles={7} cellAt={paintedLabCell} tileType={terrainLabType} stones={0} />}
          {object === "enclosure" && <ObjectAppearance group="enclosure"><EnclosureInstances variant={variant as EnclosureVariant} placements={placements} /></ObjectAppearance>}
+         {object === "path-lantern" && <>
+            <ObjectAppearance group="path-lantern"><PathLantern placements={placements} /></ObjectAppearance>
+            <PathLanternLights placements={placements} hour={12} />
+         </>}
          {object === "rock" && <ObjectAppearance group={objectTextureGroup(object, variant)}><RockInstances variant={variant as RockVariant} placements={placements} /></ObjectAppearance>}
          {object === "tree" && <ObjectAppearance group="tree"><TreeInstances variant={variant as TreeVariant} placements={placements} /></ObjectAppearance>}
          {object === "flowers" && <ObjectAppearance group="flowers"><FlowersInstances placements={placements} /></ObjectAppearance>}

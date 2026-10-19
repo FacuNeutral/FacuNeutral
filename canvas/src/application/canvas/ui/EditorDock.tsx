@@ -91,7 +91,7 @@ export default function EditorDock({ scene, selected, panel, onPanelChange }: { 
             {s.mode === "global" && <>
                {popup("hour", "Hora", Sun, panel === "hour", <>
                   <label className="editor-slider-label">Hora {String(Math.floor(scene.hour)).padStart(2, "0")}:{String(Math.round((scene.hour % 1) * 60)).padStart(2, "0")}<input aria-label="Hora del escenario" type="range" min="0" max="24" step="0.25" value={scene.hour} onChange={(event) => s.patchScenario({ hour: +event.target.value })} /></label>
-                  {([{ label: "Mañana", time: "morning", icon: Sunrise }, { label: "Día", time: "day", icon: Sun }, { label: "Tarde", time: "sunset", icon: Sunset }, { label: "Noche", time: "night", icon: Moon }] as const).map((option) => <Choice key={option.label} label={option.label} icon={option.icon} active={scene.hour === TIME_OF_DAY_HOURS[option.time]} onClick={() => { s.patchScenario({ hour: TIME_OF_DAY_HOURS[option.time], lighting: presetLighting(option.time, scene.lighting?.shadows ?? true) }); close(); }} />)}
+                  {([{ label: "Mañana", time: "morning", icon: Sunrise }, { label: "Día", time: "day", icon: Sun }, { label: "Tarde", time: "sunset", icon: Sunset }, { label: "Noche", time: "night", icon: Moon }] as const).map((option) => <Choice key={option.label} label={option.label} icon={option.icon} active={scene.hour === TIME_OF_DAY_HOURS[option.time]} onClick={() => { s.patchScenario({ hour: TIME_OF_DAY_HOURS[option.time], lighting: { ...presetLighting(option.time, scene.lighting?.shadows ?? true), lanternIntensity: scene.lighting?.lanternIntensity } }); close(); }} />)}
                </>, blocked, () => onPanelChange("hour"))}
                <Tool label="Luz" icon={Lightbulb} active={panel === "lighting"} disabled={blocked} onClick={() => { close(); onPanelChange("lighting"); }} />
                <Tool label="Ambiente" icon={Sparkles} active={panel === "atmosphere"} disabled={blocked} onClick={() => { close(); onPanelChange("atmosphere"); }} />
@@ -109,6 +109,6 @@ export default function EditorDock({ scene, selected, panel, onPanelChange }: { 
             <Tool label="Rehacer" icon={Redo2} disabled={blocked || !s.future.length} onClick={s.redo} />
          </div>
       </div>
-      <p className="editor-dock-help">{s.navigationTool !== "edit" ? "Izquierdo: orbitar · Derecho: desplazar · Rueda: zoom" : s.mode === "terrain" ? "S seleccionar · Shift + clic agrega/quita · B pintar · E elevar · Esc limpia" : s.draft ? "Clic para colocar · R para girar · Esc cancela" : "M mover · S seleccionar · Shift+S girar · F enfocar"}</p>
+      <p className="editor-dock-help">{s.navigationTool !== "edit" ? "Izquierdo: orbitar · Derecho: desplazar · Rueda: zoom" : s.mode === "global" && s.lanternEdit ? "Clic en poste: colocar / quitar farol · C: cámara · Esc: terminar" : s.mode === "terrain" ? "S seleccionar · Shift + clic agrega/quita · B pintar · E elevar · Esc limpia" : s.draft ? "Clic para colocar · R para girar · Esc cancela" : "M mover · S seleccionar · Shift+S girar · F enfocar"}</p>
    </div>;
 }

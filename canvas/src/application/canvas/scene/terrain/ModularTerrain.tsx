@@ -6,6 +6,8 @@ import type { TerrainProps } from "./Terrain";
 import { CAP_HEIGHT, DEFAULT_TILE_GAP, MAX_TILE_GAP, TILE_DEPTH, TILE_SIZE } from "./terrain.types";
 import { cellSurfaceHeight } from "./terrainSurface";
 import RiverPlants from "./RiverPlants";
+import StonePaving from "./StonePaving";
+import { paintedStoneMaterial } from "../../shared/paintedStoneMaterial";
 import TerrainVegetation from "./TerrainVegetation";
 import AquaticWildlife from "../../objects/environmental/aquatic-wildlife/AquaticWildlife";
 import { aquaticPlacements } from "./aquaticPlacements";
@@ -21,7 +23,7 @@ type Bucket = { positions: number[]; colors: number[]; uv: number[] };
 type Block = { x: number; y: number; z: number; sx: number; sy: number; sz: number; shade: number };
 /** Cached grass textures shared by every terrain instance. */
 const sharedMaps = new Set<Texture>();
-const wallMaterial = new MeshStandardMaterial({ vertexColors: true, roughness: 0.95, flatShading: true });
+const wallMaterial = paintedStoneMaterial();
 const LOOSE_STONES_BUCKET = 7 + TILE_VARIANTS - 1;
 /** Textured grass walls, one bucket per side variant, placed after the loose stones. */
 const GRASS_WALL_BUCKET = LOOSE_STONES_BUCKET + 1;
@@ -89,8 +91,8 @@ export function buildTerrain({ tiles, cellAt, heightAt, tileType, includeCell, s
       if (!present(ix, iz) || (includeCell && !includeCell(ix, iz))) continue;
       const cell = cellAt?.(ix, iz), level = cell?.waterLevel;
       const type = tileType(ix, iz);
-      const variant = terrainVariant(ix, iz), wallBucket = buckets[GRASS_WALL_BUCKET + terrainSideVariant(ix, iz)];
       const grassVariant = (cell?.textureVariant ?? terrainGrassVariant(ix, iz)) % GRASS_TOP_VARIANTS, grassBucket = grassVariant === 0 ? 0 : 6 + grassVariant;
+      const variant = terrainVariant(ix, iz), wallBucket = buckets[GRASS_WALL_BUCKET + terrainSideVariant(ix, iz, grassVariant)];
       const stoneVariant = (cell?.textureVariant ?? (stoneGrassMask(ix, iz, isGrass) * 2 + variant % 2)) % STONE_TEXTURE_VARIANTS;
       const dirtVariant = (cell?.textureVariant ?? variant) % 2;
       const strawVariant = (cell?.textureVariant ?? terrainStrawVariant(ix, iz)) % 2;
@@ -271,7 +273,8 @@ function RockBatch({ blocks, organic, variant }: { blocks: Block[]; organic: boo
          transform.position.set(b.x, b.y, b.z); transform.scale.set(b.sx, b.sy, b.sz);
          transform.rotation.set(Math.sin(b.x*23+b.y*17)*0.055, organic ? Math.sin(b.x * 31 + b.z * 17) * 0.55 : Math.sin(b.x*19+b.z*13)*0.05, Math.sin(b.z*13+b.y*7)*0.065); transform.updateMatrix();
          ref.current!.setMatrixAt(i, transform.matrix);
-         ref.current!.setColorAt(i, color.set("#ffffff").multiplyScalar(b.shade));
+         const tone = 0.5 + 0.5 * Math.sin(b.x * 13.7 + b.z * 31.1);
+         ref.current!.setColorAt(i, color.set("#edf0f3").lerp(new Color("#f2e8dc"), tone).multiplyScalar(b.shade));
       });
       ref.current.instanceMatrix.needsUpdate = true;
       if (ref.current.instanceColor) ref.current.instanceColor.needsUpdate = true;
@@ -313,6 +316,7 @@ export default function ModularTerrain(props: TerrainProps) {
    useEffect(() => () => { built.surfaces.forEach(g => g.dispose()); built.lines.dispose(); }, [built]);
    useEffect(() => () => { new Set(materials).forEach(m => { if (m.map && !sharedMaps.has(m.map)) m.map.dispose(); m.dispose(); }); }, [materials]);
    return <group name="illustrated-terrain">
+      <StonePaving {...props} />
       <TerrainVegetation {...props} />
       {built.surfaces.map((g, i) => <mesh key={i} geometry={g} material={materials[i]} receiveShadow castShadow={i !== 4} />)}
       <Masonry blocks={built.blocks} />

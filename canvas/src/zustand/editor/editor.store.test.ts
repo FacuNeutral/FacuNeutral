@@ -4,6 +4,8 @@ import { EditorSnapshot } from "./editor.prototype";
 import { createScenarioDatabase } from "@/application/canvas/data/createScenarioDatabase";
 import type { SceneObject } from "@/application/canvas/data/scenarioSchema";
 import { scenarioRepository } from "./editor.repository";
+import { lanternPostOptions, pathLanternPlacements } from "@/application/canvas/scene/config/pathLanterns";
+import { databaseSchema } from "@/application/canvas/data/scenarioSchema";
 
 const cube = (patch: Partial<SceneObject> = {}): SceneObject => ({ id: "cube-a", object: "cube", position: [0, 0, 0], rotation: 0, size: 1, free: false, ...patch });
 let store: ReturnType<typeof createEditorStore>;
@@ -15,6 +17,79 @@ beforeEach(() => {
 const object = () => store.getState().db.scenarios.find((s) => s.id === "testing")!.objects[0];
 
 describe("editor slices and prototype history", () => {
+   it("preserves independent visual finishes, including zero, through history and save", async () => {
+      const settings = { effects: { enabled: true, intensity: 0.6, grain: 0, smoothing: 1 }, groundDust: 0,
+         particles: { enabled: false, amount: 0.45, wind: 0.35 } };
+      expect(store.getState().patchScenario({ atmosphere: settings })).toBe(true);
+      const scene = () => store.getState().db.scenarios.find(s => s.id === "testing")!;
+      store.getState().patchScenario({ atmosphere: { ...settings, groundDust: 0.7 } });
+      store.getState().undo();
+      expect(scene().atmosphere).toEqual(settings);
+      store.getState().redo();
+      const save = vi.spyOn(scenarioRepository, "save").mockResolvedValue(undefined);
+      await store.getState().save();
+      const saved = databaseSchema.parse(save.mock.calls[0][0]).scenarios.find(s => s.id === "testing")!;
+      expect(saved.atmosphere).toEqual({ ...settings, groundDust: 0.7 });
+      expect(databaseSchema.safeParse({ ...save.mock.calls[0][0], scenarios: save.mock.calls[0][0].scenarios.map(s =>
+         s.id === "testing" ? { ...s, atmosphere: { ...settings, groundDust: 1.1 } } : s) }).success).toBe(false);
+   });
+
+   it("upgrades legacy lamps once and preserves independent edits through save and reload", async () => {
+      const database = createScenarioDatabase();
+      const scene = database.scenarios.find(scene => scene.id === "testing")!;
+      const fence = cube({ id: "lamp-fence", object: "enclosure", variant: "metal-fence", position: [0, 0, 0] });
+      scene.objects = [fence];
+      scene.lanterns = [{ fenceId: fence.id, end: 1 }];
+      const upgraded = databaseSchema.parse(database);
+      const lamp = upgraded.scenarios.find(scene => scene.id === "testing")!.objects.find(object => object.object === "path-lantern")!;
+      expect(lamp.position).toEqual([0.75, 0.69, 0]);
+      expect(databaseSchema.parse(upgraded)).toEqual(upgraded);
+      store.setState({ db: upgraded });
+      store.getState().select(lamp.id);
+      expect(store.getState().catalogType).toBe("path-lantern");
+      expect(store.getState().layer).toBe("structures");
+      store.getState().patchSelected({ size: 1.25, lightIntensity: 0.4, position: [0.9, 1.2, 0.1] });
+      const edited = store.getState().db.scenarios.find(scene => scene.id === "testing")!.objects.find(object => object.id === lamp.id)!;
+      expect(edited).toMatchObject({ size: 1.25, lightIntensity: 0.4, position: [0.9, 1.2, 0.1] });
+      store.getState().undo();
+      expect(store.getState().db.scenarios.find(scene => scene.id === "testing")!.objects).toContainEqual(lamp);
+      store.getState().redo();
+      const save = vi.spyOn(scenarioRepository, "save").mockResolvedValue(undefined);
+      await store.getState().save();
+      const reloaded = databaseSchema.parse(save.mock.calls[0][0]);
+      expect(reloaded.scenarios.find(scene => scene.id === "testing")!.objects).toContainEqual(edited);
+      store.getState().select(lamp.id);
+      store.getState().remove();
+      expect(databaseSchema.parse(store.getState().db).scenarios.find(scene => scene.id === "testing")!.objects).not.toContainEqual(edited);
+   });
+
+   it("keeps manual lamps and the shared dimmer through undo, redo and saving", async () => {
+      const scene = () => store.getState().db.scenarios.find(s => s.id === "testing")!;
+      const fence = cube({ id: "custom-fence", object: "enclosure", variant: "metal-fence", position: [3, 2, 6], rotation: 90, size: 2 });
+      store.getState().patchScenario({ objects: [fence] });
+      const anchors = [{ fenceId: fence.id, end: -1 as const }];
+      expect(store.getState().patchScenario({ lanterns: anchors, lighting: { ambient: 1, sun: 1, color: "#ffffff", shadows: true, lanternIntensity: 0 } })).toBe(true);
+      const placed = pathLanternPlacements(scene().objects, scene().lanterns);
+      expect(placed).toHaveLength(1);
+      expect(placed[0].position[1]).toBeCloseTo(3.38);
+      expect(placed[0].position[2]).toBeCloseTo(7.5);
+      expect(lanternPostOptions(scene().objects, anchors)).toHaveLength(2);
+      expect(pathLanternPlacements([fence], [...anchors, ...anchors])).toHaveLength(1);
+      expect(pathLanternPlacements([], anchors)).toEqual([]);
+      store.getState().patchScenario({ lanterns: [] });
+      expect(pathLanternPlacements(scene().objects, scene().lanterns)).toEqual([]);
+      store.getState().undo(); expect(scene().lanterns).toEqual(anchors);
+      store.getState().redo(); expect(scene().lanterns).toEqual([]);
+      const save = vi.spyOn(scenarioRepository, "save").mockResolvedValue(undefined);
+      await store.getState().save();
+      const saved = save.mock.calls[0][0].scenarios.find(s => s.id === "testing")!;
+      expect(saved.lanterns).toEqual([]);
+      expect(saved.lighting.lanternIntensity).toBe(0);
+      store.getState().set({ mode: "global", lanternEdit: true });
+      store.getState().set({ mode: "placement" }); expect(store.getState().lanternEdit).toBe(false);
+      store.getState().set({ lanternEdit: true });
+      store.getState().selectScenario("main-3"); expect(store.getState().lanternEdit).toBe(false);
+   });
    it("persists a selected paint texture and restores automatic mixing through undo", async () => {
       const scene = () => store.getState().db.scenarios.find(s => s.id === "testing")!;
       store.getState().set({ terrainTool: "paint", terrainPreset: "paint", terrainType: "stone", terrainTextureVariant: 6 });

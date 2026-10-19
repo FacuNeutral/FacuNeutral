@@ -5,11 +5,13 @@ import { Box3, BufferGeometry, EdgesGeometry, Float32BufferAttribute, Group, Ins
 import { useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
 import { useEditorStore } from "@/zustand/editor/editor.store";
 import type { SceneObject, Scenario } from "../data/scenarioSchema";
-import { footprint, objectSlot, isStructure, snapPosition, canPlace } from "./config/editorPlacement";
+import { footprint, objectSlot, editorLayer, snapPosition, canPlace } from "./config/editorPlacement";
+import { mountLanternOnNearbyPost } from "./config/lanternPlacement";
 import { sandboxScale, sandboxDimensions } from "./config/sandboxSizing";
 import { mainGroundType } from "./config/mainScene";
 import TimeOfDayLighting from "../environment/lighting/TimeOfDayLighting";
 import SceneEffects from "../environment/effects/SceneEffects";
+import GroundDust from "../environment/effects/GroundDust";
 import WindParticles from "../environment/particles/WindParticles";
 import { resolveAtmosphere } from "../environment/atmosphere";
 import { WindModeContext, windModeSettings } from "../environment/weather/windMode";
@@ -52,6 +54,9 @@ import EditorGizmo, { type DragAxis } from "./EditorGizmo";
 import ModularTerrain from "./terrain/ModularTerrain";
 import BaseBg from "./terrain/BaseBg";
 import TerrainStoneBorder from "./terrain/TerrainStoneBorder";
+import PathLantern from "../objects/primary/path-lantern/PathLantern";
+import PathLanternLights from "../environment/lighting/PathLanternLights";
+import { lanternPostOptions, PATH_LANTERN_ANCHORS, pathLanternPlacements, objectLanternPlacements } from "./config/pathLanterns";
 import { objectTerrainSupport, scenarioSurface, undulatingCell } from "./terrain/terrainSurface";
 import { sceneBounds } from "./terrain/sceneBounds";
 import PenLitter from "../objects/environmental/pen-litter/PenLitter";
@@ -59,10 +64,14 @@ import { DEFAULT_PEN_LITTER, resolveLitterZones } from "./terrain/penLitter";
 import { EnvironmentalPropInstances } from "../objects/environmental/props/EnvironmentalProp";
 import { ENVIRONMENTAL_PROP_TYPES, type EnvironmentalPropType } from "../data/scenarioSchema";
 
-export function EditorModels({ objects, sheltering }: { objects: SceneObject[]; sheltering?: boolean }) {
+export function EditorModels({ objects, sheltering, lanternIntensity = 1 }: { objects: SceneObject[]; sheltering?: boolean; lanternIntensity?: number }) {
+   const lamps = objectLanternPlacements(objects);
    const placements = (type: string, variant?: string, open?: boolean) => objects.filter((o) => o.object === type && (variant === undefined || o.variant === variant) && (open === undefined || !!o.open === open))
       .map((o) => ({ id: o.id, position: [o.position[0], o.position[1] + sandboxDimensions(objectSlot(o)).groundOffset * o.size, o.position[2]] as [number, number, number], rotationY: o.rotation * Math.PI / 180, scale: sandboxScale(objectSlot(o)), fanSpeed: resolvedAnimation(o), fanLightOpacity: o.fanLightOpacity, fanDustAmount: o.fanDustAmount, animation: vegetationAnimation(resolvedAnimation(o)), windIntensity: o.windIntensity }));
    return <>
+      {[...new Set(lamps.map(lamp => lamp.lightIntensity))].map(level => <ObjectAppearance key={level} group="path-lantern">
+         <PathLantern placements={lamps.filter(lamp => lamp.lightIntensity === level)} intensity={lanternIntensity * level} />
+      </ObjectAppearance>)}
       <ObjectAppearance group="rock"><RockInstances variant="plain" placements={placements("rock", "plain")} /></ObjectAppearance><ObjectAppearance group="rock-moss"><RockInstances variant="moss" placements={placements("rock", "moss")} /></ObjectAppearance>
       <ObjectAppearance group="tree"><TreeInstances variant="apple" placements={placements("tree", "apple")} /></ObjectAppearance><ObjectAppearance group="tree"><TreeInstances variant="peach" placements={placements("tree", "peach")} /></ObjectAppearance>
       <ObjectAppearance group="flowers"><FlowersInstances placements={placements("flowers")} /></ObjectAppearance>
@@ -233,9 +242,13 @@ export default function EditorScene({ scene, interactive = false }: { scene: Sce
    // eslint-disable-next-line react-hooks/exhaustive-deps
    const puddles = useMemo(() => sky.rain ? withSatellites(scene, resolvePuddles(scene)) : [], [sky.rain, scene.puddles, scene.objects, scene.terrainCells, scene.tiles, scene.bounds, scene.relief, scene.seed, scene.terrainStyle, scene.undulation]);
    const particleWind = windy?.particles ?? atmosphere.particles.wind;
-   const visible = scene.objects.filter((o) => !interactive || !state.isolated || isStructure(o) === (state.layer === "structures"));
+   const visible = scene.objects.filter((o) => !interactive || !state.isolated || editorLayer(o) === state.layer);
    const objects = state.draft && interactive ? [...visible.filter((o) => o.id !== state.draft!.id), state.draft] : visible;
    const groundedObjects = objects.map((o) => ({ ...o, position: [o.position[0], o.position[1] + groundHeight(o), o.position[2]] as SceneObject["position"] }));
+   const lanterns = pathLanternPlacements(groundedObjects, scene.lanterns);
+   const lanternEditing = interactive && state.mode === "global" && state.lanternEdit && state.navigationTool === "edit" && state.ready && !state.busy;
+   const lightBounds = sceneBounds(scene);
+   const shadowExtent = Math.max(lightBounds.maxX - lightBounds.minX + 1, lightBounds.maxZ - lightBounds.minZ + 1) * TILE_SIZE * 0.78;
    const active = state.draft ?? objects.find((o) => o.id === state.selectedId);
    const valid = active ? canPlace(active, scene.objects, scene.tiles, scene.bounds) && objectTerrainSupport(scene, active).supportsObjects : true;
    const point = (e: ThreeEvent<PointerEvent | MouseEvent>, plane = groundPlane) => e.ray.intersectPlane(plane, new Vector3());
@@ -262,7 +275,8 @@ export default function EditorScene({ scene, interactive = false }: { scene: Sce
       const z = gesture?.axis === "x" || gesture?.axis === "y" ? gesture.origin[2] : p.z + (gesture?.offset[2] ?? 0);
       const position = snapPosition(o, x, z);
       if (gesture?.axis === "y") position[1] = Math.max(-10, Math.min(30, Math.round((p.y + gesture.offset[1]) * 2) / 2));
-      s.set({ draft: { ...o, position } });
+      const moved = { ...o, position };
+      s.set({ draft: gesture?.axis === "y" ? moved : mountLanternOnNearbyPost(scene, moved) });
    };
    const finish = (e: ThreeEvent<PointerEvent>) => {
       const s = useEditorStore.getState(); if (!s.dragging) return;
@@ -368,14 +382,17 @@ export default function EditorScene({ scene, interactive = false }: { scene: Sce
       s.patchScenario({ puddles: [...current, { x: Math.round(x * 100) / 100, z: Math.round(z * 100) / 100, radius }] });
    };
    return <WindModeContext.Provider value={windy}>
-      <TimeOfDayLighting hour={scene.hour} settings={scene.lighting}       weather={sky} />
+      <TimeOfDayLighting hour={scene.hour} settings={scene.lighting} weather={sky} shadowExtent={shadowExtent}
+         shadowCenter={[(lightBounds.minX + lightBounds.maxX) * TILE_SIZE / 2, (lightBounds.minZ + lightBounds.maxZ) * TILE_SIZE / 2]} />
             {sky.rain && <Rain tiles={scene.tiles} seed={scene.seed} wind={particleWind} amount={sky.rainAmount} density={sky.rainDensity} />}
             {sky.hail && <Hail scene={scene} amount={sky.hailAmount} />}
             {sky.rain && <Puddles scene={scene} puddles={puddles} amount={sky.rainAmount} />}
       {fogOpacity > 0 && <Mist tiles={scene.tiles} color={rainFogColor} opacity={fogOpacity} seed={scene.seed} />}
       {fogOpacity > 0 && <RainFog color={rainFogColor} opacity={fogOpacity} size={scene.tiles * TILE_SIZE} />}
       {atmosphere.particles.enabled && atmosphere.particles.amount > 0 && <WindParticles tiles={scene.tiles} hour={scene.hour} amount={Math.min(1, atmosphere.particles.amount * (windy?.amount ?? 1))} wind={particleWind} seed={scene.seed} lighting={scene.lighting} />}
-      {atmosphere.effects.enabled && <SceneEffects intensity={atmosphere.effects.intensity} hour={scene.hour} wind={particleWind} seed={scene.seed} sunColor={scene.lighting?.color} sunlight={sky.sunlight} />}
+      {(atmosphere.effects.enabled || atmosphere.groundDust > 0) && <SceneEffects enabled={atmosphere.effects.enabled} intensity={atmosphere.effects.intensity} grain={atmosphere.effects.grain} smoothing={atmosphere.effects.smoothing} hour={scene.hour} wind={particleWind} seed={scene.seed} sunColor={scene.lighting?.color} sunlight={sky.sunlight}>
+         {atmosphere.groundDust > 0 && <GroundDust scene={scene} amount={atmosphere.groundDust} wind={particleWind} daylight={(1 - resolveTimeOfDay(scene.hour).stars) * sky.sunlight} />}
+      </SceneEffects>}
       <Bounds key={scene.id} fit={!interactive} clip={!interactive} margin={1.15}>
          <group onClick={interactive && state.mode === "global" && state.puddleEdit && sky.rain ? editPuddle : interactive && state.mode === "terrain" ? paint : undefined} onPointerDown={litterPainting ? startLitter : hailPainting ? startHail : undefined} onPointerLeave={() => setHover(null)} onPointerMove={litterPainting ? paintLitter : hailPainting ? paintHail : interactive && state.mode === "terrain" && state.navigationTool === "edit" ? (event) => {
             const ix = Math.round(event.point.x / TILE_SIZE), iz = Math.round(event.point.z / TILE_SIZE);
@@ -389,7 +406,27 @@ export default function EditorScene({ scene, interactive = false }: { scene: Sce
          <BaseBg scene={scene} offset={scene.baseBgOffset} thickness={scene.baseBgThickness} />
          {scene.stoneBorder && <TerrainStoneBorder scene={scene} />}
          <PenLitter scene={litterDraft ? { ...scene, penLitter: { ...(scene.penLitter ?? DEFAULT_PEN_LITTER), zones: litterDraft } } : scene} />
-         <EditorModels objects={groundedObjects} sheltering={atmosphere.weather === "hail" || atmosphere.weather === "hailstorm"} />
+         <EditorModels objects={groundedObjects} lanternIntensity={scene.lighting?.lanternIntensity} sheltering={atmosphere.weather === "hail" || atmosphere.weather === "hailstorm"} />
+         <PathLantern placements={lanterns} intensity={scene.lighting?.lanternIntensity} />
+         <PathLanternLights placements={[...lanterns, ...objectLanternPlacements(groundedObjects)]} hour={scene.hour} intensity={scene.lighting?.lanternIntensity} />
+         {lanternEditing && lanternPostOptions(groundedObjects, scene.lanterns).map(({ placement, anchor }) => {
+            const installed = lanterns.some(lantern => lantern.id === placement.id) || scene.objects.some(object => object.id === placement.id);
+            const [x, y, z] = placement.position!;
+            return <mesh key={placement.id} position={[x, y + 0.42 * (placement.scale ?? 1), z]} renderOrder={10}
+               onClick={event => {
+                  if (event.button !== 0 || event.delta > 4) return;
+                  event.stopPropagation();
+                  const anchors = scene.lanterns ?? [...PATH_LANTERN_ANCHORS];
+                  const fence = scene.objects.find(object => object.id === anchor.fenceId)!;
+                  const raw = pathLanternPlacements([fence], [anchor])[0];
+                  state.patchScenario({ lanterns: anchors.filter(item => item.fenceId !== anchor.fenceId || item.end !== anchor.end),
+                     objects: installed ? scene.objects.filter(object => object.id !== placement.id)
+                        : [...scene.objects, { id: placement.id, object: "path-lantern", position: raw.position!, rotation: fence.rotation, size: fence.size, free: true }] });
+               }}>
+               <sphereGeometry args={[0.22 * (placement.scale ?? 1), 12, 8]} />
+               <meshBasicMaterial color={installed ? "#fbbf24" : "#a855f7"} transparent opacity={0.7} depthTest={false} toneMapped={false} />
+            </mesh>;
+         })}
          {interactive && <SceneCamera scene={scene} objects={groundedObjects} />}
       </Bounds>
       {litterPainting && Object.entries(litterDraft ?? resolveLitterZones(scene)).filter(([, enabled]) => enabled).map(([key]) => {
@@ -420,7 +457,7 @@ export default function EditorScene({ scene, interactive = false }: { scene: Sce
          </mesh>
          {state.mode === "placement" && visible.map((o) => {
             const b = footprint(o), d = sandboxDimensions(objectSlot(o));
-            const editable = isStructure(o) === (state.layer === "structures");
+            const editable = editorLayer(o) === state.layer;
             return <mesh key={o.id} position={[o.position[0] + (b.minX + b.maxX) / 2, o.position[1] + groundHeight(o) + d.height * o.size / 2, o.position[2] + (b.minZ + b.maxZ) / 2]}
                onPointerMove={move} onPointerUp={finish} onClick={(e) => {
                   if (e.button !== 0 || e.delta > 4 || !editable) return;

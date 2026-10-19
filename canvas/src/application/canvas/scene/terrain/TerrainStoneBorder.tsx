@@ -1,30 +1,15 @@
 import { useLayoutEffect, useMemo, useRef } from "react";
-import { BufferGeometry, Color, DoubleSide, Float32BufferAttribute, InstancedMesh, MeshStandardMaterial, Object3D } from "three";
+import { Color, InstancedMesh, Object3D } from "three";
+import { paintedStoneMaterial } from "../../shared/paintedStoneMaterial";
+import { perimeterGrassGeometry as tuftGeometry, bankGrassMaterial as tuftMaterial } from "../../objects/environmental/grass-tuft/bankGrass";
 import type { Scenario } from "../../data/scenarioSchema";
-import { CLIFF_ROCK_GEOMETRIES } from "./cliffRockGeometry";
+import { PERIMETER_ROCK_GEOMETRIES } from "./cliffRockGeometry";
 import { scenarioSurface } from "./terrainSurface";
 import { TILE_SIZE } from "./terrain.types";
 import { sceneBounds } from "./sceneBounds";
 
-const material = new MeshStandardMaterial({ vertexColors: true, roughness: 0.95, flatShading: true });
+const material = paintedStoneMaterial();
 type Boulder = { position: [number, number, number]; size: [number, number, number]; angle: number };
-const tuftMaterial = new MeshStandardMaterial({ vertexColors: true, roughness: 1, side: DoubleSide });
-const tuftGeometry = new BufferGeometry();
-const blades: number[] = [], bladeColors: number[] = [];
-for (let blade = 0; blade < 9; blade++) {
-   const angle = blade * 2.4, dx = Math.cos(angle), dz = Math.sin(angle);
-   const height = 0.22 + (blade % 3) * 0.07;
-   blades.push(dx * 0.1 - dz * 0.024, 0, dz * 0.1 + dx * 0.024,
-      dx * 0.1 + dz * 0.024, 0, dz * 0.1 - dx * 0.024,
-      dx * 0.24, height, dz * 0.24);
-   for (const color of ["#47732a", "#47732a", blade % 2 ? "#7fa72e" : "#a0bc3b"]) {
-      const tint = new Color(color);
-      bladeColors.push(tint.r, tint.g, tint.b);
-   }
-}
-tuftGeometry.setAttribute("position", new Float32BufferAttribute(blades, 3));
-tuftGeometry.setAttribute("color", new Float32BufferAttribute(bladeColors, 3));
-tuftGeometry.computeVertexNormals();
 
 /** Small clumps emerge beside selected boulders, anchored to dry ground. */
 function BorderTufts({ scene, rocks }: { scene: Scenario; rocks: Boulder[] }) {
@@ -34,9 +19,18 @@ function BorderTufts({ scene, rocks }: { scene: Scenario; rocks: Boulder[] }) {
       const min = (b.minX - 0.5) * TILE_SIZE + 0.18, max = (b.maxX + 0.5) * TILE_SIZE - 0.18;
       const minZ = (b.minZ - 0.5) * TILE_SIZE + 0.18, maxZ = (b.maxZ + 0.5) * TILE_SIZE - 0.18;
       return rocks.flatMap((rock, index) => {
-         if (index % 5 !== 2) return [];
-         const x = Math.max(min, Math.min(max, rock.position[0] + Math.cos(rock.angle) * 0.58));
-         const z = Math.max(minZ, Math.min(maxZ, rock.position[2] + Math.sin(rock.angle) * 0.58));
+         if (index % 3 === 0) return [];
+         const edgeX = Math.min(Math.abs(rock.position[0] - min), Math.abs(rock.position[0] - max));
+         const edgeZ = Math.min(Math.abs(rock.position[2] - minZ), Math.abs(rock.position[2] - maxZ));
+         const inwardX = Math.sign((min + max) / 2 - rock.position[0]);
+         const inwardZ = Math.sign((minZ + maxZ) / 2 - rock.position[2]);
+         const next = rocks.find(other => other !== rock && (edgeX < edgeZ
+            ? Math.abs(other.position[0] - rock.position[0]) < 0.05 && other.position[2] > rock.position[2] && other.position[2] - rock.position[2] < TILE_SIZE * 1.1
+            : Math.abs(other.position[2] - rock.position[2]) < 0.05 && other.position[0] > rock.position[0] && other.position[0] - rock.position[0] < TILE_SIZE * 1.1));
+         if (!next) return [];
+         // Root the clump in the seam between neighbours, never through a rock's crown.
+         const x = Math.max(min, Math.min(max, (rock.position[0] + next.position[0]) / 2 + (edgeX < edgeZ ? inwardX * 0.24 : 0)));
+         const z = Math.max(minZ, Math.min(maxZ, (rock.position[2] + next.position[2]) / 2 + (edgeZ <= edgeX ? inwardZ * 0.24 : 0)));
          const ground = scenarioSurface(scene, x, z);
          return ground.present && ground.supportsObjects ? [{ x, z, y: ground.height + 0.015, angle: rock.angle }] : [];
       });
@@ -48,7 +42,8 @@ function BorderTufts({ scene, rocks }: { scene: Scenario; rocks: Boulder[] }) {
       tufts.forEach((tuft, index) => {
          transform.position.set(tuft.x, tuft.y, tuft.z);
          transform.rotation.y = tuft.angle;
-         transform.scale.setScalar(1 + (index % 3) * 0.12);
+         const width = 1.4 + (index % 3) * 0.2;
+         transform.scale.set(width, 1.6 + (index % 3) * 0.25, width);
          transform.updateMatrix();
          mesh.setMatrixAt(index, transform.matrix);
       });
@@ -93,19 +88,20 @@ function Batch({ rocks, variant }: { rocks: Boulder[]; variant: number }) {
          transform.rotation.set(0, rock.angle, 0);
          transform.updateMatrix();
          mesh.setMatrixAt(i, transform.matrix);
-         mesh.setColorAt(i, color.setScalar(0.94 + (i % 3) * 0.04));
+         const tone = 0.5 + 0.5 * Math.sin(rock.position[0] * 13.7 + rock.position[2] * 31.1);
+         mesh.setColorAt(i, color.set("#edf0f3").lerp(new Color("#f2e8dc"), tone));
       });
       mesh.instanceMatrix.needsUpdate = true;
       if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
       mesh.computeBoundingSphere();
    }, [rocks]);
-   return <instancedMesh key={rocks.length} ref={ref} args={[CLIFF_ROCK_GEOMETRIES[variant], material, rocks.length]} castShadow receiveShadow />;
+   return <instancedMesh key={rocks.length} ref={ref} args={[PERIMETER_ROCK_GEOMETRIES[variant], material, rocks.length]} castShadow receiveShadow />;
 }
 
 export default function TerrainStoneBorder({ scene }: { scene: Scenario }) {
    const rocks = useMemo(() => perimeterBoulders(scene), [scene]);
    const batches = useMemo(() => {
-      return CLIFF_ROCK_GEOMETRIES.map((_, variant) => rocks.filter((_, index) => index % CLIFF_ROCK_GEOMETRIES.length === variant));
+      return PERIMETER_ROCK_GEOMETRIES.map((_, variant) => rocks.filter((_, index) => index % PERIMETER_ROCK_GEOMETRIES.length === variant));
    }, [rocks]);
    return <group name="terrain-stone-border">
       {batches.map((batch, variant) => <Batch key={variant} rocks={batch} variant={variant} />)}

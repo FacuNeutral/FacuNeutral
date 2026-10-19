@@ -32,20 +32,20 @@ void mainImage(const in vec4 inputColor, const in vec2 uv, const in float depth,
       // Large slow cloud shadows plus small canopy dapples, both carried by the wind.
       float clouds = smoothstep(0.38, 0.72, fbm(world.xz * 0.045 - uDrift * 0.045));
       float dapples = smoothstep(0.45, 0.68, fbm(world.xz * 0.42 - uDrift * 0.16));
-      float light = mix(0.55, 1.1, clouds) * mix(0.74, 1.16, dapples);
+      float light = mix(0.84, 1.04, clouds) * mix(0.94, 1.06, dapples);
       color *= mix(1.0, light, sun);
    }
    // Deepen bright lime foliage toward a richer, natural green.
    float foliage = smoothstep(0.2, 0.6, (color.g - color.b) / max(color.g, 1e-4)) * step(color.r, color.g * 1.05);
-   color = mix(color, color * vec3(0.62, 0.84, 0.55), foliage * min(1.0, 1.4 * s));
+   color = mix(color, color * vec3(0.88, 0.96, 0.84), foliage * s * uDaylight);
    float luma = dot(color, vec3(0.2126, 0.7152, 0.0722));
    // Warm highlights and slightly cool shadows, then a little extra saturation.
-   vec3 tone = mix(vec3(0.95, 0.98, 1.05), vec3(1.06, 1.0, 0.9), smoothstep(0.02, 0.5, luma));
+   vec3 tone = mix(vec3(0.94, 0.96, 1.08), vec3(1.09, 1.025, 0.93), smoothstep(0.08, 0.65, luma));
    color *= mix(vec3(1.0), tone, s * mix(0.4, 1.0, uDaylight));
    color = mix(vec3(luma), color, 1.0 + 0.16 * s);
    vec2 aspect = vec2(1.0, 0.6);
    float leak = pow(clamp(1.0 - length((uv - uSunScreen) * aspect) / 1.25, 0.0, 1.0), 2.4);
-   color += uSunColor * leak * 0.22 * sun;
+   color += uSunColor * leak * 0.065 * sun * (1.0 - smoothstep(0.45, 1.0, luma));
    outputColor = vec4(max(color, 0.0), inputColor.a);
 }
 `;

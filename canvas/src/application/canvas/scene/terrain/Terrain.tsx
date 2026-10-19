@@ -12,6 +12,7 @@ import { CAP_HEIGHT, DEFAULT_TILE_GAP, MAX_TILE_GAP, MAX_TILES, TILE_DEPTH, TILE
 import { tileHeight } from "./terrainHeight";
 import type { TerrainCell } from "../../data/scenarioSchema";
 import TerrainVegetation from "./TerrainVegetation";
+import StonePaving from "./StonePaving";
 import { terrainGrassVariant, terrainStrawVariant, terrainVariant, terrainSideVariant, terrainStoneRank } from "./terrainVariation";
 
 export interface TerrainProps {
@@ -36,7 +37,7 @@ interface TileInstance {
    z: number;
    height: number;
    variant: number;
-   /** Grass only: variant of the side wall, picked independently from the top. */
+   /** Grass only: side wall variant paired with the top. */
    sideVariant: number;
    /** Stable 0..1 value: the tile shows its stones while it is below the stone density. */
    stoneRank: number;
@@ -194,7 +195,7 @@ export default function Terrain({ tiles, heightAt, cellAt, includeCell, relief =
             const list = groups.get(type) ?? [];
             const automaticVariant = type === "grass" ? terrainGrassVariant(ix, iz) : type === "straw" ? terrainStrawVariant(ix, iz) : type === "stone" ? stoneGrassMask(ix, iz, isGrass) * 2 + terrainVariant(ix, iz) % 2 : terrainVariant(ix, iz);
             const topVariantCount = type === "grass" ? GRASS_TOP_VARIANTS : variantCount(type);
-            list.push({ x: ix * TILE_SIZE, z: iz * TILE_SIZE, height: heightAt?.(ix, iz) ?? tileHeight(relief, ix, iz, seed), variant: paintedVariant === undefined ? automaticVariant : paintedVariant % topVariantCount, sideVariant: terrainSideVariant(ix, iz), stoneRank: terrainStoneRank(ix, iz) });
+            list.push({ x: ix * TILE_SIZE, z: iz * TILE_SIZE, height: heightAt?.(ix, iz) ?? tileHeight(relief, ix, iz, seed), variant: paintedVariant === undefined ? automaticVariant : paintedVariant % topVariantCount, sideVariant: terrainSideVariant(ix, iz, paintedVariant ?? automaticVariant), stoneRank: terrainStoneRank(ix, iz) });
             groups.set(type, list);
          }
       }
@@ -211,6 +212,7 @@ export default function Terrain({ tiles, heightAt, cellAt, includeCell, relief =
    return (
       <group name="terrain">
          <TerrainVegetation tiles={count} heightAt={heightAt} cellAt={cellAt} includeCell={includeCell} relief={relief} tileType={tileType} seed={seed} />
+         <StonePaving tiles={count} heightAt={heightAt} cellAt={cellAt} includeCell={includeCell} tileType={tileType} />
          {batches.map(({ type, list, variants }) => (
             <group key={type}>
                <ColumnBatch type={type} tiles={list} castShadow={castShadow} gap={gap} quality={quality} />

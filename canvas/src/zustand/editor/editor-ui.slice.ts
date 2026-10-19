@@ -1,4 +1,4 @@
-import { isStructure } from "@/application/canvas/scene/config/editorPlacement";
+import { editorLayer } from "@/application/canvas/scene/config/editorPlacement";
 import type { EditorSlice, EditorUiSlice } from "./editor.types";
 
 export const createEditorUiSlice: EditorSlice<EditorUiSlice> = (set, get) => ({
@@ -8,14 +8,14 @@ export const createEditorUiSlice: EditorSlice<EditorUiSlice> = (set, get) => ({
    terrainTool: "select", terrainType: "grass", brushRadius: 0, selectedTerrain: [], lakeRadius: 2, lakePopulation: "random",
    terrainPreset: "paint", terrainTextureVariant: undefined, terrainOrientation: 0, terrainGrowth: 0,
    editing: import.meta.env.VITE_CANVAS_START_EDITING === "true", dragging: false, draft: null, catalogType: "tree", backupName: "", puddleEdit: false, hailPaint: "off", hailBrush: 1,
-   litterPaint: "off", litterBrush: 0,
-   set: (patch) => set(patch),
+   litterPaint: "off", litterBrush: 0, lanternEdit: false,
+   set: (patch) => set({ ...patch, ...((patch.mode && patch.mode !== get().mode) || patch.editing === false ? { lanternEdit: false } : {}) }),
    clearSelection: () => set({ selectedId: null, selectedTerrain: [], focusId: null, draft: null, dragging: false }),
-   selectScenario: (scenarioId) => set({ scenarioId, selectedId: null, selectedTerrain: [], focusId: null, draft: null, dragging: false, litterPaint: "off" }),
+   selectScenario: (scenarioId) => set({ scenarioId, selectedId: null, selectedTerrain: [], focusId: null, draft: null, dragging: false, litterPaint: "off", lanternEdit: false }),
    select: (id) => {
       const state = get();
       const object = state.db.scenarios.find((scene) => scene.id === state.scenarioId)?.objects.find((object) => object.id === id);
-      if (object) set({ selectedId: id, layer: isStructure(object) ? "structures" : "objects", catalogType: object.object, draft: null, dragging: false,
+      if (object) set({ selectedId: id, layer: editorLayer(object), catalogType: object.object, draft: null, dragging: false,
          focusId: state.focusId ? id : null, cameraRevision: state.cameraRevision + (state.focusId ? 1 : 0) });
    },
    focusSelected: () => {

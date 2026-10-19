@@ -3,7 +3,7 @@
 //* @utility Sky gradient background plus sun and hemisphere lights for the selected time of day.
 
 import { useEffect, useMemo } from "react";
-import { CanvasTexture, SRGBColorSpace } from "three";
+import { CanvasTexture, Object3D, SRGBColorSpace } from "three";
 import { resolveTimeOfDay } from "./timeOfDay";
 import { type WeatherMode, type WeatherSettings, tintForWeather, weatherSettings } from "../weather/weatherMode";
 
@@ -36,7 +36,7 @@ function createSkyTexture(sky: string[], stars: number) {
    return texture;
 }
 
-export default function TimeOfDayLighting({ hour, settings, weather }: { hour: number; settings?: { ambient: number; sun: number; color: string; shadows: boolean }; weather?: WeatherMode | WeatherSettings }) {
+export default function TimeOfDayLighting({ hour, settings, weather, shadowExtent = 12, shadowCenter = [0, 0] }: { hour: number; settings?: { ambient: number; sun: number; color: string; shadows: boolean }; weather?: WeatherMode | WeatherSettings; shadowExtent?: number; shadowCenter?: [number, number] }) {
    const sky = typeof weather === "object" ? weather : weatherSettings(weather);
    const resolved = resolveTimeOfDay(hour);
    const preset = sky.desaturate === 0 && sky.darken === 1 ? resolved : {
@@ -50,25 +50,33 @@ export default function TimeOfDayLighting({ hour, settings, weather }: { hour: n
    const texture = useMemo(() => createSkyTexture(preset.sky, starsLevel), [skyKey, starsLevel]);
 
    useEffect(() => () => texture.dispose(), [texture]);
+   const [cx, cz] = shadowCenter;
+   const target = useMemo(() => {
+      const object = new Object3D(); object.position.set(cx, 0, cz); return object;
+   }, [cx, cz]);
+   const distanceScale = Math.max(1, shadowExtent / 8);
 
    return (
       <>
          <primitive object={texture} attach="background" />
+         <primitive object={target} />
          <hemisphereLight args={[preset.hemisphere.sky, preset.hemisphere.ground, preset.hemisphere.intensity * (settings?.ambient ?? 1) * sky.ambient]} />
          <directionalLight
-            position={preset.sun.position}
+            position={[cx + preset.sun.position[0] * distanceScale, preset.sun.position[1] * distanceScale, cz + preset.sun.position[2] * distanceScale]}
+            target={target}
             color={settings?.color ?? preset.sun.color}
             intensity={preset.sun.intensity * (settings?.sun ?? 1) * sky.sun}
             castShadow={settings?.shadows ?? true}
-            shadow-mapSize={[2048, 2048]}
-            shadow-camera-left={-12}
-            shadow-camera-right={12}
-            shadow-camera-top={12}
-            shadow-camera-bottom={-12}
+            shadow-mapSize={[4096, 4096]}
+            shadow-camera-left={-shadowExtent}
+            shadow-camera-right={shadowExtent}
+            shadow-camera-top={shadowExtent}
+            shadow-camera-bottom={-shadowExtent}
             shadow-camera-near={0.5}
-            shadow-camera-far={40}
-            shadow-normalBias={0.03}
-            shadow-radius={2.5}
+            shadow-camera-far={shadowExtent * 6 + 40}
+            shadow-bias={-0.00015}
+            shadow-normalBias={0.018}
+            shadow-radius={3}
          />
       </>
    );

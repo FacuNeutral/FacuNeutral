@@ -1,6 +1,6 @@
 import seed from "@/application/canvas/data/scenarios.json";
 import { databaseSchema, scenarioSchema, objectSchema, type SceneObject, type ScenarioDatabase } from "@/application/canvas/data/scenarioSchema";
-import { canPlace, isStructure, snapPosition } from "@/application/canvas/scene/config/editorPlacement";
+import { canPlace, editorLayer, isStructure, snapPosition } from "@/application/canvas/scene/config/editorPlacement";
 import { EditorSnapshot } from "./editor.prototype";
 import { resolvedAnimation } from "@/application/canvas/shared/editorAnimations";
 import type { EditorDocumentSlice, EditorSlice } from "./editor.types";
@@ -128,9 +128,9 @@ export const createEditorDocumentSlice: EditorSlice<EditorDocumentSlice> = (set,
             windIntensity: undefined, ...scene.defaults?.[type] };
          if (isStructure(next)) { next.free = false; next.rotation = (Math.round(next.rotation / 90) * 90 % 360) as SceneObject["rotation"]; }
          next.position = snapPosition(next, next.position[0], next.position[2]);
-         if (get().draft) { set({ draft: next, layer: isStructure(next) ? "structures" : "objects", catalogType: type }); return true; }
+         if (get().draft) { set({ draft: next, layer: editorLayer(next), catalogType: type }); return true; }
          if (!get().commit(next)) return false;
-         set({ layer: isStructure(next) ? "structures" : "objects", catalogType: type }); return true;
+         set({ layer: editorLayer(next), catalogType: type }); return true;
       },
       commit: (object) => {
          if (!editable()) return false;

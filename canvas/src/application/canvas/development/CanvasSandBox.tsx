@@ -10,6 +10,8 @@ import { ENCLOSURE_VARIANTS } from "../objects/primary/enclosure/enclosureModel"
 import { useCallback, useState, useEffect } from "react";
 import CanvasViewport from "../core/CanvasViewport";
 import TimeOfDayLighting from "../environment/lighting/TimeOfDayLighting";
+import PathLantern from "../objects/primary/path-lantern/PathLantern";
+import PathLanternLights from "../environment/lighting/PathLanternLights";
 import type { ChickenAnimation } from "../objects/entities/chicken/Chicken.types";
 import Duck from "../objects/entities/duck/Duck";
 import type { DuckAnimation } from "../objects/entities/duck/Duck.types";
@@ -95,6 +97,8 @@ export default function CanvasSandBox() {
                <Bounds key={`${controls.scene ?? "preview"}-${controls.slots.map((slot) => slot.object).join("-")}`} fit margin={1.3}>
                {controls.scene === "main" && <MainEnclosure relief={controls.relief} seed={controls.seed} />}
                {ENCLOSURE_VARIANTS.map((variant) => <ObjectAppearance group="enclosure" key={variant}><EnclosureInstances key={variant} variant={variant} placements={placementsFor("enclosure", variant)} /></ObjectAppearance>)}
+               <ObjectAppearance group="path-lantern"><PathLantern placements={placementsFor("path-lantern")} /></ObjectAppearance>
+               <PathLanternLights placements={placementsFor("path-lantern")} hour={controls.hour} />
                <ObjectAppearance group="rock"><RockInstances variant="plain" placements={placementsFor("rock", "plain")} /></ObjectAppearance>
                <ObjectAppearance group="rock-moss"><RockInstances variant="moss" placements={placementsFor("rock", "moss")} /></ObjectAppearance>
                <ObjectAppearance group="tree"><TreeInstances variant="apple" placements={placementsFor("tree", "apple")} /></ObjectAppearance>

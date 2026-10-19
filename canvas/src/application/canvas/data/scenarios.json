@@ -7,6 +7,7 @@
       "hour": 7.5,
       "ground": "context",
       "stones": 0.1,
+      "lanterns": [],
       "terrainCells": {
         "3,3": {
           "type": "grass"
@@ -993,6 +994,7 @@
       "baseBgThickness": 0.15,
       "terrainStyle": "riverbank",
       "stoneBorder": true,
+      "lanterns": [],
       "penLitter": {
         "straw": 0.54,
         "feathers": 0.25
@@ -10993,14 +10995,18 @@
       "lighting": {
         "ambient": 1.05,
         "sun": 1.25,
-        "color": "#c8b2fa",
-        "shadows": true
+        "color": "#fff3de",
+        "shadows": true,
+        "lanternIntensity": 1.3
       },
       "atmosphere": {
         "effects": {
           "enabled": true,
-          "intensity": 0.5
+          "intensity": 0.65,
+          "grain": 0.94,
+          "smoothing": 0
         },
+        "groundDust": 0.25,
         "particles": {
           "enabled": true,
           "amount": 0.1,
@@ -11008,7 +11014,7 @@
         },
         "windMode": "windy",
         "weather": "clear",
-        "fog": 0.2
+        "fog": 0.15
       },
       "puddles": [
         {
@@ -11706,6 +11712,11 @@
           "size": 2,
           "animation": "idle",
           "sizeBase": 2
+        },
+        "feathers-bag": {
+          "size": 0.8,
+          "animation": "idle",
+          "sizeBase": 0.8
         }
       },
       "tiles": 30,
@@ -13960,23 +13971,192 @@
           "id": "d52fee4e-ba33-4d75-9684-f159821f80a8",
           "object": "feathers-bag",
           "position": [
-            -9.520308095883358,
+            -9.621921954657228,
             0,
-            -6.120532633837797
+            -6.099271453067637
           ],
           "rotation": 0,
-          "size": 1,
+          "size": 0.8,
           "free": true
         },
         {
           "id": "28f1f500-8378-4e24-91e2-bcaea641eafb",
           "object": "feathers-bag",
           "position": [
-            -10.778446331292901,
+            -11.082640563956321,
             0,
-            -6.052713900702258
+            -6.097705303577442
           ],
           "rotation": 315,
+          "size": 0.8,
+          "free": true
+        },
+        {
+          "id": "lantern-path-metal--10--8-0--1-1",
+          "object": "path-lantern",
+          "position": [
+            -9.75,
+            0.69,
+            -12.75
+          ],
+          "rotation": 180,
+          "lightIntensity": 0.6,
+          "size": 1,
+          "free": true
+        },
+        {
+          "id": "lantern-path-metal--10--7-0-1-1",
+          "object": "path-lantern",
+          "position": [
+            -9.75,
+            0.6892159794967342,
+            -9.75
+          ],
+          "rotation": 0,
+          "size": 1,
+          "free": true
+        },
+        {
+          "id": "lantern-path-metal--3--8-0--1-1",
+          "object": "path-lantern",
+          "position": [
+            -2.25,
+            0.6738340072298529,
+            -12.75
+          ],
+          "rotation": 180,
+          "size": 1,
+          "free": true
+        },
+        {
+          "id": "lantern-path-metal--3--7-0-1-1",
+          "object": "path-lantern",
+          "position": [
+            -2.25,
+            0.6873871003888435,
+            -9.75
+          ],
+          "rotation": 0,
+          "size": 1,
+          "free": true
+        },
+        {
+          "id": "lantern-path-metal-3--8-0--1-1",
+          "object": "path-lantern",
+          "position": [
+            5.25,
+            0.68893329198236,
+            -12.75
+          ],
+          "rotation": 180,
+          "size": 1,
+          "free": true
+        },
+        {
+          "id": "lantern-path-metal-3--7-0-1-1",
+          "object": "path-lantern",
+          "position": [
+            5.25,
+            0.6839771669799267,
+            -9.75
+          ],
+          "rotation": 0,
+          "size": 1,
+          "free": true
+        },
+        {
+          "id": "lantern-path-metal-8--8-0--1-1",
+          "object": "path-lantern",
+          "position": [
+            12.75,
+            0.6815915359339018,
+            -12.75
+          ],
+          "rotation": 180,
+          "size": 1,
+          "free": true
+        },
+        {
+          "id": "lantern-path-metal-8--7-0-1-1",
+          "object": "path-lantern",
+          "position": [
+            12.75,
+            0.69,
+            -9.75
+          ],
+          "rotation": 0,
+          "size": 1,
+          "free": true
+        },
+        {
+          "id": "lantern-path-metal-12--8-0--1--1",
+          "object": "path-lantern",
+          "position": [
+            18.75,
+            0.69,
+            -12.75
+          ],
+          "rotation": 180,
+          "size": 1,
+          "free": true
+        },
+        {
+          "id": "lantern-path-metal-12--7-0-1--1",
+          "object": "path-lantern",
+          "position": [
+            18.75,
+            0.6885508202861766,
+            -9.75
+          ],
+          "rotation": 0,
+          "size": 1,
+          "free": true
+        },
+        {
+          "id": "lantern-path-metal-13--1--1-0--1",
+          "object": "path-lantern",
+          "position": [
+            18.75,
+            0.6636690599950833,
+            -0.75
+          ],
+          "rotation": 270,
+          "size": 1,
+          "free": true
+        },
+        {
+          "id": "lantern-path-metal-8-0-0--1-1",
+          "object": "path-lantern",
+          "position": [
+            12.75,
+            0.6571716210333737,
+            -0.7499999999999999
+          ],
+          "rotation": 180,
+          "size": 1,
+          "free": true
+        },
+        {
+          "id": "lantern-path-metal-8-1-0-1-1",
+          "object": "path-lantern",
+          "position": [
+            12.75,
+            0.69,
+            2.25
+          ],
+          "rotation": 0,
+          "size": 1,
+          "free": true
+        },
+        {
+          "id": "lantern-path-metal-12-1-0-1-1",
+          "object": "path-lantern",
+          "position": [
+            18.75,
+            0.690524979896468,
+            2.25
+          ],
+          "rotation": 0,
           "size": 1,
           "free": true
         }
@@ -13987,6 +14167,7 @@
       "name": "Main 4",
       "hour": 12,
       "ground": "grass",
+      "lanterns": [],
       "tiles": 27,
       "objects": []
     },
@@ -13995,6 +14176,7 @@
       "name": "Testing",
       "hour": 12,
       "ground": "grass",
+      "lanterns": [],
       "tiles": 27,
       "objects": []
     }

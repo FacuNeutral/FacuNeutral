@@ -42,8 +42,8 @@ src/application/canvas/
 │   ├── environmental/            # rock/, tree/, shrub/, grass-tuft/, flowers/
 │   └── primary/                  # Farm structures and functional equipment
 ├── environment/
-│   ├── atmosphere.ts             # Per-scenario "Ambiente" defaults (shaders + wind particles)
-│   ├── effects/                  # Post-processing: AO, dappled sunlight/grade shader, bloom, vignette, tone mapping
+│   ├── atmosphere.ts             # Per-scenario "Ambiente" defaults (shaders, ground dust, wind particles)
+│   ├── effects/                  # Post-processing: AO, sunlight/grade, bloom, vignette, tone mapping, film grain, FXAA, ground dust
 │   ├── lighting/                 # Ambient, sunlight, lamp illumination
 │   ├── particles/                # Instanced GPU wind particles (leaves, straw, grass, dust, pollen); rain, hail
 │   └── weather/                  # wind.ts (shared deterministic wind), day/rain presets, fog
@@ -79,6 +79,10 @@ src/application/canvas/
 Keep physical lamps in `objects/primary`; their light effects belong to `environment/lighting`. Eggs are props, not movable characters.
 
 The optional scenario field `atmosphere` (editor Global → "Ambiente") toggles the post-processing stack (`environment/effects`, one balanced "Intensidad" slider mapped in `sceneEffectLevels.ts`) and the wind particles (`environment/particles/WindParticles.tsx`, "Cantidad" and "Viento"). Particle direction, size, opacity and mix are automatic presets in `windParticlePresets.ts`; both systems read the same wind from `environment/weather/wind.ts`. `atmosphere.weather` ("Clima del cielo": clear, overcast, rainy; tuned in `weather/weatherMode.ts`) tints the sky and dims the sun; rainy also adds `particles/Rain.tsx` streaks and a very soft `weather/RainFog.tsx` haze; hail and hailstorm (hail + rain) add `particles/Hail.tsx`, a capped pool of bouncing stones that land anywhere on ground except enclosures and vanish 5 s after landing. The optional scenario field `hailZones` (tile key → `allow`/`block`, painted by holding the click in the Global → Ambiente panel) lets violet cells restrict hail to themselves and red cells block it.
+
+The same panel exposes independent `atmosphere.effects.grain` ("Grano fino de película") and `atmosphere.effects.smoothing` ("Suavizado de bordes") sliders in [0, 1]. Defaults are 0.18 and 0.75; zero disables the respective finish, while the viewport retains its base antialiasing. `SceneEffects.tsx` applies FXAA after tone mapping and fine monochrome grain last. These finishes follow the shaders toggle.
+
+`atmosphere.groundDust` ("Polvo sobre el suelo" → "Neblina suave") independently controls a subtle low haze in [0, 1], defaulting to 0.18; zero removes it. `environment/effects/GroundDust.tsx` reconstructs visible positions from depth and samples a terrain height field to keep wind-drifted dust close to land, excluding missing cells and submerged ground. It adapts to daylight and works with any weather, including when the other shaders or wind particles are disabled. `resolveAtmosphere` supplies defaults for older scenarios while preserving explicit zero values. All three controls persist with scenario settings and support editor undo/redo.
 
 ## Piece Contract
 
