@@ -11,13 +11,11 @@ for (let blade = 0; blade < 11; blade++) {
       return [dx * (0.025 + t * t * 0.23) - dz * width * side,
          h * (t - t * t * 0.12), dz * (0.025 + t * t * 0.23) + dx * width * side];
    };
-   for (let segment = 0; segment < 3; segment++) {
-      const lo = segment / 3, hi = (segment + 1) / 3;
-      for (const [t, side] of [[lo, -1], [lo, 1], [hi, 1], [lo, -1], [hi, 1], [hi, -1]]) {
-         positions.push(...ring(t, side));
-         const c = new Color("#3d642e").lerp(new Color(blade % 3 ? "#91ac42" : "#bdc66b"), t * 0.85);
-         colors.push(c.r, c.g, c.b);
-      }
+   // One quad and a tapered tip replace three ribbon segments.
+   for (const [t, side] of [[0, -1], [0, 1], [0.5, 1], [0, -1], [0.5, 1], [0.5, -1], [0.5, -1], [0.5, 1], [1, 0]]) {
+      positions.push(...ring(t, side));
+      const c = new Color("#3d642e").lerp(new Color(blade % 3 ? "#91ac42" : "#bdc66b"), t * 0.85);
+      colors.push(c.r, c.g, c.b);
    }
 }
 bankGrassGeometry.setAttribute("position", new Float32BufferAttribute(positions, 3));
@@ -36,13 +34,10 @@ for (let blade = 0; blade < 9; blade++) {
       const lean = 0.02 + t * t * 0.22;
       return [dx * lean - dz * width * side, height * (t - t * t * 0.1), dz * lean + dx * width * side];
    };
-   for (let segment = 0; segment < 3; segment++) {
-      const lo = segment / 3, hi = (segment + 1) / 3;
-      for (const [t, side] of [[lo, -1], [lo, 1], [hi, 1], [lo, -1], [hi, 1], [hi, -1]]) {
-         perimeterPositions.push(...point(t, side));
-         const color = new Color("#335625").lerp(new Color(blade % 3 ? "#84a636" : "#a6b94d"), t * 0.85);
-         perimeterColors.push(color.r, color.g, color.b);
-      }
+   for (const [t, side] of [[0, -1], [0, 1], [0.5, 1], [0, -1], [0.5, 1], [0.5, -1], [0.5, -1], [0.5, 1], [1, 0]]) {
+      perimeterPositions.push(...point(t, side));
+      const color = new Color("#335625").lerp(new Color(blade % 3 ? "#84a636" : "#a6b94d"), t * 0.85);
+      perimeterColors.push(color.r, color.g, color.b);
    }
 }
 perimeterGrassGeometry.setAttribute("position", new Float32BufferAttribute(perimeterPositions, 3));

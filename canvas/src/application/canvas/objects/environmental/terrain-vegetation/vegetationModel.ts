@@ -1,4 +1,4 @@
-import { BufferGeometry, CylinderGeometry, IcosahedronGeometry, Quaternion, Vector3 } from "three";
+import { BufferGeometry, DoubleSide, Float32BufferAttribute, CylinderGeometry, IcosahedronGeometry, Quaternion, Vector3 } from "three";
 import { ConvexGeometry } from "three/examples/jsm/geometries/ConvexGeometry.js";
 import { assembleEnvironmentModel, paintFacets, type EnvironmentModel } from "../../../shared/environmentModel";
 import type { TerrainVegetation, VegetationStage } from "../../../shared/terrainVegetation";
@@ -47,12 +47,28 @@ function bloom(parts: BufferGeometry[], position: Point, radius: number, petals:
    bulb(parts, [position[0], position[1] + 0.018, position[2]], [radius * 0.3, radius * 0.17, radius * 0.3], center, 1);
 }
 
+/** Four open facets retain the folded ridge without a hidden underside. */
+function grassBlade(parts: BufferGeometry[], origin: Point, length: number, width: number, angle: number, rise: number, color: string) {
+   const base: Point = [0, 0, 0];
+   const left: Point = [-width, length * rise * 0.4, length * 0.42];
+   const ridge: Point = [0, length * rise * 0.55 + width * 0.35, length * 0.48];
+   const right: Point = [width, length * rise * 0.4, length * 0.42];
+   const tip: Point = [0, length * rise, length];
+   const geometry = new BufferGeometry();
+   geometry.setAttribute("position", new Float32BufferAttribute([
+      ...base, ...left, ...ridge, ...left, ...tip, ...ridge,
+      ...tip, ...right, ...ridge, ...right, ...base, ...ridge,
+   ], 3));
+   geometry.rotateY(angle); geometry.translate(...origin);
+   parts.push(paintFacets(geometry, color, 0.08, "#a7bd38"));
+}
+
 function grass(parts: BufferGeometry[], stage: VegetationStage) {
    const height = [0.15, 0.31, 0.49, 0.62][stage];
    for (let i = 0; i < 7; i++) {
       const angle = stage === 3 ? 0.7 + Math.sin(i * 13) * 0.5 : i * 2.4;
       const reach = height * (stage === 3 ? 0.56 : 0.3);
-      leaf(parts, [Math.sin(i * 3) * 0.025, 0, Math.cos(i * 3) * 0.025], reach, 0.028 + height * 0.035, angle, (height / reach) * (0.65 + (i % 3) * 0.14), i % 2 ? "#638c13" : "#91ac19");
+      grassBlade(parts, [Math.sin(i * 3) * 0.025, 0, Math.cos(i * 3) * 0.025], reach, 0.028 + height * 0.035, angle, (height / reach) * (0.65 + (i % 3) * 0.14), i % 2 ? "#638c13" : "#91ac19");
    }
 }
 
@@ -146,6 +162,7 @@ export function vegetationModel(type: TerrainVegetation, stage: VegetationStage 
       else if (type === "wheat") wheat(parts, stage);
       else flower(parts, type);
       model = assembleEnvironmentModel(key, parts);
+      if (type === "tall-grass") model.material.side = DoubleSide;
       model.source = "assets/reference-render/objetcs/terrain-vegetation/";
       cache.set(key, model);
    }

@@ -51,6 +51,11 @@ import type { TreeVariant } from "../../objects/environmental/tree/treeModel";
 import { EnvironmentalPropInstances } from "../../objects/environmental/props/EnvironmentalProp";
 import { ENVIRONMENTAL_PROP_TYPES, type EnvironmentalPropType } from "../../data/scenarioSchema";
 
+const grassLabCell = (x: number, z: number) => ({
+   present: z === 0, vegetation: "tall-grass" as const, growth: (x + 2) as 0 | 1 | 2 | 3,
+});
+const grassLabType = (): GroundTileType => "grass";
+
 // A three-cell-wide cross exercises interior, straight and corner path borders.
 const terrainLabType = (x: number, z: number): GroundTileType => Math.abs(x) <= 1 || Math.abs(z) <= 1 ? "stone" : x < 0 ? "soil" : "grass";
 // Selected paint textures alternate with automatic tiles to exercise both paths.
@@ -78,6 +83,7 @@ const LabModel = forwardRef<Group, { slot: SandboxSlot; terrain?: LabModelDefini
 
    return (
       <group ref={ref}>
+         {terrain === "grass" && <Terrain tiles={4} cellAt={grassLabCell} tileType={grassLabType} stones={0} />}
          {terrain === "optimization" && <OptimizationGhost color="#a855f7" object={{
             id: "lab-transition-house", object: "house", variant: "brick-terracotta", position: [0, 0, 0], rotation: 0, size: 1, free: false,
          }} />}

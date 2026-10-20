@@ -1,14 +1,48 @@
 import { useLayoutEffect, useMemo, useRef } from "react";
-import { Color, InstancedMesh, Object3D } from "three";
+import { BufferGeometry, Color, Float32BufferAttribute, InstancedMesh, Object3D, Vector3 } from "three";
 import { paintedStoneMaterial } from "../../shared/paintedStoneMaterial";
 import type { TerrainProps } from "./Terrain";
 import { cellSurfaceHeight } from "./terrainSurface";
 import { TILE_SIZE } from "./terrain.types";
-import { createCliffRockGeometry } from "./cliffRockGeometry";
 import { bankGrassGeometry, bankGrassMaterial } from "../../objects/environmental/grass-tuft/bankGrass";
 
 const material = paintedStoneMaterial(0.88);
-const pavingGeometry = createCliffRockGeometry(83, "cobble");
+/** Path-only cobble: a worn crown and two bevel bands; its buried bottom is omitted. */
+function createPavingGeometry() {
+   const positions: number[] = [], colors: number[] = [];
+   const noise = (n: number) => { const value = Math.sin(83 * 73.7 + n * 127.1) * 43758.5453; return value - Math.floor(value); };
+   const outline = Array.from({ length: 8 }, (_, i) => {
+      const angle = i * Math.PI / 4, radius = 0.46 + noise(i + 91) * 0.07;
+      return [Math.cos(angle) * radius, Math.sin(angle) * radius];
+   });
+   const rings = [[-0.5, 0.82], [0.22, 1], [0.49, 0.7]].map(([height, scale], ring) => outline.map(([x, z], i) =>
+      new Vector3(x * scale + (noise(i + 31) - 0.5) * 0.06, height + (noise(ring * 8 + i + 71) - 0.5) * 0.06, z * scale + (noise(i + 47) - 0.5) * 0.06)));
+   const face = (a: Vector3, b: Vector3, c: Vector3, index: number) => {
+      const normal = b.clone().sub(a).cross(c.clone().sub(a));
+      if (normal.dot(a.clone().add(b).add(c)) < 0) [b, c] = [c, b];
+      const base = new Color("#b2aaa0").lerp(new Color("#baa48d"), 0.35).multiplyScalar(0.95 + noise(index + 211) * 0.1);
+      for (const point of [a, b, c]) {
+         positions.push(point.x, point.y, point.z);
+         const color = base.clone().lerp(new Color("#ddd0b8"), Math.max(0, point.y + 0.12) * 0.22).multiplyScalar(0.92 + point.y * 0.12);
+         colors.push(color.r, color.g, color.b);
+      }
+   };
+   for (let ring = 0; ring < 2; ring++) for (let i = 0; i < 8; i++) {
+      const next = (i + 1) % 8;
+      face(rings[ring][i], rings[ring][next], rings[ring + 1][next], ring * 8 + i);
+      face(rings[ring][i], rings[ring + 1][next], rings[ring + 1][i], ring * 8 + i);
+   }
+   const crown = new Vector3(0, 0.5, 0);
+   for (let i = 0; i < 8; i++) face(rings[2][i], rings[2][(i + 1) % 8], crown, i + 24);
+   const geometry = new BufferGeometry();
+   geometry.name = "worn-stone-paving-low-poly";
+   geometry.setAttribute("position", new Float32BufferAttribute(positions, 3));
+   geometry.setAttribute("color", new Float32BufferAttribute(colors, 3));
+   geometry.computeVertexNormals();
+   geometry.computeBoundingBox(); geometry.computeBoundingSphere();
+   return geometry;
+}
+const pavingGeometry = createPavingGeometry();
 
 /** Shallow worn stones catch actual sunlight; the authored map remains visible in the joints. */
 export default function StonePaving({ tiles, cellAt, heightAt, tileType, includeCell }: TerrainProps) {

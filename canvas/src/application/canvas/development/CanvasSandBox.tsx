@@ -61,7 +61,8 @@ export default function CanvasSandBox() {
    const editing = useEditorStore((s) => s.editing);
    const mainScene = useEditorStore((s) => s.db.scenarios.find((p) => p.id === "main-3")!);
    const [labOpen, setLabOpen] = useState(initialMode !== "sandbox");
-   useEffect(() => { void useEditorStore.getState().load(); }, []);
+   const [loaded, setLoaded] = useState(false);
+   useEffect(() => { void useEditorStore.getState().load().finally(() => setLoaded(true)); }, []);
    useEffect(() => { saveCanvasMode(editing ? "editor" : labOpen ? "lab" : "sandbox"); }, [editing, labOpen]);
    const [controls, setControls] = useState<SandboxControlsState>(() => createSandboxScenario("main"));
 
@@ -85,6 +86,7 @@ export default function CanvasSandBox() {
       [ground, seed],
    );
 
+   if (!loaded) return <div role="status" className="flex h-full items-center justify-center text-sm text-slate-300">Cargando escenario…</div>;
    if (editing) return <ScenarioEditor />;
    if (labOpen) return <ModelTestLab debugScene={mainScene} onSandbox={() => setLabOpen(false)} onEditor={() => useEditorStore.getState().set({ editing: true })} />;
    return (
