@@ -26,4 +26,8 @@ test("comparison flags different workloads and handles a zero baseline", () => {
    assert.equal(comparison.means.fps.percent, 50);
    assert.equal(comparison.means.calls.percent, null);
    assert.equal(compareReports(baseline, baseline).comparable, true);
+   const transition = { ...baseline, workload: { from: "clear", to: "rainy" } };
+   assert.deepEqual(compareReports(baseline, transition).mismatches, ["workload"]);
+   assert.equal(compareReports(transition, { ...transition }).comparable, true);
+   assert.deepEqual(compareReports(transition, { ...transition, workload: { from: "clear", to: "hail" } }).mismatches, ["workload"]);
 });

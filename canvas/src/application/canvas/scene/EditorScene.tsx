@@ -17,7 +17,7 @@ import SceneEffects from "../environment/effects/SceneEffects";
 import GroundDust from "../environment/effects/GroundDust";
 import WindParticles from "../environment/particles/WindParticles";
 import { WindModeContext, windModeSettings } from "../environment/weather/windMode";
-import { tintForWeather } from "../environment/weather/weatherMode";
+import { tintForWeather, weatherSettings } from "../environment/weather/weatherMode";
 import { useWeatherTransition } from "../environment/weather/useWeatherTransition";
 import { resolveTimeOfDay } from "../environment/lighting/timeOfDay";
 import Rain from "../environment/particles/Rain";
@@ -212,6 +212,38 @@ function SelectedModelOutline({ id }: { id: string }) {
    return <primitive object={overlay} dispose={null} />;
 }
 
+/** Keep weather animation renders local: terrain and model placement must not rebuild every frame. */
+function SceneWeather({ scene, terrainScene }: { scene: Scenario; terrainScene: Scenario }) {
+   const debug = useCanvasDebug();
+   const effect = (name: Parameters<typeof debugEffectEnabled>[1]) => debugEffectEnabled(debug, name);
+   const atmosphere = debugAtmosphere(scene.atmosphere, debug);
+   const windy = windModeSettings(atmosphere.windMode);
+   const particleWind = windy?.particles ?? atmosphere.particles.wind;
+   const sky = useWeatherTransition(atmosphere.weather, atmosphere.fog);
+   const rainFogColor = tintForWeather(resolveTimeOfDay(scene.hour).sky[2], sky);
+   const fogOpacity = sky.fog > 0.005 ? sky.fog : 0;
+   // Only the inputs that decide puddle spots; unrelated edits (hour, lighting) keep the same list.
+   // eslint-disable-next-line react-hooks/exhaustive-deps
+   const puddles = useMemo(() => sky.rain ? withSatellites(scene, resolvePuddles(scene)) : [], [sky.rain, scene.puddles, scene.objects, scene.terrainCells, scene.tiles, scene.bounds, scene.relief, scene.seed, scene.terrainStyle, scene.undulation]);
+   const groundDustAmount = atmosphere.groundDust * (1 - sky.rainAmount);
+   const showGroundDust = effect("groundDust") && groundDustAmount > 0.001;
+   const visiblePuddles = useMemo(() => puddles.filter(puddle => scenarioSurface(terrainScene, puddle.x, puddle.z).present), [puddles, terrainScene]);
+   const lightBounds = sceneBounds(scene);
+   const shadowExtent = Math.max(lightBounds.maxX - lightBounds.minX + 1, lightBounds.maxZ - lightBounds.minZ + 1) * TILE_SIZE * 0.78;
+   return <>
+      {effect("lighting") ? <TimeOfDayLighting hour={scene.hour} settings={effect("shadows") ? scene.lighting : { ambient: scene.lighting?.ambient ?? 1, sun: scene.lighting?.sun ?? 1, color: scene.lighting?.color ?? "#ffffff", shadows: false }} weather={sky} shadowExtent={shadowExtent}
+         shadowCenter={[(lightBounds.minX + lightBounds.maxX) * TILE_SIZE / 2, (lightBounds.minZ + lightBounds.maxZ) * TILE_SIZE / 2]} /> : <><color attach="background" args={["#7d8b96"]} /><ambientLight intensity={2} /></>}
+      {effect("rain") && sky.rain && <Rain tiles={scene.tiles} seed={scene.seed} wind={particleWind} amount={sky.rainAmount} density={sky.rainDensity} />}
+      {effect("hail") && sky.hail && <Hail scene={terrainScene} amount={sky.hailAmount} />}
+      {effect("puddles") && !debug?.dryWater && sky.rain && <Puddles scene={terrainScene} puddles={visiblePuddles} amount={sky.rainAmount} />}
+      {effect("mist") && fogOpacity > 0 && <Mist tiles={scene.tiles} color={rainFogColor} opacity={fogOpacity} seed={scene.seed} />}
+      {effect("fog") && <RainFog color={rainFogColor} opacity={fogOpacity} size={scene.tiles * TILE_SIZE} />}
+      {(atmosphere.effects.enabled || showGroundDust) && <SceneEffects enabled={atmosphere.effects.enabled} intensity={atmosphere.effects.intensity} grain={atmosphere.effects.grain} smoothing={atmosphere.effects.smoothing} hour={scene.hour} wind={particleWind} seed={scene.seed} sunColor={scene.lighting?.color} sunlight={sky.sunlight}>
+         {showGroundDust && <GroundDust scene={terrainScene} amount={groundDustAmount} wind={particleWind} daylight={(1 - resolveTimeOfDay(scene.hour).stars) * sky.sunlight} />}
+      </SceneEffects>}
+   </>;
+}
+
 export default function EditorScene({ scene, interactive = false }: { scene: Scenario; interactive?: boolean }) {
    const debug = useCanvasDebug();
    const optimization = useSceneOptimization(scene);
@@ -245,15 +277,9 @@ export default function EditorScene({ scene, interactive = false }: { scene: Sce
    const groundHeight = (o: SceneObject) => objectTerrainSupport(scene, o).height;
    const atmosphere = debugAtmosphere(scene.atmosphere, debug);
    const windy = windModeSettings(atmosphere.windMode);
-   const sky = useWeatherTransition(atmosphere.weather, atmosphere.fog);
-   const rainFogColor = tintForWeather(resolveTimeOfDay(scene.hour).sky[2], sky);
-   const fogOpacity = sky.fog > 0.005 ? sky.fog : 0;
-   // Only the inputs that decide puddle spots; unrelated edits (hour, lighting) keep the same list.
-   // eslint-disable-next-line react-hooks/exhaustive-deps
-   const puddles = useMemo(() => sky.rain ? withSatellites(scene, resolvePuddles(scene)) : [], [sky.rain, scene.puddles, scene.objects, scene.terrainCells, scene.tiles, scene.bounds, scene.relief, scene.seed, scene.terrainStyle, scene.undulation]);
+   // Editor interactions use the selected mode; animated values stay inside SceneWeather.
+   const sky = weatherSettings(atmosphere.weather);
    const particleWind = windy?.particles ?? atmosphere.particles.wind;
-   const groundDustAmount = atmosphere.groundDust * (1 - sky.rainAmount);
-   const showGroundDust = effect("groundDust") && groundDustAmount > 0.001;
    const visible = displayedObjects.filter((o) => !interactive || !state.isolated || editorLayer(o) === state.layer);
    const renderDraft = state.draft && interactive && (!debug || debugObjectEnabled(debug, state.draft.object, debugGroup(state.draft))) ? state.draft : undefined;
    const objects = renderDraft ? [...visible.filter((o) => o.id !== renderDraft.id), renderDraft] : visible;
@@ -261,8 +287,6 @@ export default function EditorScene({ scene, interactive = false }: { scene: Sce
    const optimizedObjects = partitionOptimizedObjects(groundedObjects, optimization);
    const lanterns = lampsEnabled ? pathLanternPlacements(optimizedObjects.solid, scene.lanterns) : [];
    const lanternEditing = interactive && state.mode === "global" && state.lanternEdit && state.navigationTool === "edit" && state.ready && !state.busy;
-   const lightBounds = sceneBounds(scene);
-   const shadowExtent = Math.max(lightBounds.maxX - lightBounds.minX + 1, lightBounds.maxZ - lightBounds.minZ + 1) * TILE_SIZE * 0.78;
    const active = renderDraft ?? objects.find((o) => o.id === state.selectedId);
    const valid = active ? canPlace(active, scene.objects, scene.tiles, scene.bounds) && objectTerrainSupport(scene, active).supportsObjects : true;
    const point = (e: ThreeEvent<PointerEvent | MouseEvent>, plane = groundPlane) => e.ray.intersectPlane(plane, new Vector3());
@@ -349,6 +373,7 @@ export default function EditorScene({ scene, interactive = false }: { scene: Sce
       window.addEventListener("pointerup", end); window.addEventListener("pointercancel", end);
       return () => { window.removeEventListener("pointerup", end); window.removeEventListener("pointercancel", end); };
    }, []);
+   // eslint-disable-next-line react-hooks/set-state-in-effect -- Clear scene-specific paint state when a different scenario opens.
    useEffect(() => { litterStroke.current = null; setLitterDraft(null); }, [scene.id]);
    const hailPainting = interactive && state.mode === "global" && state.hailPaint !== "off" && sky.hail;
    const [hailDraft, setHailDraft] = useState<NonNullable<Scenario["hailZones"]> | null>(null);
@@ -396,17 +421,8 @@ export default function EditorScene({ scene, interactive = false }: { scene: Sce
       s.patchScenario({ puddles: [...current, { x: Math.round(x * 100) / 100, z: Math.round(z * 100) / 100, radius }] });
    };
    return <WindModeContext.Provider value={windy}>
-      {effect("lighting") ? <TimeOfDayLighting hour={scene.hour} settings={effect("shadows") ? scene.lighting : { ambient: scene.lighting?.ambient ?? 1, sun: scene.lighting?.sun ?? 1, color: scene.lighting?.color ?? "#ffffff", shadows: false }} weather={sky} shadowExtent={shadowExtent}
-         shadowCenter={[(lightBounds.minX + lightBounds.maxX) * TILE_SIZE / 2, (lightBounds.minZ + lightBounds.maxZ) * TILE_SIZE / 2]} /> : <><color attach="background" args={["#7d8b96"]} /><ambientLight intensity={2} /></>}
-            {effect("rain") && sky.rain && <Rain tiles={scene.tiles} seed={scene.seed} wind={particleWind} amount={sky.rainAmount} density={sky.rainDensity} />}
-            {effect("hail") && sky.hail && <Hail scene={terrainScene} amount={sky.hailAmount} />}
-            {effect("puddles") && !debug?.dryWater && sky.rain && <Puddles scene={terrainScene} puddles={puddles.filter(puddle => scenarioSurface(terrainScene, puddle.x, puddle.z).present)} amount={sky.rainAmount} />}
-      {effect("mist") && fogOpacity > 0 && <Mist tiles={scene.tiles} color={rainFogColor} opacity={fogOpacity} seed={scene.seed} />}
-      {effect("fog") && fogOpacity > 0 && <RainFog color={rainFogColor} opacity={fogOpacity} size={scene.tiles * TILE_SIZE} />}
+      <SceneWeather scene={scene} terrainScene={terrainScene} />
       {effect("particles") && atmosphere.particles.enabled && atmosphere.particles.amount > 0 && <WindParticles tiles={scene.tiles} hour={scene.hour} amount={Math.min(1, atmosphere.particles.amount * (windy?.amount ?? 1))} wind={particleWind} seed={scene.seed} lighting={scene.lighting} />}
-      {(atmosphere.effects.enabled || showGroundDust) && <SceneEffects enabled={atmosphere.effects.enabled} intensity={atmosphere.effects.intensity} grain={atmosphere.effects.grain} smoothing={atmosphere.effects.smoothing} hour={scene.hour} wind={particleWind} seed={scene.seed} sunColor={scene.lighting?.color} sunlight={sky.sunlight}>
-         {showGroundDust && <GroundDust scene={terrainScene} amount={groundDustAmount} wind={particleWind} daylight={(1 - resolveTimeOfDay(scene.hour).stars) * sky.sunlight} />}
-      </SceneEffects>}
       <Bounds key={scene.id} fit={!interactive} clip={!interactive} margin={1.15}>
          <group onClick={interactive && state.mode === "global" && state.puddleEdit && sky.rain ? editPuddle : interactive && state.mode === "terrain" ? paint : undefined} onPointerDown={litterPainting ? startLitter : hailPainting ? startHail : undefined} onPointerLeave={() => setHover(null)} onPointerMove={litterPainting ? paintLitter : hailPainting ? paintHail : interactive && state.mode === "terrain" && state.navigationTool === "edit" ? (event) => {
             const ix = Math.round(event.point.x / TILE_SIZE), iz = Math.round(event.point.z / TILE_SIZE);

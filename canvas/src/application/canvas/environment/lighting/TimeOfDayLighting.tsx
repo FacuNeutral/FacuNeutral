@@ -3,15 +3,12 @@ import { useCanvasDebug, debugEffectEnabled } from "../../development/debug/debu
 //* @context Canvas
 //* @utility Sky gradient background plus sun and hemisphere lights for the selected time of day.
 
-import { useEffect, useMemo } from "react";
+import { useEffect, useLayoutEffect, useMemo } from "react";
 import { CanvasTexture, Object3D, SRGBColorSpace } from "three";
 import { resolveTimeOfDay } from "./timeOfDay";
 import { type WeatherMode, type WeatherSettings, tintForWeather, weatherSettings } from "../weather/weatherMode";
 
-function createSkyTexture(sky: string[], stars: number) {
-   const canvas = document.createElement("canvas");
-   canvas.width = stars > 0 ? 1024 : 2;
-   canvas.height = stars > 0 ? 1024 : 256;
+function drawSky(canvas: HTMLCanvasElement, sky: string[], stars: number) {
    const context = canvas.getContext("2d");
    if (context) {
       const gradient = context.createLinearGradient(0, 0, 0, canvas.height);
@@ -32,9 +29,6 @@ function createSkyTexture(sky: string[], stars: number) {
          context.globalAlpha = 1;
       }
    }
-   const texture = new CanvasTexture(canvas);
-   texture.colorSpace = SRGBColorSpace;
-   return texture;
 }
 
 export default function TimeOfDayLighting({ hour, settings, weather, shadowExtent = 12, shadowCenter = [0, 0] }: { hour: number; settings?: { ambient: number; sun: number; color: string; shadows: boolean }; weather?: WeatherMode | WeatherSettings; shadowExtent?: number; shadowCenter?: [number, number] }) {
@@ -48,8 +42,21 @@ export default function TimeOfDayLighting({ hour, settings, weather, shadowExten
    };
    const skyKey = preset.sky.join();
    const starsLevel = Math.round(preset.stars * 20) / 20;
-   // eslint-disable-next-line react-hooks/exhaustive-deps
-   const texture = useMemo(() => createSkyTexture(preset.sky, starsLevel), [skyKey, starsLevel]);
+   const texture = useMemo(() => {
+      const canvas = document.createElement("canvas");
+      canvas.width = starsLevel > 0 ? 1024 : 2;
+      canvas.height = starsLevel > 0 ? 1024 : 256;
+      const result = new CanvasTexture(canvas);
+      result.colorSpace = SRGBColorSpace;
+      return result;
+   }, [starsLevel]);
+   useLayoutEffect(() => {
+      // Repaint the same GPU resource as the weather changes instead of allocating
+      // and disposing a texture for every intermediate sky color.
+      drawSky(texture.image, skyKey.split(","), starsLevel);
+      // eslint-disable-next-line react-hooks/immutability -- Upload the repainted Three.js canvas texture.
+      texture.needsUpdate = true;
+   }, [texture, skyKey, starsLevel]);
 
    useEffect(() => () => texture.dispose(), [texture]);
    const [cx, cz] = shadowCenter;
@@ -63,7 +70,7 @@ export default function TimeOfDayLighting({ hour, settings, weather, shadowExten
       <>
          <primitive object={texture} attach="background" />
          <primitive object={target} />
-         <hemisphereLight args={[preset.hemisphere.sky, preset.hemisphere.ground, preset.hemisphere.intensity * (settings?.ambient ?? 1) * sky.ambient]} />
+         <hemisphereLight color={preset.hemisphere.sky} groundColor={preset.hemisphere.ground} intensity={preset.hemisphere.intensity * (settings?.ambient ?? 1) * sky.ambient} />
          <directionalLight
             position={[cx + preset.sun.position[0] * distanceScale, preset.sun.position[1] * distanceScale, cz + preset.sun.position[2] * distanceScale]}
             target={target}

@@ -11018,8 +11018,8 @@
           "wind": 0.45
         },
         "windMode": "windy",
-        "weather": "hailstorm",
-        "fog": 0.78
+        "weather": "overcast",
+        "fog": 0.53
       },
       "puddles": [
         {

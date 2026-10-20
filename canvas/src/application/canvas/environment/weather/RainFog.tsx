@@ -17,10 +17,12 @@ function RainFogContent({ color, opacity, size }: { color: string; opacity: numb
       const near = Math.max(0, camera.position.length() - size * 0.75);
       fog.current.near = near;
       // Keep the foreground clear and preserve contrast even at maximum intensity.
-      fog.current.far = near + (size * 5) / Math.max(0.001, opacity);
+      // Keep the fog shader variant resident in clear weather to avoid compiling
+      // every scene material synchronously when clouds first arrive.
+      fog.current.far = opacity > 0 ? near + (size * 5) / Math.max(0.001, opacity) : Number.MAX_SAFE_INTEGER;
    });
 
-   return <fog ref={fog} attach="fog" args={[color, 1, 100]} />;
+   return <fog ref={fog} attach="fog" args={["#ffffff", 1, Number.MAX_SAFE_INTEGER]} color={color} />;
 }
 
 

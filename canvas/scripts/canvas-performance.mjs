@@ -10,10 +10,11 @@ const { values } = parseArgs({ options: {
    duration: { type: "string", default: "30" }, warmup: { type: "string", default: "10" },
    out: { type: "string", default: ".canvas-test/performance/latest.json" },
    baseline: { type: "string" }, headless: { type: "boolean", default: false },
+   weather: { type: "string" },
    help: { type: "boolean", default: false },
 } });
 if (values.help) {
-   console.log("Usage: npm run test:performance -- [--url http://localhost:8080] [--warmup 10] [--duration 30] [--out file.json] [--baseline before.json] [--headless]");
+   console.log("Usage: npm run test:performance -- [--url http://localhost:8080] [--warmup 10] [--duration 30] [--out file.json] [--baseline before.json] [--headless] [--weather overcast|drizzle|rainy|hail|hailstorm]");
    process.exit(0);
 }
 const durationMs = Number(values.duration) * 1000, warmupMs = Number(values.warmup) * 1000;
@@ -21,11 +22,33 @@ if (!Number.isFinite(durationMs) || durationMs < 1000 || durationMs > 600_000 ||
    throw new Error("Duration must be 1..600 seconds and warmup 0..600 seconds.");
 }
 const baseline = values.baseline ? JSON.parse(await readFile(values.baseline, "utf8")) : null;
+if (values.weather && !["overcast", "drizzle", "rainy", "hail", "hailstorm"].includes(values.weather)) throw new Error("Unknown transition weather.");
 const { chromium } = await import("@playwright/test");
 // Do not force SwiftShader: software rendering cannot measure hardware optimizations.
 const browser = await chromium.launch({ headless: values.headless });
 try {
    const page = await browser.newPage({ viewport: { width: 1280, height: 900 }, deviceScaleFactor: 1 });
+   // Exercise the real controls with an isolated configuration; never save benchmark weather to disk.
+   if (values.weather) {
+      const response = await page.request.get(new URL("/api/canvas-debug", values.url).href);
+      if (!response.ok()) throw new Error("Cannot load benchmark debug configuration.");
+      const settings = await response.json();
+      settings.current.weather = "clear";
+      // Intercept fetch itself, including unload keepalive writes after page routes close.
+      await page.addInitScript(settings => {
+         const fetch = window.fetch.bind(window);
+         window.fetch = async (input, init) => {
+            const url = new URL(input instanceof Request ? input.url : input, location.href);
+            if (url.pathname !== "/api/canvas-debug") return fetch(input, init);
+            if ((init?.method ?? (input instanceof Request ? input.method : "GET")).toUpperCase() !== "GET") {
+               const command = JSON.parse(init?.body ?? await input.clone().text());
+               if (command.action !== "current") throw new Error("Unexpected benchmark settings command.");
+               settings.current = command.options;
+            }
+            return new Response(JSON.stringify(settings), { headers: { "Content-Type": "application/json" } });
+         };
+      }, settings);
+   }
    const errors = [];
    page.on("pageerror", error => errors.push(error.message));
    await page.addInitScript(() => localStorage.setItem("poultry-track:canvas-mode", "editor"));
@@ -36,6 +59,9 @@ try {
    await page.waitForTimeout(warmupMs);
    const initialHandle = await page.evaluateHandle(() => window.__canvasDebug);
    const initial = await initialHandle.jsonValue();
+   const workload = values.weather ? { from: "clear", to: values.weather } : null;
+   const expected = { scenario: initial.scenario, options: { ...initial.options, ...(values.weather ? { weather: values.weather } : {}) } };
+   const expectedHandle = await page.evaluateHandle(value => value, expected);
    const environment = await page.evaluate(() => {
       const canvas = document.querySelector("canvas"), gl = canvas?.getContext("webgl2");
       const extension = gl?.getExtension("WEBGL_debug_renderer_info");
@@ -48,6 +74,7 @@ try {
    const samples = [], hardwareSamples = [];
    let last = initial.sampledAt, lastHardware = initial.hardware?.sampledAt;
    const startedAt = new Date().toISOString(), started = Date.now();
+   if (values.weather) await page.locator(".canvas-debug-menu label").filter({ hasText: "Clima del cielo" }).locator("select").selectOption(values.weather);
    while (Date.now() - started < durationMs) {
       await page.waitForTimeout(100);
       // Keep full scene/configuration in the browser; copying it every poll adds benchmark overhead.
@@ -57,7 +84,7 @@ try {
             (snapshot.scenario !== initial.scenario && JSON.stringify(snapshot.scenario) !== JSON.stringify(initial.scenario)));
          return { hidden: document.hidden, changed,
             snapshot: snapshot ? { sampledAt: snapshot.sampledAt, metrics: snapshot.metrics, hardware: snapshot.hardware, peaks: snapshot.peaks } : null };
-      }, initialHandle);
+      }, expectedHandle);
       if (sample.hidden || !sample.snapshot) throw new Error("Debugging closed or tab hidden during measurement.");
       const snapshot = sample.snapshot;
       if (sample.changed) {
@@ -80,7 +107,8 @@ try {
    const report = { schemaVersion: 1, startedAt, durationMs, actualDurationMs: Date.now() - started, warmupMs,
       environment: { ...environment, browserVersion: browser.version(), headless: values.headless },
       scenario: initial.scenario, options: initial.options,
-      workloadHash: createHash("sha256").update(JSON.stringify({ scenario: initial.scenario, options: initial.options })).digest("hex"),
+      ...(workload ? { workload } : {}),
+      workloadHash: createHash("sha256").update(JSON.stringify({ scenario: initial.scenario, options: initial.options, ...(workload ? { workload } : {}) })).digest("hex"),
       summary, stallsDuringCapture: Math.max(0, samples.at(-1).metrics.stalls - initial.metrics.stalls),
       samples, hardwareSamples,
       notes: ["Statistics aggregate ~500 ms debug windows; p95.p95 is not an all-frame p95.",

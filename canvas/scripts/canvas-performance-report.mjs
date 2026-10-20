@@ -29,6 +29,7 @@ export function summarize(samples) {
 export function compareReports(baseline, current) {
    const mismatches = ["scenario", "options", "environment"].filter(key =>
       JSON.stringify(baseline[key]) !== JSON.stringify(current[key]));
+   if (JSON.stringify(baseline.workload) !== JSON.stringify(current.workload)) mismatches.push("workload");
    for (const key of ["durationMs", "warmupMs"]) if (baseline[key] !== current[key]) mismatches.push(key);
    return { comparable: mismatches.length === 0, mismatches,
       means: Object.fromEntries(Object.entries(current.summary).map(([key, value]) => {
