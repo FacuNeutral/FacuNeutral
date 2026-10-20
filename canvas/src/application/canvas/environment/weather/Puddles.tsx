@@ -1,3 +1,4 @@
+import type { SmoothedWeather } from "./useWeatherTransition";
 import type { ComponentProps } from "react";
 import { useCanvasDebug, debugEffectEnabled } from "../../development/debug/debugOptions";
 //* @type Component
@@ -59,8 +60,9 @@ function createPuddleMaterial() {
    return tuneTerrainMaterial(material, "water");
 }
 
-function PuddlesContent({ scene, puddles, amount = 1 }: { scene: Scenario; puddles: Puddle[]; amount?: number }) {
+function PuddlesContent({ scene, puddles, amount = 1, weather }: { scene: Scenario; puddles: Puddle[]; amount?: number; weather?: SmoothedWeather }) {
    const mesh = useRef<InstancedMesh>(null);
+   const warmed = useRef(false);
    const geometry = useMemo(() => new CircleGeometry(1, 32).rotateX(-Math.PI / 2), []);
    const material = useMemo(() => createPuddleMaterial(), []);
    useEffect(() => () => geometry.dispose(), [geometry]);
@@ -87,7 +89,9 @@ function PuddlesContent({ scene, puddles, amount = 1 }: { scene: Scenario; puddl
       if (!mesh.current) return;
       const m = mesh.current.material as MeshStandardMaterial;
       m.userData.time.value = clock.getElapsedTime();
-      m.userData.fade.value = amount;
+      m.userData.fade.value = weather?.rainAmount ?? amount;
+      mesh.current.visible = m.userData.fade.value > 0 || !warmed.current;
+      warmed.current = true;
    });
 
    return <instancedMesh ref={mesh} args={[geometry, material, MAX_INSTANCES]} frustumCulled={false} renderOrder={1} raycast={() => null} />;

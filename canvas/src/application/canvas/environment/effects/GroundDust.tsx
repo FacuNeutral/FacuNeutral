@@ -1,3 +1,4 @@
+import type { SmoothedWeather } from "../weather/useWeatherTransition";
 import type { ComponentProps } from "react";
 import { useCanvasDebug, debugEffectEnabled } from "../../development/debug/debugOptions";
 //* @type Component
@@ -5,7 +6,7 @@ import { useCanvasDebug, debugEffectEnabled } from "../../development/debug/debu
 //* @utility Depth-aware drifting ground haze following a sampled terrain height field.
 
 import { useEffect, useMemo } from "react";
-import { useThree } from "@react-three/fiber";
+import { useFrame, useThree } from "@react-three/fiber";
 import { BlendFunction, Effect, EffectAttribute, ShaderPass } from "postprocessing";
 import { Color, DataTexture, FloatType, HalfFloatType, Matrix4, NearestFilter, RGBAFormat, ShaderMaterial, Uniform, Vector2, Vector4, WebGLRenderTarget } from "three";
 import type { Scenario } from "../../data/scenarioSchema";
@@ -38,7 +39,7 @@ void main() {
    vec4 projected = uProjectionInverse * vec4(uv * 2.0 - 1.0, depth * 2.0 - 1.0, 1.0);
    float viewDepth = -projected.z / projected.w;
    gl_FragColor = vec4(0.0, viewDepth, 0.0, 1.0);
-   if (depth >= 0.9999) return;
+   if (depth >= 0.9999 || uAmount <= 0.001) return;
    vec3 world = (uCameraWorld * vec4(projected.xyz / projected.w, 1.0)).xyz;
    // Orthographic view rays are parallel; integrate only in front of the visible surface.
    vec3 towardCamera = normalize(uCameraWorld[2].xyz);
@@ -61,13 +62,14 @@ void main() {
 
 
 const compositeShader = /* glsl */ `
+uniform float uAmount;
 uniform sampler2D uDust;
 uniform vec2 uDustTexel;
 uniform vec3 uTint;
 uniform mat4 uProjectionInverse;
 void mainImage(const in vec4 inputColor, const in vec2 uv, const in float depth, out vec4 outputColor) {
    outputColor = inputColor;
-   if (depth >= 0.9999) return;
+   if (depth >= 0.9999 || uAmount <= 0.001) return;
    vec4 view = uProjectionInverse * vec4(uv * 2.0 - 1.0, depth * 2.0 - 1.0, 1.0);
    float viewDepth = -view.z / view.w;
    vec2 grid = uv / uDustTexel - 0.5;
@@ -87,7 +89,7 @@ void mainImage(const in vec4 inputColor, const in vec2 uv, const in float depth,
 }
 `;
 
-function GroundDustContent({ scene, amount, wind, daylight }: { scene: Scenario; amount: number; wind: number; daylight: number }) {
+function GroundDustContent({ scene, amount, wind, daylight, weather }: { scene: Scenario; amount: number; wind: number; daylight: number; weather?: SmoothedWeather }) {
    const camera = useThree(s => s.camera);
    const { tiles, bounds, terrainCells, relief, seed, terrainStyle, undulation } = scene;
    const field = useMemo(() => {
@@ -147,7 +149,7 @@ function GroundDustContent({ scene, amount, wind, daylight }: { scene: Scenario;
          const direction = windDirection(seed ?? 1);
          const travel = windTravel(time, wind) * 0.025 + time * 0.012;
          material.uniforms.uDrift.value.set(direction[0] * travel, direction[1] * travel);
-         pass.render(renderer, buffer, target);
+         if (densityAmount.value > 0.001) pass.render(renderer, buffer, target);
       };
       return result;
    }, [camera, field, seed, wind]);
@@ -156,6 +158,10 @@ function GroundDustContent({ scene, amount, wind, daylight }: { scene: Scenario;
       effect.uniforms.get("uAmount")!.value = amount;
       effect.uniforms.get("uTint")!.value.set("#c7bca4").multiplyScalar(0.12 + 0.88 * daylight);
    }, [effect, amount, daylight]);
+   useFrame(() => {
+      effect.uniforms.get("uAmount")!.value = amount * (1 - (weather?.rainAmount ?? 0));
+      effect.uniforms.get("uTint")!.value.set("#c7bca4").multiplyScalar(0.12 + 0.88 * daylight * (weather?.sunlight ?? 1));
+   });
    return <primitive object={effect} dispose={null} />;
 }
 

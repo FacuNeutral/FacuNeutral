@@ -1,3 +1,4 @@
+import type { SmoothedWeather } from "../weather/useWeatherTransition";
 /* eslint-disable react-hooks/immutability -- Three.js uniforms and particle simulation buffers are intentionally mutated inside the frame loop. */
 import type { ComponentProps } from "react";
 import { useCanvasDebug, debugEffectEnabled } from "../../development/debug/debugOptions";
@@ -52,6 +53,7 @@ interface Stone {
 }
 
 export interface HailProps {
+   weather?: SmoothedWeather;
    scene: Scenario;
    /** 0–1 fade used while hail starts or stops. */
    amount?: number;
@@ -78,13 +80,14 @@ function coverLocal(c: Cover, x: number, z: number) {
 
 const coverHeight = (c: Cover, lz: number) => c.y + c.scale * (c.far + (c.top - c.far) * ((lz + c.width / 2) / c.width));
 
-function HailContent({ scene, amount = 1 }: HailProps) {
+function HailContent({ scene, amount = 1, weather }: HailProps) {
    const mesh = useRef<InstancedMesh>(null);
    const dummy = useMemo(() => new Object3D(), []);
    const stones = useMemo(() => Array.from({ length: MAX_HAIL_STONES }, newStone), []);
    const geometry = useMemo(() => new IcosahedronGeometry(1, 0), []);
    const material = useMemo(() => new MeshStandardMaterial({ color: "#eef6fb", roughness: 0.35, metalness: 0, flatShading: true }), []);
    const spawnDebt = useRef(0);
+   const warmed = useRef(false);
    useEffect(() => () => geometry.dispose(), [geometry]);
    useEffect(() => () => material.dispose(), [material]);
 
@@ -125,9 +128,17 @@ function HailContent({ scene, amount = 1 }: HailProps) {
    useFrame((_, rawDelta) => {
       const instanced = mesh.current;
       if (!instanced) return;
+      const strength = weather?.hailAmount ?? amount;
+      instanced.visible = strength > 0 || !warmed.current;
+      if (strength === 0) {
+         spawnDebt.current = 0;
+         for (const stone of stones) stone.active = false;
+         if (warmed.current) return;
+      }
+      warmed.current = true;
       const delta = Math.min(rawDelta, 0.05);
       const area = (bounds.maxX - bounds.minX + 1) * (bounds.maxZ - bounds.minZ + 1) * TILE_SIZE * TILE_SIZE;
-      spawnDebt.current += Math.min(50, Math.max(8, area * 0.05)) * amount * delta;
+      spawnDebt.current += Math.min(50, Math.max(8, area * 0.05)) * strength * delta;
 
       for (const s of stones) {
          if (!s.active) {

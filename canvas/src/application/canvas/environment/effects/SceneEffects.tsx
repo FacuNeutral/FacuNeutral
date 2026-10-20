@@ -1,3 +1,4 @@
+import type { SmoothedWeather } from "../weather/useWeatherTransition";
 import { useCanvasDebug, debugEffectEnabled } from "../../development/debug/debugOptions";
 //* @type Component
 //* @context Canvas
@@ -15,6 +16,7 @@ import { sceneEffectLevels } from "./sceneEffectLevels";
 
 export interface SceneEffectsProps {
    /** 0–1: scales every effect together. */
+   weather?: SmoothedWeather;
    intensity: number;
    hour: number;
    /** Wind slider value; drives cloud and dapple drift. */
@@ -29,7 +31,7 @@ export interface SceneEffectsProps {
    children?: ReactNode;
 }
 
-export default function SceneEffects({ intensity, hour, wind, seed = 1, sunColor, sunlight = 1, grain = 0.18, smoothing = 0.75, enabled = true, children }: SceneEffectsProps) {
+export default function SceneEffects({ intensity, hour, wind, seed = 1, sunColor, sunlight = 1, grain = 0.18, smoothing = 0.75, enabled = true, children, weather }: SceneEffectsProps) {
    const debug = useCanvasDebug();
    const effect = (name: Parameters<typeof debugEffectEnabled>[1]) => debugEffectEnabled(debug, name);
    const camera = useThree((state) => state.camera);
@@ -44,7 +46,7 @@ export default function SceneEffects({ intensity, hour, wind, seed = 1, sunColor
    const grade = useMemo(() => new SunlightGradeEffect(camera), [camera]);
    useEffect(() => () => grade.dispose(), [grade]);
    const levels = sceneEffectLevels(intensity);
-   const preset = resolveTimeOfDay(hour);
+   const preset = useMemo(() => resolveTimeOfDay(hour), [hour]);
    const daylight = (1 - preset.stars) * sunlight;
 
    useEffect(() => {
@@ -53,6 +55,7 @@ export default function SceneEffects({ intensity, hour, wind, seed = 1, sunColor
 
    const [dx, dz] = windDirection(seed);
    useFrame(({ clock }) => {
+      grade.uniforms.get("uDaylight")!.value = (1 - preset.stars) * (weather?.sunlight ?? sunlight);
       if (!enabled || !effect("grade") || !effect("wind")) return;
       // Clouds drift slower than the breeze near the ground.
       const travel = windTravel(clock.getElapsedTime(), wind) * 0.35 + clock.getElapsedTime() * 0.08;

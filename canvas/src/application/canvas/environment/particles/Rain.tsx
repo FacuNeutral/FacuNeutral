@@ -1,3 +1,4 @@
+import type { SmoothedWeather } from "../weather/useWeatherTransition";
 import type { ComponentProps } from "react";
 import { useCanvasDebug, debugEffectEnabled } from "../../development/debug/debugOptions";
 //* @type Component
@@ -15,6 +16,7 @@ const DENSITY = 1.1;
 const HEIGHT = 9;
 
 export interface RainProps {
+   weather?: SmoothedWeather;
    tiles: number;
    seed?: number;
    /** Wind slider value in [0, 1]; slants the drops. */
@@ -68,8 +70,9 @@ function seededRandom(seed: number) {
    return () => ((state = (state * 16807) % 2147483647) - 1) / 2147483646;
 }
 
-function RainContent({ tiles, seed = 1, wind = 0.3, amount = 1, density = 1 }: RainProps) {
+function RainContent({ tiles, seed = 1, wind = 0.3, amount = 1, density = 1, weather }: RainProps) {
    const mesh = useRef<InstancedMesh>(null);
+   const warmed = useRef(false);
    const geometry = useMemo(() => {
       const plane = new PlaneGeometry(1, 1);
       const random = seededRandom(seed * 104729 + 7);
@@ -99,7 +102,10 @@ function RainContent({ tiles, seed = 1, wind = 0.3, amount = 1, density = 1 }: R
       if (!mesh.current) return;
       const u = (mesh.current.material as ShaderMaterial).uniforms;
       u.uTime.value = clock.getElapsedTime();
-      u.uAmount.value = amount;
+      u.uAmount.value = weather?.rainAmount ?? amount;
+      mesh.current.count = Math.min(MAX_RAIN_DROPS, Math.round(DENSITY * (weather?.rainDensity ?? density) * size * size));
+      mesh.current.visible = u.uAmount.value > 0 || !warmed.current;
+      warmed.current = true;
    });
 
    return <instancedMesh ref={mesh} args={[geometry, material, MAX_RAIN_DROPS]} count={count} frustumCulled={false} renderOrder={3} raycast={() => null} />;

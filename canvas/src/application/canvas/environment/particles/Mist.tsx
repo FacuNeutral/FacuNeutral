@@ -1,3 +1,4 @@
+import type { SmoothedWeather } from "../weather/useWeatherTransition";
 import type { ComponentProps } from "react";
 import { useCanvasDebug, debugEffectEnabled } from "../../development/debug/debugOptions";
 //* @type Component
@@ -8,6 +9,8 @@ import { useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import { Color, InstancedBufferAttribute, InstancedMesh, PlaneGeometry, ShaderMaterial, Vector2, Vector3 } from "three";
 import { TILE_SIZE } from "../../scene/terrain/terrain.types";
+import { resolveTimeOfDay } from "../lighting/timeOfDay";
+import { tintForWeather } from "../weather/weatherMode";
 import { windDirection } from "../weather/wind";
 
 const MAX_PATCHES = 160;
@@ -15,6 +18,8 @@ const MAX_PATCHES = 160;
 const DENSITY = 0.07;
 
 export interface MistProps {
+   weather?: SmoothedWeather;
+   hour?: number;
    tiles: number;
    color: string;
    /** Fog opacity in [0, 1]; scales how visible the patches are. */
@@ -68,8 +73,10 @@ function seededRandom(seed: number) {
    return () => ((state = (state * 16807) % 2147483647) - 1) / 2147483646;
 }
 
-function MistContent({ tiles, color, opacity, seed = 1 }: MistProps) {
+function MistContent({ tiles, color, opacity, seed = 1, weather, hour = 12 }: MistProps) {
    const mesh = useRef<InstancedMesh>(null);
+   const warmed = useRef(false);
+   const skyColor = useMemo(() => resolveTimeOfDay(hour).sky[2], [hour]);
    const geometry = useMemo(() => {
       const plane = new PlaneGeometry(1, 1);
       const random = seededRandom(seed * 15485863 + 11);
@@ -108,7 +115,13 @@ function MistContent({ tiles, color, opacity, seed = 1 }: MistProps) {
    }, [tiles, size, color, opacity, seed, count]);
 
    useFrame(({ clock }) => {
-      if (mesh.current) (mesh.current.material as ShaderMaterial).uniforms.uTime.value = clock.getElapsedTime();
+      if (!mesh.current) return;
+      const u = (mesh.current.material as ShaderMaterial).uniforms;
+      u.uTime.value = clock.getElapsedTime();
+      u.uOpacity.value = 0.1 * (weather?.fog ?? opacity);
+      if (weather) u.uColor.value.set(tintForWeather(skyColor, weather));
+      mesh.current.visible = u.uOpacity.value > 0 || !warmed.current;
+      warmed.current = true;
    });
 
    return <instancedMesh ref={mesh} args={[geometry, material, MAX_PATCHES]} count={count} frustumCulled={false} renderOrder={4} raycast={() => null} />;

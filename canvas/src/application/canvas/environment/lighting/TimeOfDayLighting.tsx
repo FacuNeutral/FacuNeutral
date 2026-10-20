@@ -3,8 +3,9 @@ import { useCanvasDebug, debugEffectEnabled } from "../../development/debug/debu
 //* @context Canvas
 //* @utility Sky gradient background plus sun and hemisphere lights for the selected time of day.
 
-import { useEffect, useLayoutEffect, useMemo } from "react";
-import { CanvasTexture, Object3D, SRGBColorSpace } from "three";
+import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
+import { useFrame } from "@react-three/fiber";
+import { CanvasTexture, DirectionalLight, HemisphereLight, Object3D, SRGBColorSpace } from "three";
 import { resolveTimeOfDay } from "./timeOfDay";
 import { type WeatherMode, type WeatherSettings, tintForWeather, weatherSettings } from "../weather/weatherMode";
 
@@ -34,12 +35,12 @@ function drawSky(canvas: HTMLCanvasElement, sky: string[], stars: number) {
 export default function TimeOfDayLighting({ hour, settings, weather, shadowExtent = 12, shadowCenter = [0, 0] }: { hour: number; settings?: { ambient: number; sun: number; color: string; shadows: boolean }; weather?: WeatherMode | WeatherSettings; shadowExtent?: number; shadowCenter?: [number, number] }) {
    const debug = useCanvasDebug();
    const sky = typeof weather === "object" ? weather : weatherSettings(weather);
-   const resolved = resolveTimeOfDay(hour);
-   const preset = sky.desaturate === 0 && sky.darken === 1 ? resolved : {
-      ...resolved,
-      sky: resolved.sky.map((color) => tintForWeather(color, sky)) as typeof resolved.sky,
-      hemisphere: { ...resolved.hemisphere, sky: tintForWeather(resolved.hemisphere.sky, sky), ground: tintForWeather(resolved.hemisphere.ground, sky) },
-   };
+   const resolved = useMemo(() => resolveTimeOfDay(hour), [hour]);
+   const hemisphere = useRef<HemisphereLight>(null);
+   const sun = useRef<DirectionalLight>(null);
+   const lastSky = useRef("");
+   const lastTint = useRef("");
+   const preset = resolved;
    const skyKey = preset.sky.join();
    const starsLevel = Math.round(preset.stars * 20) / 20;
    const texture = useMemo(() => {
@@ -51,12 +52,33 @@ export default function TimeOfDayLighting({ hour, settings, weather, shadowExten
       return result;
    }, [starsLevel]);
    useLayoutEffect(() => {
-      // Repaint the same GPU resource as the weather changes instead of allocating
-      // and disposing a texture for every intermediate sky color.
       drawSky(texture.image, skyKey.split(","), starsLevel);
-      // eslint-disable-next-line react-hooks/immutability -- Upload the repainted Three.js canvas texture.
+      // eslint-disable-next-line react-hooks/immutability -- Upload the painted sky.
       texture.needsUpdate = true;
+      lastSky.current = "";
+      lastTint.current = "";
    }, [texture, skyKey, starsLevel]);
+   useFrame(() => {
+      if (hemisphere.current) {
+         hemisphere.current.intensity = preset.hemisphere.intensity * (settings?.ambient ?? 1) * sky.ambient;
+      }
+      if (sun.current) sun.current.intensity = preset.sun.intensity * (settings?.sun ?? 1) * sky.sun;
+      const tintKey = `${hour},${sky.desaturate},${sky.darken}`;
+      if (lastTint.current === tintKey) return;
+      lastTint.current = tintKey;
+      if (hemisphere.current) {
+         hemisphere.current.color.set(tintForWeather(preset.hemisphere.sky, sky));
+         hemisphere.current.groundColor.set(tintForWeather(preset.hemisphere.ground, sky));
+      }
+      const colors = preset.sky.map(color => tintForWeather(color, sky));
+      const key = colors.join();
+      if (lastSky.current !== key) {
+         drawSky(texture.image, colors, starsLevel);
+         // eslint-disable-next-line react-hooks/immutability -- Upload the repainted Three.js canvas texture.
+         texture.needsUpdate = true;
+         lastSky.current = key;
+      }
+   });
 
    useEffect(() => () => texture.dispose(), [texture]);
    const [cx, cz] = shadowCenter;
@@ -70,8 +92,8 @@ export default function TimeOfDayLighting({ hour, settings, weather, shadowExten
       <>
          <primitive object={texture} attach="background" />
          <primitive object={target} />
-         <hemisphereLight color={preset.hemisphere.sky} groundColor={preset.hemisphere.ground} intensity={preset.hemisphere.intensity * (settings?.ambient ?? 1) * sky.ambient} />
-         <directionalLight
+         <hemisphereLight ref={hemisphere} color={preset.hemisphere.sky} groundColor={preset.hemisphere.ground} intensity={preset.hemisphere.intensity * (settings?.ambient ?? 1) * sky.ambient} />
+         <directionalLight ref={sun}
             position={[cx + preset.sun.position[0] * distanceScale, preset.sun.position[1] * distanceScale, cz + preset.sun.position[2] * distanceScale]}
             target={target}
             color={settings?.color ?? preset.sun.color}
