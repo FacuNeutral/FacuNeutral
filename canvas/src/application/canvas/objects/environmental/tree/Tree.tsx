@@ -108,7 +108,7 @@ function AnimatedTree({ id, position = [0, 0, 0], rotationY = 0, scale = 1, anim
       };
       model.traverse((object) => {
          if (object instanceof Mesh) {
-            object.castShadow = object.receiveShadow = true;
+            object.castShadow = object.receiveShadow = false;
             object.material = Array.isArray(object.material)
                ? object.material.map((material) => material instanceof MeshStandardMaterial ? prepareMaterial(material) : material)
                : object.material instanceof MeshStandardMaterial ? prepareMaterial(object.material) : object.material;

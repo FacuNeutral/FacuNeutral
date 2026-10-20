@@ -23,6 +23,28 @@ General testing settings live in the lab/sandbox header menu "⚙ Configuración
 
 `src/pages/CanvasPage.tsx` (route `/`) picks one with a ternary driven by the Vite variable `VITE_CANVAS_SANDBOX`: `"true"` mounts `CanvasSandBox`; anything else (default `false`) mounts `Canvas`. Set it in `.env`; `.env.example` ships it as `false`. Restart the dev server after changing it. The former landing now lives at `/landing`.
 
+## Debugging
+
+Performance tests use `npm run test:performance -- --out .canvas-test/performance/before.json` from `canvas/` against a running local server. `scripts/canvas-performance.mjs` opens debugging in an isolated Chromium session, warms up, and saves raw readings, session peaks, capture statistics, hardware samples, scenario, settings and rendering environment as JSON. `--baseline before.json` adds a comparison with workload/environment mismatch checks. The debug view exposes its current unrounded readings as `window.__canvasDebug` only while mounted (`development/debug/debugTelemetry.ts`). See [performance-testing.md](performance-testing.md) for the optimization workflow and measurement limits.
+
+`CanvasViewport` exposes a separate full-screen debugging view (`development/debug/CanvasDebugMode.tsx`) from the normal scene and scenario editor. Its always-visible card reports FPS, DPR, total scene triangles, triangles and draw calls per frame (including extra passes), texture and geometry counts, p95 frame time, and stalls above 50 ms. Texture memory is a resource count, not megabytes.
+
+Every live metric except FPS has a red maximum column for the current debugging session. `metricPeaks.ts` ignores missing/invalid measurements and tracks native readings per GPU. “Reiniciar máximos” starts a new baseline from the currently displayed readings; maxima are telemetry and are not written to the settings JSON.
+
+Live values use green through 50%, yellow above 50%, orange from 70% and red from 85% of a known capacity (`metricSeverity.ts`). GPU utilization uses 100%, VRAM uses the reported device capacity, JS heap uses Chromium's heap limit, and CPU/GPU/p95 timing uses the 16.67 ms budget for 60 FPS. Temperature uses the driver-reported GPU slowdown threshold, read with `nvidia-smi -q -d TEMPERATURE` and cached for five minutes. Unknown capacities (including geometry/resource counts) remain neutral; historical peaks are never treated as capacities. FPS uses reversed bands: green at 55+, yellow at 45+, orange at 30+ and red below 30. The card keeps large FPS isolated at the top, emphasizes load/memory next, and puts general scene counters last.
+
+The load block measures main-thread frame time from the first canvas callback through its last render submission, and asynchronously samples full-frame GPU time with `EXT_disjoint_timer_query_webgl2` when supported. These timings are milliseconds per frame, not hardware utilization percentages. It also shows the minimum RAM represented by unique geometry/instance buffers and the optional Chromium JavaScript heap estimate; the latter is shared with the page and cannot isolate canvas memory.
+
+`GET /api/canvas-debug/hardware` reads installed NVIDIA sensors through a fixed, read-only `nvidia-smi` command (`canvas-hardware.ts`), with a 2-second timeout, shared 3-second cache and no persistent process. GPU utilization, used/total VRAM and temperature describe each whole device, including other applications. Polling runs only while debugging is mounted and pauses in hidden tabs; missing sensors, unsupported timer queries and failed readings display N/D rather than zero. This endpoint is available in the local development and preview servers.
+
+The menu controls DPR, terrain texture quality, shadow resolution and post-processing MSAA. It independently disables object layers, type/structure groups, generated vegetation, individual lighting/post-processing/weather effects, decorated ground, water, and border/coast rocks and grasses. Plain ground uses a texture-free green diagnostic surface; disabled water becomes solid ground. These render overrides never delete or rewrite scenario objects.
+
+Debugging controls persist automatically in the physical `canvas/public/canvas-debug.json`, with separate `current` and `defaults` configurations. `vite-plugin-canvas-debug.ts` exposes the validated, serialized `/api/canvas-debug` endpoint in the development and preview servers; it atomically replaces the JSON. No debug controls are stored in browser storage. Static hosting needs an equivalent writable backend for these controls.
+
+`CanvasDebugSettingsProvider.tsx` loads the project configuration before mounting either entry scene. `debugRenderStore.ts` shares edits immediately across modes and falls back to the bundled JSON when no local API is available. Shared terrain adapters, object appearance gates and effect wrappers apply the same overrides to standalone previews; the editor filters render inputs while retaining its complete authored object list for edits.
+
+“Guardar como default” promotes the current controls to the saved restoration baseline. “Restaurar original” restores that baseline and saves it as the current configuration. “Desactivar todos los checks” disables every layer, object/generated group, effect and terrain-decoration checkbox, keeping numeric rendering controls unchanged. Leaving debugging keeps every render adjustment active in the normal Canvas, scenario editor, sandbox previews and Model Test Lab, including after a reload. Only explicit restoration changes them back to the saved default. Loading and saving failures are shown in the menu, and exiting waits for the last successful save.
+
 ## Structure
 
 Paths below are relative to `canvas/src/application/canvas/`. Proposed layout; create folders as their features are implemented.
@@ -108,6 +130,7 @@ objects/entities/chicken/
 - Record source/license and dimensions alongside assets. Reference PNGs guide modeling; they are not runtime 3D models.
 - Terrain tile textures live in `assets/textures/<type>/` and are listed in `manifest.ts` per quality (`low`, `full`), each with `top` and `side` variant arrays (currently grass: `grassTileTextures`, variants reuse one image). The chosen quality is the `state/terrainTextureQuality.ts` store (terrain menu "Calidad de texturas"); `Terrain.tsx` and the illustrated `ModularTerrain.tsx` (grass tops, vegetation grass and grass walls) pick top and side variants per tile randomly (stable hash). Hue and brightness per texture group (`grass` now) are shader uniforms in `state/terrainTextureTuning.ts` (`tuneTerrainMaterial`), edited with `ui/TextureTuningControls.tsx`; apply `tuneTerrainMaterial(material, group)` to any new textured terrain material. Other ground types still use procedural textures.
 - Existing references: [farm scene](../../../../canvas/assets/Imagen%20de%20ChatGPT%203%20oct%202026,%2008_22_00.png) and [environment pieces](../../../../canvas/assets/reference-render/objetcs/templetes/01-environment-elements.png).
+
 
 ## Build Order
 

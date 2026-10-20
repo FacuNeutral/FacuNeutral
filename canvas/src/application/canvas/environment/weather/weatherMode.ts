@@ -25,7 +25,7 @@ export interface WeatherSettings {
    rainDensity: number;
    /** Bouncing hail stones. */
    hail: boolean;
-   /** Fog opacity at the far side of the scene, in [0, 1]. Stronger fog reads as thicker cloud cover. */
+   /** Relative intensity of depth fog and drifting mist, in [0, 1]. Zero disables both. */
    fog: number;
 }
 

@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "defaults": {
+    "dpr": 1.25,
+    "textureQuality": "original",
+    "weather": "original",
+    "multisampling": 0,
+    "shadowSize": 2048,
+    "hiddenLayers": [],
+    "hiddenGroups": [],
+    "disabledEffects": [],
+    "plainGround": false,
+    "dryWater": false,
+    "hideBorders": false
+  },
+  "current": {
+    "dpr": 1.25,
+    "textureQuality": "original",
+    "weather": "original",
+    "multisampling": 0,
+    "shadowSize": 2048,
+    "hiddenLayers": [],
+    "hiddenGroups": [],
+    "disabledEffects": [],
+    "plainGround": false,
+    "dryWater": false,
+    "hideBorders": false
+  }
+}

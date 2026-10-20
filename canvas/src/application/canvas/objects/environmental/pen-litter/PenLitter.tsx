@@ -1,3 +1,5 @@
+import type { ComponentProps } from "react";
+import { useCanvasDebug } from "../../../development/debug/debugOptions";
 import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { BoxGeometry, BufferGeometry, Color, Float32BufferAttribute, InstancedMesh, MeshStandardMaterial, Object3D, Vector3 } from "three";
 import type { Scenario } from "../../../data/scenarioSchema";
@@ -64,7 +66,7 @@ function LitterInstances({ pieces, feathers }: { pieces: Piece[]; feathers: bool
    return <instancedMesh ref={ref} args={[geometry, material, Math.max(1, pieces.length)]} receiveShadow raycast={() => {}} />;
 }
 
-export default function PenLitter({ scene }: { scene: Scenario }) {
+function PenLitterContent({ scene }: { scene: Scenario }) {
    const pieces = useMemo(() => {
       const result: [Piece[], Piece[]] = [[], []];
       const settings = scene.penLitter ?? DEFAULT_PEN_LITTER;
@@ -106,4 +108,9 @@ export default function PenLitter({ scene }: { scene: Scenario }) {
       return result;
    }, [scene]);
    return <group><LitterInstances pieces={pieces[0]} feathers={false} /><LitterInstances pieces={pieces[1]} feathers /></group>;
+}
+
+export default function PenLitter(props: ComponentProps<typeof PenLitterContent>) {
+   const debug = useCanvasDebug();
+   return (!debug?.plainGround && !debug?.hiddenLayers.includes("environment") && !debug?.hiddenGroups.includes("pen-litter")) ? <PenLitterContent {...props} /> : null;
 }

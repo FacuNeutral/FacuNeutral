@@ -34,7 +34,7 @@ function LoadedRocks({ placements, variant }: { placements: EnvironmentPlacement
       return models;
    }, [scene, variant]);
    return <group dispose={null}>{parts.map((model) => (
-      <EnvironmentInstances key={model.name} model={model} placements={placements} />
+      <EnvironmentInstances key={model.name} model={model} placements={placements} castShadow={false} receiveShadow={false} />
    ))}</group>;
 }
 

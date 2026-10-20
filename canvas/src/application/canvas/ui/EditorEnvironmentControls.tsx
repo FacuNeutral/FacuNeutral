@@ -76,6 +76,8 @@ export function AtmosphereControls({ scene }: { scene: Scenario }) {
    const patch = useEditorStore((s) => s.patchScenario);
    const atmosphere = resolveAtmosphere(scene.atmosphere);
    const { effects, particles } = atmosphere;
+   const weather = atmosphere.weather ?? "clear";
+   const fog = atmosphere.fog ?? WEATHER_SETTINGS[weather].fog;
    const setEffects = (next: Partial<typeof effects>) => patch({ atmosphere: { ...atmosphere, effects: { ...effects, ...next } } });
    const setParticles = (next: Partial<typeof particles>) => patch({ atmosphere: { ...atmosphere, particles: { ...particles, ...next } } });
    const percent = (value: number) => `${Math.round(value * 100)}%`;
@@ -115,12 +117,16 @@ export function AtmosphereControls({ scene }: { scene: Scenario }) {
                {WEATHER_MODES.map((mode) => <option key={mode} value={mode}>{WEATHER_SETTINGS[mode].label}</option>)}
             </select>
          </label>
-         {atmosphere.weather && atmosphere.weather !== "clear" && <label className="block text-sm">Niebla: {percent(atmosphere.fog ?? WEATHER_SETTINGS[atmosphere.weather].fog)}
-            <input className={input} type="range" min="0" max="1" step="0.05" aria-label="Intensidad de niebla" value={atmosphere.fog ?? WEATHER_SETTINGS[atmosphere.weather].fog} onChange={(e) => patch({ atmosphere: { ...atmosphere, fog: +e.target.value } })} />
-         </label>}
          {(atmosphere.weather === "drizzle" || atmosphere.weather === "rainy" || atmosphere.weather === "hailstorm") && <PuddleControls scene={scene} />}
          {(atmosphere.weather === "hail" || atmosphere.weather === "hailstorm") && <HailControls scene={scene} />}
-         <p className="editor-info">Nublado apaga el sol, desatura el cielo y suma niebla. Lluvioso suma adem�s lluvia y m�s niebla.</p>
+         <p className="editor-info">Nublado atenúa el sol y desatura el cielo. Lluvioso suma lluvia; ajusta la niebla por separado.</p>
+      </section>
+      <section className="editor-card">
+         <h3>Niebla del clima</h3>
+         <label className="block text-sm">Intensidad: {percent(weather === "clear" ? 0 : fog)}
+            <input className={input} type="range" min="0" max="1" step="0.01" aria-label="Intensidad de niebla" disabled={weather === "clear"} value={weather === "clear" ? 0 : fog} onChange={(e) => patch({ atmosphere: { ...atmosphere, fog: +e.target.value } })} />
+         </label>
+         <p className="editor-info">Controla la niebla del fondo y la bruma flotante. 0% desactiva ambas sin quitar la lluvia. En clima despejado no se aplica niebla.</p>
       </section>
       <section className="editor-card">
          <h3>Clima ventoso</h3>

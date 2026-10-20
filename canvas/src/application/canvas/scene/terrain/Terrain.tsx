@@ -1,3 +1,5 @@
+import DiagnosticTerrain from "../../development/debug/DiagnosticTerrain";
+import { useCanvasDebug } from "../../development/debug/debugOptions";
 //* @type Component
 //* @context Canvas
 //* @utility Square terrain of beveled cube tiles; each tile has its own ground type, variant and column height. Tile (0, 0) is centered at the origin.
@@ -176,11 +178,13 @@ function CapBatch({ type, variant, tiles, castShadow, gap, stones, quality }: { 
    );
 }
 
-export default function Terrain({ tiles, heightAt, cellAt, includeCell, relief = "flat", tileType, seed = 1, gap: gapProp = DEFAULT_TILE_GAP, stones: stonesProp = 1 }: TerrainProps) {
+function TerrainContent({ tiles, heightAt, cellAt, includeCell, relief = "flat", tileType, seed = 1, gap: gapProp = DEFAULT_TILE_GAP, stones: stonesProp = 1 }: TerrainProps) {
    const stones = Math.max(0, Math.min(1, stonesProp));
    const gap = Math.max(0, Math.min(MAX_TILE_GAP, gapProp));
    const count = Math.max(1, Math.min(MAX_TILES, Math.round(tiles)));
-   const quality = useTerrainTextureQuality((state) => state.quality);
+   const debug = useCanvasDebug();
+   const savedQuality = useTerrainTextureQuality((state) => state.quality);
+   const quality = debug?.textureQuality && debug.textureQuality !== "original" ? debug.textureQuality : savedQuality;
 
    const batches = useMemo(() => {
       const groups = new Map<GroundTileType, TileInstance[]>();
@@ -207,7 +211,8 @@ export default function Terrain({ tiles, heightAt, cellAt, includeCell, relief =
       }));
    }, [count, relief, tileType, seed, heightAt, cellAt, includeCell]);
 
-   const castShadow = relief !== "flat" || !!heightAt;
+   // Ground receives entity/structure shadows without adding another terrain shadow draw.
+   const castShadow = false;
 
    return (
       <group name="terrain">
@@ -226,3 +231,8 @@ export default function Terrain({ tiles, heightAt, cellAt, includeCell, relief =
 }
 
 
+
+export default function Terrain(props: TerrainProps) {
+   const debug = useCanvasDebug();
+   return debug?.plainGround ? <DiagnosticTerrain {...props} /> : <TerrainContent {...props} />;
+}

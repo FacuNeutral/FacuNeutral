@@ -1,3 +1,6 @@
+import DiagnosticTerrain from "../../development/debug/DiagnosticTerrain";
+import { useCallback } from "react";
+import { useCanvasDebug } from "../../development/debug/debugOptions";
 import { createWaterMaterial, setWaterTime } from "../../shared/waterMaterial";
 import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
@@ -280,12 +283,23 @@ function RockBatch({ blocks, organic, variant }: { blocks: Block[]; organic: boo
       if (ref.current.instanceColor) ref.current.instanceColor.needsUpdate = true;
       ref.current.computeBoundingSphere();
    }, [blocks, organic]);
-   return <instancedMesh key={blocks.length} ref={ref} args={[CLIFF_ROCK_GEOMETRIES[variant], wallMaterial, blocks.length]} castShadow receiveShadow />;
+   return <instancedMesh key={blocks.length} ref={ref} args={[CLIFF_ROCK_GEOMETRIES[variant], wallMaterial, blocks.length]} castShadow={false} receiveShadow />;
 }
 
-export default function ModularTerrain(props: TerrainProps) {
-   const quality = useTerrainTextureQuality((state) => state.quality);
+function ModularTerrainContent(props: TerrainProps) {
+   const debug = useCanvasDebug();
+   const { includeCell: originalIncludeCell, cellAt: originalCellAt } = props;
+   const dryWater = debug?.dryWater;
+   const includeDebugCell = useCallback((x: number, z: number) => (!originalIncludeCell || originalIncludeCell(x, z)) && (!dryWater || originalCellAt?.(x, z)?.waterLevel === undefined), [originalIncludeCell, originalCellAt, dryWater]);
+   const savedQuality = useTerrainTextureQuality((state) => state.quality);
+   const quality = debug?.textureQuality && debug.textureQuality !== "original" ? debug.textureQuality : savedQuality;
    const materials = useMemo(() => {
+      if (debug?.plainGround) {
+         const plain = new MeshStandardMaterial({ color: "#579447", roughness: 1 });
+         const result = Array.from({ length: STRAW_TOP_BUCKET + 2 }, () => plain);
+         result[4] = createWaterMaterial();
+         return result;
+      }
       const grasses = Array.from({ length: TILE_VARIANTS }, (_, variant) =>
          tuneTerrainMaterial(new MeshStandardMaterial({ map: getGrassTopTexture(quality, variant % GRASS_TOP_VARIANTS), vertexColors: true, roughness: 1 }), "grass"));
       const walls = Array.from({ length: GRASS_SIDE_VARIANTS }, (_, variant) =>
@@ -308,20 +322,27 @@ export default function ModularTerrain(props: TerrainProps) {
       const water = createWaterMaterial();
       const pebbles = new MeshStandardMaterial({ vertexColors: true, roughness: 0.9 });
       return [grasses[0], path, rock, soil, water, soil, rim, ...grasses.slice(1), pebbles, ...walls, ...dirt, ...stone, dirtWall, ...straw];
-   }, [quality]);
-   const { tiles, cellAt, heightAt, tileType, includeCell, stones, gap } = props;
+   }, [quality, debug?.plainGround]);
+   const { tiles, cellAt, heightAt, tileType, stones, gap } = props;
+   const includeCell = debug ? includeDebugCell : props.includeCell;
    const built = useMemo(() => buildTerrain({ tiles, cellAt, heightAt, tileType, includeCell, stones, gap }), [tiles, cellAt, heightAt, tileType, includeCell, stones, gap]);
    const wildlife = useMemo(() => aquaticPlacements({ tiles, cellAt, includeCell }), [tiles, cellAt, includeCell]);
    useFrame(({ clock }) => setWaterTime(materials[4], clock.elapsedTime));
    useEffect(() => () => { built.surfaces.forEach(g => g.dispose()); built.lines.dispose(); }, [built]);
    useEffect(() => () => { new Set(materials).forEach(m => { if (m.map && !sharedMaps.has(m.map)) m.map.dispose(); m.dispose(); }); }, [materials]);
    return <group name="illustrated-terrain">
-      <StonePaving {...props} />
-      <TerrainVegetation {...props} />
-      {built.surfaces.map((g, i) => <mesh key={i} geometry={g} material={materials[i]} receiveShadow castShadow={i !== 4} />)}
-      <Masonry blocks={built.blocks} />
-      <Masonry blocks={built.rocks} organic />
-      <RiverPlants tiles={tiles} cellAt={cellAt} includeCell={includeCell} platforms={wildlife.platforms} />
-      <AquaticWildlife fish={wildlife.fish} frogs={wildlife.frogs} />
+      {!debug?.plainGround && <StonePaving {...props} includeCell={includeCell} />}
+      {!debug?.plainGround && !debug?.hiddenLayers.includes("environment") && <TerrainVegetation {...props} includeCell={includeCell} />}
+      {built.surfaces.map((g, i) => (!debug?.plainGround || i === 4) && <mesh key={i} geometry={g} material={materials[i]} receiveShadow castShadow={false} />)}
+      {!debug?.plainGround && <Masonry blocks={built.blocks} />}
+      {!debug?.hideBorders && !debug?.plainGround && !debug?.hiddenLayers.includes("environment") && <Masonry blocks={built.rocks} organic />}
+      {!debug?.hiddenLayers.includes("environment") && !debug?.hiddenGroups.includes("river-plants") && <RiverPlants tiles={tiles} cellAt={cellAt} includeCell={includeCell} platforms={wildlife.platforms} />}
+      {!debug?.hiddenLayers.includes("entities") && !debug?.hiddenGroups.includes("aquatic-wildlife") && <AquaticWildlife fish={wildlife.fish} frogs={wildlife.frogs} />}
    </group>;
+}
+
+export default function ModularTerrain(props: TerrainProps) {
+   const debug = useCanvasDebug();
+   if (debug?.plainGround) return <><DiagnosticTerrain {...props} />{!debug.dryWater && <ModularTerrainContent {...props} />}</>;
+   return <><ModularTerrainContent {...props} />{debug?.dryWater && <DiagnosticTerrain {...props} waterOnly />}</>;
 }

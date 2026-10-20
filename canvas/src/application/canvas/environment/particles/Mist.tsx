@@ -1,3 +1,5 @@
+import type { ComponentProps } from "react";
+import { useCanvasDebug, debugEffectEnabled } from "../../development/debug/debugOptions";
 //* @type Component
 //* @context Canvas
 //* @utility Soft drifting mist patches in one instanced draw call; they make the fog denser in some zones and thinner in others.
@@ -66,7 +68,7 @@ function seededRandom(seed: number) {
    return () => ((state = (state * 16807) % 2147483647) - 1) / 2147483646;
 }
 
-export default function Mist({ tiles, color, opacity, seed = 1 }: MistProps) {
+function MistContent({ tiles, color, opacity, seed = 1 }: MistProps) {
    const mesh = useRef<InstancedMesh>(null);
    const geometry = useMemo(() => {
       const plane = new PlaneGeometry(1, 1);
@@ -82,7 +84,7 @@ export default function Mist({ tiles, color, opacity, seed = 1 }: MistProps) {
       return plane;
    }, [seed]);
    const material = useMemo(() => new ShaderMaterial({
-      vertexShader, fragmentShader, transparent: true, depthWrite: false, depthTest: false,
+      vertexShader, fragmentShader, transparent: true, depthWrite: false, depthTest: true,
       uniforms: {
          uTime: { value: 0 }, uDir: { value: new Vector2(1, 0) }, uBoxMin: { value: new Vector3() }, uBoxSize: { value: new Vector3() },
          uColor: { value: new Color() }, uOpacity: { value: 0 },
@@ -101,7 +103,7 @@ export default function Mist({ tiles, color, opacity, seed = 1 }: MistProps) {
       u.uBoxSize.value.set(size, 3, size);
       u.uColor.value.set(color);
       // Patches are faint on their own and stack where they overlap.
-      u.uOpacity.value = 0.32 * opacity;
+      u.uOpacity.value = 0.1 * opacity;
       mesh.current.count = count;
    }, [tiles, size, color, opacity, seed, count]);
 
@@ -110,4 +112,9 @@ export default function Mist({ tiles, color, opacity, seed = 1 }: MistProps) {
    });
 
    return <instancedMesh ref={mesh} args={[geometry, material, MAX_PATCHES]} count={count} frustumCulled={false} renderOrder={4} raycast={() => null} />;
+}
+
+export default function Mist(props: ComponentProps<typeof MistContent>) {
+   const debug = useCanvasDebug();
+   return debugEffectEnabled(debug, "mist") ? <MistContent {...props} /> : null;
 }

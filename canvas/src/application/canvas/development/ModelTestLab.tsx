@@ -1,3 +1,5 @@
+import { useCanvasDebug, debugEffectEnabled } from "./debug/debugOptions";
+import type { Scenario } from "../data/scenarioSchema";
 //* @type Component
 //* @context Canvas
 //* @utility Exclusive model test lab: one model on an up-to-8x8 floor, seven fixed views, plain or shader rendering and a per-model review list (new / checked / bug).
@@ -43,6 +45,8 @@ function readAutoRun() {
 }
 
 function Lights({ underside, dark, solid, hour, rainy }: { underside: boolean; dark: boolean; solid: boolean; hour: number; rainy: boolean }) {
+   const debug = useCanvasDebug();
+   if (!debugEffectEnabled(debug, "lighting")) return <><color attach="background" args={["#7d8b96"]} /><ambientLight intensity={2} /></>;
    if (dark) return <>
       <color attach="background" args={[solid ? SOLID_BACKGROUND : DARK_BACKGROUND]} />
       {/* Neutral white studio light, like Blender's default solid viewport. */}
@@ -63,7 +67,7 @@ function Lights({ underside, dark, solid, hour, rainy }: { underside: boolean; d
 
 const autoRun = typeof window === "undefined" ? null : readAutoRun();
 
-export default function ModelTestLab({ onSandbox, onEditor }: { onSandbox: () => void; onEditor: () => void }) {
+export default function ModelTestLab({ onSandbox, onEditor, debugScene }: { onSandbox: () => void; onEditor: () => void; debugScene?: Scenario }) {
    const [state, setState] = useState<LabState>(() => ({ ...DEFAULT_LAB_STATE, ...(autoRun ? { modelId: autoRun.modelId } : {}) }));
    const [loaded, setLoaded] = useState(false);
    const [stage, setStage] = useState<LabTestStep | null>(null);
@@ -195,7 +199,7 @@ export default function ModelTestLab({ onSandbox, onEditor }: { onSandbox: () =>
 
             <div className="relative min-h-0 flex-1">
                <LabTestPanel modelId={model.id} modelLabel={model.label} refreshKey={resultsKey} running={running} />
-               <CanvasViewport>
+               <CanvasViewport debugScene={debugScene}>
                   <Lights underside={underside} dark={dark} solid={viewMode === "uv"} hour={hour} rainy={rainy} />
                   {!underside && !dark && !model.terrain && <Terrain tiles={state.tiles} tileType={tileType} relief="flat" gap={0.01} stones={0} />}
                   {rainy && !dark && <Rain tiles={state.tiles} />}

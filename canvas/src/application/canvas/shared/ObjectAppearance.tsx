@@ -1,10 +1,13 @@
+import { useCanvasDebug, debugObjectEnabled } from "../development/debug/debugOptions";
+import { OBJECT_TEXTURE_GROUPS } from "../state/terrainTextureTuning";
+import type { SceneObject } from "../data/scenarioSchema";
 import { useEffect, useRef, type ReactNode } from "react";
 import { useFrame } from "@react-three/fiber";
 import { Group, Material, Mesh } from "three";
 import { tuneTerrainMaterial, type TextureGroup } from "../state/terrainTextureTuning";
 
 /** Shares a type's color uniforms, while keeping cached and instanced source materials untouched. */
-export default function ObjectAppearance({ group, children }: { group: TextureGroup; children: ReactNode }) {
+function AppearanceContent({ group, children }: { group: TextureGroup; children: ReactNode }) {
    const root = useRef<Group>(null);
    const sweep = useRef<(() => void) | null>(null);
    useEffect(() => {
@@ -54,4 +57,11 @@ export default function ObjectAppearance({ group, children }: { group: TextureGr
       sweep.current?.();
    });
    return <group ref={root}>{children}</group>;
+}
+
+export default function ObjectAppearance(props: { group: TextureGroup; children: ReactNode }) {
+   const debug = useCanvasDebug();
+   const type = props.group === "rock-moss" ? "rock" : props.group === "enclosure-metal" ? "enclosure" : props.group === "supply-metal" ? "supply-system" : props.group;
+   if (debug && (OBJECT_TEXTURE_GROUPS as readonly string[]).includes(type) && !debugObjectEnabled(debug, type as SceneObject["object"])) return null;
+   return <AppearanceContent {...props} />;
 }

@@ -1,3 +1,4 @@
+import { useCanvasDebug } from "../../development/debug/debugOptions";
 import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { InstancedMesh, Object3D } from "three";
 import { vegetationModel } from "../../objects/environmental/terrain-vegetation/vegetationModel";
@@ -27,7 +28,7 @@ function PlantBatch({ placements }: { placements: VegetationPlacement[] }) {
       mesh.count = placements.length; mesh.instanceMatrix.needsUpdate = true;
       mesh.computeBoundingBox(); mesh.computeBoundingSphere();
    }, [placements]);
-   return <instancedMesh key={capacity} ref={ref} name={`vegetation-${type}-${stage}`} args={[model.geometry, model.material, capacity]} dispose={null} castShadow receiveShadow raycast={() => null} />;
+   return <instancedMesh key={capacity} ref={ref} name={`vegetation-${type}-${stage}`} args={[model.geometry, model.material, capacity]} dispose={null} castShadow={false} receiveShadow={false} raycast={() => null} />;
 }
 
 function SwayingBatch({ placements }: { placements: VegetationPlacement[] }) {
@@ -38,6 +39,7 @@ function SwayingBatch({ placements }: { placements: VegetationPlacement[] }) {
 }
 
 export default function TerrainVegetation({ tiles, cellAt, heightAt, tileType, includeCell, relief, seed }: TerrainProps) {
+   const debug = useCanvasDebug();
    const batches = useMemo(() => {
       const groups = new Map<string, VegetationPlacement[]>();
       for (const plant of vegetationPlacements({ tiles, cellAt, heightAt, tileType, includeCell, relief, seed })) {
@@ -47,7 +49,8 @@ export default function TerrainVegetation({ tiles, cellAt, heightAt, tileType, i
       return [...groups.entries()];
    }, [tiles, cellAt, heightAt, tileType, includeCell, relief, seed]);
    // Ground grass belongs to the terrain and never sways.
-   return <group name="terrain-vegetation">{batches.map(([key, placements]) => placements[0].type === "tall-grass"
+   if (debug?.hiddenLayers.includes("environment")) return null;
+   return <group name="terrain-vegetation">{batches.filter(([, placements]) => !debug?.hiddenGroups.includes(`terrain:${placements[0].type}`)).map(([key, placements]) => placements[0].type === "tall-grass"
       ? <PlantBatch key={key} placements={placements} />
       : <SwayingBatch key={key} placements={placements} />)}</group>;
 }

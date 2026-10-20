@@ -1,3 +1,6 @@
+/* eslint-disable react-hooks/immutability -- Three.js uniforms and particle simulation buffers are intentionally mutated inside the frame loop. */
+import type { ComponentProps } from "react";
+import { useCanvasDebug, debugEffectEnabled } from "../../development/debug/debugOptions";
 //* @type Component
 //* @context Canvas
 //* @utility Hail stones in one instanced draw call: they fall at random spots over any ground except enclosures and hand-painted red zones (violet zones restrict hail to themselves), bounce a little and vanish 5 seconds after landing. A fixed pool caps the count.
@@ -75,7 +78,7 @@ function coverLocal(c: Cover, x: number, z: number) {
 
 const coverHeight = (c: Cover, lz: number) => c.y + c.scale * (c.far + (c.top - c.far) * ((lz + c.width / 2) / c.width));
 
-export default function Hail({ scene, amount = 1 }: HailProps) {
+function HailContent({ scene, amount = 1 }: HailProps) {
    const mesh = useRef<InstancedMesh>(null);
    const dummy = useMemo(() => new Object3D(), []);
    const stones = useMemo(() => Array.from({ length: MAX_HAIL_STONES }, newStone), []);
@@ -205,4 +208,9 @@ export default function Hail({ scene, amount = 1 }: HailProps) {
    });
 
    return <instancedMesh ref={mesh} args={[geometry, material, MAX_HAIL_STONES]} frustumCulled={false} castShadow={false} receiveShadow={false} raycast={() => null} />;
+}
+
+export default function Hail(props: ComponentProps<typeof HailContent>) {
+   const debug = useCanvasDebug();
+   return debugEffectEnabled(debug, "hail") ? <HailContent {...props} /> : null;
 }

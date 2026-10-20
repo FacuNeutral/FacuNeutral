@@ -1,3 +1,4 @@
+import { useCanvasDebug } from "../../development/debug/debugOptions";
 import { useLayoutEffect, useMemo, useRef } from "react";
 import { BufferGeometry, CircleGeometry, Color, ConeGeometry, CylinderGeometry, DataTexture, DoubleSide, Float32BufferAttribute, InstancedMesh, LinearFilter, MeshStandardMaterial, Object3D, RGBAFormat, Shape, ShapeGeometry, SphereGeometry, SRGBColorSpace } from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
@@ -117,11 +118,12 @@ function Batch({ plants, variant = "cut" }: { plants: Plant[]; variant?: "cut" |
    },[plants]);
    const geometries = { cut: pad, round: roundPad, weed, reeds: reed, flower: flowerGeometry, pistil: pistilGeometry, grass: bankGrassGeometry };
    const material = variant === "grass" ? bankGrassMaterial : variant === "reeds" ? reedMaterial : variant === "weed" ? weedMaterial : variant === "flower" || variant === "pistil" ? ornamentMaterial : padMaterial;
-   return <instancedMesh name={`water-plants-${variant}`} key={plants.length} ref={ref} args={[geometries[variant], material, plants.length]} dispose={null} castShadow receiveShadow />;
+   return <instancedMesh name={`water-plants-${variant}`} key={plants.length} ref={ref} args={[geometries[variant], material, plants.length]} dispose={null} castShadow={false} receiveShadow={false} />;
 }
 
 /** Bank plants are derived from the edited terrain, so they never float over removed cells. */
 export default function RiverPlants({ tiles, cellAt, includeCell, platforms = [] }: Pick<TerrainProps,"tiles" | "cellAt" | "includeCell"> & { platforms?: WaterPlant[] }) {
+   const debug = useCanvasDebug();
    const plants = useMemo(() => {
       const reeds: Plant[] = [], grass: Plant[] = [], pads: Plant[] = [], rounds: Plant[] = [], weeds: Plant[] = [], start = -Math.floor(tiles/2);
       for (let z=start; z<start+tiles; z++) for (let x=start; x<start+tiles; x++) {
@@ -151,6 +153,6 @@ export default function RiverPlants({ tiles, cellAt, includeCell, platforms = []
       const pistils = decorated.filter(p => Math.sin(p.angle * 31) < -0.6);
       return {reeds,grass,pads: [...pads, ...platforms],rounds,weeds,flowers,pistils};
    },[tiles,cellAt,includeCell,platforms]);
-   return <group name="river-plants"><Batch plants={plants.reeds} variant="reeds" /><Batch plants={plants.pads} /><Batch plants={plants.rounds} variant="round" /><Batch plants={plants.weeds} variant="weed" />
-      <Batch plants={plants.grass} variant="grass" /><Batch plants={plants.flowers} variant="flower" /><Batch plants={plants.pistils} variant="pistil" /></group>;
+   return <group name="river-plants">{!debug?.hideBorders && <Batch plants={plants.reeds} variant="reeds" />}<Batch plants={plants.pads} /><Batch plants={plants.rounds} variant="round" /><Batch plants={plants.weeds} variant="weed" />
+      {!debug?.hideBorders && !debug?.plainGround && <Batch plants={plants.grass} variant="grass" />}<Batch plants={plants.flowers} variant="flower" /><Batch plants={plants.pistils} variant="pistil" /></group>;
 }

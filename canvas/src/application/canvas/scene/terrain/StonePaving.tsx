@@ -77,8 +77,8 @@ export default function StonePaving({ tiles, cellAt, heightAt, tileType, include
    }, [stones]);
    return <group name="stone-paving">
       <instancedMesh name="worn-stone-paving" key={stones.length} ref={ref}
-         args={[pavingGeometry, material, stones.length]} dispose={null} castShadow receiveShadow />
+         args={[pavingGeometry, material, stones.length]} dispose={null} castShadow={false} receiveShadow={false} />
       <instancedMesh name="sparse-paving-sprouts" key={`sprouts-${sprouts.length}`} ref={grassRef}
-         args={[bankGrassGeometry, bankGrassMaterial, sprouts.length]} dispose={null} castShadow receiveShadow />
+         args={[bankGrassGeometry, bankGrassMaterial, sprouts.length]} dispose={null} castShadow={false} receiveShadow={false} />
    </group>;
 }

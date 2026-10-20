@@ -1,0 +1,62 @@
+.canvas-debug-mode { position: fixed; inset: 0; z-index: 100; display: flex; flex-direction: column; background: #151a20; color: #e7edf5; font: 14px/1.5 system-ui, sans-serif; }
+.canvas-debug-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 18px; border-bottom: 1px solid #384351; }
+.canvas-debug-header small { display: block; color: #aebdd0; }
+.canvas-debug-mode button, .canvas-debug-mode select { border: 1px solid #566477; border-radius: 7px; background: #263244; color: #f1f5fa; padding: 6px 10px; cursor: pointer; }
+.canvas-debug-workspace { display: flex; flex: 1; min-height: 0; }
+.canvas-debug-viewport { position: relative; flex: 1; min-width: 0; }
+.canvas-debug-metrics { position: absolute; top: 14px; left: 14px; width: min(445px, calc(100% - 28px)); padding: 14px; border: 1px solid #566477; border-radius: 12px; background: #111b2aeb; pointer-events: none; box-shadow: 0 6px 25px #0003; }
+.canvas-debug-metrics dl { margin: 8px 0; font-variant-numeric: tabular-nums; }
+.canvas-debug-metrics dl div { display: flex; justify-content: space-between; gap: 12px; padding: 3px 0; }
+.canvas-debug-metrics dd { margin: 0; color: #8aefba; font-weight: 650; }
+.canvas-debug-metrics small { display: block; color: #aebdd0; font-size: 11px; }
+.canvas-debug-menu { width: 330px; max-width: 40vw; flex-shrink: 0; overflow-y: auto; padding: 16px; border-left: 1px solid #384351; background: #1b232e; }
+.canvas-debug-menu section { padding: 14px 0; border-bottom: 1px solid #384351; }
+.canvas-debug-menu h2 { font-size: 14px; font-weight: 650; margin: 0 0 10px; }
+.canvas-debug-menu label:not(.canvas-debug-toggle) { display: flex; flex-direction: column; gap: 5px; margin: 10px 0; }
+.canvas-debug-menu input[type=range] { width: 100%; }
+.canvas-debug-menu input { accent-color: #72dba3; }
+.canvas-debug-menu details { padding: 6px 0; }
+.canvas-debug-menu summary { cursor: pointer; font-weight: 600; }
+.canvas-debug-toggle { display: flex; align-items: center; gap: 9px; margin: 8px 0; cursor: pointer; }
+.canvas-debug-toggle input:disabled + span { opacity: .45; }
+.canvas-debug-menu p { font-size: 12px; color: #aebdd0; margin: 8px 0; }
+@media (max-width: 700px) { .canvas-debug-workspace { flex-direction: column; } .canvas-debug-viewport { flex: 1; min-height: 310px; } .canvas-debug-menu { width: 100%; max-width: none; max-height: 36vh; border-left: 0; border-top: 1px solid #384351; } .canvas-debug-metrics { font-size: 12px; padding: 9px; } }
+
+.canvas-debug-controls { border: 0; padding: 0; margin: 0; min-width: 0; }
+.canvas-debug-actions { display: flex; flex-direction: column; gap: 8px; }
+.canvas-debug-mode button:disabled { opacity: .5; cursor: wait; }
+.canvas-debug-hardware { margin: 10px 0; padding: 10px 0; border-top: 1px solid #566477; border-bottom: 1px solid #566477; }
+.canvas-debug-hardware strong, .canvas-debug-hardware dd { color: #ffad61; }
+.canvas-debug-hardware .canvas-debug-gpu-name { color: #ffd0a3; overflow-wrap: anywhere; }
+.canvas-debug-metrics { max-height: calc(100% - 28px); overflow-y: auto; pointer-events: auto; overscroll-behavior: contain; }
+
+.canvas-debug-fps { position: sticky; top: -14px; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 18px; margin: -14px -14px 14px; padding: 12px 16px; border-bottom: 1px solid #566477; background: #111b2a; }
+.canvas-debug-fps span { font-size: 15px; font-weight: 650; letter-spacing: .08em; }
+.canvas-debug-fps strong { color: #8aefba; font-size: 46px; font-weight: 750; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.canvas-debug-hardware dl .canvas-debug-emphasis { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 7px 0; }
+.canvas-debug-emphasis dt { font-size: 15px; line-height: 1.35; }
+.canvas-debug-emphasis dd { font-size: 19px; line-height: 1.3; text-align: right; white-space: nowrap; }
+.canvas-debug-capacity { display: block; font-size: 15px; }
+@media (max-width: 700px) { .canvas-debug-fps { top: -9px; margin: -9px -9px 12px; padding: 10px 12px; } .canvas-debug-fps strong { font-size: 40px; } }
+
+.canvas-debug-metrics dl > div, .canvas-debug-hardware dl > .canvas-debug-emphasis { display: grid; grid-template-columns: minmax(0, 1fr) 105px 90px; align-items: center; gap: 10px; }
+.canvas-debug-metrics dd { text-align: right; white-space: nowrap; }
+.canvas-debug-metrics .canvas-debug-peak { color: #ff7777; font-size: 13px; font-weight: 650; line-height: 1.35; }
+.canvas-debug-emphasis .canvas-debug-peak { font-size: 15px; }
+.canvas-debug-peak-controls { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 10px 0; }
+.canvas-debug-peak-controls button { font-size: 11px; padding: 4px 7px; }
+.canvas-debug-peak-controls > span { display: grid; grid-template-columns: 105px 90px; gap: 10px; text-align: right; font-size: 11px; color: #aebdd0; }
+.canvas-debug-peak-controls > span > span { color: #ff7777; }
+@media (max-width: 700px) { .canvas-debug-metrics dl > div, .canvas-debug-hardware dl > .canvas-debug-emphasis { grid-template-columns: minmax(0, 1fr) 85px 75px; gap: 6px; } .canvas-debug-peak-controls > span { grid-template-columns: 85px 75px; gap: 6px; } .canvas-debug-emphasis dd { font-size: 16px; } .canvas-debug-emphasis .canvas-debug-peak { font-size: 13px; } }
+
+.canvas-debug-metrics dd:not(.canvas-debug-peak) { color: #c3cbd6; }
+.canvas-debug-metrics [data-severity="normal"] { color: #8aefba; }
+.canvas-debug-metrics [data-severity="warning"] { color: #f5d76e; }
+.canvas-debug-metrics [data-severity="high"] { color: #ffad61; }
+.canvas-debug-metrics [data-severity="critical"] { color: #ff7777; }
+.canvas-debug-metrics [data-severity="unknown"] { color: #c3cbd6; }
+.canvas-debug-metrics dd[data-severity="normal"] { color: #8aefba; }
+.canvas-debug-metrics dd[data-severity="warning"] { color: #f5d76e; }
+.canvas-debug-metrics dd[data-severity="high"] { color: #ffad61; }
+.canvas-debug-metrics dd[data-severity="critical"] { color: #ff7777; }
+.canvas-debug-alert-legend { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 8px 0 4px; font-size: 11px; }

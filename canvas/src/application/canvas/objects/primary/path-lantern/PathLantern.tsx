@@ -1,3 +1,5 @@
+import type { ComponentProps } from "react";
+import { useCanvasDebug, debugObjectEnabled } from "../../../development/debug/debugOptions";
 import { useEffect, useMemo } from "react";
 import { BoxGeometry, ConeGeometry, MeshStandardMaterial } from "three";
 import { PrimaryBuilder } from "../primaryGeometry";
@@ -31,7 +33,7 @@ const core: EnvironmentModel = { name: "path-lantern-core", geometry: coreGeomet
    material: new MeshStandardMaterial({ color: "#ffe8a8", emissive: "#ffce75", emissiveIntensity: 2.8, toneMapped: false }) };
 
 /** Ground pivot is the top of an existing fence post, not the path surface. */
-export default function PathLantern({ placements, intensity = 1 }: { placements: EnvironmentPlacement[]; intensity?: number }) {
+function PathLanternContent({ placements, intensity = 1 }: { placements: EnvironmentPlacement[]; intensity?: number }) {
    const [litGlass, litCore] = useMemo(() => [glass, core].map(model => {
       const material = model.material.clone();
       material.emissiveIntensity *= intensity;
@@ -47,4 +49,9 @@ export default function PathLantern({ placements, intensity = 1 }: { placements:
       <EnvironmentInstances model={litGlass} placements={placements} castShadow={false} />
       <EnvironmentInstances model={litCore} placements={placements} castShadow={false} />
    </group>;
+}
+
+export default function PathLantern(props: ComponentProps<typeof PathLanternContent>) {
+   const debug = useCanvasDebug();
+   return (!debug || debugObjectEnabled(debug, "path-lantern")) ? <PathLanternContent {...props} /> : null;
 }

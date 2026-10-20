@@ -1,3 +1,5 @@
+import type { ComponentProps } from "react";
+import { useCanvasDebug } from "../../development/debug/debugOptions";
 import { useLayoutEffect, useMemo, useRef } from "react";
 import { Color, InstancedMesh, Object3D } from "three";
 import { paintedStoneMaterial } from "../../shared/paintedStoneMaterial";
@@ -50,7 +52,7 @@ function BorderTufts({ scene, rocks }: { scene: Scenario; rocks: Boulder[] }) {
       mesh.instanceMatrix.needsUpdate = true;
       mesh.computeBoundingSphere();
    }, [tufts]);
-   return <instancedMesh name="border-grass-tufts" key={tufts.length} ref={ref} args={[tuftGeometry, tuftMaterial, tufts.length]} castShadow receiveShadow />;
+   return <instancedMesh name="border-grass-tufts" key={tufts.length} ref={ref} args={[tuftGeometry, tuftMaterial, tufts.length]} castShadow={false} receiveShadow={false} />;
 }
 
 /** Full-size boulders frame dry land; the exposed water perimeter stays open. */
@@ -95,10 +97,10 @@ function Batch({ rocks, variant }: { rocks: Boulder[]; variant: number }) {
       if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
       mesh.computeBoundingSphere();
    }, [rocks]);
-   return <instancedMesh key={rocks.length} ref={ref} args={[PERIMETER_ROCK_GEOMETRIES[variant], material, rocks.length]} castShadow receiveShadow />;
+   return <instancedMesh key={rocks.length} ref={ref} args={[PERIMETER_ROCK_GEOMETRIES[variant], material, rocks.length]} castShadow={false} receiveShadow={false} />;
 }
 
-export default function TerrainStoneBorder({ scene }: { scene: Scenario }) {
+function TerrainStoneBorderContent({ scene }: { scene: Scenario }) {
    const rocks = useMemo(() => perimeterBoulders(scene), [scene]);
    const batches = useMemo(() => {
       return PERIMETER_ROCK_GEOMETRIES.map((_, variant) => rocks.filter((_, index) => index % PERIMETER_ROCK_GEOMETRIES.length === variant));
@@ -107,4 +109,9 @@ export default function TerrainStoneBorder({ scene }: { scene: Scenario }) {
       {batches.map((batch, variant) => <Batch key={variant} rocks={batch} variant={variant} />)}
       <BorderTufts scene={scene} rocks={rocks} />
    </group>;
+}
+
+export default function TerrainStoneBorder(props: ComponentProps<typeof TerrainStoneBorderContent>) {
+   const debug = useCanvasDebug();
+   return (!debug?.hideBorders && !debug?.hiddenLayers.includes("environment")) ? <TerrainStoneBorderContent {...props} /> : null;
 }

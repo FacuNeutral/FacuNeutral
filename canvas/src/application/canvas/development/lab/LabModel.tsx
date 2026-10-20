@@ -1,3 +1,5 @@
+import { useCanvasDebug, debugObjectEnabled } from "../debug/debugOptions";
+import type { SceneObject } from "../../data/scenarioSchema";
 import ObjectAppearance from "../../shared/ObjectAppearance";
 import { objectTextureGroup } from "../../state/terrainTextureTuning";
 //* @type Component
@@ -63,6 +65,7 @@ const landscapeScene = { id: "testing" as const, name: "Landscape lab", hour: 12
 const landscapeLamps = [0.75, 2.25].map((x, i) => ({ id: `lab-lantern-${i}`, position: [x, 0.69, 2.25] as [number, number, number] }));
 
 const LabModel = forwardRef<Group, { slot: SandboxSlot; terrain?: LabModelDefinition["terrain"] }>(function LabModel({ slot, terrain }, ref) {
+   const debug = useCanvasDebug();
    const scale = sandboxScale(slot);
    const y = useMemo(() => {
       const geometry = sandboxGeometry(slot);
@@ -70,15 +73,16 @@ const LabModel = forwardRef<Group, { slot: SandboxSlot; terrain?: LabModelDefini
    }, [slot, scale]);
    const placements = [{ id: "lab-model", position: [0, y, 0] as [number, number, number], scale, fanSpeed: slot.animation, fanLightOpacity: slot.fanLightOpacity, fanDustAmount: slot.fanDustAmount, animation: vegetationAnimation(slot.animation), windIntensity: slot.windIntensity }];
    const { object, variant, animation } = slot;
+   if (debug && object !== "none" && !debugObjectEnabled(debug, object as SceneObject["object"], object === "enclosure" ? `enclosure:${variant ?? "wall"}` : object)) return <group ref={ref} />;
 
    return (
       <group ref={ref}>
          {terrain === "landscape" && <>
             <ModularTerrain tiles={5} cellAt={landscapeCell} tileType={landscapeType} stones={0} />
             <TerrainStoneBorder scene={landscapeScene} />
-            <EnclosureInstances variant="metal-fence" placements={[{ id: "lab-lamp-fence", position: [1.5, 0, 2.25] }]} />
+            {(!debug || debugObjectEnabled(debug, "enclosure", "enclosure:metal-fence")) && <ObjectAppearance group="enclosure"><EnclosureInstances variant="metal-fence" placements={[{ id: "lab-lamp-fence", position: [1.5, 0, 2.25] }]} /></ObjectAppearance>}
             <PathLantern placements={landscapeLamps} />
-            <PathLanternLights placements={landscapeLamps} hour={12} />
+            <PathLanternLights scene={landscapeScene} placements={landscapeLamps} hour={12} />
          </>}
          {terrain === "rain-puddles" && <Puddles
             scene={{ id: "testing", name: "Rain puddle lab", hour: 12, ground: "grass", tiles: 4, objects: [] }}

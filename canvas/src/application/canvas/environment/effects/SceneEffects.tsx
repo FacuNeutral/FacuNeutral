@@ -1,8 +1,9 @@
+import { useCanvasDebug, debugEffectEnabled } from "../../development/debug/debugOptions";
 //* @type Component
 //* @context Canvas
 //* @utility Balanced scene grade with independent film grain, edge smoothing and optional atmosphere effects.
 
-import { useEffect, useMemo } from "react";
+import { useCallback, useEffect, useMemo } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import { Bloom, EffectComposer, FXAA, N8AO, Noise, ToneMapping, Vignette } from "@react-three/postprocessing";
 import { BlendFunction, ToneMappingMode } from "postprocessing";
@@ -29,7 +30,17 @@ export interface SceneEffectsProps {
 }
 
 export default function SceneEffects({ intensity, hour, wind, seed = 1, sunColor, sunlight = 1, grain = 0.18, smoothing = 0.75, enabled = true, children }: SceneEffectsProps) {
+   const debug = useCanvasDebug();
+   const effect = (name: Parameters<typeof debugEffectEnabled>[1]) => debugEffectEnabled(debug, name);
    const camera = useThree((state) => state.camera);
+   const configureAo = useCallback((pass: { autoDetectTransparency: boolean; configuration: { denoiseIterations: number; transparencyAware: boolean } } | null) => {
+      if (!pass) return;
+      // Use opaque depth for contact AO. Rain, glass and additive light pools must not
+      // trigger two additional full-scene transparency renders on every frame.
+      pass.autoDetectTransparency = false;
+      pass.configuration.transparencyAware = false;
+      pass.configuration.denoiseIterations = 1;
+   }, []);
    const grade = useMemo(() => new SunlightGradeEffect(camera), [camera]);
    useEffect(() => () => grade.dispose(), [grade]);
    const levels = sceneEffectLevels(intensity);
@@ -42,19 +53,23 @@ export default function SceneEffects({ intensity, hour, wind, seed = 1, sunColor
 
    const [dx, dz] = windDirection(seed);
    useFrame(({ clock }) => {
+      if (!enabled || !effect("grade") || !effect("wind")) return;
       // Clouds drift slower than the breeze near the ground.
       const travel = windTravel(clock.getElapsedTime(), wind) * 0.35 + clock.getElapsedTime() * 0.08;
       grade.setDrift(dx * travel, dz * travel);
    });
 
-   return <EffectComposer multisampling={4}>
-      {enabled && <N8AO halfRes quality="medium" aoRadius={levels.ao.radius} distanceFalloff={1} intensity={levels.ao.intensity} color="#1b1309" />}
-      {enabled && <primitive object={grade} dispose={null} />}
+   const hasEffects = (enabled && ["ao", "grade", "bloom", "vignette"].some(name => effect(name as Parameters<typeof effect>[0])))
+      || effect("toneMapping") || (enabled && smoothing > 0 && effect("smoothing")) || (enabled && grain > 0 && effect("grain")) || !!children;
+   if (!hasEffects) return null;
+   return <EffectComposer multisampling={debug?.multisampling ?? 4}>
+      {enabled && effect("ao") && <N8AO ref={configureAo} halfRes quality="performance" aoRadius={levels.ao.radius} distanceFalloff={1} intensity={levels.ao.intensity} color="#1b1309" />}
+      {enabled && effect("grade") && <primitive object={grade} dispose={null} />}
       {children}
-      {enabled && <Bloom mipmapBlur intensity={levels.bloom.intensity} luminanceThreshold={levels.bloom.threshold} luminanceSmoothing={0.25} />}
-      {enabled && <Vignette darkness={levels.vignette.darkness} offset={levels.vignette.offset} />}
-      <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />
-      {enabled && smoothing > 0 && <FXAA opacity={smoothing} />}
-      {enabled && grain > 0 && <Noise blendFunction={BlendFunction.SOFT_LIGHT} opacity={grain * 0.16} />}
+      {enabled && effect("bloom") && <Bloom mipmapBlur intensity={levels.bloom.intensity} luminanceThreshold={levels.bloom.threshold} luminanceSmoothing={0.25} />}
+      {enabled && effect("vignette") && <Vignette darkness={levels.vignette.darkness} offset={levels.vignette.offset} />}
+      {effect("toneMapping") && <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />}
+      {enabled && effect("smoothing") && smoothing > 0 && <FXAA opacity={smoothing} />}
+      {enabled && effect("grain") && grain > 0 && <Noise blendFunction={BlendFunction.SOFT_LIGHT} opacity={grain * 0.16} />}
    </EffectComposer>;
 }

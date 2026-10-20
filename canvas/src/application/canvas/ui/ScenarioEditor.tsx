@@ -1,4 +1,4 @@
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useEffect, useRef, useState, type CSSProperties } from "react";
 import { Canvas } from "@react-three/fiber";
 import { Box, ChevronRight, Feather, Fence, Flower2, Globe, House, Layers, Leaf, Lightbulb, Mountain, PanelRightClose, PanelRightOpen, Plus, Save, Search, Sprout, TreePine, UserRound, Waves, Wind, X } from "lucide-react";
 import CanvasViewport from "../core/CanvasViewport";
@@ -57,6 +57,10 @@ export default function ScenarioEditor() {
    const [search, setSearch] = useState("");
    const [panel, setPanel] = useState<GlobalPanel>("terrain");
    const [inspectorOpen, setInspectorOpen] = useState(false);
+   const [inspectorWidth, setInspectorWidth] = useState<number | null>(null);
+   const inspectorRef = useRef<HTMLElement>(null);
+   const resizeStart = useRef<{ x: number; width: number } | null>(null);
+   const resizeInspector = (width: number) => setInspectorWidth(Math.round(Math.max(240, Math.min(width, window.innerWidth - 56))));
    const [confirmDefaults, setConfirmDefaults] = useState(false);
    const selected = s.draft ?? scene.objects.find((object) => object.id === s.selectedId);
    const catalog = TYPES.find((type) => type.type === s.catalogType)!;
@@ -92,13 +96,34 @@ export default function ScenarioEditor() {
             <button className="editor-button editor-inspector-toggle" aria-label={inspectorOpen ? "Cerrar inspector" : "Abrir inspector"} aria-expanded={inspectorOpen} onClick={() => setInspectorOpen(!inspectorOpen)}>{inspectorOpen ? <PanelRightClose size={18} /> : <PanelRightOpen size={18} />}</button>
          </div>
       </header>
-      <div className="editor-workspace">
+      <div className="editor-workspace" style={{ "--editor-inspector-width": inspectorWidth === null ? undefined : `${inspectorWidth}px` } as CSSProperties}>
          <div className="editor-viewport">
-            <CanvasViewport controlsEnabled={!s.dragging && !s.draft} onPointerMissed={() => { if (s.navigationTool === "edit" && !s.draft) s.clearSelection(); }}><EditorScene scene={scene} interactive /></CanvasViewport>
+            <CanvasViewport debugScene={scene} controlsEnabled={!s.dragging && !s.draft} onPointerMissed={() => { if (s.navigationTool === "edit" && !s.draft) s.clearSelection(); }}><EditorScene scene={scene} interactive /></CanvasViewport>
             <div className="editor-scene-status"><span className={s.revision !== s.savedRevision ? "is-pending" : ""} />{s.revision !== s.savedRevision ? "Cambios pendientes" : "Escenario guardado"}</div>
             <EditorDock key={`${s.scenarioId}-${s.mode}`} scene={scene} selected={selected} panel={panel} onPanelChange={panelChange} />
          </div>
-         <aside className={`editor-inspector ${inspectorOpen ? "is-open" : ""}`} aria-label="Inspector de edición">
+         <div className="editor-inspector-resize" role="separator" tabIndex={0} aria-label="Cambiar ancho del menú de ajustes" aria-orientation="vertical" aria-valuemin={240} aria-valuenow={inspectorWidth ?? undefined}
+            onPointerDown={event => {
+               if (event.button !== 0) return;
+               event.preventDefault();
+               resizeStart.current = { x: event.clientX, width: inspectorRef.current!.getBoundingClientRect().width };
+               event.currentTarget.setPointerCapture(event.pointerId);
+            }}
+            onPointerMove={event => { const start = resizeStart.current; if (start) resizeInspector(start.width + start.x - event.clientX); }}
+            onPointerUp={event => { resizeStart.current = null; if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId); }}
+            onPointerCancel={() => { resizeStart.current = null; }}
+            onLostPointerCapture={() => { resizeStart.current = null; }}
+            onKeyDown={event => {
+               if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+               event.preventDefault();
+               resizeInspector(inspectorRef.current!.getBoundingClientRect().width + (event.key === "ArrowLeft" ? 20 : -20));
+            }} />
+         <aside ref={inspectorRef} className={`editor-inspector ${inspectorOpen ? "is-open" : ""}`} aria-label="Inspector de edición">
+            <div className="editor-segments editor-inspector-sizes" aria-label="Ancho del menú de ajustes">
+               <button aria-pressed={inspectorWidth === null} onClick={() => setInspectorWidth(null)}>Small</button>
+               <button aria-pressed={inspectorWidth === 420} onClick={() => setInspectorWidth(420)}>Mobile · 420px</button>
+               <button aria-pressed={inspectorWidth === 768} onClick={() => setInspectorWidth(768)}>Tablet · 768px</button>
+            </div>
             <div className="editor-inspector-title">{s.mode === "terrain" ? <Layers size={23} /> : s.mode === "global" ? <Globe size={23} /> : <Box size={23} />}<div><h2>{s.mode === "terrain" ? "Terreno" : s.mode === "global" ? "Ajustes globales" : "Objetos y estructuras"}</h2><p>{s.mode === "terrain" ? "Edición por baldosas" : s.mode === "global" ? "Afectan todo el escenario" : "Selecciona, coloca y transforma"}</p></div></div>
             <p role="status" className="editor-persistence-status">{s.status}</p>
             {!s.ready && <button className="editor-button" onClick={() => void s.load()}>Reconectar al proyecto</button>}

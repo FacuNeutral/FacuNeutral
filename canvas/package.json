@@ -13,7 +13,8 @@
     "preview": "vite preview",
     "upscale": "node scripts/upscale-image.mjs",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "test:performance": "node scripts/canvas-performance.mjs"
   },
   "dependencies": {
     "@hookform/resolvers": "^5.2.2",

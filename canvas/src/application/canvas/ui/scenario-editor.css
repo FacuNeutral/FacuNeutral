@@ -15,7 +15,10 @@
 .editor-inspector-toggle { display: none; }
 .editor-workspace { display: flex; flex: 1; min-height: 0; position: relative; overflow: hidden; }
 .editor-viewport { flex: 1; min-width: 0; position: relative; overflow: hidden; container-type: inline-size; }
-.editor-inspector { width: clamp(280px, 24vw, 340px); flex-shrink: 0; padding: 18px 14px; overflow-y: auto; border-left: 1px solid #35393d; background: linear-gradient(145deg, #121517, #080a0b); scrollbar-width: thin; scrollbar-color: #3c4146 #0b0d0e; }
+.editor-inspector { width: var(--editor-inspector-width, clamp(280px, 24vw, 340px)); max-width: calc(100% - 56px); flex-shrink: 0; padding: 18px 14px; overflow-y: auto; border-left: 1px solid #35393d; background: linear-gradient(145deg, #121517, #080a0b); scrollbar-width: thin; scrollbar-color: #3c4146 #0b0d0e; }
+.editor-inspector-resize { width: 8px; flex-shrink: 0; cursor: col-resize; touch-action: none; background: #171b20; border-inline: 1px solid #35393d; }
+.editor-inspector-resize:hover, .editor-inspector-resize:focus-visible { background: #a879e8; outline: none; }
+.editor-inspector-sizes { margin-bottom: 16px; }
 .editor-inspector-title { display: flex; align-items: center; gap: 12px; padding-bottom: 16px; border-bottom: 1px solid #32373c; }
 .editor-inspector-title h2 { margin: 0; font-size: 17px; font-weight: 600; }
 .editor-inspector-title p { margin: 4px 0 0; color: #a6aeb8; font-size: 11px; }
@@ -100,3 +103,9 @@
 
 
 .soil-straw { background: url("../assets/textures/straw/straw-01.png") center / cover; }
+
+@media (max-width: 800px) {
+   .editor-inspector { width: var(--editor-inspector-width, min(320px, 85vw)); }
+   .editor-inspector-resize { display: none; position: absolute; top: 0; bottom: 0; z-index: 51; right: min(var(--editor-inspector-width, min(320px, 85vw)), calc(100% - 56px)); }
+   .editor-workspace:has(.editor-inspector.is-open) .editor-inspector-resize { display: block; }
+}

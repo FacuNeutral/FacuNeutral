@@ -11006,7 +11006,7 @@
           "grain": 0.94,
           "smoothing": 0
         },
-        "groundDust": 0.25,
+        "groundDust": 0.17,
         "particles": {
           "enabled": true,
           "amount": 0.1,
@@ -11014,7 +11014,7 @@
         },
         "windMode": "windy",
         "weather": "clear",
-        "fog": 0.15
+        "fog": 0.78
       },
       "puddles": [
         {

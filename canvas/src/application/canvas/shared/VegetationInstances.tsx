@@ -1,3 +1,4 @@
+import { useCanvasDebug, debugEffectEnabled } from "../development/debug/debugOptions";
 import { useEffect, useLayoutEffect, useMemo } from "react";
 import { useFrame } from "@react-three/fiber";
 import { DynamicDrawUsage, Float32BufferAttribute, InstancedBufferAttribute, InstancedMesh, MeshDepthMaterial, MeshDistanceMaterial, Object3D, RGBADepthPacking } from "three";
@@ -52,6 +53,7 @@ export default function VegetationInstances({ geometry, material, placements, na
    /** Non-interactive batches are skipped by pointer raycasting. */
    interactive?: boolean;
 }) {
+   const debug = useCanvasDebug();
    const windy = useWindMode();
    const count = placements.length;
    const resources = useMemo(() => {
@@ -91,8 +93,8 @@ export default function VegetationInstances({ geometry, material, placements, na
       applyWind(distance);
       const mesh = new InstancedMesh(animatedGeometry, surface, count);
       mesh.name = name;
-      mesh.castShadow = true;
-      mesh.receiveShadow = true;
+      mesh.castShadow = false;
+      mesh.receiveShadow = false;
       mesh.customDepthMaterial = depth;
       mesh.customDistanceMaterial = distance;
       const updatePlacements = (entries: VegetationPlacement[]) => {
@@ -120,7 +122,8 @@ export default function VegetationInstances({ geometry, material, placements, na
          });
          strengths.needsUpdate = true;
       };
-      return { mesh, animatedGeometry, surface, depth, distance, updatePlacements, advance };
+      const stop = () => { strengths.array.fill(0); strengths.needsUpdate = true; };
+      return { mesh, animatedGeometry, surface, depth, distance, updatePlacements, advance, stop };
    }, [geometry, material, count, name, heightFalloff, strengthScale, windScale, breezeScale, interactive]);
 
    useLayoutEffect(() => resources.updatePlacements(placements), [placements, resources]);
@@ -133,7 +136,9 @@ export default function VegetationInstances({ geometry, material, placements, na
       resources.distance.dispose();
    }, [resources]);
 
-   useFrame((_, delta) => resources.advance(delta, placements, windy?.vegetation ?? null));
+   const windEnabled = debugEffectEnabled(debug, "wind");
+   useLayoutEffect(() => { if (!windEnabled) resources.stop(); }, [resources, windEnabled]);
+   useFrame((_, delta) => { if (windEnabled) resources.advance(delta, placements, windy?.vegetation ?? null); });
 
    if (!count) return null;
    return <primitive object={resources.mesh} dispose={null} onClick={(event: { instanceId?: number; stopPropagation: () => void }) => {

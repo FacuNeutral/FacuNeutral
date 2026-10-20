@@ -1,3 +1,5 @@
+import type { ComponentProps } from "react";
+import { useCanvasDebug, debugEffectEnabled } from "../../development/debug/debugOptions";
 //* @type Component
 //* @context Canvas
 //* @utility Wind-blown leaves, straw, grass, dust and pollen in one instanced draw call; motion, tumbling and gusts run in the vertex shader.
@@ -123,7 +125,7 @@ void main() {
 }
 `;
 
-export default function WindParticles({ tiles, hour, amount, wind, spin = 0.2, seed = 1, lighting }: WindParticlesProps) {
+function WindParticlesContent({ tiles, hour, amount, wind, spin = 0.2, seed = 1, lighting }: WindParticlesProps) {
    const mesh = useRef<InstancedMesh>(null);
    const geometry = useMemo(() => {
       const plane = new PlaneGeometry(1, 1);
@@ -171,4 +173,9 @@ export default function WindParticles({ tiles, hour, amount, wind, spin = 0.2, s
    });
 
    return <instancedMesh ref={mesh} args={[geometry, material, MAX_WIND_PARTICLES]} count={count} frustumCulled={false} renderOrder={2} raycast={() => null} />;
+}
+
+export default function WindParticles(props: ComponentProps<typeof WindParticlesContent>) {
+   const debug = useCanvasDebug();
+   return debugEffectEnabled(debug, "particles") ? <WindParticlesContent {...props} /> : null;
 }

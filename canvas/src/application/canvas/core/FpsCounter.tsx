@@ -1,12 +1,14 @@
 //* @type Component
 //* @context Canvas
-//* @utility Contador de FPS en la esquina del canvas. Ctrl + Alt + R lo muestra u oculta.
+//* @utility Live FPS and camera zoom in the canvas corner. Ctrl + Alt + R toggles visibility.
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type RefObject } from "react";
+import type { OrthographicCamera } from "three";
 
-export default function FpsCounter() {
+export default function FpsCounter({ cameraRef, initialZoom }: { cameraRef: RefObject<OrthographicCamera | null>; initialZoom: number }) {
    const [visible, setVisible] = useState(true);
    const [fps, setFps] = useState(0);
+   const [zoom, setZoom] = useState(100);
 
    useEffect(() => {
       const onKeyDown = (event: KeyboardEvent) => {
@@ -27,18 +29,20 @@ export default function FpsCounter() {
          frames++;
          if (now - last >= 500) {
             setFps(Math.round((frames * 1000) / (now - last)));
+            setZoom(Math.round(((cameraRef.current?.zoom ?? initialZoom) / initialZoom) * 100));
             frames = 0;
             last = now;
          }
          raf = requestAnimationFrame(tick);
       });
       return () => cancelAnimationFrame(raf);
-   }, [visible]);
+   }, [visible, cameraRef, initialZoom]);
 
    if (!visible) return null;
    return (
       <div className="pointer-events-none absolute right-2 top-2 z-10 rounded bg-black/60 px-2 py-1 font-mono text-xs text-white">
-         {fps} FPS
+         <div>{fps} FPS</div>
+         <div className="tabular-nums" aria-label="Zoom actual de la cámara">Zoom: {zoom}%</div>
       </div>
    );
 }

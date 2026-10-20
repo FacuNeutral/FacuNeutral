@@ -13,5 +13,5 @@ export default function Canvas() {
    const scene = useEditorStore(s => s.db.scenarios.find(p => p.id === "main-3")!);
    useEffect(() => { void useEditorStore.getState().load(); }, []);
    if (editing) return <ScenarioEditor />;
-   return <CanvasViewport><EditorScene scene={scene} /></CanvasViewport>;
+   return <CanvasViewport debugScene={scene}><EditorScene scene={scene} /></CanvasViewport>;
 }

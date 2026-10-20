@@ -1,3 +1,5 @@
+import type { ComponentProps } from "react";
+import { useCanvasDebug, debugEffectEnabled } from "../../development/debug/debugOptions";
 //* @type Component
 //* @context Canvas
 //* @utility Instanced rain streaks in one draw call; falling and slant run in the vertex shader.
@@ -66,7 +68,7 @@ function seededRandom(seed: number) {
    return () => ((state = (state * 16807) % 2147483647) - 1) / 2147483646;
 }
 
-export default function Rain({ tiles, seed = 1, wind = 0.3, amount = 1, density = 1 }: RainProps) {
+function RainContent({ tiles, seed = 1, wind = 0.3, amount = 1, density = 1 }: RainProps) {
    const mesh = useRef<InstancedMesh>(null);
    const geometry = useMemo(() => {
       const plane = new PlaneGeometry(1, 1);
@@ -104,3 +106,8 @@ export default function Rain({ tiles, seed = 1, wind = 0.3, amount = 1, density 
 }
 
 
+
+export default function Rain(props: ComponentProps<typeof RainContent>) {
+   const debug = useCanvasDebug();
+   return debugEffectEnabled(debug, "rain") ? <RainContent {...props} /> : null;
+}

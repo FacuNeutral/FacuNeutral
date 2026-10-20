@@ -1,3 +1,4 @@
+import { useCanvasDebug, debugObjectEnabled } from "./debug/debugOptions";
 import ObjectAppearance from "../shared/ObjectAppearance";
 import { mainGroundType } from "../scene/config/mainScene";
 import MainEnclosure from "../scene/assemblies/MainEnclosure";
@@ -50,6 +51,7 @@ import TestSettingsMenu from "./lab/TestSettingsMenu";
 import { loadCanvasMode, saveCanvasMode } from "./lab/labCatalog";
 
 export default function CanvasSandBox() {
+   const debug = useCanvasDebug();
    // The saved mode wins over the Vite start flag and is applied before the first render, so the editor never flashes.
    const [initialMode] = useState(() => {
       const mode = loadCanvasMode();
@@ -69,8 +71,8 @@ export default function CanvasSandBox() {
       return [x, y + sandboxDimensions(controls.slots[i]).groundOffset * objectSize(controls.slots[i]), z];
    };
 
-   const placementsFor = (object: "rock" | "tree" | "flowers" | "house" | "nesting-box" | "enclosure", variant?: SandboxVariant) => controls.slots.flatMap((slot, i) =>
-      slot.object === object && (variant === undefined || (slot.variant ?? (object === "house" ? "white-slate" : object === "nesting-box" ? "soil" : undefined)) === variant) ? [{ id: `${object}-test-${i}`, position: slotPosition(i), scale: sandboxScale(slot) * (controls.scene === "main" && slot.object === "house" ? 0.8 : 1), fanSpeed: slot.animation, fanLightOpacity: slot.fanLightOpacity, fanDustAmount: slot.fanDustAmount, animation: vegetationAnimation(slot.animation), windIntensity: slot.windIntensity }] : []);
+   const placementsFor = (object: "rock" | "tree" | "flowers" | "house" | "nesting-box" | "enclosure" | "path-lantern", variant?: SandboxVariant) => controls.slots.flatMap((slot, i) =>
+      (!debug || debugObjectEnabled(debug, object, object === "enclosure" ? `enclosure:${slot.variant ?? "wall"}` : object)) && slot.object === object && (variant === undefined || (slot.variant ?? (object === "house" ? "white-slate" : object === "nesting-box" ? "soil" : undefined)) === variant) ? [{ id: `${object}-test-${i}`, position: slotPosition(i), scale: sandboxScale(slot) * (controls.scene === "main" && slot.object === "house" ? 0.8 : 1), fanSpeed: slot.animation, fanLightOpacity: slot.fanLightOpacity, fanDustAmount: slot.fanDustAmount, animation: vegetationAnimation(slot.animation), windIntensity: slot.windIntensity }] : []);
 
    const { ground, seed } = controls;
    const tileType = useCallback(
@@ -84,13 +86,13 @@ export default function CanvasSandBox() {
    );
 
    if (editing) return <ScenarioEditor />;
-   if (labOpen) return <ModelTestLab onSandbox={() => setLabOpen(false)} onEditor={() => useEditorStore.getState().set({ editing: true })} />;
+   if (labOpen) return <ModelTestLab debugScene={mainScene} onSandbox={() => setLabOpen(false)} onEditor={() => useEditorStore.getState().set({ editing: true })} />;
    return (
       <div className="relative flex h-full w-full">
          <button className="absolute left-4 top-4 z-10 rounded bg-amber-400 px-4 py-2 text-sm font-semibold text-neutral-950" onClick={() => useEditorStore.getState().set({ editing: true })}>Editar escenario</button>
                   <button className="absolute left-44 top-4 z-10 rounded border border-neutral-500 bg-neutral-900 px-4 py-2 text-sm font-semibold text-neutral-100" onClick={() => setLabOpen(true)}>Pruebas de modelos</button>
                   <div className="relative h-full min-w-0 flex-1">
-            <CanvasViewport>
+            <CanvasViewport debugScene={mainScene}>
                {controls.scene === "main" ? <EditorScene scene={mainScene} /> : <>
                <TimeOfDayLighting hour={controls.hour} />
                <Terrain tiles={layout.tiles} relief={controls.relief} tileType={tileType} seed={controls.seed} gap={controls.gap} stones={controls.stones} />

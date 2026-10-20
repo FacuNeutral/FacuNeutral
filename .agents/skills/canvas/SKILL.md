@@ -20,6 +20,10 @@ The 3D canvas README lives inside this skill, at [resources/README.md](resources
 - Before requesting a local reference file, inspect this directory and open the relevant images to check whether the user's reference is already available. Do not substitute a different image without confirming the match.
 - Reference images guide modeling and visual comparison; they are not runtime 3D assets.
 
+## Performance Optimization
+
+When the user requests canvas performance analysis or optimization, read [resources/performance-testing.md](resources/performance-testing.md). Use `canvas/scripts/canvas-performance.mjs` to collect the debugging panel's raw telemetry before and after changes, under matching conditions. Report measured changes and unavailable metrics; do not infer improvements from screenshots or object counts alone. Performance capture does not replace the Model Test Lab when a model is changed.
+
 ## Procedure
 
 1. **Read the whole README** ([resources/README.md](resources/README.md)) with the available file-reading tool before creating or editing anything. Do this on every canvas task, even if it was already read earlier in the conversation: it may have changed.

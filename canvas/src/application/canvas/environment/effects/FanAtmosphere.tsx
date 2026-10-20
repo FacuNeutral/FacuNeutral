@@ -1,3 +1,6 @@
+/* eslint-disable react-hooks/immutability -- Three.js uniforms and particle simulation buffers are intentionally mutated inside the frame loop. */
+import type { ComponentProps } from "react";
+import { useCanvasDebug, debugEffectEnabled } from "../../development/debug/debugOptions";
 import { useEffect, useMemo, useRef, type MutableRefObject } from "react";
 import { Line } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
@@ -15,7 +18,7 @@ const TRAIL_CYCLE_DURATION = (1 + TRAIL_LENGTH_FRACTION + 0.08) / TRAIL_TRAVEL_R
 const noise = (seed: number) => MathUtils.euclideanModulo(Math.sin(seed * 127.1 + 7.3) * 43758.5453, 1);
 
 /** Local +Z is the interior side; everything follows the fan's placement and scale. */
-export default function FanAtmosphere({ motion, fanLightOpacity = DEFAULT_FAN_LIGHT_OPACITY, fanDustAmount = DEFAULT_FAN_DUST_AMOUNT }: FanEffectSettings & { motion: MutableRefObject<FanMotion> }) {
+function FanAtmosphereContent({ motion, fanLightOpacity = DEFAULT_FAN_LIGHT_OPACITY, fanDustAmount = DEFAULT_FAN_DUST_AMOUNT }: FanEffectSettings & { motion: MutableRefObject<FanMotion> }) {
    const root = useRef<Group>(null);
    const lines = useRef<({ visible: boolean; material: { opacity: number } } | null)[]>([]);
    const visibility = useRef({ startup: 0, third: 0, fourth: 0, count: 2 });
@@ -142,4 +145,9 @@ export default function FanAtmosphere({ motion, fanLightOpacity = DEFAULT_FAN_LI
       </group>
       <points name="fan-dust" geometry={resources.dustGeometry} material={resources.dustMaterial} frustumCulled={false} raycast={() => null} />
    </group>;
+}
+
+export default function FanAtmosphere(props: ComponentProps<typeof FanAtmosphereContent>) {
+   const debug = useCanvasDebug();
+   return debugEffectEnabled(debug, "fanEffects") ? <FanAtmosphereContent {...props} /> : null;
 }

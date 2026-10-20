@@ -1,3 +1,5 @@
+import type { ComponentProps } from "react";
+import { useCanvasDebug, debugEffectEnabled } from "../../development/debug/debugOptions";
 //* @type Component
 //* @context Canvas
 //* @utility Rain puddles in one instanced draw call that reuse the lake water look (animated teal cells, light cell edges, translucency) on the terrain surface.
@@ -57,7 +59,7 @@ function createPuddleMaterial() {
    return tuneTerrainMaterial(material, "water");
 }
 
-export default function Puddles({ scene, puddles, amount = 1 }: { scene: Scenario; puddles: Puddle[]; amount?: number }) {
+function PuddlesContent({ scene, puddles, amount = 1 }: { scene: Scenario; puddles: Puddle[]; amount?: number }) {
    const mesh = useRef<InstancedMesh>(null);
    const geometry = useMemo(() => new CircleGeometry(1, 32).rotateX(-Math.PI / 2), []);
    const material = useMemo(() => createPuddleMaterial(), []);
@@ -89,4 +91,9 @@ export default function Puddles({ scene, puddles, amount = 1 }: { scene: Scenari
    });
 
    return <instancedMesh ref={mesh} args={[geometry, material, MAX_INSTANCES]} frustumCulled={false} renderOrder={1} raycast={() => null} />;
+}
+
+export default function Puddles(props: ComponentProps<typeof PuddlesContent>) {
+   const debug = useCanvasDebug();
+   return debugEffectEnabled(debug, "puddles") && !debug?.dryWater ? <PuddlesContent {...props} /> : null;
 }

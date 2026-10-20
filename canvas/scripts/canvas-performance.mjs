@@ -1,0 +1,97 @@
+// Run from canvas/: npm run test:performance -- --out .canvas-test/performance/before.json
+import { mkdir, readFile, writeFile } from "node:fs/promises";
+import path from "node:path";
+import { createHash } from "node:crypto";
+import { parseArgs } from "node:util";
+import { summarize, compareReports } from "./canvas-performance-report.mjs";
+
+const { values } = parseArgs({ options: {
+   url: { type: "string", default: "http://localhost:8080" },
+   duration: { type: "string", default: "30" }, warmup: { type: "string", default: "10" },
+   out: { type: "string", default: ".canvas-test/performance/latest.json" },
+   baseline: { type: "string" }, headless: { type: "boolean", default: false },
+   help: { type: "boolean", default: false },
+} });
+if (values.help) {
+   console.log("Usage: npm run test:performance -- [--url http://localhost:8080] [--warmup 10] [--duration 30] [--out file.json] [--baseline before.json] [--headless]");
+   process.exit(0);
+}
+const durationMs = Number(values.duration) * 1000, warmupMs = Number(values.warmup) * 1000;
+if (!Number.isFinite(durationMs) || durationMs < 1000 || durationMs > 600_000 || !Number.isFinite(warmupMs) || warmupMs < 0 || warmupMs > 600_000) {
+   throw new Error("Duration must be 1..600 seconds and warmup 0..600 seconds.");
+}
+const baseline = values.baseline ? JSON.parse(await readFile(values.baseline, "utf8")) : null;
+const { chromium } = await import("@playwright/test");
+// Do not force SwiftShader: software rendering cannot measure hardware optimizations.
+const browser = await chromium.launch({ headless: values.headless });
+try {
+   const page = await browser.newPage({ viewport: { width: 1280, height: 900 }, deviceScaleFactor: 1 });
+   const errors = [];
+   page.on("pageerror", error => errors.push(error.message));
+   await page.addInitScript(() => localStorage.setItem("poultry-track:canvas-mode", "editor"));
+   await page.goto(values.url, { waitUntil: "networkidle", timeout: 120_000 });
+   await page.getByRole("button", { name: "Debugging", exact: true }).click({ timeout: 120_000 });
+   await page.waitForFunction(() => window.__canvasDebug?.metrics, undefined, { timeout: 120_000 });
+   console.log(`Warming up for ${warmupMs / 1000}s; measuring for ${durationMs / 1000}s...`);
+   await page.waitForTimeout(warmupMs);
+   const initialHandle = await page.evaluateHandle(() => window.__canvasDebug);
+   const initial = await initialHandle.jsonValue();
+   const environment = await page.evaluate(() => {
+      const canvas = document.querySelector("canvas"), gl = canvas?.getContext("webgl2");
+      const extension = gl?.getExtension("WEBGL_debug_renderer_info");
+      return { userAgent: navigator.userAgent, viewport: { width: innerWidth, height: innerHeight },
+         deviceScaleFactor: devicePixelRatio,
+         drawingBuffer: gl ? [gl.drawingBufferWidth, gl.drawingBufferHeight] : null,
+         renderer: extension ? gl.getParameter(extension.UNMASKED_RENDERER_WEBGL) : gl?.getParameter(gl.RENDERER) ?? null,
+         vendor: extension ? gl.getParameter(extension.UNMASKED_VENDOR_WEBGL) : null };
+   });
+   const samples = [], hardwareSamples = [];
+   let last = initial.sampledAt, lastHardware = initial.hardware?.sampledAt;
+   const startedAt = new Date().toISOString(), started = Date.now();
+   while (Date.now() - started < durationMs) {
+      await page.waitForTimeout(100);
+      // Keep full scene/configuration in the browser; copying it every poll adds benchmark overhead.
+      const sample = await page.evaluate(initial => {
+         const snapshot = window.__canvasDebug;
+         const changed = snapshot && ((snapshot.options !== initial.options && JSON.stringify(snapshot.options) !== JSON.stringify(initial.options)) ||
+            (snapshot.scenario !== initial.scenario && JSON.stringify(snapshot.scenario) !== JSON.stringify(initial.scenario)));
+         return { hidden: document.hidden, changed,
+            snapshot: snapshot ? { sampledAt: snapshot.sampledAt, metrics: snapshot.metrics, hardware: snapshot.hardware, peaks: snapshot.peaks } : null };
+      }, initialHandle);
+      if (sample.hidden || !sample.snapshot) throw new Error("Debugging closed or tab hidden during measurement.");
+      const snapshot = sample.snapshot;
+      if (sample.changed) {
+         throw new Error("Scene or debug settings changed during measurement. Repeat with a fixed workload.");
+      }
+      if (snapshot.hardware && snapshot.hardware.sampledAt !== lastHardware) {
+         hardwareSamples.push(snapshot.hardware);
+         lastHardware = snapshot.hardware.sampledAt;
+      }
+      if (snapshot.sampledAt === last) continue;
+      last = snapshot.sampledAt;
+      samples.push({ elapsedMs: Date.now() - started, sampledAt: snapshot.sampledAt,
+         metrics: snapshot.metrics, hardware: snapshot.hardware, sessionPeaks: snapshot.peaks });
+   }
+   if (samples.length < 2 || Date.now() - last > 3000) throw new Error("Insufficient or stale canvas telemetry; no valid benchmark produced.");
+   if (errors.length) throw new Error(`Page errors: ${errors.join("; ")}`);
+   const summary = summarize(samples.map(sample => ({ ...sample, hardware: null })));
+   const hardwareSummary = summarize(hardwareSamples.map(hardware => ({ metrics: {}, hardware })));
+   Object.assign(summary, hardwareSummary);
+   const report = { schemaVersion: 1, startedAt, durationMs, actualDurationMs: Date.now() - started, warmupMs,
+      environment: { ...environment, browserVersion: browser.version(), headless: values.headless },
+      scenario: initial.scenario, options: initial.options,
+      workloadHash: createHash("sha256").update(JSON.stringify({ scenario: initial.scenario, options: initial.options })).digest("hex"),
+      summary, stallsDuringCapture: Math.max(0, samples.at(-1).metrics.stalls - initial.metrics.stalls),
+      samples, hardwareSamples,
+      notes: ["Statistics aggregate ~500 ms debug windows; p95.p95 is not an all-frame p95.",
+         "Session peaks include warmup; summary maxima cover only capture samples.",
+         "Hardware sensors belong to the server machine and include other applications; JS heap belongs to the page.",
+         "Missing/unsupported metrics remain null in samples and absent from summaries.",
+         "Scene animations and random effects are live; repeat runs and compare their variation."] };
+   if (baseline) report.comparison = compareReports(baseline, report);
+   await mkdir(path.dirname(values.out), { recursive: true });
+   await writeFile(values.out, JSON.stringify(report, null, 2) + "\n");
+   console.log(JSON.stringify({ out: path.resolve(values.out), samples: samples.length, summary, comparison: report.comparison }, null, 2));
+} finally {
+   await browser.close();
+}
