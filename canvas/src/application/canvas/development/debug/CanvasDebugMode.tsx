@@ -74,7 +74,7 @@ export default function CanvasDebugMode({ source, onExit }: { source: Scenario; 
       <div className="canvas-debug-workspace">
          <main className="canvas-debug-viewport">
             {ready && <DebugContext.Provider value={options}>
-               <CanvasViewport debugDpr={options.dpr}>
+               <CanvasViewport loadingScene={scene} debugDpr={options.dpr}>
                   <DebugMetricsBridge onSample={recordMetrics} />
                   <DebugScene scene={scene} />
                </CanvasViewport>

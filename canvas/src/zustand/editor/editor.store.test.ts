@@ -17,6 +17,21 @@ beforeEach(() => {
 const object = () => store.getState().db.scenarios.find((s) => s.id === "testing")!.objects[0];
 
 describe("editor slices and prototype history", () => {
+   it("persists loading controls and preserves opt-outs through undo, redo and reload", async () => {
+      const settings = { enabled: false, points: false, color: "#ff00cc", maxPoints: 0, pointSize: 3, targetSeconds: 0,
+         stages: { terrain: true, structures: false, equipment: true, environment: false, entities: true, atmosphere: false } };
+      const scene = () => store.getState().db.scenarios.find(scene => scene.id === "testing")!;
+      const original = scene().loading;
+      expect(store.getState().patchScenario({ loading: settings })).toBe(true);
+      store.getState().undo(); expect(scene().loading).toEqual(original);
+      store.getState().redo(); expect(scene().loading).toEqual(settings);
+      const save = vi.spyOn(scenarioRepository, "save").mockResolvedValue(undefined);
+      await store.getState().save();
+      const database = databaseSchema.parse(save.mock.calls[0][0]);
+      vi.spyOn(scenarioRepository, "load").mockResolvedValue(database);
+      const reloaded = createEditorStore(); await reloaded.getState().load();
+      expect(reloaded.getState().db.scenarios.find(scene => scene.id === "testing")!.loading).toEqual(settings);
+   });
    it("preserves independent visual finishes, including zero, through history and save", async () => {
       const settings = { effects: { enabled: true, intensity: 0.6, grain: 0, smoothing: 1 }, groundDust: 0,
          particles: { enabled: false, amount: 0.45, wind: 0.35 } };

@@ -11,6 +11,8 @@ import { Canvas as R3FCanvas, useThree } from "@react-three/fiber";
 import { OrbitControls, useProgress } from "@react-three/drei";
 import CanvasCaptureBridge from "./CanvasCaptureBridge";
 import FpsCounter from "./FpsCounter";
+import { LoadingSession } from "./loadingSession";
+import { useLoadingSession } from "./loadingContext";
 
 const INITIAL_ZOOM = 80;
 
@@ -20,6 +22,7 @@ function PrepareInitialShaders({ onReady }: { onReady: () => void }) {
    const scene = useThree(state => state.scene);
    const camera = useThree(state => state.camera);
    const loading = useProgress(state => state.active);
+   const report = useLoadingSession()?.report;
    useEffect(() => {
       if (loading) return;
       let cancelled = false;
@@ -44,30 +47,34 @@ function PrepareInitialShaders({ onReady }: { onReady: () => void }) {
       void prepare().catch(error => {
          console.error("Initial canvas shader preparation failed", error);
       }).finally(() => {
-         if (!cancelled) onReady();
+         if (!cancelled) { onReady(); report?.({ progress: 100, label: "Escenario listo", complete: true }); }
       });
       return () => { cancelled = true; };
-   }, [gl, scene, camera, onReady, loading]);
+   }, [gl, scene, camera, onReady, loading, report]);
    return null;
 }
 
-export default function CanvasViewport({ children, controlsEnabled = true, onPointerMissed, debugScene, debugDpr }: { children?: ReactNode; controlsEnabled?: boolean; onPointerMissed?: () => void; debugScene?: Scenario; debugDpr?: number }) {
+export default function CanvasViewport({ children, controlsEnabled = true, onPointerMissed, debugScene, loadingScene, debugDpr }: { children?: ReactNode; controlsEnabled?: boolean; onPointerMissed?: () => void; debugScene?: Scenario; loadingScene?: Scenario; debugDpr?: number }) {
    const [debugging, setDebugging] = useState(false);
-   const [prepared, setPrepared] = useState(false);
-   const onPrepared = useCallback(() => setPrepared(true), []);
+   const [preparedId, setPreparedId] = useState<string | null>(null);
+   const sessionId = loadingScene?.id ?? "preview";
+   const prepared = preparedId === sessionId;
+   const onPrepared = useCallback(() => setPreparedId(sessionId), [sessionId]);
    const cameraRef = useRef<OrthographicCamera | null>(null);
    const debug = useCanvasDebug();
+   const fullScene = loadingScene;
    if (debugging && debugScene) return <CanvasDebugMode source={debugScene} onExit={() => setDebugging(false)} />;
    return (
       <div className="relative h-full w-full">
-         {!prepared && <div role="status" className="absolute right-2 top-2 z-10 rounded bg-black/60 px-2 py-1 text-xs text-white">Preparando escena…</div>}
+         <LoadingSession key={fullScene?.id ?? "preview"} settings={fullScene?.loading} onComplete={onPrepared}>
          {prepared && debugDpr === undefined && <FpsCounter cameraRef={cameraRef} initialZoom={INITIAL_ZOOM} />}
          {debugScene && <button className="absolute left-4 top-16 z-20 rounded border border-slate-500 bg-slate-900 px-3 py-2 text-sm text-white" onClick={() => setDebugging(true)}>Debugging</button>}
-         <R3FCanvas frameloop={prepared ? "always" : "never"} onCreated={({ camera }) => { cameraRef.current = camera as OrthographicCamera; }} onPointerMissed={onPointerMissed} orthographic shadows="percentage" dpr={debugDpr ?? debug?.dpr ?? [1, 2]} gl={{ preserveDrawingBuffer: true }} camera={{ position: [10, 10, 10], zoom: INITIAL_ZOOM, near: 0.1, far: 200 }}>
+         <R3FCanvas frameloop={fullScene || prepared ? "always" : "never"} onCreated={({ camera }) => { cameraRef.current = camera as OrthographicCamera; }} onPointerMissed={onPointerMissed} orthographic shadows="percentage" dpr={debugDpr ?? debug?.dpr ?? [1, 2]} gl={{ preserveDrawingBuffer: true }} camera={{ position: [10, 10, 10], zoom: INITIAL_ZOOM, near: 0.1, far: 200 }}>
             <CanvasCaptureBridge />
             <OrbitControls makeDefault enabled={controlsEnabled} />
-            <Suspense fallback={null}>{children}{!prepared && <PrepareInitialShaders onReady={onPrepared} />}</Suspense>
+            <Suspense fallback={null}>{children}{!fullScene && !prepared && <PrepareInitialShaders onReady={onPrepared} />}</Suspense>
          </R3FCanvas>
+         </LoadingSession>
       </div>
    );
 }

@@ -1,6 +1,7 @@
 import type { OptimizationSettings, Scenario } from "../data/scenarioSchema";
 import { DEFAULT_OPTIMIZATION, OPTIMIZATION_MODES, protectedBounds } from "../scene/optimization";
 import { useEditorStore } from "@/zustand/editor/editor.store";
+import LoadingControls from "./LoadingControls";
 
 export default function OptimizationControls({ scene }: { scene: Scenario }) {
    const patchScenario = useEditorStore(s => s.patchScenario);
@@ -8,6 +9,7 @@ export default function OptimizationControls({ scene }: { scene: Scenario }) {
    const bounds = protectedBounds(scene);
    const patch = (value: Partial<OptimizationSettings>) => patchScenario({ optimization: { ...settings, ...value } });
    return <>
+      <LoadingControls scene={scene} />
       <section className="editor-card">
          <h3>Optimization</h3>
          <label>Modo manual<select aria-label="Modo de optimización" value={settings.mode} onChange={e => patch({ mode: e.target.value as OptimizationSettings["mode"] })}>

@@ -985,6 +985,22 @@
         "lineColor": "#6e14c2",
         "lineWidth": 1.5
       },
+      "loading": {
+        "enabled": true,
+        "points": true,
+        "color": "#09f67c",
+        "maxPoints": 1200,
+        "pointSize": 2,
+        "targetSeconds": 10,
+        "stages": {
+          "terrain": true,
+          "structures": true,
+          "equipment": true,
+          "environment": true,
+          "entities": true,
+          "atmosphere": true
+        }
+      },
       "hour": 12,
       "ground": "grass",
       "relief": "flat",

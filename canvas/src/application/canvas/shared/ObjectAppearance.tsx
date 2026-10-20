@@ -1,7 +1,7 @@
 import { useCanvasDebug, debugObjectEnabled } from "../development/debug/debugOptions";
 import { OBJECT_TEXTURE_GROUPS } from "../state/terrainTextureTuning";
 import type { SceneObject } from "../data/scenarioSchema";
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, type ReactNode } from "react";
 import { useFrame } from "@react-three/fiber";
 import { Group, Material, Mesh } from "three";
 import { tuneTerrainMaterial, type TextureGroup } from "../state/terrainTextureTuning";
@@ -10,6 +10,7 @@ import { tuneTerrainMaterial, type TextureGroup } from "../state/terrainTextureT
 function AppearanceContent({ group, children }: { group: TextureGroup; children: ReactNode }) {
    const root = useRef<Group>(null);
    const sweep = useRef<(() => void) | null>(null);
+   const preparation = useMemo(() => ({ prepareLoadingAppearance: () => sweep.current?.() }), []);
    useEffect(() => {
       const materials = new Map<Material, Material>();
       const owned = new Set<Material>();
@@ -56,7 +57,7 @@ function AppearanceContent({ group, children }: { group: TextureGroup; children:
       elapsed.current = 0;
       sweep.current?.();
    });
-   return <group ref={root}>{children}</group>;
+   return <group ref={root} userData={preparation}>{children}</group>;
 }
 
 export default function ObjectAppearance(props: { group: TextureGroup; children: ReactNode }) {

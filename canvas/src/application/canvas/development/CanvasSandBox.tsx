@@ -94,7 +94,7 @@ export default function CanvasSandBox() {
          <button className="absolute left-4 top-4 z-10 rounded bg-amber-400 px-4 py-2 text-sm font-semibold text-neutral-950" onClick={() => useEditorStore.getState().set({ editing: true })}>Editar escenario</button>
                   <button className="absolute left-44 top-4 z-10 rounded border border-neutral-500 bg-neutral-900 px-4 py-2 text-sm font-semibold text-neutral-100" onClick={() => setLabOpen(true)}>Pruebas de modelos</button>
                   <div className="relative h-full min-w-0 flex-1">
-            <CanvasViewport debugScene={mainScene}>
+            <CanvasViewport loadingScene={controls.scene === "main" ? mainScene : undefined} debugScene={mainScene}>
                {controls.scene === "main" ? <EditorScene scene={mainScene} /> : <>
                <TimeOfDayLighting hour={controls.hour} />
                <Terrain tiles={layout.tiles} relief={controls.relief} tileType={tileType} seed={controls.seed} gap={controls.gap} stones={controls.stones} />

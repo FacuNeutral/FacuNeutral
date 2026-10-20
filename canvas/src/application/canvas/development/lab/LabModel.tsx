@@ -1,5 +1,10 @@
 import { useCanvasDebug, debugObjectEnabled } from "../debug/debugOptions";
 import type { SceneObject } from "../../data/scenarioSchema";
+import LoadingPoints from "../../core/LoadingPoints";
+import { surfacePoints } from "../../core/loadingSurface";
+import { HOUSE_MODELS } from "../../objects/primary/house/houseModel";
+import { Color, Group as LoadingGroup, Mesh as LoadingMesh } from "three";
+import { useThree } from "@react-three/fiber";
 import ObjectAppearance from "../../shared/ObjectAppearance";
 import { OptimizationGhost } from "../../scene/SceneOptimization";
 import { objectTextureGroup } from "../../state/terrainTextureTuning";
@@ -18,7 +23,7 @@ import PathLantern from "../../objects/primary/path-lantern/PathLantern";
 import PathLanternLights from "../../environment/lighting/PathLanternLights";
 import { undulatingCell } from "../../scene/terrain/terrainSurface";
 import type { GroundTileType } from "../../scene/terrain/terrain.types";
-import { forwardRef, useMemo } from "react";
+import { forwardRef, useEffect, useMemo } from "react";
 import type { Group } from "three";
 import type { ChickenAnimation } from "../../objects/entities/chicken/Chicken.types";
 import Duck from "../../objects/entities/duck/Duck";
@@ -70,6 +75,19 @@ const landscapeScene = { id: "testing" as const, name: "Landscape lab", hour: 12
    })) };
 const landscapeLamps = [0.75, 2.25].map((x, i) => ({ id: `lab-lantern-${i}`, position: [x, 0.69, 2.25] as [number, number, number] }));
 
+const loadingLabHouse = new LoadingGroup();
+loadingLabHouse.add(new LoadingMesh(HOUSE_MODELS["white-slate"].geometry, HOUSE_MODELS["white-slate"].material));
+const loadingLabPoints = surfacePoints(loadingLabHouse, 1200);
+function LoadingPointLab() {
+   const scene = useThree(state => state.scene);
+   useEffect(() => {
+      const previous = scene.background;
+      // eslint-disable-next-line react-hooks/immutability -- This isolated fixture needs contrast behind unlit points.
+      scene.background = new Color("#232323");
+      return () => { scene.background = previous; };
+   }, [scene]);
+   return <LoadingPoints positions={loadingLabPoints} color="#f4f7ff" size={2.5} />;
+}
 const LabModel = forwardRef<Group, { slot: SandboxSlot; terrain?: LabModelDefinition["terrain"] }>(function LabModel({ slot, terrain }, ref) {
    const debug = useCanvasDebug();
    const scale = sandboxScale(slot);
@@ -83,6 +101,7 @@ const LabModel = forwardRef<Group, { slot: SandboxSlot; terrain?: LabModelDefini
 
    return (
       <group ref={ref}>
+         {terrain === "loading" && <LoadingPointLab />}
          {terrain === "grass" && <Terrain tiles={4} cellAt={grassLabCell} tileType={grassLabType} stones={0} />}
          {terrain === "optimization" && <OptimizationGhost color="#a855f7" object={{
             id: "lab-transition-house", object: "house", variant: "brick-terracotta", position: [0, 0, 0], rotation: 0, size: 1, free: false,

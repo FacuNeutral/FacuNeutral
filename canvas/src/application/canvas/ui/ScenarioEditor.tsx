@@ -41,14 +41,21 @@ const TYPES = [
 ] as const;
 
 function Thumbnail({ object }: { object: SceneObject }) {
+   const host = useRef<HTMLDivElement>(null);
+   const [visible, setVisible] = useState(false);
+   useEffect(() => {
+      const observer = new IntersectionObserver(entries => { if (entries.some(entry => entry.isIntersecting)) { setVisible(true); observer.disconnect(); } });
+      if (host.current) observer.observe(host.current);
+      return () => observer.disconnect();
+   }, []);
    const d = sandboxDimensions(object), b = footprint(object);
    const span = Math.max(b.maxX - b.minX, b.maxZ - b.minZ, d.height * object.size, 0.5);
    const center: [number, number, number] = [(b.minX + b.maxX) / 2, d.height * object.size / 2, (b.minZ + b.maxZ) / 2];
-   return <div className="editor-thumbnail" aria-hidden="true">
-      <Canvas orthographic frameloop="demand" dpr={1} camera={{ position: [center[0] + 8, center[1] + 6, center[2] + 8], zoom: 35 / span }} gl={{ antialias: true }} onCreated={({ camera }) => camera.lookAt(...center)}>
+   return <div ref={host} className="editor-thumbnail" aria-hidden="true">
+      {visible && <Canvas orthographic frameloop="demand" dpr={1} camera={{ position: [center[0] + 8, center[1] + 6, center[2] + 8], zoom: 35 / span }} gl={{ antialias: true }} onCreated={({ camera }) => camera.lookAt(...center)}>
          <ambientLight intensity={2} /><directionalLight position={[5, 10, 5]} intensity={3} />
          <Suspense fallback={null}><EditorModels objects={[object]} /></Suspense>
-      </Canvas>
+      </Canvas>}
    </div>;
 }
 
@@ -99,7 +106,7 @@ export default function ScenarioEditor() {
       </header>
       <div className="editor-workspace" style={{ "--editor-inspector-width": inspectorWidth === null ? undefined : `${inspectorWidth}px` } as CSSProperties}>
          <div className="editor-viewport">
-            <CanvasViewport debugScene={scene} controlsEnabled={!s.dragging && !s.draft} onPointerMissed={() => { if (s.navigationTool === "edit" && !s.draft) s.clearSelection(); }}><EditorScene scene={scene} interactive /></CanvasViewport>
+            <CanvasViewport loadingScene={scene} debugScene={scene} controlsEnabled={!s.dragging && !s.draft} onPointerMissed={() => { if (s.navigationTool === "edit" && !s.draft) s.clearSelection(); }}><EditorScene scene={scene} interactive /></CanvasViewport>
             <div className="editor-scene-status"><span className={s.revision !== s.savedRevision ? "is-pending" : ""} />{s.revision !== s.savedRevision ? "Cambios pendientes" : "Escenario guardado"}</div>
             <EditorDock key={`${s.scenarioId}-${s.mode}`} scene={scene} selected={selected} panel={panel} onPanelChange={panelChange} />
          </div>

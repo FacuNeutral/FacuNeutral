@@ -2,7 +2,7 @@
 //* @context Canvas
 //* @utility Procedural low-poly faceted textures for the top and sides of each ground tile type, with several variants per type.
 
-import { CanvasTexture, LinearFilter, LinearMipmapLinearFilter, MirroredRepeatWrapping, NoColorSpace, RepeatWrapping, SRGBColorSpace } from "three";
+import { DefaultLoadingManager, CanvasTexture, LinearFilter, LinearMipmapLinearFilter, MirroredRepeatWrapping, NoColorSpace, RepeatWrapping, SRGBColorSpace } from "three";
 import { dirtTileTextures, stoneTileTextures, grassTileTextures, strawTileTextures, strawTileNormalTextures } from "../../assets/manifest";
 import type { TextureQuality } from "../../state/terrainTextureQuality";
 import { CAP_HEIGHT, TILE_SIZE, type GroundTileType } from "./terrain.types";
@@ -161,10 +161,16 @@ function paintImage(url: string, width: number, height: number, source: (image: 
    texture.anisotropy = 8;
    texture.wrapS = texture.wrapT = mirrored ? MirroredRepeatWrapping : RepeatWrapping;
    const image = new Image();
+   DefaultLoadingManager.itemStart(url);
    image.onload = () => {
       const [sx, sy, sw, sh] = source(image);
       canvas.getContext("2d")?.drawImage(image, sx, sy, sw, sh, 0, 0, width, height);
       texture.needsUpdate = true;
+      DefaultLoadingManager.itemEnd(url);
+   };
+   image.onerror = () => {
+      texture.userData.loadError = "No se pudo cargar una textura del terreno";
+      DefaultLoadingManager.itemError(url); DefaultLoadingManager.itemEnd(url);
    };
    image.src = url;
    return texture;
@@ -294,6 +300,8 @@ export function getStoneTopTexture(quality: TextureQuality, variant: number) {
       const texture = new CanvasTexture(canvas);
       texture.colorSpace = SRGBColorSpace; texture.anisotropy = 8;
       const urls = stoneTileTextures[quality];
+      const loadId = `terrain-stone:${quality}:${variant}`;
+      DefaultLoadingManager.itemStart(loadId);
       Promise.all([urls.top[variant % 2], urls.edge, urls.corner].map(loadStoneImage)).then(([base, edge, corner]) => {
          const ctx = canvas.getContext("2d"); if (!ctx) return;
          const borders = [0, 1, 2, 3].filter(side => mask & (1 << side));
@@ -319,7 +327,7 @@ export function getStoneTopTexture(quality: TextureQuality, variant: number) {
             ctx.drawImage(source, -size / 2, -size / 2, size, size); ctx.restore();
          }
          texture.needsUpdate = true;
-      }).catch(error => console.error(error));
+      }).catch(error => { texture.userData.loadError = "No se pudo cargar una textura del sendero"; DefaultLoadingManager.itemError(loadId); console.error(error); }).finally(() => DefaultLoadingManager.itemEnd(loadId));
       return texture;
    });
 }

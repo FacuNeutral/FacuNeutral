@@ -15,5 +15,5 @@ export default function Canvas() {
    useEffect(() => { void useEditorStore.getState().load().finally(() => setLoaded(true)); }, []);
    if (!loaded) return <div role="status" className="flex h-full items-center justify-center text-sm text-slate-300">Cargando escenario…</div>;
    if (editing) return <ScenarioEditor />;
-   return <CanvasViewport debugScene={scene}><EditorScene scene={scene} /></CanvasViewport>;
+   return <CanvasViewport loadingScene={scene} debugScene={scene}><EditorScene scene={scene} /></CanvasViewport>;
 }

@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { VEGETATION_TYPES } from "../shared/terrainVegetation";
 import { materializePathLanterns } from "../scene/config/pathLanterns";
+import { loadingSettingsSchema } from "../core/loadingPolicy";
 
 export const SCENARIO_IDS = ["main-1", "main-3", "main-4", "testing"] as const;
 export const animationSchema = z.enum(["off", "low", "high", "idle", "walk", "peck", "sleep", "flap", "crow", "relax", "herding", "static", "strong-wind", "Gentle Breeze", "Strong Gusts", "manual", "fill", "drain", "cycle", "rolled", "covered", "roll", "cover"]).catch("idle");
@@ -68,6 +69,7 @@ export const optimizationSchema = z.object({
 export type OptimizationSettings = z.infer<typeof optimizationSchema>;
 export const scenarioSchema = z.object({ id: z.enum(SCENARIO_IDS), name: z.string().min(1).max(100),
    optimization: optimizationSchema.optional(),
+   loading: loadingSettingsSchema.optional(),
    hour: z.number().min(0).max(24), ground: z.enum(["context", "grass", "dirt", "stone", "soil", "straw"]),
    relief: z.enum(["flat", "mountains", "ridges"]).optional(), seed: z.number().int().min(1).max(99999).optional(),
    gap: z.number().min(0).max(0.085).optional(), stones: z.number().min(0).max(1).optional(),
