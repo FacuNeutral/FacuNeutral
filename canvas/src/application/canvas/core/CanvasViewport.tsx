@@ -13,6 +13,7 @@ import CanvasCaptureBridge from "./CanvasCaptureBridge";
 import FpsCounter from "./FpsCounter";
 import { LoadingSession } from "./loadingSession";
 import { useLoadingSession } from "./loadingContext";
+import { LoadingHologramRenderer } from "./LoadingHologram";
 
 const INITIAL_ZOOM = 80;
 
@@ -71,6 +72,7 @@ export default function CanvasViewport({ children, controlsEnabled = true, onPoi
          {debugScene && <button className="absolute left-4 top-16 z-20 rounded border border-slate-500 bg-slate-900 px-3 py-2 text-sm text-white" onClick={() => setDebugging(true)}>Debugging</button>}
          <R3FCanvas frameloop={fullScene || prepared ? "always" : "never"} onCreated={({ camera }) => { cameraRef.current = camera as OrthographicCamera; }} onPointerMissed={onPointerMissed} orthographic shadows="percentage" dpr={debugDpr ?? debug?.dpr ?? [1, 2]} gl={{ preserveDrawingBuffer: true }} camera={{ position: [10, 10, 10], zoom: INITIAL_ZOOM, near: 0.1, far: 200 }}>
             <CanvasCaptureBridge />
+            <LoadingHologramRenderer />
             <OrbitControls makeDefault enabled={controlsEnabled} />
             <Suspense fallback={null}>{children}{!fullScene && !prepared && <PrepareInitialShaders onReady={onPrepared} />}</Suspense>
          </R3FCanvas>

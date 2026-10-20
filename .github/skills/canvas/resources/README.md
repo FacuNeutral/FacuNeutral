@@ -109,7 +109,8 @@ src/application/canvas/
 
 ## Canvas and Scene
 
-- `Canvas` (through `CanvasViewport`) owns one canvas. `FarmScene` mounts terrain, assemblies, entities and environment; HTML UI sits outside the canvas.
+- `Canvas` (through `CanvasViewport`) owns one WebGL canvas. `FarmScene` mounts terrain, assemblies, entities and environment; HTML UI sits outside the canvas.
+- The loading card (`core/loadingSession.tsx`) displays a live GLB hologram from `core/LoadingHologram.tsx`: continuous grounded Y-axis rotation starting from the front, four emitters with twelve surface-targeted laser beams each, progress-driven construction, surface UV circles, rising light bands and periodic distortion. Its small offscreen render uses the existing viewport WebGL context and copies into the card's 2D canvas. Resources are released when loading finishes. The lab entry `loading:hologram` previews the same model and effects.
 - Assemblies compose smaller pieces: `WaterSystem` combines tank, support, pipe and trough. Objects do not import their parent assembly.
 - Keep placement in scene data: stable IDs, grid coordinates, rotation and variants. Use Y-up, one shared tile size and consistent world units.
 - Place the pen left and garden right, at the same ground level, with one connecting gate and a closed outer fence. Use cutaway walls for visibility.

@@ -12,6 +12,7 @@ export const loadingSettingsSchema = z.object({
    color: z.string().regex(/^#[0-9a-fA-F]{6}$/).default("#bdeaff"),
    maxPoints: z.number().int().min(0).max(10000).default(1200),
    pointSize: z.number().min(1).max(5).default(2),
+   revealSeconds: z.number().min(0).max(5).default(2),
    targetSeconds: z.number().min(0).max(30).default(10),
    stages: z.object({ terrain: z.boolean().default(true), structures: z.boolean().default(true), equipment: z.boolean().default(true),
       environment: z.boolean().default(true), entities: z.boolean().default(true), atmosphere: z.boolean().default(true) }).default(() => ({

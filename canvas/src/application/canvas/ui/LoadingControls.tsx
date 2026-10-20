@@ -16,8 +16,9 @@ export default function LoadingControls({ scene }: { scene: Scenario }) {
       <label>Máximo global de puntos<input aria-label="Máximo global de puntos de precarga" type="number" min="0" max="10000" step="100" value={settings.maxPoints} onChange={event => { const value = +event.target.value; if (Number.isInteger(value) && value >= 0 && value <= 10000) patch({ maxPoints: value }); }} /></label>
       <label>Tamaño de los puntos · {settings.pointSize} px<input aria-label="Tamaño de los puntos de precarga" type="range" min="1" max="5" step="0.5" value={settings.pointSize} onChange={event => patch({ pointSize: +event.target.value })} /></label>
       <h4>Precarga visual por etapa</h4>
+      <label>Velo de arriba hacia abajo · {settings.revealSeconds} s<input aria-label="Duración del velo de precarga" type="range" min="0" max="5" step="0.25" value={settings.revealSeconds} onChange={event => patch({ revealSeconds: +event.target.value })} /></label>
       {LOADING_STAGES.map(stage => <label className="editor-check" key={stage}><input aria-label={`Precarga de ${LOADING_LABELS[stage]}`} type="checkbox" checked={settings.stages[stage]} onChange={event => patch({ stages: { ...settings.stages, [stage]: event.target.checked } })} />{LOADING_LABELS[stage]}</label>)}
-      <p className="editor-info">Desactivar una etapa quita sus puntos y su espera objetivo; su contenido siempre se carga. El límite es compartido por todo el canvas, no por modelo. La barra general termina cuando todo está listo.</p>
+      <p className="editor-info">Cada parte espera a completar su velo antes de mostrar el modelo, aunque ya esté lista. Esta animación puede extender la duración objetivo. Desactivar una etapa quita sus puntos y su espera objetivo; su contenido siempre se carga. El límite es compartido por todo el canvas, no por modelo. La barra general termina cuando todo está listo.</p>
       <p className="editor-info">Guardado con este escenario, con Deshacer y Rehacer. La secuencia se aplica al próximo arranque.</p>
       <button className="editor-button" onClick={async () => {
          await useEditorStore.getState().save();

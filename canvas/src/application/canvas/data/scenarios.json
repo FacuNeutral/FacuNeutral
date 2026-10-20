@@ -988,9 +988,10 @@
       "loading": {
         "enabled": true,
         "points": true,
-        "color": "#09f67c",
+        "color": "#a378f2",
         "maxPoints": 1200,
-        "pointSize": 2,
+        "pointSize": 3,
+        "revealSeconds": 0.25,
         "targetSeconds": 10,
         "stages": {
           "terrain": true,

@@ -127,11 +127,18 @@ function SceneCamera({ scene, objects }: { scene: Scenario; objects: SceneObject
          bounds.refresh(new Box3(center.clone().sub(padding), center.clone().add(padding))).clip().fit();
       } else {
          const distance = scene.tiles * TILE_SIZE;
-         camera.position.set(distance, distance, distance);
+         const terrainBounds = sceneBounds(scene);
+         const centerX = (terrainBounds.minX + terrainBounds.maxX) * TILE_SIZE / 2;
+         const centerZ = (terrainBounds.minZ + terrainBounds.maxZ) * TILE_SIZE / 2;
+         camera.position.set(centerX + distance, distance, centerZ + distance);
          const orbit = controls as unknown as { target: Vector3; update: () => void } | null;
-         orbit?.target.set(0, 0, 0); orbit?.update();
-         const half = scene.tiles * TILE_SIZE / 2;
-         bounds.refresh(new Box3(new Vector3(-half, -0.6, -half), new Vector3(half, 3, half))).clip().fit();
+         orbit?.target.set(centerX, 0, centerZ); orbit?.update();
+         const minX = (terrainBounds.minX - 0.5) * TILE_SIZE, maxX = (terrainBounds.maxX + 0.5) * TILE_SIZE;
+         const minZ = (terrainBounds.minZ - 0.5) * TILE_SIZE, maxZ = (terrainBounds.maxZ + 0.5) * TILE_SIZE;
+         bounds.refresh(new Box3(new Vector3(minX, -0.6, minZ), new Vector3(maxX, 3, maxZ))).clip().fit();
+         // Tune the fitted default framing from the reference's 27% to 26%.
+         camera.zoom *= 26 / 27;
+         camera.updateProjectionMatrix();
       }
       // Camera framing runs on explicit requests, not on each object edit.
       // eslint-disable-next-line react-hooks/exhaustive-deps

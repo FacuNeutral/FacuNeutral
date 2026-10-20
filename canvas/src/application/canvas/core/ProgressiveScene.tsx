@@ -3,7 +3,7 @@ import { useFrame, useThree } from "@react-three/fiber";
 import { useProgress } from "@react-three/drei";
 import { Group, Material, Mesh, Texture, WebGLRenderTarget, NoToneMapping } from "three";
 import { PreparationContext, useLoadingSession } from "./loadingContext";
-import { LOADING_LABELS, loadingProgress, type LoadingStage } from "./loadingPolicy";
+import { LOADING_LABELS, LOADING_STAGES, loadingProgress, type LoadingStage } from "./loadingPolicy";
 import LoadingPoints from "./LoadingPoints";
 import { surfacePoints } from "./loadingSurface";
 
@@ -118,14 +118,22 @@ function PreparePart({ group, onPrepared, onProgress, onPoints, onError, pointLi
    return null;
 }
 
-function ScenePart({ part, active, preload = false, complete, onDone, onProgress, onError, pointLimit, color, pointSize, earliestReveal }: {
+function ScenePart({ part, active, preload = false, complete, onDone, onProgress, onError, pointLimit, color, pointSize, revealSeconds, earliestReveal }: {
    part: LoadingPart; active: boolean; preload?: boolean; complete: boolean; onDone: () => void; onProgress: (value: number) => void;
-   onError: (error: string) => void; pointLimit: number; color: string; pointSize: number; earliestReveal: number;
+   onError: (error: string) => void; pointLimit: number; color: string; pointSize: number; revealSeconds: number; earliestReveal: number;
 }) {
    const group = useRef<Group>(null), rendered = useRef(0);
    const warmMaterials = useRef<Material[]>([]);
    useEffect(() => () => { warmMaterials.current.forEach(material => material.dispose()); warmMaterials.current = []; }, []);
-   const [prepared, setPrepared] = useState(false), [points, setPoints] = useState(part.preview);
+   const [prepared, setPrepared] = useState(false), [revealed, setRevealed] = useState(false), [points, setPoints] = useState(part.preview);
+   const animationFinished = useRef(false);
+   const markAnimationFinished = useCallback(() => { animationFinished.current = true; }, []);
+   const updatePoints = useCallback((value: Float32Array) => {
+      animationFinished.current = false;
+      setPoints(value);
+   }, []);
+   const showPreview = pointLimit > 0 && points.length > 0;
+   const previewPoints = useMemo(() => points.length / 3 > pointLimit ? points.slice(0, pointLimit * 3) : points, [points, pointLimit]);
    const markPrepared = useCallback(() => setPrepared(true), []);
    const callbacks = useRef({ active, onProgress, onError });
    useLayoutEffect(() => { callbacks.current = { active, onProgress, onError }; }, [active, onProgress, onError]);
@@ -134,17 +142,19 @@ function ScenePart({ part, active, preload = false, complete, onDone, onProgress
    // Count real rendered frames after preparation, rather than completing from a timer alone.
    useFrame(() => {
       if (!active || !prepared || performance.now() < earliestReveal) return;
+      if (showPreview && revealSeconds > 0 && !animationFinished.current) return;
       if (group.current) group.current.visible = true;
+      if (!revealed) setRevealed(true);
       if (++rendered.current === 3) {
          warmMaterials.current.forEach(material => material.dispose()); warmMaterials.current = [];
          onDone();
       }
    });
    return <>
-      {active && pointLimit > 0 && <LoadingPoints positions={points.length / 3 > pointLimit ? points.slice(0, pointLimit * 3) : points} color={color} size={pointSize} />}
+      {active && !revealed && showPreview && <LoadingPoints positions={previewPoints} color={color} size={pointSize} revealSeconds={revealSeconds} onRevealComplete={markAnimationFinished} />}
       <group ref={group} name={`loading-part:${part.id}`} visible={complete}>
          <PreparationContext.Provider value={!complete && (!active || !prepared)}><PartBoundary onError={reportError}><Suspense fallback={null}>{part.node}
-            {(active || preload) && !prepared && <PreparePart group={group} onPrepared={markPrepared} onProgress={reportProgress} onPoints={setPoints} onError={reportError} pointLimit={pointLimit} warmMaterials={warmMaterials} />}
+            {(active || preload) && !prepared && <PreparePart group={group} onPrepared={markPrepared} onProgress={reportProgress} onPoints={updatePoints} onError={reportError} pointLimit={pointLimit} warmMaterials={warmMaterials} />}
          </Suspense></PartBoundary></PreparationContext.Provider>
       </group>
    </>;
@@ -164,13 +174,19 @@ export default function ProgressiveScene({ parts, postprocessing = false }: { pa
    const done = completed >= loadingParts.length;
    const current = loadingParts[completed];
    const report = session?.report;
+   const tasks = useMemo(() => LOADING_STAGES.filter(stage => initialParts.some(part => part.stage === stage)).map(stage => {
+      const indices = loadingParts.flatMap((part, index) => part.stage === stage ? [index] : []);
+      const state = done || (progressive && indices.every(index => index < completed)) ? "complete" as const
+         : !progressive || indices.includes(completed) ? "active" as const : "pending" as const;
+      return { id: stage, label: LOADING_LABELS[stage], state };
+   }), [initialParts, loadingParts, done, progressive, completed]);
    const failed = useRef(false);
-   const progress = useCallback((value: number) => report?.({ progress: loadingProgress(completed, loadingParts.length, value), label: LOADING_LABELS[current?.stage ?? "terrain"], complete: false }), [report, completed, loadingParts.length, current?.stage]);
-   const error = useCallback((message: string) => { failed.current = true; report?.({ progress: loadingProgress(completed, loadingParts.length), label: LOADING_LABELS[current?.stage ?? "terrain"], complete: false, error: message }); }, [report, completed, loadingParts.length, current?.stage]);
+   const progress = useCallback((value: number) => report?.({ progress: loadingProgress(completed, loadingParts.length, value), label: LOADING_LABELS[current?.stage ?? "terrain"], complete: false, tasks }), [report, completed, loadingParts.length, current?.stage, tasks]);
+   const error = useCallback((message: string) => { failed.current = true; report?.({ progress: loadingProgress(completed, loadingParts.length), label: LOADING_LABELS[current?.stage ?? "terrain"], complete: false, error: message, tasks }); }, [report, completed, loadingParts.length, current?.stage, tasks]);
    const advance = useCallback(() => { if (!failed.current) setCompleted(value => value + 1); }, []);
    useEffect(() => {
-      report?.({ progress: loadingProgress(completed, loadingParts.length), label: done ? "Escenario listo" : LOADING_LABELS[current.stage], complete: done });
-   }, [report, completed, loadingParts.length, done, current]);
+      report?.({ progress: loadingProgress(completed, loadingParts.length), label: done ? "Escenario listo" : LOADING_LABELS[current.stage], complete: done, tasks });
+   }, [report, completed, loadingParts.length, done, current, tasks]);
    useEffect(() => {
       if (!postprocessing || !session) return;
       const previous = gl.toneMapping;
@@ -183,7 +199,7 @@ export default function ProgressiveScene({ parts, postprocessing = false }: { pa
    const nodes = done ? (progressive ? parts : [{ ...loadingParts[0], node: <>{parts.map(part => <group key={part.id}>{part.node}</group>)}</> }]) : loadingParts;
    return <>{nodes.map((part, index) => (done || index <= completed + 1) && <ScenePart key={part.id} part={part} active={!done && index === completed} preload={!done && index === completed + 1} complete={done || index < completed}
       onDone={advance} onProgress={progress} onError={error}
-      pointLimit={settings?.enabled && settings.points && settings.stages[part.stage] ? settings.maxPoints : 0}
-      color={settings?.color ?? "#bdeaff"} pointSize={settings?.pointSize ?? 2}
+      pointLimit={settings?.enabled && settings.points && part.stage !== "atmosphere" && settings.stages[part.stage] ? settings.maxPoints : 0}
+      color={settings?.color ?? "#bdeaff"} pointSize={settings?.pointSize ?? 2} revealSeconds={settings?.revealSeconds ?? 2}
       earliestReveal={started + (settings?.enabled && settings.stages[part.stage] ? settings.targetSeconds * 1000 * (index + 1) / loadingParts.length : 0)} />)}</>;
 }

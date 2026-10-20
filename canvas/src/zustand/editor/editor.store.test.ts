@@ -18,7 +18,7 @@ const object = () => store.getState().db.scenarios.find((s) => s.id === "testing
 
 describe("editor slices and prototype history", () => {
    it("persists loading controls and preserves opt-outs through undo, redo and reload", async () => {
-      const settings = { enabled: false, points: false, color: "#ff00cc", maxPoints: 0, pointSize: 3, targetSeconds: 0,
+      const settings = { enabled: false, points: false, color: "#ff00cc", maxPoints: 0, pointSize: 3, revealSeconds: 1.5, targetSeconds: 0,
          stages: { terrain: true, structures: false, equipment: true, environment: false, entities: true, atmosphere: false } };
       const scene = () => store.getState().db.scenarios.find(scene => scene.id === "testing")!;
       const original = scene().loading;

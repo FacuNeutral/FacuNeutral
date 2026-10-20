@@ -33,7 +33,7 @@ const LAB_OBJECTS: { object: SandboxObject; label: string }[] = [
    { object: "long-leaf", label: "Planta hoja larga" },
 ];
 
-export interface LabModel { id: string; label: string; object: SandboxObject; variant?: string; terrain?: "loading" | "grass" | "tiles" | "modular" | "straw-tiles" | "straw-modular" | "undulating" | "pen-litter" | "rain-puddles" | "landscape" | "optimization" }
+export interface LabModel { id: string; label: string; object: SandboxObject; variant?: string; terrain?: "loading" | "hologram" | "grass" | "tiles" | "modular" | "straw-tiles" | "straw-modular" | "undulating" | "pen-litter" | "rain-puddles" | "landscape" | "optimization" }
 
 export const LAB_MODELS: LabModel[] = LAB_OBJECTS.flatMap(({ object, label }): LabModel[] => {
    const variants = SANDBOX_VARIANTS[object];
@@ -42,6 +42,7 @@ export const LAB_MODELS: LabModel[] = LAB_OBJECTS.flatMap(({ object, label }): L
 });
 
 LAB_MODELS.push(
+   { id: "loading:hologram", label: "Precarga · gallina holográfica", object: "none", terrain: "hologram" },
    { id: "loading:points", label: "Precarga · siluetas de puntos", object: "none", terrain: "loading" },
    { id: "terrain:grass", label: "Pasto · cuatro etapas", object: "none", terrain: "grass" },
    { id: "optimization:transition", label: "Optimization · contorno de transición", object: "none", terrain: "optimization" },

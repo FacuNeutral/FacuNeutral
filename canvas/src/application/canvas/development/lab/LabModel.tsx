@@ -1,6 +1,7 @@
 import { useCanvasDebug, debugObjectEnabled } from "../debug/debugOptions";
 import type { SceneObject } from "../../data/scenarioSchema";
 import LoadingPoints from "../../core/LoadingPoints";
+import { LoadingHologramModel } from "../../core/LoadingHologram";
 import { surfacePoints } from "../../core/loadingSurface";
 import { HOUSE_MODELS } from "../../objects/primary/house/houseModel";
 import { Color, Group as LoadingGroup, Mesh as LoadingMesh } from "three";
@@ -102,6 +103,7 @@ const LabModel = forwardRef<Group, { slot: SandboxSlot; terrain?: LabModelDefini
    return (
       <group ref={ref}>
          {terrain === "loading" && <LoadingPointLab />}
+         {terrain === "hologram" && <LoadingHologramModel progress={75} color="#54ffdf" />}
          {terrain === "grass" && <Terrain tiles={4} cellAt={grassLabCell} tileType={grassLabType} stones={0} />}
          {terrain === "optimization" && <OptimizationGhost color="#a855f7" object={{
             id: "lab-transition-house", object: "house", variant: "brick-terracotta", position: [0, 0, 0], rotation: 0, size: 1, free: false,
