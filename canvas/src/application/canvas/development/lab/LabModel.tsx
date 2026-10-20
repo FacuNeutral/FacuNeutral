@@ -1,6 +1,7 @@
 import { useCanvasDebug, debugObjectEnabled } from "../debug/debugOptions";
 import type { SceneObject } from "../../data/scenarioSchema";
 import ObjectAppearance from "../../shared/ObjectAppearance";
+import { OptimizationGhost } from "../../scene/SceneOptimization";
 import { objectTextureGroup } from "../../state/terrainTextureTuning";
 //* @type Component
 //* @context Canvas
@@ -77,6 +78,9 @@ const LabModel = forwardRef<Group, { slot: SandboxSlot; terrain?: LabModelDefini
 
    return (
       <group ref={ref}>
+         {terrain === "optimization" && <OptimizationGhost color="#a855f7" object={{
+            id: "lab-transition-house", object: "house", variant: "brick-terracotta", position: [0, 0, 0], rotation: 0, size: 1, free: false,
+         }} />}
          {terrain === "landscape" && <>
             <ModularTerrain tiles={5} cellAt={landscapeCell} tileType={landscapeType} stones={0} />
             <TerrainStoneBorder scene={landscapeScene} />

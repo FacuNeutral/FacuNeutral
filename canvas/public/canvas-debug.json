@@ -14,9 +14,9 @@
     "hideBorders": false
   },
   "current": {
-    "dpr": 1.25,
+    "dpr": 1,
     "textureQuality": "original",
-    "weather": "original",
+    "weather": "clear",
     "multisampling": 0,
     "shadowSize": 2048,
     "hiddenLayers": [],

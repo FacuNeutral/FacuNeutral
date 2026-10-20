@@ -980,6 +980,11 @@
     {
       "id": "main-3",
       "name": "Escenario real",
+      "optimization": {
+        "mode": "full-view",
+        "lineColor": "#6e14c2",
+        "lineWidth": 1.5
+      },
       "hour": 12,
       "ground": "grass",
       "relief": "flat",
@@ -11013,7 +11018,7 @@
           "wind": 0.45
         },
         "windMode": "windy",
-        "weather": "clear",
+        "weather": "hailstorm",
         "fog": 0.78
       },
       "puddles": [

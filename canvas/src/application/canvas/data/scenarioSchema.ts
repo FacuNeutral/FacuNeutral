@@ -58,7 +58,16 @@ export type AtmosphereSettings = z.infer<typeof atmosphereSchema>;
 /** Rain puddle in world units; shown only while it rains. */
 export const puddleSchema = z.object({ x: z.number().finite().min(-100).max(100), z: z.number().finite().min(-100).max(100), radius: z.number().min(0.1).max(1.5) });
 export type Puddle = z.infer<typeof puddleSchema>;
+export const optimizationSchema = z.object({
+   mode: z.enum(["default", "full-view", "optimized", "full-zoom"]).default("default"),
+   lineColor: z.string().regex(/^#[0-9a-fA-F]{6}$/).default("#a855f7"),
+   lineWidth: z.number().min(1).max(6).default(2.5),
+   protectedBounds: z.object({ minX: z.number().int(), maxX: z.number().int(), minZ: z.number().int(), maxZ: z.number().int() }).optional(),
+}).refine(value => !value.protectedBounds ||
+   (value.protectedBounds.minX <= value.protectedBounds.maxX && value.protectedBounds.minZ <= value.protectedBounds.maxZ), "Invalid protected bounds");
+export type OptimizationSettings = z.infer<typeof optimizationSchema>;
 export const scenarioSchema = z.object({ id: z.enum(SCENARIO_IDS), name: z.string().min(1).max(100),
+   optimization: optimizationSchema.optional(),
    hour: z.number().min(0).max(24), ground: z.enum(["context", "grass", "dirt", "stone", "soil", "straw"]),
    relief: z.enum(["flat", "mountains", "ridges"]).optional(), seed: z.number().int().min(1).max(99999).optional(),
    gap: z.number().min(0).max(0.085).optional(), stones: z.number().min(0).max(1).optional(),

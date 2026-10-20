@@ -7,7 +7,7 @@ export interface EditorUiState {
    scenarioId: Scenario["id"];
    selectedId: string | null;
    layer: "objects" | "structures";
-   mode: "placement" | "terrain" | "global";
+   mode: "placement" | "terrain" | "global" | "optimization";
    navigationTool: "edit" | "camera";
    objectTool: "select" | "move" | "rotate" | "scale";
    focusId: string | null;

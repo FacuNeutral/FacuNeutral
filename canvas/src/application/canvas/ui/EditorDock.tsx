@@ -52,8 +52,8 @@ export default function EditorDock({ scene, selected, panel, onPanelChange }: { 
    return <div className="editor-dock-area" key={s.mode}>
       <div className="editor-dock-above">
          <div className="editor-modes" aria-label="Modo de edición">{([
-            { id: "terrain", label: "Terreno", icon: Layers }, { id: "placement", label: "Objetos", icon: Box }, { id: "global", label: "Global", icon: Globe },
-         ] as const).map(({ id, label, icon: Icon }) => <button key={id} disabled={s.dragging} aria-pressed={s.mode === id} className={s.mode === id ? "is-active" : ""} onClick={() => { close(); s.clearSelection(); s.set({ mode: id, navigationTool: id === "global" ? "camera" : "edit" }); }}><Icon size={14} />{label}</button>)}</div>
+            { id: "terrain", label: "Terreno", icon: Layers }, { id: "placement", label: "Objetos", icon: Box }, { id: "global", label: "Global", icon: Globe }, { id: "optimization", label: "Optimization", icon: Settings2 },
+         ] as const).map(({ id, label, icon: Icon }) => <button key={id} disabled={s.dragging} aria-pressed={s.mode === id} className={s.mode === id ? "is-active" : ""} onClick={() => { close(); s.clearSelection(); s.set({ mode: id, navigationTool: id === "global" || id === "optimization" ? "camera" : "edit" }); }}><Icon size={14} />{label}</button>)}</div>
          {s.mode === "terrain" && popup("brush", `Pincel ${s.brushRadius * 2 + 1} × ${s.brushRadius * 2 + 1}`, Grid3X3, false,
             <>{[0, 1, 2, 3].map((radius) => <Choice key={radius} label={`${radius * 2 + 1} × ${radius * 2 + 1}`} icon={Grid3X3} active={s.brushRadius === radius} onClick={() => { s.set({ brushRadius: radius }); close(); }} />)}</>)}
       </div>

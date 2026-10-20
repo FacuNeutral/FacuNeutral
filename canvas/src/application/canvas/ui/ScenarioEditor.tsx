@@ -13,6 +13,7 @@ import { AtmosphereControls, LightingControls, TerrainControls, PenLitterControl
 import EditorObjectControls from "./EditorObjectControls";
 import { mountLanternOnNearbyPost } from "../scene/config/lanternPlacement";
 import EditorDock from "./EditorDock";
+import OptimizationControls from "./OptimizationControls";
 import { PAINT_TEXTURES, SOILS, TERRAIN_TOOLS, type GlobalPanel } from "./editorToolOptions";
 import { useEditorShortcuts } from "./useEditorShortcuts";
 import "./scenario-editor.css";
@@ -124,10 +125,11 @@ export default function ScenarioEditor() {
                <button aria-pressed={inspectorWidth === 420} onClick={() => setInspectorWidth(420)}>Mobile · 420px</button>
                <button aria-pressed={inspectorWidth === 768} onClick={() => setInspectorWidth(768)}>Tablet · 768px</button>
             </div>
-            <div className="editor-inspector-title">{s.mode === "terrain" ? <Layers size={23} /> : s.mode === "global" ? <Globe size={23} /> : <Box size={23} />}<div><h2>{s.mode === "terrain" ? "Terreno" : s.mode === "global" ? "Ajustes globales" : "Objetos y estructuras"}</h2><p>{s.mode === "terrain" ? "Edición por baldosas" : s.mode === "global" ? "Afectan todo el escenario" : "Selecciona, coloca y transforma"}</p></div></div>
+            <div className="editor-inspector-title">{s.mode === "terrain" ? <Layers size={23} /> : s.mode === "global" ? <Globe size={23} /> : <Box size={23} />}<div><h2>{s.mode === "optimization" ? "Optimization" : s.mode === "terrain" ? "Terreno" : s.mode === "global" ? "Ajustes globales" : "Objetos y estructuras"}</h2><p>{s.mode === "optimization" ? "Modos manuales de rendimiento" : s.mode === "terrain" ? "Edición por baldosas" : s.mode === "global" ? "Afectan todo el escenario" : "Selecciona, coloca y transforma"}</p></div></div>
             <p role="status" className="editor-persistence-status">{s.status}</p>
             {!s.ready && <button className="editor-button" onClick={() => void s.load()}>Reconectar al proyecto</button>}
             <fieldset disabled={disabled} className="editor-inspector-content">
+               {s.mode === "optimization" && <OptimizationControls scene={scene} />}
                {s.mode === "terrain" && <>
                   { <section className="editor-card">
                      <h3>Terrenos decorados y piezas</h3>

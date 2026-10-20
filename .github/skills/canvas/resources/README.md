@@ -45,6 +45,29 @@ Debugging controls persist automatically in the physical `canvas/public/canvas-d
 
 “Guardar como default” promotes the current controls to the saved restoration baseline. “Restaurar original” restores that baseline and saves it as the current configuration. “Desactivar todos los checks” disables every layer, object/generated group, effect and terrain-decoration checkbox, keeping numeric rendering controls unchanged. Leaving debugging keeps every render adjustment active in the normal Canvas, scenario editor, sandbox previews and Model Test Lab, including after a reload. Only explicit restoration changes them back to the saved default. Loading and saving failures are shown in the menu, and exiting waits for the last successful save.
 
+## Scenario Optimization
+
+The scenario editor's **Optimization** mode sits beside Terreno, Objetos and Global. `ui/OptimizationControls.tsx` edits the optional scenario field `optimization`, validated in `data/scenarioSchema.ts` and saved with the scenario, including undo/redo. Older scenarios use `DEFAULT_OPTIMIZATION` from `scene/optimization.ts`.
+
+Optimization is selected manually and never changes with camera zoom, orbit or pan. `scene/optimization.ts` defines four fixed policies:
+
+| Mode | DPR | Rendering |
+| --- | --- | --- |
+| Default | 1.25 | Full terrain and objects |
+| Full view | 1 | Full terrain and objects |
+| Optimized | 1.25 | Protected terrain and objects, plus persistent violet outlines of every exterior object, including the house |
+| Full zoom | 1.5 | Protected terrain and objects, without exterior outlines |
+
+The panel configures the selected mode, line color (default violet `#a855f7`), line width (default 2.5 screen pixels, adjustable from 1 to 6), and protected tile bounds. Older scenarios and legacy zoom-based optimization settings resolve to Default; obsolete thresholds and DPR arrays are discarded by validation. Complete scenarios use the selected mode's DPR; isolated model previews retain their existing DPR behavior. Controls persist with the scenario and support undo/redo.
+
+The default protected rectangle follows non-metal enclosures with one tile of margin, clamped to the scene bounds. Scenarios without those enclosures protect the entire map. Explicit bounds override this selection and remain clamped to the map. Objects whose tile footprints intersect the protected rectangle stay fully rendered, including boundary pieces. Houses use their origin tile instead: an exterior house that merely grazes the protected boundary must still become an outline or disappear with the other exterior objects.
+
+`scene/useSceneOptimization.ts` supplies full or protected render bounds according to the selected mode. Reduced modes remove exterior terrain, its base and decorations using transient render inputs without changing the authored scenario. Exterior objects leave the original render batches, including their animations and lights. Optimized outlines remain present even when their supporting terrain is absent; Full zoom omits them entirely.
+
+`scene/SceneOptimization.tsx` renders all exterior outlines in one thick-line batch with full opacity and depth testing disabled. It converts sparse CPU envelopes (boxes and a sixteen-triangle house silhouette) into edge coordinates, then discards the temporary surface geometry. Only simplified line buffers reach the GPU: no filled ghost surfaces, original exterior meshes or their textures are mounted for the outlines. The residency hook disposes previously tracked geometry and texture GPU allocations only when no mounted mesh references them; CPU asset caches remain available when returning to a full-view mode. Shared resources used by protected objects remain resident.
+
+The Model Test Lab includes `optimization:transition` for the persistent house outline. Performance comparisons must record the selected mode and account for its DPR and scene workload; fewer objects alone do not establish an FPS improvement.
+
 ## Structure
 
 Paths below are relative to `canvas/src/application/canvas/`. Proposed layout; create folders as their features are implemented.
@@ -56,6 +79,9 @@ src/application/canvas/
 ├── core/                         # Renderer, camera, controls, loading, errors
 ├── scene/
 │   ├── FarmScene.tsx              # Composition only
+│   ├── optimization.ts           # Manual modes and protected bounds
+│   ├── useSceneOptimization.ts   # Manual render masks and GPU residency
+│   ├── SceneOptimization.tsx     # Batched persistent thick outlines
 │   ├── config/                   # Typed placements, grid, environment presets
 │   ├── terrain/                  # Terrain.tsx: cube tiles (grass, dirt, stone, soil) with per-tile type and height; flat/mountains/ridges relief
 │   └── assemblies/               # ChickenPen, Garden, WaterSystem, FeedingSystem

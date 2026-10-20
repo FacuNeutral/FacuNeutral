@@ -1,5 +1,7 @@
 import { useCanvasDebug, debugEffectEnabled, debugObjectEnabled, debugGroup, debugScenario, debugAtmosphere } from "../development/debug/debugOptions";
 import ObjectAppearance from "../shared/ObjectAppearance";
+import { useSceneOptimization, useOptimizationResidency, partitionOptimizedObjects } from "./useSceneOptimization";
+import { OptimizationOutlines } from "./SceneOptimization";
 import { Suspense, useRef, useEffect, useState, useCallback, useMemo } from "react";
 import { Bounds, Edges, useBounds } from "@react-three/drei";
 import { Box3, BufferGeometry, EdgesGeometry, Float32BufferAttribute, Group, InstancedMesh, LineBasicMaterial, LineSegments, Matrix4, Mesh, Plane, Vector3 } from "three";
@@ -212,6 +214,10 @@ function SelectedModelOutline({ id }: { id: string }) {
 
 export default function EditorScene({ scene, interactive = false }: { scene: Scenario; interactive?: boolean }) {
    const debug = useCanvasDebug();
+   const optimization = useSceneOptimization(scene);
+   const terrainScene = optimization.renderedScene;
+   const residencyRevision = useMemo(() => [terrainScene, optimization.showOutlines, scene.objects], [terrainScene, optimization.showOutlines, scene.objects]);
+   useOptimizationResidency(residencyRevision);
    const displayedObjects = useMemo(() => debug ? debugScenario(scene, debug).objects : scene.objects, [scene, debug]);
    const effect = (name: Parameters<typeof debugEffectEnabled>[1]) => debugEffectEnabled(debug, name);
    const lampsEnabled = !debug || debugObjectEnabled(debug, "path-lantern");
@@ -228,9 +234,9 @@ export default function EditorScene({ scene, interactive = false }: { scene: Sce
       return cells;
    }, [scene.terrainCells, scene.tiles, scene.bounds, scene.undulation, scene.terrainStyle, scene.relief, scene.seed]);
    const cellAt = useCallback((ix: number, iz: number) => {
-      const b = sceneBounds({ tiles: scene.tiles, bounds: scene.bounds });
+      const b = sceneBounds(terrainScene);
       return ix < b.minX || ix > b.maxX || iz < b.minZ || iz > b.maxZ ? { present: false } : renderedCells.get(`${ix},${iz}`);
-   }, [renderedCells, scene.tiles, scene.bounds]);
+   }, [renderedCells, terrainScene]);
    const heightAt = useCallback((ix: number, iz: number) => cellAt(ix, iz)?.height ?? tileHeight(scene.relief ?? "flat", ix, iz, scene.seed ?? 1), [cellAt, scene.relief, scene.seed]);
    const tileType = useCallback((ix: number, iz: number) => cellAt(ix, iz)?.type ?? (scene.ground === "context" ? mainGroundType(ix, iz) : scene.ground), [cellAt, scene.ground]);
    const isRiverCell = useCallback((x: number, z: number) => cellAt(x, z)?.waterLevel !== undefined || !!cellAt(x, z)?.surface || !!cellAt(x, z)?.vegetation, [cellAt]);
@@ -252,7 +258,8 @@ export default function EditorScene({ scene, interactive = false }: { scene: Sce
    const renderDraft = state.draft && interactive && (!debug || debugObjectEnabled(debug, state.draft.object, debugGroup(state.draft))) ? state.draft : undefined;
    const objects = renderDraft ? [...visible.filter((o) => o.id !== renderDraft.id), renderDraft] : visible;
    const groundedObjects = objects.map((o) => ({ ...o, position: [o.position[0], o.position[1] + groundHeight(o), o.position[2]] as SceneObject["position"] }));
-   const lanterns = lampsEnabled ? pathLanternPlacements(groundedObjects, scene.lanterns) : [];
+   const optimizedObjects = partitionOptimizedObjects(groundedObjects, optimization);
+   const lanterns = lampsEnabled ? pathLanternPlacements(optimizedObjects.solid, scene.lanterns) : [];
    const lanternEditing = interactive && state.mode === "global" && state.lanternEdit && state.navigationTool === "edit" && state.ready && !state.busy;
    const lightBounds = sceneBounds(scene);
    const shadowExtent = Math.max(lightBounds.maxX - lightBounds.minX + 1, lightBounds.maxZ - lightBounds.minZ + 1) * TILE_SIZE * 0.78;
@@ -392,13 +399,13 @@ export default function EditorScene({ scene, interactive = false }: { scene: Sce
       {effect("lighting") ? <TimeOfDayLighting hour={scene.hour} settings={effect("shadows") ? scene.lighting : { ambient: scene.lighting?.ambient ?? 1, sun: scene.lighting?.sun ?? 1, color: scene.lighting?.color ?? "#ffffff", shadows: false }} weather={sky} shadowExtent={shadowExtent}
          shadowCenter={[(lightBounds.minX + lightBounds.maxX) * TILE_SIZE / 2, (lightBounds.minZ + lightBounds.maxZ) * TILE_SIZE / 2]} /> : <><color attach="background" args={["#7d8b96"]} /><ambientLight intensity={2} /></>}
             {effect("rain") && sky.rain && <Rain tiles={scene.tiles} seed={scene.seed} wind={particleWind} amount={sky.rainAmount} density={sky.rainDensity} />}
-            {effect("hail") && sky.hail && <Hail scene={scene} amount={sky.hailAmount} />}
-            {effect("puddles") && !debug?.dryWater && sky.rain && <Puddles scene={scene} puddles={puddles} amount={sky.rainAmount} />}
+            {effect("hail") && sky.hail && <Hail scene={terrainScene} amount={sky.hailAmount} />}
+            {effect("puddles") && !debug?.dryWater && sky.rain && <Puddles scene={terrainScene} puddles={puddles.filter(puddle => scenarioSurface(terrainScene, puddle.x, puddle.z).present)} amount={sky.rainAmount} />}
       {effect("mist") && fogOpacity > 0 && <Mist tiles={scene.tiles} color={rainFogColor} opacity={fogOpacity} seed={scene.seed} />}
       {effect("fog") && fogOpacity > 0 && <RainFog color={rainFogColor} opacity={fogOpacity} size={scene.tiles * TILE_SIZE} />}
       {effect("particles") && atmosphere.particles.enabled && atmosphere.particles.amount > 0 && <WindParticles tiles={scene.tiles} hour={scene.hour} amount={Math.min(1, atmosphere.particles.amount * (windy?.amount ?? 1))} wind={particleWind} seed={scene.seed} lighting={scene.lighting} />}
       {(atmosphere.effects.enabled || showGroundDust) && <SceneEffects enabled={atmosphere.effects.enabled} intensity={atmosphere.effects.intensity} grain={atmosphere.effects.grain} smoothing={atmosphere.effects.smoothing} hour={scene.hour} wind={particleWind} seed={scene.seed} sunColor={scene.lighting?.color} sunlight={sky.sunlight}>
-         {showGroundDust && <GroundDust scene={scene} amount={groundDustAmount} wind={particleWind} daylight={(1 - resolveTimeOfDay(scene.hour).stars) * sky.sunlight} />}
+         {showGroundDust && <GroundDust scene={terrainScene} amount={groundDustAmount} wind={particleWind} daylight={(1 - resolveTimeOfDay(scene.hour).stars) * sky.sunlight} />}
       </SceneEffects>}
       <Bounds key={scene.id} fit={!interactive} clip={!interactive} margin={1.15}>
          <group onClick={interactive && state.mode === "global" && state.puddleEdit && sky.rain ? editPuddle : interactive && state.mode === "terrain" ? paint : undefined} onPointerDown={litterPainting ? startLitter : hailPainting ? startHail : undefined} onPointerLeave={() => setHover(null)} onPointerMove={litterPainting ? paintLitter : hailPainting ? paintHail : interactive && state.mode === "terrain" && state.navigationTool === "edit" ? (event) => {
@@ -410,12 +417,13 @@ export default function EditorScene({ scene, interactive = false }: { scene: Sce
                <Terrain tiles={scene.tiles} cellAt={cellAt} includeCell={isLandCell} relief={scene.relief} seed={scene.seed} heightAt={heightAt} tileType={tileType} gap={scene.gap ?? 0.035} stones={scene.stones ?? 0} />
                {hasRiverCells && <ModularTerrain tiles={scene.tiles} cellAt={cellAt} includeCell={isRiverCell} heightAt={heightAt} tileType={tileType} stones={scene.stones ?? 0}                gap={scene.gap ?? 0.035} />}
             </>}</group>
-         <BaseBg scene={scene} offset={scene.baseBgOffset} thickness={scene.baseBgThickness} />
-         {scene.stoneBorder && !debug?.hideBorders && !debug?.hiddenLayers.includes("environment") && <TerrainStoneBorder scene={scene} />}
-         {!debug?.plainGround && !debug?.hiddenLayers.includes("environment") && !debug?.hiddenGroups.includes("pen-litter") && <PenLitter scene={litterDraft ? { ...scene, penLitter: { ...(scene.penLitter ?? DEFAULT_PEN_LITTER), zones: litterDraft } } : scene} />}
-         <EditorModels objects={groundedObjects} lanternIntensity={scene.lighting?.lanternIntensity} sheltering={atmosphere.weather === "hail" || atmosphere.weather === "hailstorm"} />
+         <BaseBg scene={terrainScene} offset={scene.baseBgOffset} thickness={scene.baseBgThickness} />
+         {scene.stoneBorder && !debug?.hideBorders && !debug?.hiddenLayers.includes("environment") && <TerrainStoneBorder scene={optimization.borderScene} />}
+         {!debug?.plainGround && !debug?.hiddenLayers.includes("environment") && !debug?.hiddenGroups.includes("pen-litter") && <PenLitter scene={litterDraft ? { ...terrainScene, penLitter: { ...(scene.penLitter ?? DEFAULT_PEN_LITTER), zones: litterDraft } } : terrainScene} />}
+         <EditorModels objects={optimizedObjects.solid} lanternIntensity={scene.lighting?.lanternIntensity} sheltering={atmosphere.weather === "hail" || atmosphere.weather === "hailstorm"} />
+         <OptimizationOutlines objects={optimizedObjects.outlined} color={optimization.color} lineWidth={optimization.lineWidth} />
          <PathLantern placements={lanterns} intensity={scene.lighting?.lanternIntensity} />
-         {effect("lanternLights") && <PathLanternLights scene={scene} placements={[...lanterns, ...objectLanternPlacements(groundedObjects)]} hour={scene.hour} intensity={scene.lighting?.lanternIntensity} />}
+         {effect("lanternLights") && <PathLanternLights scene={terrainScene} placements={[...lanterns, ...objectLanternPlacements(optimizedObjects.solid)]} hour={scene.hour} intensity={scene.lighting?.lanternIntensity} />}
          {lanternEditing && lanternPostOptions(groundedObjects, scene.lanterns).map(({ placement, anchor }) => {
             const installed = lanterns.some(lantern => lantern.id === placement.id) || scene.objects.some(object => object.id === placement.id);
             const [x, y, z] = placement.position!;
