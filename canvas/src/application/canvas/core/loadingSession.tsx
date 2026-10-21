@@ -67,11 +67,7 @@ function LoadingOverlay({ settings, snapshot, hologramCanvas, onFadeComplete }: 
       onAnimationComplete={definition => { if (definition === "complete") onFadeComplete(); }}>
          <div className={`scenario-loading-diamonds${snapshot.complete ? " scenario-loading-diamonds--complete" : ""}`} aria-hidden="true">
             {[2, 4, 6, 8, 10].map((step, index) => <div key={step} className="scenario-loading-diamond" style={{ "--diamond-step": step, "--diamond-delay": `${-index * 0.09}s` } as CSSProperties}>
-               {[0, 1, 2, 3].map(corner => <span key={corner} className="scenario-loading-diamond-fragment" style={{
-                  "--fragment-x": `${corner === 0 || corner === 1 ? 18 : -18}px`,
-                  "--fragment-y": `${corner === 0 || corner === 3 ? -12 : 12}px`,
-                  "--fragment-turn": `${corner % 2 === 0 ? 9 : -9}deg`,
-               } as CSSProperties} />)}
+               {[0, 1, 2, 3].map(corner => <span key={corner} className="scenario-loading-diamond-fragment" />)}
             </div>)}
          </div>
          <div className="scenario-loading-frame">

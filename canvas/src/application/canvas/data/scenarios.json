@@ -986,8 +986,8 @@
         "lineWidth": 1.5
       },
       "loading": {
-        "enabled": true,
-        "showScreen": true,
+        "enabled": false,
+        "showScreen": false,
         "points": false,
         "color": "#5a16da",
         "secondaryColor": "#a59ce8",
@@ -12059,7 +12059,7 @@
           "variant": "fence",
           "position": [
             -8.25,
-            -0.5,
+            0,
             -5.25
           ],
           "rotation": 90,
@@ -12143,7 +12143,7 @@
           "variant": "fence",
           "position": [
             -8.25,
-            -0.5,
+            0,
             6.75
           ],
           "rotation": 90,

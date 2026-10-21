@@ -71,8 +71,15 @@
    transition: transform 1.4s cubic-bezier(0.22, 1, 0.36, 1);
 }
 .scenario-loading-diamonds--complete { transform: scale(1.8); }
-.scenario-loading-diamonds--complete .scenario-loading-diamond,
-.scenario-loading-diamonds--complete .scenario-loading-diamond-fragment { animation-play-state: paused; }
+.scenario-loading-diamonds--complete .scenario-loading-diamond {
+   animation: none;
+   transform: rotate(45deg);
+}
+.scenario-loading-diamonds--complete .scenario-loading-diamond-fragment {
+   animation: none;
+   transform: none;
+   opacity: 1;
+}
 @property --loading-diamond-angle {
    syntax: "<angle>";
    inherits: true;
@@ -82,13 +89,12 @@
    --loading-diamond-angle: 45deg;
    grid-area: 1 / 1; width: calc(var(--loading-grid-size, 250px) * var(--diamond-step)); aspect-ratio: 1;
    position: relative; transform: rotate(var(--loading-diamond-angle));
+   background: rgb(0 0 0 / 30%);
    animation: loading-diamond-turn 5.2s linear infinite;
    animation-delay: var(--diamond-delay);
 }
 .scenario-loading-diamond-fragment {
    position: absolute; inset: 0;
-   animation: loading-diamond-break 5.2s linear infinite;
-   animation-delay: var(--diamond-delay);
 }
 .scenario-loading-diamond-fragment:nth-child(1) { clip-path: polygon(50% 0, 100% 0, 100% 50%, 50% 50%); }
 .scenario-loading-diamond-fragment:nth-child(2) { clip-path: polygon(50% 50%, 100% 50%, 100% 100%, 50% 100%); }
@@ -111,11 +117,6 @@
    75% { --loading-diamond-angle: 112deg; }
    82% { --loading-diamond-angle: 391deg; }
    87%, 100% { --loading-diamond-angle: 405deg; }
-}
-@keyframes loading-diamond-break {
-   0%, 66%, 87%, 100% { transform: translate(0, 0) skewX(0deg) rotate(0deg); opacity: 1; }
-   70%, 76% { transform: translate(var(--fragment-x), var(--fragment-y)) skewX(12deg) rotate(var(--fragment-turn)); opacity: 0.45; }
-   73%, 80% { transform: translate(var(--fragment-y), var(--fragment-x)) skewX(-8deg) rotate(var(--fragment-turn)); opacity: 0.8; }
 }
 .scenario-loading-frame {
    --loading-radius: 4px;

@@ -50,14 +50,14 @@ export function scenarioSurface(scene: Scenario, x: number, z: number) {
 /** Structures require support across their footprint; organic pieces use their root. */
 export function objectTerrainSupport(scene: Scenario, object: SceneObject) {
    const center = scenarioSurface(scene, object.position[0], object.position[2]);
-   // Fence endpoints can cross a raised tile even when the segment center is lower.
-   // Use the highest support for enclosures on every terrain style so the rails rise with the corner.
+   // Include endpoints so boundary pieces see both the garden floor and adjoining raised lawn.
    if (object.object !== "enclosure" && (scene.terrainStyle !== "illustrated" || !["house", "supply-system", "nesting-box"].includes(object.object))) return center;
    const b = footprint(object), surfaces = [center];
    for (const x of [b.minX + 0.02, b.maxX - 0.02]) for (const z of [b.minZ + 0.02, b.maxZ - 0.02])
       surfaces.push(scenarioSurface(scene, object.position[0] + x, object.position[2] + z));
-   // Metal path edging rests on the lower ground, not on the raised lawn beside it.
+   // Open fences rest on the lower enclosed floor; a raised lawn beside a post must not lift the entire span.
    const heights = surfaces.map(s => s.height);
-   const height = object.object === "enclosure" && object.variant === "metal-fence" ? Math.min(...heights) : Math.max(...heights);
+   const lowerBoundary = object.object === "enclosure" && ["fence", "fence-corner", "gate", "metal-fence"].includes(object.variant ?? "fence");
+   const height = lowerBoundary ? Math.min(...heights) : Math.max(...heights);
    return { ...center, height, supportsObjects: surfaces.every(s => s.supportsObjects) };
 }

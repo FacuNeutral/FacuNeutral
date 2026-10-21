@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Scenario, SceneObject } from "../../data/scenarioSchema";
+import { databaseSchema } from "../../data/scenarioSchema";
+import saved from "../../data/scenarios.json";
 import { objectTerrainSupport } from "./terrainSurface";
 
 const fence = (variant: SceneObject["variant"], rotation: SceneObject["rotation"] = 0): SceneObject => ({
@@ -20,7 +22,34 @@ describe("enclosure terrain support", () => {
       expect(support.supportsObjects).toBe(true);
    });
 
-   it("preserves the higher footprint support for wooden fences", () => {
-      expect(objectTerrainSupport(scene(), fence("fence")).height).toBe(0.5);
+   it.each(["fence", "fence-corner", "gate"] as const)("grounds %s on the garden floor beside raised lawn", variant => {
+      for (const rotation of [0, 90] as const) {
+         expect(objectTerrainSupport(scene(rotation), fence(variant, rotation)).height).toBe(0);
+      }
+   });
+
+   it("preserves the higher footprint support for solid walls", () => {
+      expect(objectTerrainSupport(scene(), fence("wall")).height).toBe(0.5);
+   });
+
+   it("keeps the saved garden's end fences level with both long sides", () => {
+      const garden = databaseSchema.parse(saved).scenarios.find(s => s.id === "main-3")!;
+      garden.undulation = { enabled: false, intensity: 0, seed: 1 };
+      const boundary = garden.objects.filter(o => o.object === "enclosure" && o.position[0] >= -2.25
+         && o.position[0] <= 9.75 && o.position[2] >= 5.25 && o.position[2] <= 8.25);
+      expect(boundary).toHaveLength(10);
+      for (const segment of boundary) {
+         expect(objectTerrainSupport(garden, segment).height, segment.id).toBe(0);
+      }
+   });
+
+   it("keeps both saved pen end fences level with the adjacent spans and gate", () => {
+      const pen = databaseSchema.parse(saved).scenarios.find(s => s.id === "main-3")!;
+      pen.undulation = { enabled: false, intensity: 0, seed: 1 };
+      const divider = pen.objects.filter(o => o.object === "enclosure" && o.position[0] === -8.25);
+      expect(divider).toHaveLength(5);
+      for (const segment of divider) {
+         expect(segment.position[1] + objectTerrainSupport(pen, segment).height, segment.id).toBe(0);
+      }
    });
 });
