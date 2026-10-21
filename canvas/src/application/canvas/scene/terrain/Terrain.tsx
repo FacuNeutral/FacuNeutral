@@ -12,7 +12,7 @@ import { useTerrainTextureQuality, type TextureQuality } from "../../state/terra
 import { tuneTerrainMaterial } from "../../state/terrainTextureTuning";
 import { CAP_HEIGHT, DEFAULT_TILE_GAP, MAX_TILE_GAP, MAX_TILES, TILE_DEPTH, TILE_SIZE, type GroundTileType, type TerrainRelief } from "./terrain.types";
 import { tileHeight } from "./terrainHeight";
-import type { TerrainCell } from "../../data/scenarioSchema";
+import type { PathStoneSettings, TerrainCell } from "../../data/scenarioSchema";
 import TerrainVegetation from "./TerrainVegetation";
 import StonePaving from "./StonePaving";
 import { terrainGrassVariant, terrainStrawVariant, terrainVariant, terrainSideVariant, terrainStoneRank } from "./terrainVariation";
@@ -32,6 +32,8 @@ export interface TerrainProps {
    gap?: number;
    /** Loose stones on grass and dirt tiles, 0 (none) to 1 (most, the default). */
    stones?: number;
+   /** Small path stones and their optional plant details. */
+   pathStones?: PathStoneSettings;
 }
 
 interface TileInstance {
@@ -178,7 +180,7 @@ function CapBatch({ type, variant, tiles, castShadow, gap, stones, quality }: { 
    );
 }
 
-function TerrainContent({ tiles, heightAt, cellAt, includeCell, relief = "flat", tileType, seed = 1, gap: gapProp = DEFAULT_TILE_GAP, stones: stonesProp = 1 }: TerrainProps) {
+function TerrainContent({ tiles, heightAt, cellAt, includeCell, relief = "flat", tileType, seed = 1, gap: gapProp = DEFAULT_TILE_GAP, stones: stonesProp = 1, pathStones }: TerrainProps) {
    const stones = Math.max(0, Math.min(1, stonesProp));
    const gap = Math.max(0, Math.min(MAX_TILE_GAP, gapProp));
    const count = Math.max(1, Math.min(MAX_TILES, Math.round(tiles)));
@@ -217,7 +219,7 @@ function TerrainContent({ tiles, heightAt, cellAt, includeCell, relief = "flat",
    return (
       <group name="terrain">
          <TerrainVegetation tiles={count} heightAt={heightAt} cellAt={cellAt} includeCell={includeCell} relief={relief} tileType={tileType} seed={seed} />
-         <StonePaving tiles={count} heightAt={heightAt} cellAt={cellAt} includeCell={includeCell} tileType={tileType} />
+         <StonePaving tiles={count} heightAt={heightAt} cellAt={cellAt} includeCell={includeCell} tileType={tileType} seed={seed} pathStones={pathStones} />
          {batches.map(({ type, list, variants }) => (
             <group key={type}>
                <ColumnBatch type={type} tiles={list} castShadow={castShadow} gap={gap} quality={quality} />

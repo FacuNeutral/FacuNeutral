@@ -8,6 +8,7 @@ export const LOADING_LABELS: Record<LoadingStage, string> = {
 };
 export const loadingSettingsSchema = z.object({
    enabled: z.boolean().default(true),
+   showScreen: z.boolean().default(true),
    points: z.boolean().default(true),
    color: z.string().regex(/^#[0-9a-fA-F]{6}$/).default("#a855f7"),
    secondaryColor: z.string().regex(/^#[0-9a-fA-F]{6}$/).default("#15b981"),

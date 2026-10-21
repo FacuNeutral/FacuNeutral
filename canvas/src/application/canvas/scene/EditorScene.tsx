@@ -450,10 +450,10 @@ export default function EditorScene({ scene, interactive = false }: { scene: Sce
             const ix = Math.round(event.point.x / TILE_SIZE), iz = Math.round(event.point.z / TILE_SIZE);
             setHover((previous) => previous?.[0] === ix && previous?.[1] === iz ? previous : [ix, iz]);
          } : undefined}>{scene.terrainStyle === "illustrated"
-            ? <ModularTerrain tiles={scene.tiles} cellAt={cellAt} heightAt={heightAt} tileType={tileType} stones={scene.stones ?? 0}             gap={scene.gap ?? 0.035} />
+            ? <ModularTerrain tiles={scene.tiles} cellAt={cellAt} heightAt={heightAt} tileType={tileType} stones={scene.stones ?? 0} pathStones={scene.pathStones} gap={scene.gap ?? 0.035} />
             : <>
-               <Terrain tiles={scene.tiles} cellAt={cellAt} includeCell={isLandCell} relief={scene.relief} seed={scene.seed} heightAt={heightAt} tileType={tileType} gap={scene.gap ?? 0.035} stones={scene.stones ?? 0} />
-               {hasRiverCells && <ModularTerrain tiles={scene.tiles} cellAt={cellAt} includeCell={isRiverCell} heightAt={heightAt} tileType={tileType} stones={scene.stones ?? 0}                gap={scene.gap ?? 0.035} />}
+               <Terrain tiles={scene.tiles} cellAt={cellAt} includeCell={isLandCell} relief={scene.relief} seed={scene.seed} heightAt={heightAt} tileType={tileType} gap={scene.gap ?? 0.035} stones={scene.stones ?? 0} pathStones={scene.pathStones} />
+               {hasRiverCells && <ModularTerrain tiles={scene.tiles} cellAt={cellAt} includeCell={isRiverCell} heightAt={heightAt} tileType={tileType} stones={scene.stones ?? 0} pathStones={scene.pathStones} gap={scene.gap ?? 0.035} />}
             </>}</group>
          <BaseBg scene={terrainScene} offset={scene.baseBgOffset} thickness={scene.baseBgThickness} />
    </> }];

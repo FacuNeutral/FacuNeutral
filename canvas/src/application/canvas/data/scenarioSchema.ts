@@ -59,6 +59,12 @@ export type AtmosphereSettings = z.infer<typeof atmosphereSchema>;
 /** Rain puddle in world units; shown only while it rains. */
 export const puddleSchema = z.object({ x: z.number().finite().min(-100).max(100), z: z.number().finite().min(-100).max(100), radius: z.number().min(0.1).max(1.5) });
 export type Puddle = z.infer<typeof puddleSchema>;
+export const pathStonesSchema = z.object({
+   density: z.number().min(0).max(1), clusterChance: z.number().min(0).max(1),
+   plantChance: z.number().min(0).max(1),
+});
+export type PathStoneSettings = z.infer<typeof pathStonesSchema>;
+export const DEFAULT_PATH_STONES: PathStoneSettings = { density: 0.65, clusterChance: 0.45, plantChance: 0.7 };
 export const optimizationSchema = z.object({
    mode: z.enum(["default", "full-view", "optimized", "full-zoom"]).default("default"),
    lineColor: z.string().regex(/^#[0-9a-fA-F]{6}$/).default("#a855f7"),
@@ -73,6 +79,7 @@ export const scenarioSchema = z.object({ id: z.enum(SCENARIO_IDS), name: z.strin
    hour: z.number().min(0).max(24), ground: z.enum(["context", "grass", "dirt", "stone", "soil", "straw"]),
    relief: z.enum(["flat", "mountains", "ridges"]).optional(), seed: z.number().int().min(1).max(99999).optional(),
    gap: z.number().min(0).max(0.085).optional(), stones: z.number().min(0).max(1).optional(),
+   pathStones: pathStonesSchema.optional(),
    undulation: z.object({ enabled: z.boolean(), intensity: z.number().min(0).max(1), seed: z.number().int().min(1).max(99999) }).optional(),
       baseBgOffset: z.number().min(-5).max(2).optional(), baseBgThickness: z.number().min(0.05).max(5).optional(),
       terrainStyle: z.enum(["classic", "illustrated", "riverbank"]).optional(),

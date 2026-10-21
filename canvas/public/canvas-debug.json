@@ -2,8 +2,8 @@
   "version": 1,
   "defaults": {
     "dpr": 1.25,
-    "textureQuality": "original",
-    "weather": "original",
+    "textureQuality": "low",
+    "weather": "rainy",
     "multisampling": 0,
     "shadowSize": 2048,
     "hiddenLayers": [],

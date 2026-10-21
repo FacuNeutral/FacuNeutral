@@ -1,22 +1,24 @@
 import { useLayoutEffect, useMemo, useRef } from "react";
 import { BufferGeometry, Color, Float32BufferAttribute, InstancedMesh, Object3D, Vector3 } from "three";
+import { DEFAULT_PATH_STONES } from "../../data/scenarioSchema";
 import { paintedStoneMaterial } from "../../shared/paintedStoneMaterial";
 import type { TerrainProps } from "./Terrain";
 import { cellSurfaceHeight } from "./terrainSurface";
 import { TILE_SIZE } from "./terrain.types";
 import { bankGrassGeometry, bankGrassMaterial } from "../../objects/environmental/grass-tuft/bankGrass";
 
-const material = paintedStoneMaterial(0.88);
-/** Path-only cobble: a worn crown and two bevel bands; its buried bottom is omitted. */
-function createPavingGeometry() {
+const stoneMaterial = paintedStoneMaterial(0.88);
+
+/** A small flattened pebble with an uneven bevel and a worn crown. */
+function createPebbleGeometry() {
    const positions: number[] = [], colors: number[] = [];
    const noise = (n: number) => { const value = Math.sin(83 * 73.7 + n * 127.1) * 43758.5453; return value - Math.floor(value); };
    const outline = Array.from({ length: 8 }, (_, i) => {
-      const angle = i * Math.PI / 4, radius = 0.46 + noise(i + 91) * 0.07;
+      const angle = i * Math.PI / 4, radius = 0.42 + noise(i + 91) * 0.11;
       return [Math.cos(angle) * radius, Math.sin(angle) * radius];
    });
-   const rings = [[-0.5, 0.82], [0.22, 1], [0.49, 0.7]].map(([height, scale], ring) => outline.map(([x, z], i) =>
-      new Vector3(x * scale + (noise(i + 31) - 0.5) * 0.06, height + (noise(ring * 8 + i + 71) - 0.5) * 0.06, z * scale + (noise(i + 47) - 0.5) * 0.06)));
+   const rings = [[-0.38, 0.78], [0.04, 1], [0.26, 0.7]].map(([height, scale], ring) => outline.map(([x, z], i) =>
+      new Vector3(x * scale + (noise(i + 31) - 0.5) * 0.08, height + (noise(ring * 8 + i + 71) - 0.5) * 0.05, z * scale + (noise(i + 47) - 0.5) * 0.08)));
    const face = (a: Vector3, b: Vector3, c: Vector3, index: number) => {
       const normal = b.clone().sub(a).cross(c.clone().sub(a));
       if (normal.dot(a.clone().add(b).add(c)) < 0) [b, c] = [c, b];
@@ -32,87 +34,117 @@ function createPavingGeometry() {
       face(rings[ring][i], rings[ring][next], rings[ring + 1][next], ring * 8 + i);
       face(rings[ring][i], rings[ring + 1][next], rings[ring + 1][i], ring * 8 + i);
    }
-   const crown = new Vector3(0, 0.5, 0);
+   const crown = new Vector3(0, 0.27, 0);
    for (let i = 0; i < 8; i++) face(rings[2][i], rings[2][(i + 1) % 8], crown, i + 24);
    const geometry = new BufferGeometry();
-   geometry.name = "worn-stone-paving-low-poly";
+   geometry.name = "small-path-pebble-low-poly";
    geometry.setAttribute("position", new Float32BufferAttribute(positions, 3));
    geometry.setAttribute("color", new Float32BufferAttribute(colors, 3));
    geometry.computeVertexNormals();
-   geometry.computeBoundingBox(); geometry.computeBoundingSphere();
+   geometry.computeBoundingSphere();
    return geometry;
 }
-const pavingGeometry = createPavingGeometry();
 
-/** Shallow worn stones catch actual sunlight; the authored map remains visible in the joints. */
-export default function StonePaving({ tiles, cellAt, heightAt, tileType, includeCell }: TerrainProps) {
-   const ref = useRef<InstancedMesh>(null);
+const pebbleGeometry = createPebbleGeometry();
+type Pebble = { x: number; y: number; z: number; angle: number; size: number; tone: number };
+type Plant = { x: number; y: number; z: number; angle: number; size: number };
+
+const hash = (seed: number, x: number, z: number, row: number, col: number, salt = 0) => {
+   const value = Math.sin((x + seed) * 127.1 + (z - seed) * 311 + row * 73 + col * 43 + salt * 19) * 43758.5453;
+   return value - Math.floor(value);
+};
+
+/** Random-looking path stones stay deterministic per tile and scenario seed. */
+export default function StonePaving({ tiles, cellAt, heightAt, tileType, includeCell, seed = 1, pathStones = DEFAULT_PATH_STONES }: TerrainProps) {
+   const stonesRef = useRef<InstancedMesh>(null);
    const grassRef = useRef<InstancedMesh>(null);
-   const stones = useMemo(() => {
-      const result: { x: number; y: number; z: number; angle: number; size: number; tone: number }[] = [];
+   const { stones, plants } = useMemo(() => {
+      const stoneResult: Pebble[] = [], plantResult: Plant[] = [];
       const start = -Math.floor(tiles / 2);
       for (let z = start; z < start + tiles; z++) for (let x = start; x < start + tiles; x++) {
          const cell = cellAt?.(x, z);
          if (cell?.present === false || (includeCell && !includeCell(x, z))) continue;
-         const stone = tileType(x, z) === "stone";
-         if (!stone && !cell?.path?.some(v => v > 0.7)) continue;
+         const solidStone = tileType(x, z) === "stone";
+         if (!solidStone && !cell?.path?.some(value => value > 0.7)) continue;
+         const cellHeight = heightAt?.(x, z) ?? 0;
+         const validPoint = (u: number, v: number) => {
+            if (u < 0.025 || u > 0.975 || v < 0.025 || v > 0.975) return false;
+            if (!solidStone && (cell?.path?.[Math.round(v * 4) * 5 + Math.round(u * 4)] ?? 0) < 0.7) return false;
+            const y = cellSurfaceHeight(cell, u, v, cellHeight);
+            if (cell?.waterLevel !== undefined && y < cell.waterLevel + 0.1) return false;
+            return ![[-0.012, -0.012], [0.012, -0.012], [-0.012, 0.012], [0.012, 0.012]].some(([du, dv]) =>
+               Math.abs(cellSurfaceHeight(cell, u + du, v + dv, cellHeight) - y) > 0.025 ||
+               (!solidStone && (cell?.path?.[Math.round((v + dv) * 4) * 5 + Math.round((u + du) * 4)] ?? 0) < 0.7));
+         };
          for (let row = 0; row < 4; row++) for (let col = 0; col < 4; col++) {
-            const n = Math.sin(x * 127 + z * 311 + row * 73 + col * 43) * 43758.5453;
-            const random = n - Math.floor(n);
-            const stagger = col > 0 && col < 3 ? (row % 2 ? 0.22 : -0.15) : 0;
-            const u = (col + 0.5 + stagger + (random - 0.5) * 0.25) / 4;
-            const v = (row + 0.5 + Math.sin(n) * 0.07) / 4;
-            const coverage = cell?.path?.[Math.round(v * 4) * 5 + Math.round(u * 4)] ?? 0;
-            if (!stone && coverage < 0.9) continue;
-            const y = cellSurfaceHeight(cell, u, v, heightAt?.(x, z) ?? 0);
-            if (cell?.waterLevel !== undefined && y < cell.waterLevel + 0.1) continue;
-            // Avoid bridging terrain steps or a painted path's soft edge.
-            if ([[-0.1, -0.1], [0.1, -0.1], [-0.1, 0.1], [0.1, 0.1]].some(([du, dv]) =>
-               Math.abs(cellSurfaceHeight(cell, u + du, v + dv, heightAt?.(x, z) ?? 0) - y) > 0.025 ||
-               (!stone && (cell?.path?.[Math.round((v + dv) * 4) * 5 + Math.round((u + du) * 4)] ?? 0) < 0.7))) continue;
-            result.push({ x: (x + u - 0.5) * TILE_SIZE, y: y + 0.023, z: (z + v - 0.5) * TILE_SIZE,
-               angle: (random - 0.5) * 1.8, size: 0.31 + random * 0.045, tone: random });
+            const roll = hash(seed, x, z, row, col);
+            if (roll > pathStones.density) continue;
+            const u = (col + 0.5 + (hash(seed, x, z, row, col, 1) - 0.5) * 0.7) / 4;
+            const v = (row + 0.5 + (hash(seed, x, z, row, col, 2) - 0.5) * 0.7) / 4;
+            if (!validPoint(u, v)) continue;
+            const groupRoll = hash(seed, x, z, row, col, 3);
+            const count = groupRoll < pathStones.clusterChance ? 2 + Math.floor(hash(seed, x, z, row, col, 4) * 2) : 1;
+            const centerY = cellSurfaceHeight(cell, u, v, cellHeight);
+            const firstPlantIndex = stoneResult.length;
+            for (let i = 0; i < count; i++) {
+               const direction = hash(seed, x, z, row, col, 5 + i) * Math.PI * 2;
+               const radius = i === 0 ? 0 : 0.045 + hash(seed, x, z, row, col, 8 + i) * 0.045;
+               const stoneU = u + Math.cos(direction) * radius;
+               const stoneV = v + Math.sin(direction) * radius;
+               if (!validPoint(stoneU, stoneV)) continue;
+               const y = cellSurfaceHeight(cell, stoneU, stoneV, cellHeight);
+               stoneResult.push({ x: (x + stoneU - 0.5) * TILE_SIZE, y: y + 0.008, z: (z + stoneV - 0.5) * TILE_SIZE,
+                  angle: (hash(seed, x, z, row, col, 11 + i) - 0.5) * Math.PI, size: 0.13 + hash(seed, x, z, row, col, 14 + i) * 0.055, tone: hash(seed, x, z, row, col, 17 + i) });
+            }
+            if (stoneResult.length === firstPlantIndex || hash(seed, x, z, row, col, 22) > pathStones.plantChance) continue;
+            const plantAngle = hash(seed, x, z, row, col, 24) * Math.PI * 2;
+            const plantU = u + Math.cos(plantAngle) * 0.095;
+            const plantV = v + Math.sin(plantAngle) * 0.095;
+            if (!validPoint(plantU, plantV)) continue;
+            plantResult.push({ x: (x + plantU - 0.5) * TILE_SIZE, y: cellSurfaceHeight(cell, plantU, plantV, cellHeight) + 0.009,
+               z: (z + plantV - 0.5) * TILE_SIZE, angle: plantAngle, size: 0.25 + hash(seed, x, z, row, col, 25) * 0.08 });
          }
       }
-      return result;
-   }, [tiles, cellAt, heightAt, tileType, includeCell]);
-   const sprouts = useMemo(() => stones.filter(s => {
-      const hash = Math.sin(s.x * 73.13 + s.z * 191.7) * 43758.5453;
-      return hash - Math.floor(hash) < 0.018;
-   }), [stones]);
+      return { stones: stoneResult, plants: plantResult };
+   }, [tiles, cellAt, heightAt, tileType, includeCell, seed, pathStones]);
+
    useLayoutEffect(() => {
-      const mesh = grassRef.current;
+      const mesh = stonesRef.current;
       if (!mesh) return;
-      const transform = new Object3D();
-      sprouts.forEach((s, i) => {
-         const angle = s.angle + Math.PI / 2;
-         transform.position.set(s.x + Math.cos(angle) * s.size * 0.52, s.y + 0.006,
-            s.z + Math.sin(angle) * s.size * 0.52);
-         transform.rotation.y = angle;
-         transform.scale.set(0.18, 0.25 + s.tone * 0.08, 0.18);
+      const transform = new Object3D(), color = new Color();
+      stones.forEach((stone, index) => {
+         transform.position.set(stone.x, stone.y, stone.z);
+         transform.rotation.y = stone.angle;
+         transform.scale.set(stone.size, stone.size * 0.42, stone.size * 0.92);
          transform.updateMatrix();
-         mesh.setMatrixAt(i, transform.matrix);
+         mesh.setMatrixAt(index, transform.matrix);
+         color.set("#89929f").lerp(new Color("#aaa69f"), stone.tone).multiplyScalar(1.2);
+         mesh.setColorAt(index, color);
       });
       mesh.instanceMatrix.needsUpdate = true;
+      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
       mesh.computeBoundingSphere();
-   }, [sprouts]);
-   useLayoutEffect(() => {
-      if (!ref.current) return;
-      const o = new Object3D(), color = new Color();
-      stones.forEach((s, i) => {
-         o.position.set(s.x, s.y, s.z); o.rotation.y = s.angle; o.scale.set(s.size, 0.065, s.size * 0.92);
-         o.updateMatrix(); ref.current!.setMatrixAt(i, o.matrix);
-         color.set("#89929f").lerp(new Color("#aaa69f"), s.tone);
-         ref.current!.setColorAt(i, color);
-      });
-      ref.current.instanceMatrix.needsUpdate = true;
-      if (ref.current.instanceColor) ref.current.instanceColor.needsUpdate = true;
-      ref.current.computeBoundingSphere();
    }, [stones]);
+
+   useLayoutEffect(() => {
+      const grass = grassRef.current;
+      if (!grass) return;
+      const transform = new Object3D();
+      plants.forEach((plant, index) => {
+         transform.position.set(plant.x, plant.y, plant.z);
+         transform.rotation.y = plant.angle;
+         transform.scale.set(plant.size, plant.size, plant.size);
+         transform.updateMatrix();
+         grass.setMatrixAt(index, transform.matrix);
+      });
+      grass.instanceMatrix.needsUpdate = true;
+      grass.computeBoundingSphere();
+   }, [plants]);
+
    return <group name="stone-paving">
-      <instancedMesh name="worn-stone-paving" key={stones.length} ref={ref}
-         args={[pavingGeometry, material, stones.length]} dispose={null} castShadow={false} receiveShadow={false} />
-      <instancedMesh name="sparse-paving-sprouts" key={`sprouts-${sprouts.length}`} ref={grassRef}
-         args={[bankGrassGeometry, bankGrassMaterial, sprouts.length]} dispose={null} castShadow={false} receiveShadow={false} />
+      <instancedMesh name="small-path-stones" key={`stones-${stones.length}`} ref={stonesRef}
+         args={[pebbleGeometry, stoneMaterial, stones.length]} dispose={null} castShadow={false} receiveShadow={false} />
+      <instancedMesh name="path-stone-grass" key={`grass-${plants.length}`} ref={grassRef}
+         args={[bankGrassGeometry, bankGrassMaterial, plants.length]} dispose={null} castShadow={false} receiveShadow={false} />
    </group>;
 }

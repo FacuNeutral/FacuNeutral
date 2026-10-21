@@ -9,6 +9,7 @@ export default function LoadingControls({ scene }: { scene: Scenario }) {
    return <section className="editor-card">
       <h3>Carga progresiva</h3>
       <label className="editor-check"><input aria-label="Activar carga progresiva" type="checkbox" checked={settings.enabled} onChange={event => patch({ enabled: event.target.checked })} />Cargar el escenario por partes</label>
+      <label className="editor-check"><input aria-label="Mostrar pantalla de carga" type="checkbox" checked={settings.showScreen} onChange={event => patch({ showScreen: event.target.checked })} />Mostrar pantalla de carga</label>
       <label>Duración objetivo · {settings.targetSeconds} s<input aria-label="Duración objetivo de la carga" type="range" min="0" max="30" step="1" value={settings.targetSeconds} onChange={event => patch({ targetSeconds: +event.target.value })} /></label>
       <p className="editor-info">0 s prepara las partes tan pronto como sea posible. 10 s reparte su aparición; una parte pesada puede necesitar más tiempo.</p>
       <label className="editor-check"><input aria-label="Mostrar puntos de precarga" type="checkbox" checked={settings.points} onChange={event => patch({ points: event.target.checked })} />Mostrar siluetas de puntos</label>

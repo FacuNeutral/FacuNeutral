@@ -1,5 +1,5 @@
 import { useEditorStore } from "@/zustand/editor/editor.store";
-import type { Scenario } from "../data/scenarioSchema";
+import { DEFAULT_PATH_STONES, type Scenario } from "../data/scenarioSchema";
 import { resolveAtmosphere } from "../environment/atmosphere";
 import { NEUTRAL_SUN_TINT } from "../environment/lighting/timeOfDay";
 import { WIND_MODE_SETTINGS, type WindMode } from "../environment/weather/windMode";
@@ -163,6 +163,8 @@ export function PenLitterControls({ scene }: { scene: Scenario }) {
 export function TerrainControls({ scene }: { scene: Scenario }) {
    const s = useEditorStore();
    const undulation = resolveUndulation(scene);
+   const pathStones = scene.pathStones ?? DEFAULT_PATH_STONES;
+   const patchPathStones = (next: Partial<typeof DEFAULT_PATH_STONES>) => s.patchScenario({ pathStones: { ...pathStones, ...next } });
    const quality = useTerrainTextureQuality((state) => state.quality), setQuality = useTerrainTextureQuality((state) => state.setQuality);
    return <section className="editor-card">
       <h3>Terreno base</h3>
@@ -185,7 +187,17 @@ export function TerrainControls({ scene }: { scene: Scenario }) {
       </select></label>
       {TEXTURE_GROUPS.map(group => <TextureTuningControls key={group} group={group} className={input} />)}
       <label className="block text-sm">Separación: {(scene.gap ?? 0.035).toFixed(3)}<input className={input} type="range" min="0" max="0.085" step="0.005" value={scene.gap ?? 0.035} onChange={(e) => s.patchScenario({ gap: +e.target.value })} /></label>
-      <label className="block text-sm">Piedras: {Math.round((scene.stones ?? 0) * 100)}%<input className={input} type="range" min="0" max="1" step="0.05" value={scene.stones ?? 0} onChange={(e) => s.patchScenario({ stones: +e.target.value })} /></label>
+      <label className="block text-sm">Piedras sueltas en el suelo: {Math.round((scene.stones ?? 0) * 100)}%<input className={input} type="range" min="0" max="1" step="0.05" value={scene.stones ?? 0} onChange={(e) => s.patchScenario({ stones: +e.target.value })} /></label>
+      <h3>Piedras pequeñas del camino</h3>
+      <label className="block text-sm">Cantidad: {Math.round(pathStones.density * 100)}%
+         <input className={input} type="range" min="0" max="1" step="0.05" aria-label="Cantidad de piedras pequeñas del camino" value={pathStones.density} onChange={(e) => patchPathStones({ density: +e.target.value })} />
+      </label>
+      <label className="block text-sm">Grupos de 2 o 3 piedras: {Math.round(pathStones.clusterChance * 100)}%
+         <input className={input} type="range" min="0" max="1" step="0.05" aria-label="Probabilidad de grupos de piedras" value={pathStones.clusterChance} onChange={(e) => patchPathStones({ clusterChance: +e.target.value })} />
+      </label>
+      <label className="block text-sm">Grupos con pastito: {Math.round(pathStones.plantChance * 100)}%
+         <input className={input} type="range" min="0" max="1" step="0.05" aria-label="Porcentaje de grupos de piedras con pastito" value={pathStones.plantChance} onChange={(e) => patchPathStones({ plantChance: +e.target.value })} />
+      </label>
       <label className="block text-sm">Altura de base-bg: {(scene.baseBgOffset ?? 0).toFixed(2)}<input className={input} type="range" min="-5" max="2" step="0.05" value={scene.baseBgOffset ?? 0} onChange={(e) => s.patchScenario({ baseBgOffset: +e.target.value })} /></label>
       <label className="block text-sm">Grosor de base-bg: {(scene.baseBgThickness ?? 0.6).toFixed(2)}<input className={input} type="range" min="0.05" max="5" step="0.05" value={scene.baseBgThickness ?? 0.6} onChange={(e) => s.patchScenario({ baseBgThickness: +e.target.value })} /></label>
       <p className="editor-info">Estos valores afectan el terreno base. Las baldosas editadas conservan sus cambios hasta restaurarlas desde la barra inferior.</p>

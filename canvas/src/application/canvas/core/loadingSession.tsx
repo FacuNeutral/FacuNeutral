@@ -1,4 +1,4 @@
-import { useCallback, useId, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import type { AtmosphereSettings } from "../data/scenarioSchema";
 import { LoadingHologramContext } from "./LoadingHologram";
@@ -7,6 +7,7 @@ import { INITIAL, LoadingContext, type LoadingSnapshot, type LoadingTask } from 
 import "./loadingSession.css";
 
 export function LoadingSession({ settings = DEFAULT_LOADING, atmosphere, children, onComplete }: { settings?: LoadingSettings; atmosphere?: AtmosphereSettings; children: ReactNode; onComplete: () => void }) {
+   const showScreen = settings.showScreen;
    const [snapshot, setSnapshot] = useState(INITIAL);
    const [dismissed, setDismissed] = useState(false);
    const failed = useRef(false), finished = useRef(false);
@@ -23,6 +24,9 @@ export function LoadingSession({ settings = DEFAULT_LOADING, atmosphere, childre
       fadeFinished.current = true;
       finishExit();
    }, [finishExit]);
+   useEffect(() => {
+      if (!showScreen && snapshot.complete) finishFade();
+   }, [showScreen, snapshot.complete, finishFade]);
    const hologram = useMemo(() => ({ target: hologramCanvas, progress: snapshot.progress, color: settings.color, secondaryColor: settings.secondaryColor, finishing: snapshot.complete, complete: dismissed, settings, atmosphere, onFinished: finishExit }), [snapshot.progress, snapshot.complete, dismissed, settings, atmosphere, finishExit]);
    const report = useCallback((value: LoadingSnapshot) => {
       if (value.error) failed.current = true;
@@ -32,9 +36,9 @@ export function LoadingSession({ settings = DEFAULT_LOADING, atmosphere, childre
    }, []);
    const value = useMemo(() => ({ settings, report }), [settings, report]);
    // Keep the scene's providers stable so retiring the loader never remounts the farm.
-   return <LoadingContext.Provider value={value}><LoadingHologramContext.Provider value={dismissed ? null : hologram}>
+   return <LoadingContext.Provider value={value}><LoadingHologramContext.Provider value={dismissed || (!showScreen && !snapshot.error) ? null : hologram}>
       {children}
-      <AnimatePresence>{!dismissed && <LoadingOverlay key="loader" settings={settings} snapshot={snapshot} hologramCanvas={hologramCanvas} onFadeComplete={finishFade} />}</AnimatePresence>
+      <AnimatePresence>{!dismissed && (showScreen || snapshot.error) && <LoadingOverlay key="loader" settings={settings} snapshot={snapshot} hologramCanvas={hologramCanvas} onFadeComplete={finishFade} />}</AnimatePresence>
    </LoadingHologramContext.Provider></LoadingContext.Provider>;
 }
 
