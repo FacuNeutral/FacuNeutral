@@ -1,7 +1,7 @@
 import { useCanvasDebug, debugEffectEnabled, debugObjectEnabled, debugGroup, debugScenario, debugAtmosphere } from "../development/debug/debugOptions";
 import ObjectAppearance from "../shared/ObjectAppearance";
 import ProgressiveScene, { type LoadingPart } from "../core/ProgressiveScene";
-import { LOADING_STAGES, loadingObjectBatches } from "../core/loadingPolicy";
+import { DEFAULT_LOADING, LOADING_STAGES, loadingObjectBatches } from "../core/loadingPolicy";
 import { objectLoadingPreview, terrainLoadingPreview } from "../core/loadingPreview";
 import { useLoadingSession } from "../core/loadingContext";
 import { useSceneOptimization, useOptimizationResidency, partitionOptimizedObjects } from "./useSceneOptimization";
@@ -148,7 +148,7 @@ function SceneCamera({ scene, objects }: { scene: Scenario; objects: SceneObject
 
 const groundPlane = new Plane(new Vector3(0, 1, 0), 0);
 
-function TerrainHighlight({ scene, x, z, selected = false, color = "#a855f7", edge = "#c084fc", opacity }: { scene: Scenario; x: number; z: number; selected?: boolean; color?: string; edge?: string; opacity?: number }) {
+function TerrainHighlight({ scene, x, z, selected = false, color = scene.loading?.color ?? DEFAULT_LOADING.color, edge = scene.loading?.color ?? DEFAULT_LOADING.color, opacity }: { scene: Scenario; x: number; z: number; selected?: boolean; color?: string; edge?: string; opacity?: number }) {
    const geometry = useMemo(() => {
       const positions: number[] = [], indices: number[] = [];
       for (let v = 0; v <= 4; v++) for (let u = 0; u <= 4; u++) {
@@ -169,12 +169,12 @@ function TerrainHighlight({ scene, x, z, selected = false, color = "#a855f7", ed
 }
 
 /** Draw plain purple mesh edges without postprocessing or lighting effects. */
-function SelectedModelOutline({ id }: { id: string }) {
+function SelectedModelOutline({ id, color }: { id: string; color: string }) {
    const { scene } = useThree();
    const [overlay] = useState(() => new Group());
    const resources = useRef<{ traces: Map<Mesh, LineSegments>; material: LineBasicMaterial; matrix: Matrix4 } | null>(null);
    useEffect(() => {
-      const current = { traces: new Map<Mesh, LineSegments>(), material: new LineBasicMaterial({ color: "#c084fc", depthWrite: false, toneMapped: false }), matrix: new Matrix4() };
+      const current = { traces: new Map<Mesh, LineSegments>(), material: new LineBasicMaterial({ color, depthWrite: false, toneMapped: false }), matrix: new Matrix4() };
       resources.current = current;
       return () => {
          resources.current = null;
@@ -182,7 +182,7 @@ function SelectedModelOutline({ id }: { id: string }) {
          overlay.clear();
          current.material.dispose();
       };
-   }, [overlay]);
+   }, [overlay, color]);
    useFrame(() => {
       const current = resources.current;
       if (!current) return;
@@ -462,7 +462,7 @@ export default function EditorScene({ scene, interactive = false }: { scene: Sce
    parts.push({ id: "decoration", stage: "environment", preview: terrainPreview, node: <>
          {scene.stoneBorder && !debug?.hideBorders && !debug?.hiddenLayers.includes("environment") && <TerrainStoneBorder scene={optimization.borderScene} />}
          {!debug?.plainGround && !debug?.hiddenLayers.includes("environment") && !debug?.hiddenGroups.includes("pen-litter") && <PenLitter scene={litterDraft ? { ...terrainScene, penLitter: { ...(scene.penLitter ?? DEFAULT_PEN_LITTER), zones: litterDraft } } : terrainScene} />}
-         <OptimizationOutlines objects={optimizedObjects.outlined} color={optimization.color} lineWidth={optimization.lineWidth} />
+         <OptimizationOutlines objects={optimizedObjects.outlined} color={scene.loading?.color ?? DEFAULT_LOADING.color} lineWidth={optimization.lineWidth} />
          <PathLantern placements={lanterns} intensity={scene.lighting?.lanternIntensity} />
    </> });
    parts.push({ id: "atmosphere", stage: "atmosphere", preview: terrainPreview, node: <>
@@ -490,7 +490,7 @@ export default function EditorScene({ scene, interactive = false }: { scene: Sce
                         : [...scene.objects, { id: placement.id, object: "path-lantern", position: raw.position!, rotation: fence.rotation, size: fence.size, free: true }] });
                }}>
                <sphereGeometry args={[0.22 * (placement.scale ?? 1), 12, 8]} />
-               <meshBasicMaterial color={installed ? "#fbbf24" : "#a855f7"} transparent opacity={0.7} depthTest={false} toneMapped={false} />
+               <meshBasicMaterial color={installed ? "#fbbf24" : (scene.loading?.color ?? DEFAULT_LOADING.color)} transparent opacity={0.7} depthTest={false} toneMapped={false} />
             </mesh>;
          })}
          <SceneCamera scene={scene} objects={groundedObjects} />
@@ -542,9 +542,9 @@ export default function EditorScene({ scene, interactive = false }: { scene: Sce
             </mesh>;
          })}
          {active && (() => { const b = footprint(active); return <mesh position={[active.position[0] + (b.minX + b.maxX) / 2, groundHeight(active) + 0.035, active.position[2] + (b.minZ + b.maxZ) / 2]} rotation={[-Math.PI / 2, 0, 0]} raycast={() => null}>
-            <planeGeometry args={[b.maxX - b.minX, b.maxZ - b.minZ]} /><meshBasicMaterial color={valid ? "#a855f7" : "#ff5555"} transparent opacity={0.48} depthWrite={false} toneMapped={false} /><Edges color={valid ? "#c084fc" : "#ff5555"} lineWidth={2} toneMapped={false} />
+            <planeGeometry args={[b.maxX - b.minX, b.maxZ - b.minZ]} /><meshBasicMaterial color={valid ? (scene.loading?.color ?? DEFAULT_LOADING.color) : "#ff5555"} transparent opacity={0.48} depthWrite={false} toneMapped={false} /><Edges color={valid ? (scene.loading?.color ?? DEFAULT_LOADING.color) : "#ff5555"} lineWidth={2} toneMapped={false} />
          </mesh>; })()}
-         {active && <SelectedModelOutline key={active.id} id={active.id} />}
+         {active && <SelectedModelOutline color={scene.loading?.color ?? DEFAULT_LOADING.color} key={active.id} id={active.id} />}
          {state.mode === "placement" && active && (!state.draft || state.dragging) && <EditorGizmo object={{ ...active, position: [active.position[0], active.position[1] + groundHeight(active), active.position[2]] }} onDragStart={(event, axis) => beginDrag(active, event, axis)} onDragMove={move} onDragEnd={finish} />}
       </>}
    </WindModeContext.Provider>;

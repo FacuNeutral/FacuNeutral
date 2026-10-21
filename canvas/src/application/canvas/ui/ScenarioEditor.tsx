@@ -63,9 +63,26 @@ export default function ScenarioEditor() {
    useEditorShortcuts();
    const s = useEditorStore(), scene = s.db.scenarios.find((entry) => entry.id === s.scenarioId)!;
    const [search, setSearch] = useState("");
-   const [panel, setPanel] = useState<GlobalPanel>("terrain");
+   const [panel, setPanel] = useState<GlobalPanel>(() => {
+      try {
+         const panel = localStorage.getItem("poultry-track:editor-panel");
+         if (panel === "hour" || panel === "lighting" || panel === "atmosphere" || panel === "defaults") return panel;
+      } catch { /* Storage may be unavailable. */ }
+      return "terrain";
+   });
+   useEffect(() => {
+      try { localStorage.setItem("poultry-track:editor-panel", panel); } catch { /* Storage may be unavailable. */ }
+   }, [panel]);
    const [inspectorOpen, setInspectorOpen] = useState(false);
-   const [inspectorWidth, setInspectorWidth] = useState<number | null>(null);
+   const [inspectorWidth, setInspectorWidth] = useState<number | null>(() => {
+      try {
+         const width: unknown = JSON.parse(localStorage.getItem("poultry-track:editor-inspector-width") ?? "null");
+         return typeof width === "number" && Number.isFinite(width) && width >= 240 ? width : null;
+      } catch { return null; }
+   });
+   useEffect(() => {
+      try { localStorage.setItem("poultry-track:editor-inspector-width", JSON.stringify(inspectorWidth)); } catch { /* Storage may be unavailable. */ }
+   }, [inspectorWidth]);
    const inspectorRef = useRef<HTMLElement>(null);
    const resizeStart = useRef<{ x: number; width: number } | null>(null);
    const resizeInspector = (width: number) => setInspectorWidth(Math.round(Math.max(240, Math.min(width, window.innerWidth - 56))));

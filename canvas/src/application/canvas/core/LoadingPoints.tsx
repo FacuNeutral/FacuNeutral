@@ -3,7 +3,7 @@ import { useFrame } from "@react-three/fiber";
 import { BufferGeometry, Float32BufferAttribute, ShaderMaterial, Color } from "three";
 
 /** One GPU point batch, bounded by the session's global point budget. */
-export default function LoadingPoints({ positions, color = "#bdeaff", size = 2, revealSeconds = 2, onRevealComplete }: { positions: Float32Array; color?: string; size?: number; revealSeconds?: number; onRevealComplete?: () => void }) {
+export default function LoadingPoints({ positions, color = "#a855f7", size = 2, revealSeconds = 2, onRevealComplete }: { positions: Float32Array; color?: string; size?: number; revealSeconds?: number; onRevealComplete?: () => void }) {
    const geometry = useMemo(() => {
       const result = new BufferGeometry(); result.setAttribute("position", new Float32BufferAttribute(positions, 3)); return result;
    }, [positions]);

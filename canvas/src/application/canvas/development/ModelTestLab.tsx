@@ -200,7 +200,9 @@ export default function ModelTestLab({ onSandbox, onEditor, debugScene }: { onSa
             <div className="relative min-h-0 flex-1">
                <LabTestPanel modelId={model.id} modelLabel={model.label} refreshKey={resultsKey} running={running} />
                <CanvasViewport debugScene={debugScene}>
-                  <Lights underside={underside} dark={dark} solid={viewMode === "uv"} hour={hour} rainy={rainy} />
+                  {(model.terrain === "hologram" || model.terrain === "hologram-departure") && !dark
+                     ? <color attach="background" args={["#000000"]} />
+                     : <Lights underside={underside} dark={dark} solid={viewMode === "uv"} hour={hour} rainy={rainy} />}
                   {!underside && !dark && !model.terrain && <Terrain tiles={state.tiles} tileType={tileType} relief="flat" gap={0.01} stones={0} />}
                   {rainy && !dark && <Rain tiles={state.tiles} />}
                   <LabModel ref={target} slot={slot} terrain={model.terrain} />

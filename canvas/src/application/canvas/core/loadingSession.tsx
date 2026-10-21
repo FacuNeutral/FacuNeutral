@@ -1,38 +1,101 @@
-import { useCallback, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useId, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
+import { AnimatePresence, motion } from "motion/react";
+import type { AtmosphereSettings } from "../data/scenarioSchema";
 import { LoadingHologramContext } from "./LoadingHologram";
-import type { LoadingSettings } from "./loadingPolicy";
-import { DEFAULT_LOADING } from "./loadingPolicy";
+import { DEFAULT_LOADING, type LoadingSettings } from "./loadingPolicy";
+import { INITIAL, LoadingContext, type LoadingSnapshot, type LoadingTask } from "./loadingContext";
+import "./loadingSession.css";
 
-import { INITIAL, LoadingContext, type LoadingSnapshot } from "./loadingContext";
-
-export function LoadingSession({ settings = DEFAULT_LOADING, children, onComplete }: { settings?: LoadingSettings; children: ReactNode; onComplete: () => void }) {
+export function LoadingSession({ settings = DEFAULT_LOADING, atmosphere, children, onComplete }: { settings?: LoadingSettings; atmosphere?: AtmosphereSettings; children: ReactNode; onComplete: () => void }) {
    const [snapshot, setSnapshot] = useState(INITIAL);
-   const failed = useRef(false);
+   const [dismissed, setDismissed] = useState(false);
+   const failed = useRef(false), finished = useRef(false);
+   const exitFinished = useRef(false);
+   const fadeFinished = useRef(false);
    const hologramCanvas = useRef<HTMLCanvasElement>(null);
-   const hologram = useMemo(() => ({ target: hologramCanvas, progress: snapshot.progress, color: settings.color, complete: snapshot.complete }), [snapshot.progress, snapshot.complete, settings.color]);
+   const finishExit = useCallback(() => {
+      if (!finished.current || !fadeFinished.current || failed.current || exitFinished.current) return;
+      exitFinished.current = true;
+      setDismissed(true);
+      onComplete();
+   }, [onComplete]);
+   const finishFade = useCallback(() => {
+      fadeFinished.current = true;
+      finishExit();
+   }, [finishExit]);
+   const hologram = useMemo(() => ({ target: hologramCanvas, progress: snapshot.progress, color: settings.color, secondaryColor: settings.secondaryColor, finishing: snapshot.complete, complete: dismissed, settings, atmosphere, onFinished: finishExit }), [snapshot.progress, snapshot.complete, dismissed, settings, atmosphere, finishExit]);
    const report = useCallback((value: LoadingSnapshot) => {
       if (value.error) failed.current = true;
-      if (failed.current && !value.error) return;
-      setSnapshot(value); if (value.complete) onComplete();
-   }, [onComplete]);
+      if (finished.current || (failed.current && !value.error)) return;
+      if (value.complete) finished.current = true;
+      setSnapshot(value);
+   }, []);
    const value = useMemo(() => ({ settings, report }), [settings, report]);
-   return <LoadingContext.Provider value={value}><LoadingHologramContext.Provider value={hologram}>
+   // Keep the scene's providers stable so retiring the loader never remounts the farm.
+   return <LoadingContext.Provider value={value}><LoadingHologramContext.Provider value={dismissed ? null : hologram}>
       {children}
-      {!snapshot.complete && <div className="pointer-events-none absolute left-1/2 top-1/2 z-30 max-h-[90%] w-[min(420px,90%)] -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-2xl border border-white/20 bg-slate-950/60 p-6 text-white shadow-2xl backdrop-blur-md" aria-label="Carga del escenario" aria-busy={!snapshot.error}>
-         <div className="flex items-center justify-between gap-3"><h2 className="text-base font-semibold">{snapshot.error ? "Carga interrumpida" : "Preparando tu escenario"}</h2><span className="text-lg font-semibold tabular-nums" style={{ color: settings.color }}>{snapshot.progress}%</span></div>
-         <canvas ref={hologramCanvas} width={300} height={248} className="mx-auto h-52 w-full max-w-64" role="img" aria-label={`Gallina holográfica 3D, construida al ${snapshot.progress}%`} />
-         <ol aria-label="Tareas de carga" className="space-y-2.5 text-sm">
-            {(snapshot.tasks ?? [{ id: "prepare", label: snapshot.label, state: "active" }]).map(task => <li key={task.id} data-loading-state={task.state} className={`flex items-center gap-3 ${task.state === "pending" ? "text-white/45" : "text-white/95"}`}>
-               {task.state === "complete" ? <svg aria-label="Completado" viewBox="0 0 20 20" className="size-4 shrink-0" style={{ color: settings.color }}><path d="m4 10 4 4 8-9" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>
-                  : <span aria-label={task.state === "active" ? "Cargando" : "Pendiente"} className={`inline-block size-4 shrink-0 rounded-full border border-white/20 ${task.state === "active" && !snapshot.error ? "animate-spin will-change-transform" : ""}`} style={task.state === "active" ? { borderTopColor: settings.color } : undefined} />}
-               <span>{task.label}</span>
-            </li>)}
-         </ol>
-         <div role="progressbar" aria-label="Progreso del escenario" aria-valuemin={0} aria-valuemax={100} aria-valuenow={snapshot.progress} className="mt-5 h-2 overflow-hidden rounded-full bg-white/15">
-            <div className="h-full rounded-full transition-[width] duration-300" style={{ width: `${snapshot.progress}%`, background: settings.color }} />
-         </div>
-         <p role="status" className="mt-2 text-xs text-white/60">{snapshot.error ? "Puedes volver a intentar la carga." : snapshot.label}</p>
-         {snapshot.error && <div className="pointer-events-auto mt-2 text-xs"><p>{snapshot.error}</p><button className="mt-2 rounded bg-white/15 px-3 py-1" onClick={() => location.reload()}>Reintentar carga</button></div>}
-      </div>}
+      <AnimatePresence>{!dismissed && <LoadingOverlay key="loader" settings={settings} snapshot={snapshot} hologramCanvas={hologramCanvas} onFadeComplete={finishFade} />}</AnimatePresence>
    </LoadingHologramContext.Provider></LoadingContext.Provider>;
+}
+
+/** Unmounted after its exit fade; no loader UI or animations remain in the scene. */
+function LoadingOverlay({ settings, snapshot, hologramCanvas, onFadeComplete }: { settings: LoadingSettings; snapshot: LoadingSnapshot; hologramCanvas: RefObject<HTMLCanvasElement | null>; onFadeComplete: () => void }) {
+   const eggFilterId = useId();
+   const tasks: LoadingTask[] = snapshot.tasks ?? [{ id: "prepare", label: snapshot.label, state: "active" }];
+   const previous = tasks.filter(task => task.state === "complete").slice(-1)[0];
+   const active = tasks.find(task => task.state === "active");
+   const visibleTasks = snapshot.complete ? [] : [previous, active].filter((task): task is LoadingTask => Boolean(task));
+   const style = {
+      "--loading-background-opacity": settings.backgroundOpacity ?? DEFAULT_LOADING.backgroundOpacity,
+      "--loading-diamond-color": settings.diamondColor ?? DEFAULT_LOADING.diamondColor,
+      "--loading-grid-line-width": `${settings.cardGridLineWidth ?? DEFAULT_LOADING.cardGridLineWidth}px`,
+      "--loading-grid-size": `${settings.cardGridSize ?? DEFAULT_LOADING.cardGridSize}px`,
+      "--loading-grid-color": settings.cardGridColor ?? DEFAULT_LOADING.cardGridColor,
+      "--loading-card-opacity": settings.cardOpacity ?? DEFAULT_LOADING.cardOpacity,
+      "--loading-primary": settings.color,
+      "--loading-secondary": settings.secondaryColor ?? DEFAULT_LOADING.secondaryColor,
+      "--loading-accent": snapshot.complete ? settings.secondaryColor ?? DEFAULT_LOADING.secondaryColor : settings.color,
+      "--loading-progress": `${snapshot.progress}%`,
+   } as CSSProperties;
+   return <motion.div className="scenario-loading-container" style={style} initial={{ opacity: 0 }}
+      variants={{ visible: { opacity: 1, transition: { duration: 0.4 } }, complete: { opacity: 0, transition: { delay: 1.4, duration: 0.5, ease: "easeOut" } } }}
+      animate={snapshot.complete ? "complete" : "visible"} exit={{ opacity: 0, transition: { duration: 0 } }}
+      onAnimationComplete={definition => { if (definition === "complete") onFadeComplete(); }}>
+         <div className={`scenario-loading-diamonds${snapshot.complete ? " scenario-loading-diamonds--complete" : ""}`} aria-hidden="true">
+            {[2, 4, 6, 8, 10].map((step, index) => <div key={step} className="scenario-loading-diamond" style={{ "--diamond-step": step, "--diamond-delay": `${-index * 0.09}s` } as CSSProperties}>
+               {[0, 1, 2, 3].map(corner => <span key={corner} className="scenario-loading-diamond-fragment" style={{
+                  "--fragment-x": `${corner === 0 || corner === 1 ? 18 : -18}px`,
+                  "--fragment-y": `${corner === 0 || corner === 3 ? -12 : 12}px`,
+                  "--fragment-turn": `${corner % 2 === 0 ? 9 : -9}deg`,
+               } as CSSProperties} />)}
+            </div>)}
+         </div>
+         <div className="scenario-loading-frame">
+         <section className={`scenario-loading-card${snapshot.complete ? " scenario-loading-card--complete" : ""}`} aria-label="Carga del escenario" aria-busy={!snapshot.error && !snapshot.complete}>
+            <svg width="0" height="0" aria-hidden="true" className="scenario-loading-filter"><defs>
+               <filter id={eggFilterId} colorInterpolationFilters="sRGB" x="0" y="0" width="100%" height="100%">
+                  <feColorMatrix type="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  6 6 6 0 -0.1" />
+               </filter>
+            </defs></svg>
+            {snapshot.error && <h2>Carga interrumpida</h2>}
+            <canvas ref={hologramCanvas} width={480} height={400} className="scenario-loading-hologram" role="img" aria-label={snapshot.complete ? "Gallina con texturas, picoteando en el centro" : `Gallina holográfica 3D, construida al ${snapshot.progress}%`} />
+            <ol className="scenario-loading-tasks" aria-label="Tareas de carga">
+               <AnimatePresence initial={false} mode="popLayout">{visibleTasks.map(task => <motion.li layout key={task.id} data-loading-state={task.state} initial={{ opacity: 0, y: 14 }} animate={{ opacity: task.state === "complete" ? 0.5 : 1, y: 0 }} exit={{ opacity: 0, y: -16, filter: "blur(3px)" }} transition={{ duration: 0.35 }}>
+                  {task.state === "complete" ? <span aria-label="Completado">✓</span> : <span className={snapshot.error ? "" : "scenario-loading-spinner"} aria-label="Cargando" />}
+                  {task.label}
+               </motion.li>)}</AnimatePresence>
+            </ol>
+            <p className="scenario-loading-number" role={snapshot.complete ? undefined : "status"} aria-hidden={snapshot.complete}>{snapshot.progress}%</p>
+            <div className="scenario-loading-progress-slot">
+               {snapshot.complete ? <motion.p className="scenario-loading-starting" role="status" aria-label="INICIANDO..." initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
+                  INICIANDO<span className="scenario-loading-dots" aria-hidden="true"><span>.</span><span>.</span><span>.</span></span>
+               </motion.p> : <div role="progressbar" aria-label="Progreso del escenario" aria-valuemin={0} aria-valuemax={100} aria-valuenow={snapshot.progress} className="scenario-loading-track">
+                  <div className="scenario-loading-fill" />
+                  <div className="scenario-loading-egg-travel" aria-hidden="true"><span className="scenario-loading-egg-position"><img src={`${import.meta.env.BASE_URL}favicon.png`} className="scenario-loading-egg" style={{ filter: `url(#${eggFilterId})` }} alt="" draggable={false} /></span></div>
+               </div>}
+            </div>
+            {snapshot.error && <div className="scenario-loading-error"><p>{snapshot.error}</p><button onClick={() => location.reload()}>Reintentar carga</button></div>}
+         </section>
+         </div>
+      </motion.div>;
 }

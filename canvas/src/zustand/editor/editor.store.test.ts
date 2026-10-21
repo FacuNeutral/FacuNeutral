@@ -5,6 +5,7 @@ import { createScenarioDatabase } from "@/application/canvas/data/createScenario
 import type { SceneObject } from "@/application/canvas/data/scenarioSchema";
 import { scenarioRepository } from "./editor.repository";
 import { lanternPostOptions, pathLanternPlacements } from "@/application/canvas/scene/config/pathLanterns";
+import { DEFAULT_LOADING } from "@/application/canvas/core/loadingPolicy";
 import { databaseSchema } from "@/application/canvas/data/scenarioSchema";
 
 const cube = (patch: Partial<SceneObject> = {}): SceneObject => ({ id: "cube-a", object: "cube", position: [0, 0, 0], rotation: 0, size: 1, free: false, ...patch });
@@ -18,7 +19,7 @@ const object = () => store.getState().db.scenarios.find((s) => s.id === "testing
 
 describe("editor slices and prototype history", () => {
    it("persists loading controls and preserves opt-outs through undo, redo and reload", async () => {
-      const settings = { enabled: false, points: false, color: "#ff00cc", maxPoints: 0, pointSize: 3, revealSeconds: 1.5, targetSeconds: 0,
+      const settings = { ...DEFAULT_LOADING, platformTile: "stone" as const, ambientLightColor: "#4455ff", keyLightColor: "#aabbff", fillLightColor: "#667788", rimLightColor: "#ff99cc", enabled: false, points: false, color: "#ff00cc", secondaryColor: "#e879f9", cardOpacity: 0, cardGridSize: 180, cardGridLineWidth: 2.5, cardGridColor: "#667788", maxPoints: 0, pointSize: 3, revealSeconds: 1.5, targetSeconds: 0,
          stages: { terrain: true, structures: false, equipment: true, environment: false, entities: true, atmosphere: false } };
       const scene = () => store.getState().db.scenarios.find(scene => scene.id === "testing")!;
       const original = scene().loading;

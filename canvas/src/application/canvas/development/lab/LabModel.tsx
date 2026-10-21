@@ -103,7 +103,7 @@ const LabModel = forwardRef<Group, { slot: SandboxSlot; terrain?: LabModelDefini
    return (
       <group ref={ref}>
          {terrain === "loading" && <LoadingPointLab />}
-         {terrain === "hologram" && <LoadingHologramModel progress={75} color="#54ffdf" />}
+         {(terrain === "hologram" || terrain === "hologram-departure") && <LoadingHologramModel progress={terrain === "hologram-departure" ? 100 : 75} finishing={terrain === "hologram-departure"} exitPreview={terrain === "hologram-departure" ? 0.16 : undefined} color="#a855f7" secondaryColor="#15b981" />}
          {terrain === "grass" && <Terrain tiles={4} cellAt={grassLabCell} tileType={grassLabType} stones={0} />}
          {terrain === "optimization" && <OptimizationGhost color="#a855f7" object={{
             id: "lab-transition-house", object: "house", variant: "brick-terracotta", position: [0, 0, 0], rotation: 0, size: 1, free: false,

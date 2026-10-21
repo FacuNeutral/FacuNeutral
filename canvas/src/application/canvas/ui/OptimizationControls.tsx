@@ -2,6 +2,7 @@ import type { OptimizationSettings, Scenario } from "../data/scenarioSchema";
 import { DEFAULT_OPTIMIZATION, OPTIMIZATION_MODES, protectedBounds } from "../scene/optimization";
 import { useEditorStore } from "@/zustand/editor/editor.store";
 import LoadingControls from "./LoadingControls";
+import { DEFAULT_LOADING } from "../core/loadingPolicy";
 
 export default function OptimizationControls({ scene }: { scene: Scenario }) {
    const patchScenario = useEditorStore(s => s.patchScenario);
@@ -22,7 +23,7 @@ export default function OptimizationControls({ scene }: { scene: Scenario }) {
             <li>Optimized: DPI 1.25, solo la zona protegida y contornos violetas de todos los objetos exteriores, incluida la casa.</li>
             <li>Full zoom: DPI 1.5, solo la zona protegida, sin contornos exteriores.</li>
          </ul>
-         <label>Color del lineado<input aria-label="Color del mallado" type="color" value={settings.lineColor} onChange={e => patch({ lineColor: e.target.value })} /></label>
+         <label>Color del lineado<input aria-label="Color del mallado" type="color" value={scene.loading?.color ?? DEFAULT_LOADING.color} onChange={e => patchScenario({ loading: { ...(scene.loading ?? DEFAULT_LOADING), color: e.target.value } })} /></label>
          <label>Grosor del lineado: {settings.lineWidth} px<input aria-label="Grosor del lineado" type="range" min="1" max="6" step="0.5" value={settings.lineWidth} onChange={e => patch({ lineWidth: +e.target.value })} /></label>
          <p className="editor-info">Los contornos son persistentes y no dependen del terreno ni del zoom. Los modelos exteriores y sus texturas no se renderizan: solo se dibujan líneas simplificadas.</p>
       </section>

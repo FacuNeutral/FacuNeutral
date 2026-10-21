@@ -3,7 +3,7 @@ import { useFrame, useThree } from "@react-three/fiber";
 import { useProgress } from "@react-three/drei";
 import { Group, Material, Mesh, Texture, WebGLRenderTarget, NoToneMapping } from "three";
 import { PreparationContext, useLoadingSession } from "./loadingContext";
-import { LOADING_LABELS, LOADING_STAGES, loadingProgress, type LoadingStage } from "./loadingPolicy";
+import { DEFAULT_LOADING, LOADING_LABELS, LOADING_STAGES, loadingProgress, type LoadingStage } from "./loadingPolicy";
 import LoadingPoints from "./LoadingPoints";
 import { surfacePoints } from "./loadingSurface";
 
@@ -200,6 +200,6 @@ export default function ProgressiveScene({ parts, postprocessing = false }: { pa
    return <>{nodes.map((part, index) => (done || index <= completed + 1) && <ScenePart key={part.id} part={part} active={!done && index === completed} preload={!done && index === completed + 1} complete={done || index < completed}
       onDone={advance} onProgress={progress} onError={error}
       pointLimit={settings?.enabled && settings.points && part.stage !== "atmosphere" && settings.stages[part.stage] ? settings.maxPoints : 0}
-      color={settings?.color ?? "#bdeaff"} pointSize={settings?.pointSize ?? 2} revealSeconds={settings?.revealSeconds ?? 2}
+      color={settings?.color ?? DEFAULT_LOADING.color} pointSize={settings?.pointSize ?? 2} revealSeconds={settings?.revealSeconds ?? 2}
       earliestReveal={started + (settings?.enabled && settings.stages[part.stage] ? settings.targetSeconds * 1000 * (index + 1) / loadingParts.length : 0)} />)}</>;
 }

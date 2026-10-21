@@ -1,10 +1,21 @@
 import { createContext, Suspense, useContext, useEffect, useMemo, useRef, type RefObject } from "react";
 import { createPortal, useFrame, useThree } from "@react-three/fiber";
 import { useGLTF } from "@react-three/drei";
-import { AdditiveBlending, Box3, BufferAttribute, BufferGeometry, Color, DoubleSide, Group, Mesh, OrthographicCamera, Scene, ShaderMaterial, Vector3, WebGLRenderTarget } from "three";
+import { AdditiveBlending, Box3, BufferAttribute, BufferGeometry, Color, DoubleSide, Group, Mesh, OrthographicCamera, Scene, ShaderMaterial, SRGBColorSpace, Vector3, WebGLRenderTarget } from "three";
 import { henModelUrl } from "../assets/manifest";
+import { DEFAULT_LOADING, type LoadingSettings } from "./loadingPolicy";
+import { createHenRig } from "../objects/entities/chicken/henRig";
+import { applyHenAnimation } from "../objects/entities/chicken/useHenAnimation";
 
-interface LoadingHologramState { target: RefObject<HTMLCanvasElement>; progress: number; color: string; complete: boolean }
+import { N8AOPostPass } from "n8ao";
+import type { AtmosphereSettings } from "../data/scenarioSchema";
+import { TIME_OF_DAY_PRESETS } from "../environment/lighting/timeOfDay";
+import { resolveAtmosphere } from "../environment/atmosphere";
+import { SunlightGradeEffect } from "../environment/effects/SunlightGradeEffect";
+import { sceneEffectLevels } from "../environment/effects/sceneEffectLevels";
+import { BlendFunction, BloomEffect, CopyPass, EffectComposer, EffectPass, FXAAEffect, NoiseEffect, RenderPass, ToneMappingEffect, ToneMappingMode, VignetteEffect } from "postprocessing";
+
+interface LoadingHologramState { target: RefObject<HTMLCanvasElement>; progress: number; color: string; secondaryColor?: string; finishing?: boolean; complete: boolean; settings?: LoadingSettings; atmosphere?: AtmosphereSettings; onFinished?: () => void }
 export const LoadingHologramContext = createContext<LoadingHologramState | null>(null);
 
 const vertexShader = `
@@ -13,19 +24,28 @@ const vertexShader = `
    varying vec3 vNormal;
    varying vec2 vUv;
    void main() {
-      vPosition = position;
       vUv = uv;
-      vNormal = normalize(normalMatrix * normal);
-      vec3 p = position;
+      vec3 surfaceNormal = normal;
+      vec4 p = vec4(position, 1.0);
+      #ifdef USE_INSTANCING
+         mat3 instanceNormal = mat3(instanceMatrix);
+         surfaceNormal /= vec3(dot(instanceNormal[0], instanceNormal[0]), dot(instanceNormal[1], instanceNormal[1]), dot(instanceNormal[2], instanceNormal[2]));
+         surfaceNormal = instanceNormal * surfaceNormal;
+         p = instanceMatrix * p;
+      #endif
+      vPosition = p.xyz;
+      vNormal = normalize(normalMatrix * surfaceNormal);
       float glitch = step(4.7, mod(uTime, 5.2));
       p.x += glitch * sin(floor(p.y * 32.0) + uTime * 95.0) * 0.018;
-      gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
+      gl_Position = projectionMatrix * modelViewMatrix * p;
    }
 `;
 const fragmentShader = `
    uniform float uTime;
    uniform float uProgress;
+   uniform float uBrightness;
    uniform vec3 uColor;
+   uniform vec3 uSecondaryColor;
    varying vec3 vPosition;
    varying vec3 vNormal;
    varying vec2 vUv;
@@ -40,14 +60,38 @@ const fragmentShader = `
       float halo = pow(0.5 + 0.5 * cos((vPosition.y - uTime * 0.22) * 28.0), 28.0);
       float brightness = 0.32 + rim * 0.9 + scan * 0.18 + halo * 0.55 + circle * 0.18 + head * 1.1;
       float alpha = built * (0.43 + rim * 0.4 + head * 0.17) + (1.0 - built) * 0.018;
-      gl_FragColor = vec4(uColor * brightness, alpha);
+      float wave = 0.5 + 0.5 * sin(vPosition.y * 8.0 + vPosition.x * 3.0 - uTime * 2.0);
+      vec3 gradient = mix(uColor, uSecondaryColor, wave);
+      gl_FragColor = vec4(gradient * brightness * uBrightness, alpha);
    }
 `;
 
 /** The real GLB surface, normalized around its vertical axis with feet at y=0. */
-export function LoadingHologramModel({ progress, color }: { progress: number; color: string }) {
+export function LoadingHologramModel({ progress, color, secondaryColor = DEFAULT_LOADING.secondaryColor, finishing = false, settings = DEFAULT_LOADING, onFinished, onExitProgress, exitPreview }: { settings?: LoadingSettings; progress: number; color: string; secondaryColor?: string; finishing?: boolean; onFinished?: () => void; onExitProgress?: (progress: number, opacity: number) => void; exitPreview?: number }) {
    const { scene: source } = useGLTF(henModelUrl);
+   const departure = useRef<Group>(null);
+   const exitTime = useRef(0), exitYaw = useRef<number | null>(null), exitDone = useRef(false);
+   const previewTime = (exitPreview ?? 0) * 2;
+   const rig = useMemo(() => {
+      const rig = createHenRig(source);
+      // Render the textured bird on its own layer; fade the composed image instead of its feathers.
+      for (const mesh of rig.meshes) if (exitPreview === undefined) mesh.layers.set(1);
+      if (exitPreview !== undefined) {
+         applyHenAnimation(rig, "peck", previewTime);
+         rig.model.updateMatrixWorld(true);
+         for (const mesh of rig.meshes) { mesh.skeleton.update(); mesh.computeBoundingBox(); }
+      }
+      return rig;
+   }, [source, exitPreview, previewTime]);
+   useEffect(() => () => rig.dispose(), [rig]);
    const rotation = useRef<Group>(null);
+   const floating = useRef<Group>(null);
+   const beamMaterial = useRef<import("three").LineBasicMaterial>(null);
+   const sparkMaterial = useRef<import("three").PointsMaterial>(null);
+   const emitterMaterial = useRef<import("three").MeshBasicMaterial>(null);
+   const accent = useMemo(() => new Color(color), []);
+   const targetColor = useMemo(() => new Color(), []);
+   const waveColor = useMemo(() => new Color(), []);
    const time = useRef(0);
    const { geometry, samples } = useMemo(() => {
       source.updateMatrixWorld(true);
@@ -76,7 +120,7 @@ export function LoadingHologramModel({ progress, color }: { progress: number; co
       return { geometry, samples };
    }, [source]);
    const material = useMemo(() => new ShaderMaterial({ vertexShader, fragmentShader, transparent: true, depthWrite: false, side: DoubleSide,
-      uniforms: { uTime: { value: 0 }, uProgress: { value: 0 }, uColor: { value: new Color(color) } } }), []);
+      uniforms: { uTime: { value: 0 }, uProgress: { value: Math.max(0.015, progress / 100) }, uBrightness: { value: 1 }, uColor: { value: new Color(color) }, uSecondaryColor: { value: new Color(secondaryColor) } } }), []);
    const beams = useMemo(() => new BufferGeometry(), []);
    const sparks = useMemo(() => new BufferGeometry(), []);
    const emitters = useMemo(() => [new Vector3(-0.85, 1.2, 0.55), new Vector3(-0.28, 1.45, -0.2), new Vector3(0.28, 1.45, -0.2), new Vector3(0.85, 1.2, 0.55)], []);
@@ -94,9 +138,34 @@ export function LoadingHologramModel({ progress, color }: { progress: number; co
       const build = material.uniforms.uProgress.value + (targetBuild - material.uniforms.uProgress.value) * (1 - Math.exp(-delta * 8));
       const yaw = t * Math.PI / 6;
       rotation.current.rotation.y = yaw;
+      if (finishing && departure.current) {
+         exitTime.current = exitPreview === undefined ? Math.min(2, exitTime.current + Math.min(delta, 0.1)) : exitPreview * 2;
+         const elapsed = exitTime.current;
+
+         const orient = Math.min(1, elapsed / 0.3);
+         exitYaw.current ??= Math.atan2(Math.sin(yaw), Math.cos(yaw));
+         departure.current.rotation.y = exitYaw.current * (1 - orient * orient * (3 - 2 * orient));
+         applyHenAnimation(rig, reducedMotion ? "idle" : "peck", elapsed);
+         departure.current.position.set(0, 0, 0);
+         departure.current.scale.setScalar(1);
+         rotation.current.rotation.y = departure.current.rotation.y;
+         departure.current.visible = elapsed < 2;
+         onExitProgress?.(elapsed / 2, 1);
+         if (elapsed >= 2 && !exitDone.current && exitPreview === undefined) {
+            exitDone.current = true;
+            onFinished?.();
+         }
+      }
       material.uniforms.uTime.value = t;
       material.uniforms.uProgress.value = build;
-      material.uniforms.uColor.value.set(color);
+      accent.lerp(targetColor.set(finishing ? secondaryColor : color), 1 - Math.exp(-delta * 4));
+      waveColor.copy(accent).lerp(targetColor.set("#ffffff"), finishing ? 0.08 : 0.35);
+      material.uniforms.uColor.value.copy(accent);
+      material.uniforms.uSecondaryColor.value.copy(waveColor);
+      beamMaterial.current?.color.copy(accent);
+      sparkMaterial.current?.color.copy(accent);
+      emitterMaterial.current?.color.copy(accent);
+      if (floating.current) floating.current.position.y = finishing ? 0 : Math.sin(t * 1.25) * 0.025;
       const candidates = samples.filter(p => Math.abs(p.y - build) < 0.045 && p.x * -Math.sin(yaw) + p.z * Math.cos(yaw) > -0.02);
       const targets = candidates.length ? candidates : samples;
       for (let i = 0; i < 48; i++) {
@@ -110,11 +179,41 @@ export function LoadingHologramModel({ progress, color }: { progress: number; co
       sparks.attributes.position.needsUpdate = true;
    });
    return <group>
-      <group ref={rotation}><mesh geometry={geometry} material={material} dispose={null} /></group>
-      <lineSegments geometry={beams} frustumCulled={false}><lineBasicMaterial color={color} transparent opacity={0.32} blending={AdditiveBlending} depthWrite={false} /></lineSegments>
-      <points geometry={sparks} frustumCulled={false}><pointsMaterial color={color} size={0.018} transparent opacity={0.9} blending={AdditiveBlending} depthWrite={false} /></points>
-      {emitters.map((p, i) => <mesh key={i} position={p}><sphereGeometry args={[0.014, 8, 6]} /><meshBasicMaterial color={color} /></mesh>)}
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.004, 0]} scale={[1, 0.6, 1]}><circleGeometry args={[0.48, 48]} /><meshBasicMaterial color={color} transparent opacity={0.07} depthWrite={false} /></mesh>
+      <LoadingPlatformLighting settings={settings} daylight={finishing} />
+      <group ref={floating}>
+         <group ref={rotation}>
+            <mesh visible={!finishing} geometry={geometry} material={material} dispose={null} />
+         </group>
+         <group ref={departure} visible={finishing}><primitive object={rig.model} dispose={null} /></group>
+         {!finishing && <group>
+         <lineSegments geometry={beams} frustumCulled={false}><lineBasicMaterial ref={beamMaterial} color={color} transparent opacity={0.32} blending={AdditiveBlending} depthWrite={false} /></lineSegments>
+         <points geometry={sparks} frustumCulled={false}><pointsMaterial ref={sparkMaterial} color={color} size={0.018} transparent opacity={0.9} blending={AdditiveBlending} depthWrite={false} /></points>
+         <instancedMesh args={[undefined, undefined, emitters.length]} ref={mesh => {
+            if (!mesh) return;
+            const transform = new Group();
+            emitters.forEach((position, i) => { transform.position.copy(position); transform.updateMatrix(); mesh.setMatrixAt(i, transform.matrix); });
+            mesh.instanceMatrix.needsUpdate = true;
+         }}><sphereGeometry args={[0.014, 8, 6]} /><meshBasicMaterial ref={emitterMaterial} color={color} /></instancedMesh>
+         </group>}
+      </group>
+   </group>;
+}
+
+/** Reuses the scene's night palette, with independently editable light tones. */
+function LoadingPlatformLighting({ settings, daylight = false }: { settings: LoadingSettings; daylight?: boolean }) {
+   const night = TIME_OF_DAY_PRESETS.night;
+   if (daylight) {
+      const day = TIME_OF_DAY_PRESETS.day;
+      return <group>
+         <hemisphereLight layers-mask={3} color={day.hemisphere.sky} groundColor={day.hemisphere.ground} intensity={day.hemisphere.intensity} />
+         <directionalLight layers-mask={3} position={day.sun.position} color={day.sun.color} intensity={day.sun.intensity} />
+      </group>;
+   }
+   return <group>
+      <hemisphereLight color={settings.ambientLightColor ?? night.hemisphere.sky} groundColor={night.hemisphere.ground} intensity={night.hemisphere.intensity * 0.55} />
+      <directionalLight position={[3, 5, -3]} color={settings.keyLightColor ?? night.sun.color} intensity={night.sun.intensity} />
+      <pointLight position={[-1.5, 1.8, 2]} color={settings.fillLightColor ?? DEFAULT_LOADING.fillLightColor} intensity={3} distance={6} />
+      <pointLight position={[1.5, 1.4, -1]} color={settings.rimLightColor ?? DEFAULT_LOADING.rimLightColor} intensity={4} distance={5} />
    </group>;
 }
 
@@ -126,17 +225,65 @@ export function LoadingHologramRenderer() {
 
 function HologramPass({ state }: { state: LoadingHologramState }) {
    const { gl } = useThree();
+   const departureProgress = useRef(0);
+   const departureOpacity = useRef(1);
    const scene = useMemo(() => new Scene(), []);
    const camera = useMemo(() => {
-      const camera = new OrthographicCamera(-1.03, 1.03, 1.52, -0.18, 0.1, 10);
-      camera.position.set(0, 0, 4);
+      const camera = new OrthographicCamera(-1.38, 1.38, 1.15, -1.15, 0.1, 10);
+      camera.position.set(0, 1.6, 4);
+      camera.lookAt(0, 0.5, 0);
+      camera.updateMatrixWorld();
       return camera;
    }, []);
-   const target = useMemo(() => new WebGLRenderTarget(300, 248), []);
-   const pixels = useMemo(() => new Uint8Array(300 * 248 * 4), []);
+   const target = useMemo(() => {
+      const target = new WebGLRenderTarget(480, 400);
+      target.texture.colorSpace = SRGBColorSpace;
+      return target;
+   }, []);
+   // The loader shares the viewport renderer, but its effects stay in small offscreen buffers.
+   const pipeline = useMemo(() => {
+      const autoClear = gl.autoClear;
+      const toneMapping = gl.toneMapping;
+      const composer = new EffectComposer(gl);
+      composer.autoRenderToScreen = false;
+      composer.inputBuffer.setSize(480, 400); composer.outputBuffer.setSize(480, 400);
+      const effects = resolveAtmosphere(state.atmosphere).effects;
+      const levels = sceneEffectLevels(effects.intensity);
+      const grade = new SunlightGradeEffect(camera);
+      grade.setSettings({ strength: levels.grade, daylight: 0, sunColor: TIME_OF_DAY_PRESETS.night.sun.color, sunDirection: TIME_OF_DAY_PRESETS.night.sun.position });
+      const noise = new NoiseEffect({ blendFunction: BlendFunction.SOFT_LIGHT });
+      noise.blendMode.opacity.value = (effects.grain ?? 0.18) * 0.16;
+      composer.addPass(new RenderPass(scene, camera));
+      if (effects.enabled) {
+         const ao = new N8AOPostPass(scene, camera);
+         Object.assign(ao.configuration, { halfRes: true, aoRadius: levels.ao.radius, distanceFalloff: 1, intensity: levels.ao.intensity,
+            color: new Color("#1b1309"), denoiseIterations: 1, transparencyAware: false });
+         ao.autoDetectTransparency = false;
+         ao.setQualityMode("Performance");
+         composer.addPass(ao);
+      }
+      composer.addPass(new EffectPass(camera,
+         ...(effects.enabled ? [grade,
+            new BloomEffect({ mipmapBlur: true, intensity: levels.bloom.intensity, luminanceThreshold: levels.bloom.threshold, luminanceSmoothing: 0.25 }),
+            new VignetteEffect({ darkness: levels.vignette.darkness, offset: levels.vignette.offset })] : []),
+         new ToneMappingEffect({ mode: ToneMappingMode.ACES_FILMIC }),
+         ...(effects.enabled && (effects.smoothing ?? 0.75) > 0 ? [new FXAAEffect()] : []),
+         ...(effects.enabled && (effects.grain ?? 0.18) > 0 ? [noise] : [])));
+      // Unused effects also own GPU materials and need explicit disposal.
+      if (!effects.enabled) grade.dispose();
+      if (!effects.enabled || effects.grain === 0) noise.dispose();
+      composer.addPass(new CopyPass(target, false));
+      // Resize targets only: composer.setSize would also resize the shared visible canvas.
+      composer.inputBuffer.setSize(480, 400); composer.outputBuffer.setSize(480, 400);
+      composer.passes.forEach(pass => pass.setSize(480, 400));
+      gl.autoClear = autoClear; gl.toneMapping = toneMapping;
+      return { composer, grade, levels };
+   }, [gl, scene, camera, target, state.atmosphere]);
+   const pixels = useMemo(() => new Uint8Array(480 * 400 * 4), []);
+   const floorPixels = useMemo(() => new Uint8Array(480 * 400 * 4), []);
    const image = useRef<ImageData | null>(null), elapsed = useRef(0);
    const clearColor = useMemo(() => new Color(), []);
-   useEffect(() => () => target.dispose(), [target]);
+   useEffect(() => () => { target.dispose(); pipeline.composer.dispose(); }, [target, pipeline]);
    useFrame((_, delta) => {
       elapsed.current += delta;
       const canvas = state?.target.current;
@@ -144,23 +291,45 @@ function HologramPass({ state }: { state: LoadingHologramState }) {
       elapsed.current = 0;
       const context = canvas.getContext("2d");
       if (!context) return;
-      image.current ??= context.createImageData(300, 248);
+      image.current ??= context.createImageData(480, 400);
+      const preset = TIME_OF_DAY_PRESETS[state.finishing ? "day" : "night"];
+      pipeline.grade.setSettings({ strength: pipeline.levels.grade, daylight: state.finishing ? 1 : 0, sunColor: preset.sun.color, sunDirection: preset.sun.position });
+      // Keep the hen centered while it pecks in place.
+      const lift = 0;
+      camera.position.y = 1.6 + lift;
+      camera.lookAt(0, 0.5 + lift, 0);
+      camera.updateMatrixWorld();
       const previous = gl.getRenderTarget(), alpha = gl.getClearAlpha(), autoClear = gl.autoClear;
       gl.getClearColor(clearColor);
       try {
          gl.autoClear = true;
          gl.setRenderTarget(target);
          gl.setClearColor(0x000000, 0);
-         gl.render(scene, camera);
-         gl.readRenderTargetPixels(target, 0, 0, 300, 248, pixels);
+         camera.layers.set(0);
+         pipeline.composer.render(1 / 24);
+         gl.readRenderTargetPixels(target, 0, 0, 480, 400, pixels);
+         if (state.finishing) {
+            floorPixels.set(pixels);
+            camera.layers.set(1);
+            pipeline.composer.render(1 / 24);
+            gl.readRenderTargetPixels(target, 0, 0, 480, 400, pixels);
+            const opacity = departureOpacity.current;
+            // Source-over compositing fades the complete textured silhouette smoothly.
+            for (let i = 0; i < pixels.length; i += 4) {
+               const alpha = pixels[i + 3] / 255 * opacity;
+               for (let channel = 0; channel < 3; channel++) pixels[i + channel] = pixels[i + channel] * opacity + floorPixels[i + channel] * (1 - alpha);
+               pixels[i + 3] = alpha * 255 + floorPixels[i + 3] * (1 - alpha);
+            }
+         }
       } finally {
+         camera.layers.set(0);
          gl.setRenderTarget(previous);
          gl.setClearColor(clearColor, alpha);
          gl.autoClear = autoClear;
       }
       const data = image.current.data;
-      for (let y = 0; y < 248; y++) for (let x = 0; x < 300; x++) {
-         const from = ((247 - y) * 300 + x) * 4, to = (y * 300 + x) * 4;
+      for (let y = 0; y < 400; y++) for (let x = 0; x < 480; x++) {
+         const from = ((399 - y) * 480 + x) * 4, to = (y * 480 + x) * 4;
          const a = pixels[from + 3], unpremultiply = a ? 255 / a : 0;
          data[to] = pixels[from] * unpremultiply;
          data[to + 1] = pixels[from + 1] * unpremultiply;
@@ -169,5 +338,5 @@ function HologramPass({ state }: { state: LoadingHologramState }) {
       }
       context.putImageData(image.current, 0, 0);
    });
-   return createPortal(<Suspense fallback={null}><LoadingHologramModel progress={state.progress} color={state.color} /></Suspense>, scene);
+   return createPortal(<Suspense fallback={null}><LoadingHologramModel progress={state.progress} color={state.color} secondaryColor={state.secondaryColor} finishing={state.finishing} settings={state.settings} onFinished={state.onFinished} onExitProgress={(value, opacity) => { departureProgress.current = value; departureOpacity.current = opacity; }} /></Suspense>, scene, { camera });
 }
