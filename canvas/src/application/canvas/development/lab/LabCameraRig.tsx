@@ -2,9 +2,9 @@
 //* @context Canvas
 //* @utility Camera rig of the model test lab: points the orthographic camera along the chosen view and zooms in as far as the model allows.
 
-import { useEffect, type RefObject } from "react";
+import { useEffect, useRef, type RefObject } from "react";
 import { Box3, Vector3, type Group, type OrthographicCamera } from "three";
-import { useThree } from "@react-three/fiber";
+import { useFrame, useThree } from "@react-three/fiber";
 import type { OrbitControls as OrbitControlsImpl } from "three-stdlib";
 import { LAB_VIEWS, type LabViewId } from "./labCatalog";
 
@@ -17,14 +17,18 @@ export default function LabCameraRig({ target, view, revision, modelKey }: { tar
    const camera = useThree((state) => state.camera) as OrthographicCamera;
    const controls = useThree((state) => state.controls) as OrbitControlsImpl | null;
    const size = useThree((state) => state.size);
+   const pendingFit = useRef<(() => boolean) | null>(null);
+   useFrame(() => {
+      if (pendingFit.current?.()) pendingFit.current = null;
+   });
 
    useEffect(() => {
       const direction = new Vector3(...LAB_VIEWS.find((entry) => entry.id === view)!.direction).normalize();
       const fit = () => {
          const group = target.current;
-         if (!group) return;
+         if (!group) return false;
          const box = new Box3().setFromObject(group);
-         if (box.isEmpty()) return;
+         if (box.isEmpty()) return false;
          const center = box.getCenter(new Vector3());
          camera.position.copy(center).addScaledVector(direction, DISTANCE);
          camera.lookAt(center);
@@ -42,9 +46,12 @@ export default function LabCameraRig({ target, view, revision, modelKey }: { tar
          camera.zoom = Math.min(size.width / Math.max(max.x - min.x, 0.05), size.height / Math.max(max.y - min.y, 0.05)) * FILL;
          camera.updateProjectionMatrix();
          if (controls) { controls.target.copy(focus); controls.update(); }
+         return true;
       };
+      // Apply framing immediately before a real frame, including after a suspended GLB mounts.
+      pendingFit.current = fit;
       const timers = REFIT_DELAYS.map((delay) => window.setTimeout(fit, delay));
-      return () => timers.forEach(window.clearTimeout);
+      return () => { pendingFit.current = null; timers.forEach(window.clearTimeout); };
    }, [camera, controls, size.width, size.height, target, view, revision, modelKey]);
 
    return null;

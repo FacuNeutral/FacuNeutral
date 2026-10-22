@@ -13,6 +13,7 @@ import { useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
 import { useEditorStore } from "@/zustand/editor/editor.store";
 import type { SceneObject, Scenario } from "../data/scenarioSchema";
 import { footprint, objectSlot, editorLayer, snapPosition, canPlace } from "./config/editorPlacement";
+import { mountSensorOnNearbyWall } from "./config/sensorPlacement";
 import { mountLanternOnNearbyPost } from "./config/lanternPlacement";
 import { sandboxScale, sandboxDimensions } from "./config/sandboxSizing";
 import { mainGroundType } from "./config/mainScene";
@@ -67,13 +68,14 @@ import { objectTerrainSupport, scenarioSurface, undulatingCell } from "./terrain
 import { sceneBounds } from "./terrain/sceneBounds";
 import PenLitter from "../objects/environmental/pen-litter/PenLitter";
 import { DEFAULT_PEN_LITTER, resolveLitterZones } from "./terrain/penLitter";
+import SensorInstances from "../objects/primary/sensor/Sensor";
 import { EnvironmentalPropInstances } from "../objects/environmental/props/EnvironmentalProp";
 import { ENVIRONMENTAL_PROP_TYPES, type EnvironmentalPropType } from "../data/scenarioSchema";
 
 export const EditorModels = memo(function EditorModels({ objects, sheltering, lanternIntensity = 1 }: { objects: SceneObject[]; sheltering?: boolean; lanternIntensity?: number }) {
    const lamps = objectLanternPlacements(objects);
    const placements = (type: string, variant?: string, open?: boolean) => objects.filter((o) => o.object === type && (variant === undefined || o.variant === variant) && (open === undefined || !!o.open === open))
-      .map((o) => ({ id: o.id, position: [o.position[0], o.position[1] + sandboxDimensions(objectSlot(o)).groundOffset * o.size, o.position[2]] as [number, number, number], rotationY: o.rotation * Math.PI / 180, scale: sandboxScale(objectSlot(o)), fanSpeed: resolvedAnimation(o), fanLightOpacity: o.fanLightOpacity, fanDustAmount: o.fanDustAmount, animation: vegetationAnimation(resolvedAnimation(o)), windIntensity: o.windIntensity }));
+      .map((o) => ({ id: o.id, position: [o.position[0], o.position[1] + sandboxDimensions(objectSlot(o)).groundOffset * o.size, o.position[2]] as [number, number, number], rotationY: o.rotation * Math.PI / 180, scale: sandboxScale(objectSlot(o)), fanSpeed: resolvedAnimation(o), sensorWind: resolvedAnimation(o), sensorLedMode: o.sensorLedMode, sensorWindLines: o.sensorWindLines, fanLightOpacity: o.fanLightOpacity, fanDustAmount: o.fanDustAmount, animation: vegetationAnimation(resolvedAnimation(o)), windIntensity: o.windIntensity }));
    return <>
       {[...new Set(lamps.map(lamp => lamp.lightIntensity))].map(level => <ObjectAppearance key={level} group="path-lantern">
          <PathLantern placements={lamps.filter(lamp => lamp.lightIntensity === level)} intensity={lanternIntensity * level} />
@@ -84,6 +86,9 @@ export const EditorModels = memo(function EditorModels({ objects, sheltering, la
       <ObjectAppearance group="round-leaf"><CropPlantInstances variant="round-leaf" plants={placements("round-leaf")} /></ObjectAppearance><ObjectAppearance group="long-leaf"><CropPlantInstances variant="long-leaf" plants={placements("long-leaf")} /></ObjectAppearance>
       <ObjectAppearance group="house"><HouseInstances variant="white-slate" placements={placements("house", "white-slate")} /></ObjectAppearance><ObjectAppearance group="house"><HouseInstances variant="brick-terracotta" placements={placements("house", "brick-terracotta")} /></ObjectAppearance>
       {(["soil", "straw", "eggs"] as const).map((v) => <ObjectAppearance group="nesting-box" key={v}><NestingBoxInstances key={v} variant={v} placements={placements("nesting-box", v)} /></ObjectAppearance>)}
+      {(["sensor-01", "sensor-02"] as const).map(type => <ObjectAppearance group={type} key={type}>
+         <SensorInstances type={type} placements={placements(type)} />
+      </ObjectAppearance>)}
       {ENVIRONMENTAL_PROP_TYPES.map((type) => (
          type === "tools" ? (
             <ObjectAppearance group={type} key={type}>
@@ -301,7 +306,8 @@ export default function EditorScene({ scene, interactive = false }: { scene: Sce
    const particleWind = windy?.particles ?? atmosphere.particles.wind;
    const visible = useMemo(() => displayedObjects.filter((o) => !interactive || !state.isolated || editorLayer(o) === state.layer), [displayedObjects, interactive, state.isolated, state.layer]);
    const renderDraft = state.draft && interactive && (!debug || debugObjectEnabled(debug, state.draft.object, debugGroup(state.draft))) ? state.draft : undefined;
-   const objects = useMemo(() => renderDraft ? [...visible.filter((o) => o.id !== renderDraft.id), renderDraft] : visible, [visible, renderDraft]);
+   const objects = useMemo(() => (renderDraft ? [...visible.filter((o) => o.id !== renderDraft.id), renderDraft] : visible).map(o => mountSensorOnNearbyWall(scene, o)), [visible, renderDraft, scene]);
+   const objectsById = useMemo(() => new Map(objects.map(object => [object.id, object])), [objects]);
    // Ground support depends on terrain, never on the animated atmosphere.
    // eslint-disable-next-line react-hooks/exhaustive-deps
    const groundedObjects = useMemo(() => objects.map((o) => ({ ...o, position: [o.position[0], o.position[1] + objectTerrainSupport(scene, o).height, o.position[2]] as SceneObject["position"] })), [objects, scene.tiles, scene.bounds, scene.terrainCells, scene.relief, scene.seed, scene.terrainStyle, scene.undulation]);
@@ -309,7 +315,7 @@ export default function EditorScene({ scene, interactive = false }: { scene: Sce
    const optimizedObjects = useMemo(() => partitionOptimizedObjects(groundedObjects, optimization), [groundedObjects, optimization.reduced, optimization.showOutlines, optimization.keep.minX, optimization.keep.maxX, optimization.keep.minZ, optimization.keep.maxZ]);
    const lanterns = lampsEnabled ? pathLanternPlacements(optimizedObjects.solid, scene.lanterns) : [];
    const lanternEditing = interactive && state.mode === "global" && state.lanternEdit && state.navigationTool === "edit" && state.ready && !state.busy;
-   const active = renderDraft ?? objects.find((o) => o.id === state.selectedId);
+   const active = objectsById.get(renderDraft?.id ?? state.selectedId ?? "");
    const valid = active ? canPlace(active, scene.objects, scene.tiles, scene.bounds) && objectTerrainSupport(scene, active).supportsObjects : true;
    const point = (e: ThreeEvent<PointerEvent | MouseEvent>, plane = groundPlane) => e.ray.intersectPlane(plane, new Vector3());
    const beginDrag = (object: SceneObject, event: ThreeEvent<PointerEvent>, axis?: DragAxis) => {
@@ -336,7 +342,7 @@ export default function EditorScene({ scene, interactive = false }: { scene: Sce
       const position = snapPosition(o, x, z);
       if (gesture?.axis === "y") position[1] = Math.max(-10, Math.min(30, Math.round((p.y + gesture.offset[1]) * 2) / 2));
       const moved = { ...o, position };
-      s.set({ draft: gesture?.axis === "y" ? moved : mountLanternOnNearbyPost(scene, moved) });
+      s.set({ draft: gesture?.axis === "y" ? moved : mountSensorOnNearbyWall(scene, mountLanternOnNearbyPost(scene, moved)) });
    };
    const finish = (e: ThreeEvent<PointerEvent>) => {
       const s = useEditorStore.getState(); if (!s.dragging) return;
@@ -521,7 +527,9 @@ export default function EditorScene({ scene, interactive = false }: { scene: Sce
             onClick={(e) => { if (e.button !== 0 || e.delta > 4) return; e.stopPropagation(); const s = useEditorStore.getState(); if (s.draft && !s.dragging) s.commit(s.draft); else if (!s.dragging) s.clearSelection(); }}>
             <planeGeometry args={[scene.tiles * 1.5, scene.tiles * 1.5]} /><meshBasicMaterial visible={false} />
          </mesh>
-         {state.mode === "placement" && visible.map((o) => {
+         {state.mode === "placement" && visible.map((source) => {
+            // Picking and dragging must use the mounted transform shown by the renderer.
+            const o = objectsById.get(source.id) ?? source;
             const b = footprint(o), d = sandboxDimensions(objectSlot(o));
             const editable = editorLayer(o) === state.layer;
             return <mesh key={o.id} position={[o.position[0] + (b.minX + b.maxX) / 2, o.position[1] + groundHeight(o) + d.height * o.size / 2, o.position[2] + (b.minZ + b.maxZ) / 2]}

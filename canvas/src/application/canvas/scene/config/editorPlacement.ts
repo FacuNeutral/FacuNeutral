@@ -26,7 +26,7 @@ export function footprint(o: SceneObject) {
 }
 
 export function snapPosition(o: SceneObject, x: number, z: number): SceneObject["position"] {
-   if (o.free && !isStructure(o)) return [x, o.position[1], z];
+   if ((o.free || o.object === "sensor-01") && !isStructure(o)) return [x, o.position[1], z];
    if (o.object === "enclosure") {
       // Both centerlines and segment endpoints lie on the terrain edge lattice.
       const edge = (v: number) => Math.round((v + TILE_SIZE / 2) / TILE_SIZE) * TILE_SIZE - TILE_SIZE / 2;

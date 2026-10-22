@@ -6,7 +6,7 @@ import type { Material, WebGLProgramParametersWithUniforms } from "three";
 import { create } from "zustand";
 
 export const TEXTURE_GROUPS = ["grass", "dirt", "stone", "straw", "water"] as const;
-export const OBJECT_TEXTURE_GROUPS = ["duck", "chicken", "farmer", "round-leaf", "long-leaf", "rock", "tree", "flowers", "house", "nesting-box", "supply-system", "crop-cover", "enclosure", "cube", "bags-chest", "chicken-cage", "feathers-bag", "rack", "straw-stack", "tools", "fan", "path-lantern"] as const;
+export const OBJECT_TEXTURE_GROUPS = ["duck", "chicken", "farmer", "round-leaf", "long-leaf", "rock", "tree", "flowers", "house", "nesting-box", "supply-system", "crop-cover", "enclosure", "cube", "bags-chest", "chicken-cage", "feathers-bag", "rack", "straw-stack", "tools", "fan", "path-lantern", "sensor-01", "sensor-02"] as const;
 export type ObjectTextureGroup = typeof OBJECT_TEXTURE_GROUPS[number];
 const TUNING_GROUPS = [...TEXTURE_GROUPS, ...OBJECT_TEXTURE_GROUPS, "rock-moss", "supply-metal", "enclosure-metal"] as const;
 export type TextureGroup = typeof TUNING_GROUPS[number];
@@ -31,6 +31,8 @@ export const TEXTURE_GROUP_LABELS: Record<TextureGroup, string> = {
    tools: "Herramientas de granja",
    fan: "Ventilador de granja",
    "path-lantern": "Farolas",
+   "sensor-01": "Sensor IoT 01",
+   "sensor-02": "Sensor IoT 02",
 };
 
 export interface TextureTuning {

@@ -5,10 +5,12 @@ import type { Scenario } from "../data/scenarioSchema";
 //* @utility Exclusive model test lab: one model on an up-to-8x8 floor, seven fixed views, plain or shader rendering and a per-model review list (new / checked / bug).
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { Group } from "three";
+import { Box3, type Group } from "three";
+import { useProgress } from "@react-three/drei";
 import CanvasViewport from "../core/CanvasViewport";
 import TextureTuningControls from "../ui/TextureTuningControls";
-import { FanEffectControls } from "../ui/EditorObjectControls";
+import { FanEffectControls, HouseInteriorControls, SensorControls } from "../ui/EditorObjectControls";
+import type { SensorSettings } from "../objects/primary/sensor/Sensor.types";
 import type { FanEffectSettings } from "../environment/effects/FanAtmosphere";
 import { objectTextureGroup } from "../state/terrainTextureTuning";
 import TimeOfDayLighting from "../environment/lighting/TimeOfDayLighting";
@@ -25,7 +27,7 @@ import LabViewModeEffects, { DARK_BACKGROUND, SOLID_BACKGROUND } from "./lab/Lab
 import LabTestPanel from "./lab/LabTestPanel";
 import TestSettingsMenu from "./lab/TestSettingsMenu";
 import { LAB_LIGHTING, buildLabPlan, filterLabPlan, type LabPlanFilter, type LabTestStep } from "./lab/testPlans";
-import { finishLabRun, loadLabState, saveLabSnapshot, saveLabState, startLabRun } from "./lab/labTestApi";
+import { analyzeRender, finishLabRun, loadLabState, saveLabSnapshot, saveLabState, startLabRun } from "./lab/labTestApi";
 import { DEFAULT_LAB_STATE, LAB_MAX_TILES, LAB_MODELS, LAB_VIEWS, labSlot, type LabReview, type LabState } from "./lab/labCatalog";
 
 const GROUND_LABELS: Record<GroundTileType, string> = { grass: "Pasto", dirt: "Tierra", stone: "Piedra", soil: "Cultivo", straw: "Paja" };
@@ -76,6 +78,7 @@ export default function ModelTestLab({ onSandbox, onEditor, debugScene }: { onSa
    const { testMode, viewMode: settingsViewMode } = useCanvasTestSettings();
    const [animations, setAnimations] = useState<Record<string, string>>({});
    const [fanEffects, setFanEffects] = useState<Record<string, FanEffectSettings>>({});
+   const [sensorSettings, setSensorSettings] = useState<Record<string, SensorSettings>>({});
    const [revision, setRevision] = useState(0);
    const target = useRef<Group>(null);
    useEffect(() => {
@@ -91,10 +94,10 @@ export default function ModelTestLab({ onSandbox, onEditor, debugScene }: { onSa
 
    const model = LAB_MODELS.find((entry) => entry.id === state.modelId)!;
    const slot = useMemo(() => {
-      const base = { ...labSlot(model), ...fanEffects[model.id] };
+      const base = { ...labSlot(model), ...fanEffects[model.id], ...sensorSettings[model.id] };
       const animation = stage?.animation ?? animations[model.id];
       return animation ? { ...base, animation: animation as typeof base.animation } : base;
-   }, [model, animations, stage, fanEffects]);
+   }, [model, animations, stage, fanEffects, sensorSettings]);
    const animationOptions = sandboxAnimationOptions(slot);
    const view = stage?.view ?? state.view;
    const viewMode = stage?.viewMode ?? settingsViewMode;
@@ -135,6 +138,15 @@ export default function ModelTestLab({ onSandbox, onEditor, debugScene }: { onSa
             await sleep(index === 0 ? 2600 : step.animation ? 900 : 550);
             const canvas = getActiveCanvas();
             if (!canvas) throw new Error("No active canvas");
+            // GLB decoding and initial shader compilation can outlast the fixed shot delay.
+            const deadline = Date.now() + 60_000;
+            const ready = () => !useProgress.getState().active && target.current &&
+               !new Box3().setFromObject(target.current).isEmpty() && analyzeRender(canvas).ok;
+            while (!ready() && Date.now() < deadline) await sleep(250);
+            if (!ready()) throw new Error("The model render is not ready after 60 seconds");
+            // Refit after asynchronous geometry has become available.
+            setRevision(value => value + 1);
+            await sleep(2600);
             await saveLabSnapshot(model.id, { id: step.id, group: step.group, subgroup: step.subgroup, label: step.label, status: "pending", dataUrl: canvas.toDataURL("image/png") });
             status.done = index + 1;
             setResultsKey((value) => value + 1);
@@ -216,6 +228,7 @@ export default function ModelTestLab({ onSandbox, onEditor, debugScene }: { onSa
             <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-neutral-800 bg-neutral-900 p-2 text-xs">
                {slot.object !== "none" && <details className="min-w-56">
                   <summary className="cursor-pointer">Tono e iluminación del objeto</summary>
+                  {slot.object === "house" && <HouseInteriorControls roomId={model.terrain === "house-inside" ? "lab-house-inside" : "lab-model"} />}
                   <TextureTuningControls group={objectTextureGroup(slot.object, slot.variant)} className="w-full cursor-pointer" labelClassName="block text-xs" />
                </details>}
                <strong className="text-sm">{model.label}</strong>
@@ -228,6 +241,8 @@ export default function ModelTestLab({ onSandbox, onEditor, debugScene }: { onSa
                <button disabled={running || testMode === "off"} title={testMode === "off" ? "Activa un modo de testing en la configuración inferior" : undefined} onClick={() => testMode !== "off" && void runTests(testMode, sandboxAnimationOptions(slot).map((option) => option.id))} className={`${button} ${idle} disabled:cursor-not-allowed disabled:opacity-40`}>▶ Ejecutar tests ({TEST_MODE_LABELS[testMode].label})</button>
                {(slot.object === "fan" || slot.variant === "wall-fan") && <FanEffectControls fanLightOpacity={slot.fanLightOpacity} fanDustAmount={slot.fanDustAmount}
                   onChange={(change) => setFanEffects((value) => ({ ...value, [model.id]: { ...value[model.id], ...change } }))} />}
+               {(slot.object === "sensor-01" || slot.object === "sensor-02") && <SensorControls {...slot} station={slot.object === "sensor-02"}
+                  onChange={change => setSensorSettings(value => ({ ...value, [model.id]: { ...value[model.id], ...change } }))} />}
                <label className="flex items-center gap-1.5">Suelo
                   <select className="rounded border border-neutral-700 bg-neutral-800 px-1.5 py-1" value={state.ground} onChange={(event) => patch({ ground: event.target.value as GroundTileType })}>
                      {GROUND_TILE_TYPES.map((type) => <option key={type} value={type}>{GROUND_LABELS[type]}</option>)}

@@ -54,8 +54,13 @@ import { geometryGroundHeight } from "../../shared/groundSupport";
 import { vegetationAnimation } from "../../shared/vegetationMotion";
 import type { RockVariant } from "../../objects/environmental/rock/rockModel";
 import type { TreeVariant } from "../../objects/environmental/tree/treeModel";
+import { mountSensorOnNearbyWall } from "../../scene/config/sensorPlacement";
+import SensorInstances from "../../objects/primary/sensor/Sensor";
 import { EnvironmentalPropInstances } from "../../objects/environmental/props/EnvironmentalProp";
 import { ENVIRONMENTAL_PROP_TYPES, type EnvironmentalPropType } from "../../data/scenarioSchema";
+
+const sensorWall: SceneObject = { id: "lab-sensor-wall", object: "enclosure", variant: "wall", position: [0, 0, 0], rotation: 0, size: 1, free: false };
+const sensorWallScene = { id: "testing", name: "Wall mounting", tiles: 4, hour: 12, ground: "grass", objects: [sensorWall] } as const;
 
 const grassLabCell = (x: number, z: number) => ({
    present: z === 0, vegetation: "tall-grass" as const, growth: (x + 2) as 0 | 1 | 2 | 3,
@@ -96,12 +101,19 @@ const LabModel = forwardRef<Group, { slot: SandboxSlot; terrain?: LabModelDefini
       const geometry = sandboxGeometry(slot);
       return (geometry ? geometryGroundHeight(geometry, 0, 0, scale, "flat", 1) : 0) + sandboxDimensions(slot).groundOffset * slot.size;
    }, [slot, scale]);
-   const placements = [{ id: "lab-model", position: [0, y, 0] as [number, number, number], scale, fanSpeed: slot.animation, fanLightOpacity: slot.fanLightOpacity, fanDustAmount: slot.fanDustAmount, animation: vegetationAnimation(slot.animation), windIntensity: slot.windIntensity }];
+   const placements = [{ id: "lab-model", position: [0, y, 0] as [number, number, number], scale, fanSpeed: slot.animation, sensorWind: slot.animation, sensorLedMode: slot.sensorLedMode, sensorWindLines: slot.sensorWindLines, fanLightOpacity: slot.fanLightOpacity, fanDustAmount: slot.fanDustAmount, animation: vegetationAnimation(slot.animation), windIntensity: slot.windIntensity }];
    const { object, variant, animation } = slot;
    if (debug && object !== "none" && !debugObjectEnabled(debug, object as SceneObject["object"], object === "enclosure" ? `enclosure:${variant ?? "wall"}` : object)) return <group ref={ref} />;
 
    return (
       <group ref={ref}>
+         {terrain === "sensor-wall" && <>
+            <ObjectAppearance group="enclosure"><EnclosureInstances variant="wall" placements={[{ id: sensorWall.id }]} /></ObjectAppearance>
+            <ObjectAppearance group="sensor-01"><SensorInstances type="sensor-01" placements={(() => {
+               const sensor = mountSensorOnNearbyWall({ ...sensorWallScene, objects: [sensorWall] }, { id: "lab-mounted-sensor", object: "sensor-01", position: [0, 0, 0.4], rotation: 0, size: slot.size, free: true });
+               return [{ id: sensor.id, position: sensor.position, rotationY: sensor.rotation * Math.PI / 180, scale: sensor.size, sensorLedMode: slot.sensorLedMode }];
+            })()} /></ObjectAppearance>
+         </>}
          {terrain === "loading" && <LoadingPointLab />}
          {(terrain === "hologram" || terrain === "hologram-departure") && <LoadingHologramModel progress={terrain === "hologram-departure" ? 100 : 75} finishing={terrain === "hologram-departure"} exitPreview={terrain === "hologram-departure" ? 0.16 : undefined} color="#a855f7" secondaryColor="#15b981" />}
          {terrain === "grass" && <Terrain tiles={4} cellAt={grassLabCell} tileType={grassLabType} stones={0} />}
@@ -135,9 +147,12 @@ const LabModel = forwardRef<Group, { slot: SandboxSlot; terrain?: LabModelDefini
          {object === "rock" && <ObjectAppearance group={objectTextureGroup(object, variant)}><RockInstances variant={variant as RockVariant} placements={placements} /></ObjectAppearance>}
          {object === "tree" && <ObjectAppearance group="tree"><TreeInstances variant={variant as TreeVariant} placements={placements} /></ObjectAppearance>}
          {object === "flowers" && <ObjectAppearance group="flowers"><FlowersInstances placements={placements} /></ObjectAppearance>}
-         {object === "house" && <ObjectAppearance group="house"><HouseInstances variant={variant as HouseVariant} placements={placements} /></ObjectAppearance>}
+         {object === "house" && <ObjectAppearance group="house"><HouseInstances variant={variant as HouseVariant} placements={placements} previewInside={terrain === "house-inside"} /></ObjectAppearance>}
          {object === "nesting-box" && <ObjectAppearance group="nesting-box"><NestingBoxInstances variant={variant as NestingBoxVariant} placements={placements} /></ObjectAppearance>}
          {(object === "round-leaf" || object === "long-leaf") && <ObjectAppearance group={object as "round-leaf" | "long-leaf"}><CropPlantInstances variant={object as CropPlantVariant} plants={placements} /></ObjectAppearance>}
+         {terrain !== "sensor-wall" && (object === "sensor-01" || object === "sensor-02") && <ObjectAppearance group={object}>
+            <SensorInstances type={object} placements={placements.map(placement => ({ ...placement, rotationY: -Math.PI / 2 }))} />
+         </ObjectAppearance>}
          {ENVIRONMENTAL_PROP_TYPES.includes(object as EnvironmentalPropType) && (
             <ObjectAppearance group={object as EnvironmentalPropType}>
                <EnvironmentalPropInstances type={object as EnvironmentalPropType} variant={variant} placements={placements} />

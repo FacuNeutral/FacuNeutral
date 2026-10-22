@@ -986,7 +986,7 @@
         "lineWidth": 1.5
       },
       "loading": {
-        "enabled": false,
+        "enabled": true,
         "showScreen": false,
         "points": false,
         "color": "#5a16da",
@@ -11752,6 +11752,16 @@
           "size": 0.8,
           "animation": "idle",
           "sizeBase": 0.8
+        },
+        "sensor-01": {
+          "size": 0.6,
+          "animation": "idle",
+          "sizeBase": 0.6
+        },
+        "sensor-02": {
+          "size": 3,
+          "animation": "idle",
+          "sizeBase": 3
         }
       },
       "tiles": 30,
@@ -12892,19 +12902,6 @@
           "free": true
         },
         {
-          "id": "garden-pattern-rock-2",
-          "object": "rock",
-          "variant": "plain",
-          "position": [
-            -5.791220833317641,
-            0,
-            4.69216064521193
-          ],
-          "rotation": 45,
-          "size": 0.65,
-          "free": true
-        },
-        {
           "id": "garden-pattern-long-leaf-4",
           "object": "long-leaf",
           "position": [
@@ -13073,20 +13070,6 @@
           "rotation": 0,
           "size": 0.65,
           "free": true
-        },
-        {
-          "id": "path-metal--11--8--1-0",
-          "object": "enclosure",
-          "variant": "metal-fence",
-          "position": [
-            -11.25,
-            0,
-            -12
-          ],
-          "rotation": 270,
-          "size": 1,
-          "free": false,
-          "open": false
         },
         {
           "id": "path-metal--10--8-0--1",
@@ -13378,20 +13361,6 @@
             -12.75
           ],
           "rotation": 180,
-          "size": 1,
-          "free": false,
-          "open": false
-        },
-        {
-          "id": "path-metal--11--7--1-0",
-          "object": "enclosure",
-          "variant": "metal-fence",
-          "position": [
-            -11.25,
-            0,
-            -10.5
-          ],
-          "rotation": 270,
           "size": 1,
           "free": false,
           "open": false
@@ -14006,9 +13975,9 @@
           "id": "d52fee4e-ba33-4d75-9684-f159821f80a8",
           "object": "feathers-bag",
           "position": [
-            -9.621921954657228,
+            -9.228521685903239,
             0,
-            -6.099271453067637
+            -6.101106279944716
           ],
           "rotation": 0,
           "size": 0.8,
@@ -14018,9 +13987,9 @@
           "id": "28f1f500-8378-4e24-91e2-bcaea641eafb",
           "object": "feathers-bag",
           "position": [
-            -11.082640563956321,
+            -10.280720752925191,
             0,
-            -6.097705303577442
+            -6.117385570468514
           ],
           "rotation": 315,
           "size": 0.8,
@@ -14193,6 +14162,32 @@
           ],
           "rotation": 0,
           "size": 1,
+          "free": true
+        },
+        {
+          "id": "0b27b59d-63c6-4701-8906-c37b8b6ea415",
+          "object": "sensor-01",
+          "position": [
+            -9.714800321917998,
+            1.3173196544452017,
+            -6.58455
+          ],
+          "rotation": 270,
+          "size": 0.55,
+          "free": true
+        },
+        {
+          "id": "5b71fcb7-3b46-4a6e-b668-3c722f94b9a7",
+          "object": "sensor-02",
+          "position": [
+            -7.243764027752604,
+            0,
+            6.5785310184129315
+          ],
+          "rotation": 270,
+          "animation": "gusts",
+          "sensorLedMode": "data",
+          "size": 3,
           "free": true
         }
       ]

@@ -16,6 +16,8 @@ import { useLoadingSession } from "./loadingContext";
 import { LoadingHologramRenderer } from "./LoadingHologram";
 
 const INITIAL_ZOOM = 80;
+// Keep preview framing intact when loading state rerenders the viewport.
+const INITIAL_CAMERA = { position: [10, 10, 10] as [number, number, number], zoom: INITIAL_ZOOM, near: 0.1, far: 200 };
 
 /** Submit the initial material programs together before their first synchronous use. */
 function PrepareInitialShaders({ onReady }: { onReady: () => void }) {
@@ -81,7 +83,7 @@ export default function CanvasViewport({ children, controlsEnabled = true, onPoi
          <LoadingSession key={fullScene?.id ?? "preview"} settings={fullScene?.loading} atmosphere={fullScene?.atmosphere} onComplete={onLoadingComplete}>
          {prepared && debugDpr === undefined && <FpsCounter cameraRef={cameraRef} initialZoom={INITIAL_ZOOM} />}
          {debugScene && <button className="absolute left-4 top-16 z-20 rounded border border-slate-500 bg-slate-900 px-3 py-2 text-sm text-white" onClick={() => setDebugging(true)}>Debugging</button>}
-         <R3FCanvas frameloop={fullScene || prepared ? "always" : "never"} onCreated={({ camera }) => { cameraRef.current = camera as OrthographicCamera; }} onPointerMissed={onPointerMissed} orthographic shadows="percentage" dpr={debugDpr ?? debug?.dpr ?? [1, 2]} gl={{ preserveDrawingBuffer: true }} camera={{ position: [10, 10, 10], zoom: INITIAL_ZOOM, near: 0.1, far: 200 }}>
+         <R3FCanvas frameloop="always" onCreated={({ camera }) => { cameraRef.current = camera as OrthographicCamera; }} onPointerMissed={onPointerMissed} orthographic shadows="percentage" dpr={debugDpr ?? debug?.dpr ?? [1, 2]} gl={{ preserveDrawingBuffer: true }} camera={INITIAL_CAMERA}>
             <CanvasCaptureBridge />
             {retiredLoadingId !== sessionId && <LoadingHologramRenderer />}
             <OrbitControls makeDefault enabled={controlsEnabled} />

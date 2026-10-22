@@ -56,6 +56,8 @@ export function sandboxDimensions(slot: Pick<SandboxSlot, "object" | "variant">)
          ? { scale: 1, height: 1.00, width: 0.85, depth: 0.50, groundOffset: 0 }
          : { scale: 1, height: 1.00, width: 0.39, depth: 0.82, groundOffset: 0 };
       case "fan": return { scale: 1, height: 1, width: 1, depth: 0.34, groundOffset: 0 };
+      case "sensor-01": return { scale: 1, height: 1, width: 0.318, depth: 0.7112, groundOffset: 0 };
+      case "sensor-02": return { scale: 1, height: 1, width: 0.30, depth: 0.42, groundOffset: 0 };
       case "none": return { scale: 1, height: 0, width: 0, depth: 0, groundOffset: 0 };
    }
 }

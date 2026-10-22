@@ -1,0 +1,72 @@
+import { Html } from "@react-three/drei";
+import { Eye, EyeOff } from "lucide-react";
+import { useFrame, useThree } from "@react-three/fiber";
+import { useEffect, useMemo, useRef } from "react";
+import { Group, MathUtils, Mesh, type MeshStandardMaterial } from "three";
+import type { EnvironmentPlacement } from "../../../shared/environmentModel";
+import { DEFAULT_HOUSE_ROOM, useHouseInterior } from "../../../state/houseInterior";
+import HouseInteriorLights from "../../../environment/lighting/HouseInteriorLights";
+import { HOUSE_MODELS, type HouseVariant } from "./houseModel";
+import { getHouseInteriorModel } from "./houseInteriorModel";
+import HouseFire from "./HouseFire";
+
+export default function HouseInterior({ placement, variant, preview = false }: { placement: EnvironmentPlacement; variant: HouseVariant; preview?: boolean }) {
+   const canvas = useThree(state => state.gl.domElement);
+   // Keep the HTML portal stable while the canvas connects its pointer events.
+   const portal = useMemo(() => ({ current: canvas.parentElement! }), [canvas]);
+   const roomId = preview ? "lab-house-inside" : placement.id;
+   const settings = useHouseInterior(state => state.rooms[roomId] ?? DEFAULT_HOUSE_ROOM);
+   const update = useHouseInterior(state => state.update);
+   const inside = settings.inside;
+   const progress = useRef(inside ? 1 : 0);
+   const room = useRef<Group>(null), exterior = useRef<Mesh>(null);
+   const source = HOUSE_MODELS[variant];
+   const batches = useMemo(() => getHouseInteriorModel(), []);
+   const materials = useMemo(() => {
+      const copies = [...batches.map(batch => batch.material.clone()), source.material.clone()];
+      copies.forEach(material => { material.userData.labPreview = true; });
+      // Coverage fading keeps the merged exterior depth-tested against its own hidden faces.
+      const exteriorMaterial = copies[copies.length - 1];
+      exteriorMaterial.alphaHash = true;
+      exteriorMaterial.transparent = false;
+      exteriorMaterial.depthWrite = true;
+      return copies;
+   }, [batches, source]);
+   const shell = materials[materials.length - 1];
+   useEffect(() => () => materials.forEach(material => material.dispose()), [materials]);
+   useFrame((_, delta) => {
+      // Linear travel plus smoothstep gives a reversible 1.15 s dissolve without camera jumps.
+      progress.current = MathUtils.clamp(progress.current + (inside ? 1 : -1) * Math.min(delta, 0.1) / 1.15, 0, 1);
+      const opacity = MathUtils.smoothstep(progress.current, 0, 1);
+      const fade = (material: MeshStandardMaterial, value: number) => {
+         const transparent = value < 1;
+         if (material.transparent !== transparent) { material.transparent = transparent; material.needsUpdate = true; }
+         material.opacity = value; material.depthWrite = !transparent;
+      };
+      for (let index = 0; index < materials.length - 1; index++) fade(materials[index], opacity * batches[index].material.opacity);
+      if (room.current) { room.current.visible = opacity > 0; room.current.userData.opacity = opacity; }
+      if (exterior.current) {
+         (exterior.current.material as MeshStandardMaterial).opacity = 1 - opacity;
+         exterior.current.visible = opacity < 1;
+         exterior.current.castShadow = opacity < 0.5;
+      }
+   });
+   return <group position={placement.position} rotation={[0, placement.rotationY ?? 0, 0]} scale={placement.scale ?? 1}>
+      <mesh ref={exterior} geometry={source.geometry} material={shell} dispose={null} visible={!inside} castShadow receiveShadow />
+      <group ref={room} rotation={[0, -Math.PI / 2, 0]} visible={inside} userData={{ opacity: inside ? 1 : 0 }}>
+         {batches.map((batch, index) => <mesh key={batch.geometry.name} geometry={batch.geometry} material={materials[index]} dispose={null} castShadow receiveShadow />)}
+         <HouseFire strength={settings.fire} reveal={room} />
+         <HouseInteriorLights settings={settings} reveal={room} />
+      </group>
+      {/* Screen-space HTML keeps the control at a fixed pixel size at every camera zoom. */}
+      <Html portal={portal} center transform={false} position={[0, 0.6, 0]} zIndexRange={[20, 10]}>
+         <button type="button" aria-label={inside ? "Ocultar interior" : "Mostrar interior"} title={inside ? "Ocultar interior" : "Mostrar interior"} aria-pressed={inside}
+            className="flex h-10 w-[164px] items-center justify-center gap-2 whitespace-nowrap rounded-full border border-primary/40 bg-slate-950/45 text-sm text-primary shadow-lg backdrop-blur-sm transition-colors hover:bg-slate-950/65 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            onPointerDown={event => event.stopPropagation()} onWheel={event => event.stopPropagation()}
+            onClick={event => { event.stopPropagation(); update(roomId, { inside: !inside }); }}>
+            {inside ? <EyeOff size={20} className="shrink-0" aria-hidden="true" /> : <Eye size={20} className="shrink-0" aria-hidden="true" />}
+            <span className="text-white">{inside ? "Ocultar interior" : "Mostrar interior"}</span>
+         </button>
+      </Html>
+   </group>;
+}

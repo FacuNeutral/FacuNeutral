@@ -1,10 +1,39 @@
 import { useState } from "react";
+import { DEFAULT_HOUSE_ROOM, useHouseInterior } from "../state/houseInterior";
 import type { SceneObject } from "../data/scenarioSchema";
 import { animationOptions, resolvedAnimation } from "../shared/editorAnimations";
 import { MAX_COVER_LIFT, resolveCoverLifts } from "../objects/primary/crop-cover/CropCover.types";
 import TextureTuningControls from "./TextureTuningControls";
 import { objectTextureGroup } from "../state/terrainTextureTuning";
 import { DEFAULT_FAN_DUST_AMOUNT, DEFAULT_FAN_LIGHT_OPACITY, type FanEffectSettings } from "../environment/effects/FanAtmosphere";
+import { SENSOR_LED_OPTIONS, type SensorSettings } from "../objects/primary/sensor/Sensor.types";
+
+export function SensorControls({ sensorLedMode = "data", sensorWindLines = true, station = false, onChange }: SensorSettings & { station?: boolean; onChange: (patch: SensorSettings) => void }) {
+   return <section className="space-y-2 text-xs">
+      <label className="block">LED de estado
+         <select aria-label="LED de estado" className="mt-1 w-full rounded bg-neutral-800 p-2" value={sensorLedMode}
+            onChange={event => onChange({ sensorLedMode: event.target.value as SensorSettings["sensorLedMode"] })}>
+            {SENSOR_LED_OPTIONS.map(option => <option key={option.id} value={option.id}>{option.label}</option>)}
+         </select>
+      </label>
+      {station && <label className="flex items-center gap-2"><input type="checkbox" checked={sensorWindLines}
+         onChange={event => onChange({ sensorWindLines: event.target.checked })} />Líneas de viento</label>}
+      <p className="text-neutral-400">Recepción de datos: destellos breves en grupos, con pausas entre transmisiones.</p>
+   </section>;
+}
+
+export function HouseInteriorControls({ roomId }: { roomId: string }) {
+   const settings = useHouseInterior(state => state.rooms[roomId] ?? DEFAULT_HOUSE_ROOM);
+   const update = useHouseInterior(state => state.update);
+   return <section className="space-y-3 text-xs">
+      <h4>Iluminación del interior</h4>
+      {([{ key: "warmth", label: "Luz cálida" }, { key: "fire", label: "Fuego" }] as const).map(({ key, label }) => <label key={key} className="block">
+         {label}: {settings[key].toFixed(2)}×
+         <input aria-label={label} className="block w-full accent-primary" type="range" min="0" max="2" step="0.05"
+            value={settings[key]} onChange={event => update(roomId, { [key]: Number(event.target.value) })} />
+      </label>)}
+   </section>;
+}
 
 export function FanEffectControls({ fanLightOpacity = DEFAULT_FAN_LIGHT_OPACITY, fanDustAmount = DEFAULT_FAN_DUST_AMOUNT, onChange }: FanEffectSettings & { onChange: (patch: FanEffectSettings) => void }) {
    return <div className="space-y-2 text-xs">
@@ -58,6 +87,8 @@ export default function EditorObjectControls({ object, onChange, sizeBase = 1, o
 }) {
    const options = animationOptions(object.object, object.variant);
    return <div className="space-y-3">
+      {object.object === "house" && <HouseInteriorControls roomId={object.id} />}
+      {(object.object === "sensor-01" || object.object === "sensor-02") && <SensorControls {...object} station={object.object === "sensor-02"} onChange={onChange} />}
       <EditorSizeControls object={object} sizeBase={sizeBase} onChange={(size) => onChange({ size })} onBaseChange={onBaseChange} />
       {object.object === "path-lantern" && <label className="editor-slider-label">Intensidad de esta farola: {(object.lightIntensity ?? 1).toFixed(2)}×
          <input aria-label="Intensidad de esta farola" type="range" min="0" max="4" step="0.05" value={object.lightIntensity ?? 1} onChange={event => onChange({ lightIntensity: +event.target.value })} />

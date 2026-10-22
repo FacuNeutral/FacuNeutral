@@ -38,6 +38,9 @@ export const farmerModelUrl = new URL("./models/entities/farmer.glb", import.met
 // User-provided skinned tree GLB; provenance and dimensions in environmental/tree.json.
 export const treeModelUrl = new URL("./models/environmental/tree.glb", import.meta.url).href;
 
+// User-provided sensor GLBs remain in models/sensors/ as source references.
+// Runtime sensors are procedural (objects/primary/sensor/sensorModel.ts); no GLB is loaded.
+
 // User-provided environmental models.
 export const environmentalModelUrls = {
    "bags-chest": new URL("./models/environmental/bags-chest.glb", import.meta.url).href,

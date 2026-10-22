@@ -26,6 +26,7 @@ import SandboxControls, { type SandboxControlsState } from "../ui/SandboxControl
 import TestCube from "./TestCube";
 import { CropPlantInstances } from "../objects/environmental/crops/CropPlants";
 import type { CropPlantVariant } from "../objects/environmental/crops/CropPlant.types";
+import SensorInstances from "../objects/primary/sensor/Sensor";
 import { EnvironmentalPropInstances } from "../objects/environmental/props/EnvironmentalProp";
 import { ENVIRONMENTAL_PROP_TYPES, type EnvironmentalPropType } from "../data/scenarioSchema";
 import { createSandboxScenario } from "../scene/config/sandboxScenarios";
@@ -72,8 +73,8 @@ export default function CanvasSandBox() {
       return [x, y + sandboxDimensions(controls.slots[i]).groundOffset * objectSize(controls.slots[i]), z];
    };
 
-   const placementsFor = (object: "rock" | "tree" | "flowers" | "house" | "nesting-box" | "enclosure" | "path-lantern", variant?: SandboxVariant) => controls.slots.flatMap((slot, i) =>
-      (!debug || debugObjectEnabled(debug, object, object === "enclosure" ? `enclosure:${slot.variant ?? "wall"}` : object)) && slot.object === object && (variant === undefined || (slot.variant ?? (object === "house" ? "white-slate" : object === "nesting-box" ? "soil" : undefined)) === variant) ? [{ id: `${object}-test-${i}`, position: slotPosition(i), scale: sandboxScale(slot) * (controls.scene === "main" && slot.object === "house" ? 0.8 : 1), fanSpeed: slot.animation, fanLightOpacity: slot.fanLightOpacity, fanDustAmount: slot.fanDustAmount, animation: vegetationAnimation(slot.animation), windIntensity: slot.windIntensity }] : []);
+   const placementsFor = (object: "rock" | "tree" | "flowers" | "house" | "nesting-box" | "enclosure" | "path-lantern" | "sensor-01" | "sensor-02", variant?: SandboxVariant) => controls.slots.flatMap((slot, i) =>
+      (!debug || debugObjectEnabled(debug, object, object === "enclosure" ? `enclosure:${slot.variant ?? "wall"}` : object)) && slot.object === object && (variant === undefined || (slot.variant ?? (object === "house" ? "white-slate" : object === "nesting-box" ? "soil" : undefined)) === variant) ? [{ id: `${object}-test-${i}`, position: slotPosition(i), scale: sandboxScale(slot) * (controls.scene === "main" && slot.object === "house" ? 0.8 : 1), fanSpeed: slot.animation, sensorWind: slot.animation, sensorLedMode: slot.sensorLedMode, sensorWindLines: slot.sensorWindLines, fanLightOpacity: slot.fanLightOpacity, fanDustAmount: slot.fanDustAmount, animation: vegetationAnimation(slot.animation), windIntensity: slot.windIntensity }] : []);
 
    const { ground, seed } = controls;
    const tileType = useCallback(
@@ -113,6 +114,9 @@ export default function CanvasSandBox() {
                <ObjectAppearance group="nesting-box"><NestingBoxInstances variant="soil" placements={placementsFor("nesting-box", "soil")} /></ObjectAppearance>
                <ObjectAppearance group="nesting-box"><NestingBoxInstances variant="straw" placements={placementsFor("nesting-box", "straw")} /></ObjectAppearance>
                <ObjectAppearance group="nesting-box"><NestingBoxInstances variant="eggs" placements={placementsFor("nesting-box", "eggs")} /></ObjectAppearance>
+               {(["sensor-01", "sensor-02"] as const).map(type => <ObjectAppearance group={type} key={type}>
+                  <SensorInstances type={type} placements={placementsFor(type)} />
+               </ObjectAppearance>)}
                {ENVIRONMENTAL_PROP_TYPES.map((type) => (
                   <ObjectAppearance group={type} key={type}>
                      <EnvironmentalPropInstances type={type} variant={type === "tools" ? "tools-01" : undefined} placements={controls.slots.flatMap((slot, i) =>

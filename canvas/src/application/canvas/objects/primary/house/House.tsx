@@ -1,11 +1,11 @@
-import EnvironmentInstances from "../../../shared/EnvironmentInstances";
 import type { EnvironmentModelProps, EnvironmentPlacement } from "../../../shared/environmentModel";
-import { HOUSE_MODELS, type HouseVariant } from "./houseModel";
+import { type HouseVariant } from "./houseModel";
+import HouseInterior from "./HouseInterior";
 
 export interface HouseProps extends EnvironmentModelProps { variant?: HouseVariant }
 
-export function HouseInstances({ variant = "white-slate", placements }: { variant?: HouseVariant; placements: EnvironmentPlacement[] }) {
-   return <EnvironmentInstances model={HOUSE_MODELS[variant]} placements={placements} />;
+export function HouseInstances({ variant = "white-slate", placements, previewInside = false }: { variant?: HouseVariant; placements: EnvironmentPlacement[]; previewInside?: boolean }) {
+   return <>{placements.map(placement => <HouseInterior key={placement.id} placement={placement} variant={variant} preview={previewInside} />)}</>;
 }
 
 export default function House({ id = "house", variant = "white-slate", ...props }: HouseProps) {

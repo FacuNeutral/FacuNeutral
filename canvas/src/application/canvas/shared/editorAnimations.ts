@@ -3,8 +3,10 @@ import type { SandboxSlot } from "../ui/SandboxControls";
 import { TREE_ANIMATIONS, treeAnimation } from "../objects/environmental/tree/Tree.animations";
 
 import { FAN_SPEED_OPTIONS } from "../objects/primary/fan/Fan";
+import { SENSOR_WIND_OPTIONS } from "../objects/primary/sensor/Sensor.types";
 
 export function animationOptions(object: SceneObject["object"], variant?: string): { id: SandboxSlot["animation"]; label: string }[] {
+   if (object === "sensor-02") return SENSOR_WIND_OPTIONS;
    if (object === "fan" || (object === "enclosure" && variant === "wall-fan")) return FAN_SPEED_OPTIONS;
    if (object === "tree" && variant !== "peach") return [...TREE_ANIMATIONS];
    if (object === "chicken" || object === "duck") return [

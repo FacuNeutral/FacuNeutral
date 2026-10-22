@@ -22,6 +22,8 @@ const LAB_OBJECTS: { object: SandboxObject; label: string }[] = [
    { object: "chicken-cage", label: "Jaula de gallinas" },
    { object: "fan", label: "Ventilador" },
    { object: "feathers-bag", label: "Bolsa de plumas" },
+   { object: "sensor-01", label: "Sensor IoT 01" },
+   { object: "sensor-02", label: "Sensor IoT 02" },
    { object: "rack", label: "Estante / Rack" },
    { object: "straw-stack", label: "Pila de paja" },
    { object: "tools", label: "Herramientas" },
@@ -33,7 +35,7 @@ const LAB_OBJECTS: { object: SandboxObject; label: string }[] = [
    { object: "long-leaf", label: "Planta hoja larga" },
 ];
 
-export interface LabModel { id: string; label: string; object: SandboxObject; variant?: string; terrain?: "loading" | "hologram" | "hologram-departure" | "grass" | "tiles" | "modular" | "straw-tiles" | "straw-modular" | "undulating" | "pen-litter" | "rain-puddles" | "landscape" | "optimization" }
+export interface LabModel { id: string; label: string; object: SandboxObject; variant?: string; terrain?: "loading" | "hologram" | "hologram-departure" | "grass" | "tiles" | "modular" | "straw-tiles" | "straw-modular" | "undulating" | "pen-litter" | "rain-puddles" | "landscape" | "optimization" | "house-inside" | "sensor-wall" }
 
 export const LAB_MODELS: LabModel[] = LAB_OBJECTS.flatMap(({ object, label }): LabModel[] => {
    const variants = SANDBOX_VARIANTS[object];
@@ -42,6 +44,8 @@ export const LAB_MODELS: LabModel[] = LAB_OBJECTS.flatMap(({ object, label }): L
 });
 
 LAB_MODELS.push(
+   { id: "sensor-01:wall", label: "Sensor IoT 01 · montaje en pared", object: "sensor-01", terrain: "sensor-wall" },
+   { id: "house:inside", label: "Casa · interior amueblado", object: "house", variant: "brick-terracotta", terrain: "house-inside" },
    { id: "loading:hologram", label: "Precarga · gallina holográfica", object: "none", terrain: "hologram" },
    { id: "loading:departure", label: "Precarga · picoteo final", object: "none", terrain: "hologram-departure" },
    { id: "loading:points", label: "Precarga · siluetas de puntos", object: "none", terrain: "loading" },
