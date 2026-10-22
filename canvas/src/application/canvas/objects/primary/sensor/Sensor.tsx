@@ -1,11 +1,10 @@
-/* eslint-disable react-hooks/immutability -- Local Three.js animation state is updated in the frame loop. */
 import { useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
-import { Group, MathUtils, MeshStandardMaterial } from "three";
+import { Group, MathUtils } from "three";
 import EnvironmentInstances from "../../../shared/EnvironmentInstances";
 import FanAtmosphere, { type FanMotion } from "../../../environment/effects/FanAtmosphere";
 import { gustAt, windDirection } from "../../../environment/weather/wind";
-import { SENSOR_CABINET, SENSOR_CUPS, SENSOR_LED_GEOMETRY, SENSOR_STATION, SENSOR_VANE } from "./sensorModel";
+import { createSensorLedMaterial, animateSensorLed, SENSOR_CABINET, SENSOR_CUPS, SENSOR_LED_GEOMETRY, SENSOR_STATION, SENSOR_VANE } from "./sensorModel";
 import { sensorWind, type SensorPlacement, type SensorType } from "./Sensor.types";
 export type { SensorType } from "./Sensor.types";
 
@@ -13,21 +12,7 @@ function SensorMotion({ type, placement }: { type: SensorType; placement: Sensor
    const cups = useRef<Group>(null), vane = useRef<Group>(null), airflow = useRef<Group>(null);
    const time = useRef(0), velocity = useRef(0), vaneVelocity = useRef(0);
    const motion = useRef<FanMotion>({ speed: 0, strength: 0, light: 0, time: 0 });
-   const led = useMemo(() => {
-      const material = new MeshStandardMaterial({ color: "#b90807", emissive: "#ff1805", emissiveIntensity: 1.8, roughness: .22, metalness: .08 });
-      // A warm diode core behind a darker red lens, rather than a uniformly lit button.
-      material.onBeforeCompile = shader => {
-         shader.vertexShader = `varying vec2 sensorLensPosition;\n${shader.vertexShader}`
-            .replace("#include <begin_vertex>", "#include <begin_vertex>\nsensorLensPosition = position.xy;");
-         shader.fragmentShader = `varying vec2 sensorLensPosition;\n${shader.fragmentShader}`
-            .replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>
-               float diodeCore = pow(max(0.0, 1.0 - length(sensorLensPosition)), 2.5);
-               totalEmissiveRadiance = totalEmissiveRadiance * 0.3 + vec3(1.0, 0.55, 0.13) * emissive.r * diodeCore;`);
-      };
-      material.customProgramCacheKey = () => "sensor-diode-lens-v1";
-      material.userData.labPreview = true;
-      return material;
-   }, []);
+   const led = useMemo(() => createSensorLedMaterial(), []);
    useEffect(() => () => led.dispose(), [led]);
    const station = type === "sensor-02";
    const mode = placement.sensorLedMode ?? "data";
@@ -51,11 +36,7 @@ function SensorMotion({ type, placement }: { type: SensorType; placement: Sensor
          vane.current.rotation.y += vaneVelocity.current * delta;
       }
       if (airflow.current) airflow.current.rotation.y = direction + wave * .12;
-      const phase = t % 3.1;
-      const receiving = phase < .09 || (phase > .19 && phase < .25) || (phase > .39 && phase < .44);
-      const intensity = mode === "off" ? 0 : mode === "steady" ? 1 : mode === "blink" ? (t % 1.6 < .8 ? 1 : 0) : receiving ? 1 : .04;
-      led.emissiveIntensity = intensity * 2.1;
-      led.color.setRGB(.18 + intensity * .58, .006 + intensity * .025, .004);
+      animateSensorLed(led, t, mode);
       motion.current.speed = velocity.current;
       motion.current.strength = Math.min(1, velocity.current * 1.2);
       motion.current.time = t;

@@ -61,6 +61,19 @@ export function getHouseInteriorModel(): InteriorBatch[] {
    };
    type Mat = keyof typeof materials;
    const parts = Object.fromEntries(Object.keys(materials).map(k => [k, []])) as Record<Mat, BufferGeometry[]>;
+   // Build repeated primitives once; copies retain the exact bevels and vertex layout.
+   const templates = new Map<string, BufferGeometry>();
+   const primitive = (key: string, build: () => BufferGeometry) => {
+      let geometry = templates.get(key);
+      if (!geometry) {
+         const source = build();
+         // Primitive.clone() invokes its constructor again; cache a plain buffer instead.
+         geometry = source.index ? source.toNonIndexed() : new BufferGeometry().copy(source);
+         source.dispose();
+         templates.set(key, geometry);
+      }
+      return geometry.clone();
+   };
    let frame = new Matrix4();
    const add = (geometry: BufferGeometry, p: V, color: string, material: Mat, rotation: V = [0, 0, 0]) => {
       geometry.applyMatrix4(new Matrix4().compose(new Vector3(...p), new Quaternion().setFromEuler(new Euler(...rotation)), new Vector3(1, 1, 1)));
@@ -72,9 +85,9 @@ export function getHouseInteriorModel(): InteriorBatch[] {
       g.setAttribute("color", new Float32BufferAttribute(colors, 3));
       parts[material].push(g);
    };
-   const box = (s: V, p: V, color: string, m: Mat = "wood", r: V = [0, 0, 0], bevel = 0.015) => add(bevel ? new RoundedBoxGeometry(...s, 1, Math.min(bevel, ...s.map(v => v / 4))) : new BoxGeometry(...s), p, color, m, r);
-   const sphere = (s: V, p: V, color: string, m: Mat = "leaf", r: V = [0, 0, 0]) => { const g = new SphereGeometry(1, 8, 6); g.scale(...s); add(g, p, color, m, r); };
-   const cylinder = (top: number, bottom: number, h: number, p: V, color: string, m: Mat = "wood", r: V = [0, 0, 0]) => add(new CylinderGeometry(top, bottom, h, 12), p, color, m, r);
+   const box = (s: V, p: V, color: string, m: Mat = "wood", r: V = [0, 0, 0], bevel = 0.015) => add(primitive(`box:${s}:${bevel}`, () => bevel ? new RoundedBoxGeometry(...s, 1, Math.min(bevel, ...s.map(v => v / 4))) : new BoxGeometry(...s)), p, color, m, r);
+   const sphere = (s: V, p: V, color: string, m: Mat = "leaf", r: V = [0, 0, 0]) => { const g = primitive("sphere", () => new SphereGeometry(1, 8, 6)); g.scale(...s); add(g, p, color, m, r); };
+   const cylinder = (top: number, bottom: number, h: number, p: V, color: string, m: Mat = "wood", r: V = [0, 0, 0]) => add(primitive(`cylinder:${top}:${bottom}:${h}`, () => new CylinderGeometry(top, bottom, h, 12)), p, color, m, r);
    // Preserve the existing botanical silhouettes and facet colors in the room batches.
    const foliage = (source: BufferGeometry, p: V, scale: V, rotation: V = [0, 0, 0]) => {
       const geometry = source.clone();
@@ -146,7 +159,7 @@ export function getHouseInteriorModel(): InteriorBatch[] {
    cylinder(0.009, 0.009, 0.009, [0.47, 1.109, -1.16], "#747b76", "metal", [0, 0, Math.PI / 2]);
    box([0.68, 0.13, 0.33], [0.70, 1.12, -1.52], "#fff2d6", "ceramic");
    for (let i = 0; i < 4; i++) cylinder(0.018, 0.022, 0.48 + (i % 2) * 0.07, [0.42 + i * 0.18, 1.42, -1.60], "#fff7e1", "ceramic");
-   for (let i = 0; i < 3; i++) sphere([0.01, 0.008, 0.006], [0.75 + i * 0.07, 1.14, -1.35], "#91b832", "leaf");
+   // Animated router diodes are separate from the static furniture batches.
    cylinder(0.07, 0.05, 0.14, [-1.03, 1.10, -1.22], "#3f4239", "metal");
    for (let i = 0; i < 4; i++) cylinder(0.006, 0.006, 0.19, [-1.07 + i * 0.022, 1.24, -1.22], "#c5bda3", "metal", [0, 0, (i - 2) * 0.13]);
    box([0.15, 0.29, 0.025], [-1.48, 1.10, -1.22], "#242d2c", "metal", [-0.25, 0, 0]);
@@ -218,5 +231,6 @@ export function getHouseInteriorModel(): InteriorBatch[] {
       materials[key].userData.labPreview = true;
       return { geometry, material: materials[key] };
    });
+   templates.forEach(geometry => geometry.dispose());
    return cached;
 }

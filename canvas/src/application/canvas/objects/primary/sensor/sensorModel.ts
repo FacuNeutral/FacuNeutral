@@ -2,6 +2,7 @@ import { BoxGeometry, BufferGeometry, CatmullRomCurve3, CylinderGeometry, Double
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { paintFacets, type EnvironmentModel } from "../../../shared/environmentModel";
+import type { SensorLedMode } from "./Sensor.types";
 
 type Point = [number, number, number];
 const IVORY = "#d9cdb3", EDGE = "#eee2c9", IRON = "#353d40", STEEL = "#747d7b";
@@ -142,3 +143,28 @@ export const SENSOR_STATION = stationModel();
 export const SENSOR_CUPS = cupsModel();
 export const SENSOR_VANE = vaneModel();
 export const SENSOR_LED_GEOMETRY = new SphereGeometry(1, 24, 16);
+
+/** Shared receiving bursts keep router and sensor status lights consistent. */
+export function animateSensorLed(material: MeshStandardMaterial, time: number, mode: SensorLedMode = "data") {
+   const phase = time % 3.1;
+   const receiving = phase < .09 || (phase > .19 && phase < .25) || (phase > .39 && phase < .44);
+   const intensity = mode === "off" ? 0 : mode === "steady" ? 1 : mode === "blink" ? (time % 1.6 < .8 ? 1 : 0) : receiving ? 1 : .04;
+   material.emissiveIntensity = intensity * 2.1;
+   material.color.setRGB(.18 + intensity * .58, .006 + intensity * .025, .004);
+}
+
+export function createSensorLedMaterial() {
+   const material = new MeshStandardMaterial({ color: "#b90807", emissive: "#ff1805", emissiveIntensity: 1.8, roughness: .22, metalness: .08 });
+   // A warm diode core behind a darker red lens, rather than a uniformly lit button.
+   material.onBeforeCompile = shader => {
+      shader.vertexShader = `varying vec2 sensorLensPosition;\n${shader.vertexShader}`
+         .replace("#include <begin_vertex>", "#include <begin_vertex>\nsensorLensPosition = position.xy;");
+      shader.fragmentShader = `varying vec2 sensorLensPosition;\n${shader.fragmentShader}`
+         .replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>
+            float diodeCore = pow(max(0.0, 1.0 - length(sensorLensPosition)), 2.5);
+            totalEmissiveRadiance = totalEmissiveRadiance * 0.3 + vec3(1.0, 0.55, 0.13) * emissive.r * diodeCore;`);
+   };
+   material.customProgramCacheKey = () => "sensor-diode-lens-v1";
+   material.userData.labPreview = true;
+   return material;
+}

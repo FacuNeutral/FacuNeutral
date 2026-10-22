@@ -128,5 +128,11 @@ function buildHouse(variant: HouseVariant) {
    return b.finish(`house-${variant}`, "assets/reconstruction/farm-props/house-reference.png");
 }
 
-export const HOUSE_MODELS = { "white-slate": buildHouse("white-slate"), "brick-terracotta": buildHouse("brick-terracotta") };
+// Keep the public variant map, but do not build unused exterior variants on import.
+const models: Partial<Record<HouseVariant, ReturnType<typeof buildHouse>>> = {};
+const getModel = (variant: HouseVariant) => models[variant] ??= buildHouse(variant);
+export const HOUSE_MODELS = {
+   get "white-slate"() { return getModel("white-slate"); },
+   get "brick-terracotta"() { return getModel("brick-terracotta"); },
+};
 export const createHouseModel = (variant: HouseVariant = "white-slate") => createPrimaryModel(HOUSE_MODELS[variant]);
