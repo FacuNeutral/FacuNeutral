@@ -1,4 +1,4 @@
-import { BoxGeometry, CylinderGeometry, ExtrudeGeometry, Mesh, MeshStandardMaterial, Path, Shape, TorusGeometry, Vector3, type BufferGeometry } from "three";
+import { BoxGeometry, BufferGeometry, CylinderGeometry, ExtrudeGeometry, Float32BufferAttribute, Mesh, MeshStandardMaterial, Path, Shape, TorusGeometry, Vector3 } from "three";
 import { PrimaryBuilder, createPrimaryModel } from "../primaryGeometry";
 import { buildMetalEnclosure, METAL_GATE_HINGE } from "./metalEnclosureModel";
 import { buildBrickWallBroken } from "./brickWallBrokenModel";
@@ -245,3 +245,111 @@ export const OPEN_METAL_GATE_MODEL = openMetalGate;
 export const enclosureModel = (variant: EnclosureVariant, open = false) => open && variant === "gate" ? OPEN_GATE_MODEL
    : open && variant === "double-gate" ? OPEN_DOUBLE_GATE_MODEL
    : open && variant === "metal-gate" ? OPEN_METAL_GATE_MODEL : ENCLOSURE_MODELS[variant];
+
+export const CORRAL_WALL_HEIGHT = 2.65;
+const shelteredModels = new Map<EnclosureVariant, ReturnType<typeof buildEnclosure>>();
+const cutawayModels = new Map<EnclosureVariant, ReturnType<typeof buildEnclosure>>();
+
+/** Board-built corral fronts have a finished low sill in the interior view. */
+function buildCorralBoards(variant: EnclosureVariant, cutaway: boolean) {
+   const b = new PrimaryBuilder();
+   const height = CORRAL_WALL_HEIGHT * (cutaway ? .15 : 1);
+   const timber = wood, trim = edge;
+   const boards = ["#cb702a", "#bb6024", "#da8034", "#c16a29"];
+   const section = (corner: boolean) => {
+      const box = (name: string, size: [number, number, number], position: [number, number, number], color: string) => {
+         const geometry = new BoxGeometry(...size);
+         geometry.translate(...position);
+         if (corner) { geometry.rotateY(-Math.PI / 2); geometry.translate(1.5, 0, 1.5); }
+         b.add(`${corner ? "return-" : ""}${name}`, geometry, color, .025);
+      };
+      for (let i = 0; i < 10; i++) {
+         const x = -1.38 + (i + .5) * .276;
+         const lo = x - .132, hi = x + .132, top = height - .06;
+         const color = boards[i % boards.length];
+         if (variant === "wall-fan" && hi > -.575 && lo < .575) {
+            // Split each board around the original circular bore without covering the fan.
+            const left = Math.max(lo, -.575), right = Math.min(hi, .575);
+            for (const [a, c] of [[lo, left], [right, hi]]) if (c > a) box(`fan-board-edge-${i}-${a}`, [c - a, top, .13], [(a + c) / 2, top / 2, 0], color);
+            const lower: [number, number][] = [[left, 0], [right, 0]];
+            const upper: [number, number][] = [[right, top], [left, top]];
+            for (let step = 0; step <= 12; step++) {
+               const lx = right - (right - left) * step / 12;
+               const ux = left + (right - left) * step / 12;
+               lower.push([lx, .9 - Math.sqrt(Math.max(0, .575 ** 2 - lx ** 2))]);
+               upper.push([ux, .9 + Math.sqrt(Math.max(0, .575 ** 2 - ux ** 2))]);
+            }
+            b.profile(`fan-board-lower-${i}`, lower, .13, [0, 0, -.065], color);
+            b.profile(`fan-board-upper-${i}`, upper, .13, [0, 0, -.065], color);
+         } else if (variant === "wall-window" && hi > -.828 && lo < .828) {
+            const left = Math.max(lo, -.828), right = Math.min(hi, .828);
+            for (const [a, c] of [[lo, left], [right, hi]]) if (c > a) box(`window-board-edge-${i}-${a}`, [c - a, top, .13], [(a + c) / 2, top / 2, 0], color);
+            box(`window-board-lower-${i}`, [right - left, .664, .13], [(left + right) / 2, .332, 0], color);
+            box(`window-board-upper-${i}`, [right - left, top - 1.464, .13], [(left + right) / 2, (top + 1.464) / 2, 0], color);
+         } else box(`vertical-board-${i}`, [.264, top, .13], [x, top / 2, 0], color);
+      }
+      const opening = variant === "wall-fan" || variant === "wall-window";
+      for (const x of opening ? [-1.5, 1.5] : [-1.5, 0, 1.5]) {
+         box(`stud-${x}`, [x === 0 ? .12 : .24, height, .24], [x, height / 2, 0], timber);
+      }
+      for (const y of cutaway ? [.07] : opening ? [.12, 1.68, height - .15] : [.12, 1.12, height - .15]) {
+         box(`cross-rail-${y}`, [2.8, cutaway ? .09 : .14, .10], [0, y, -.115], trim);
+      }
+      box("finished-top-cap", [3.04, .07, .28], [0, height - .035, 0], trim);
+   };
+   section(false);
+   if (variant === "fence-corner" || variant === "wall-corner") section(true);
+   if (variant === "wall-fan" || variant === "wall-window") {
+      const source = ENCLOSURE_MODELS[variant].geometry;
+      for (const part of source.userData.parts as { name: string; start: number; count: number }[]) {
+         if (!/^(fan-(gray-collar|collar-bolt)|window-(jamb|frame|sill|mullion))/.test(part.name)) continue;
+         const geometry = new BufferGeometry();
+         for (const name of ["position", "normal"]) {
+            const attribute = source.getAttribute(name);
+            geometry.setAttribute(name, new Float32BufferAttribute(attribute.array.slice(part.start * 3, (part.start + part.count) * 3), 3));
+         }
+         b.add(part.name, geometry, variant === "wall-fan" ? "#7c8386" : trim, .025);
+      }
+   }
+   return b.finish(`enclosure-${variant}-sheltered${cutaway ? "-cutaway" : ""}`, "Vertical timber boards, spaced joints and exposed framing from the user's reference");
+}
+
+export function cutawayEnclosureModel(variant: EnclosureVariant) {
+   let model = cutawayModels.get(variant);
+   if (!model) { model = buildCorralBoards(variant, true); cutawayModels.set(variant, model); }
+   return model;
+}
+
+/** Keep authored fence/gate identities and hardware; extend only the corral kit. */
+export function shelteredEnclosureModel(variant: EnclosureVariant) {
+   const cached = shelteredModels.get(variant);
+   if (cached) return cached;
+   if (variant === "fence" || variant === "fence-corner" || variant.startsWith("wall")) {
+      const model = buildCorralBoards(variant, false);
+      shelteredModels.set(variant, model);
+      return model;
+   }
+   const source = ENCLOSURE_MODELS[variant];
+   const geometry = source.geometry.clone();
+   const positions = geometry.getAttribute("position");
+   const height = source.geometry.boundingBox!.max.y;
+   const factor = CORRAL_WALL_HEIGHT / height;
+   const wall = variant.startsWith("wall");
+   for (const part of geometry.userData.parts as { name: string; start: number; count: number }[]) {
+      let min = Infinity, max = -Infinity;
+      for (let i = part.start; i < part.start + part.count; i++) { min = Math.min(min, positions.getY(i)); max = Math.max(max, positions.getY(i)); }
+      const center = (min + max) / 2;
+      for (let i = part.start; i < part.start + part.count; i++) {
+         const y = positions.getY(i);
+         // Openings and fan mounts retain their original dimensions and elevation.
+         const next = wall ? y + Math.max(0, y - 1.6) / (height - 1.6) * (CORRAL_WALL_HEIGHT - height)
+            : /timber|plank|diagonal-brace/.test(part.name) ? y * factor
+            : y + center * (factor - 1);
+         positions.setY(i, next);
+      }
+   }
+   geometry.computeVertexNormals(); geometry.computeBoundingBox(); geometry.computeBoundingSphere();
+   const result = { ...source, name: `${source.name}-sheltered`, geometry };
+   shelteredModels.set(variant, result);
+   return result;
+}

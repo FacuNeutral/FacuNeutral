@@ -41,6 +41,7 @@ import { NestingBoxInstances } from "../objects/primary/nesting-box/NestingBox";
 import { EnclosureInstances } from "../objects/primary/enclosure/Enclosure";
 import { SANDBOX_VARIANTS } from "./config/sandboxVariants";
 import type { EnclosureVariant } from "../objects/primary/enclosure/enclosureModel";
+import { CORRAL_WALL_HEIGHT } from "../objects/primary/enclosure/enclosureModel";
 import Duck from "../objects/entities/duck/Duck";
 import type { DuckAnimation } from "../objects/entities/duck/Duck.types";
 import Chicken from "../objects/entities/chicken/Chicken";
@@ -71,8 +72,10 @@ import { DEFAULT_PEN_LITTER, resolveLitterZones } from "./terrain/penLitter";
 import SensorInstances from "../objects/primary/sensor/Sensor";
 import { EnvironmentalPropInstances } from "../objects/environmental/props/EnvironmentalProp";
 import { ENVIRONMENTAL_PROP_TYPES, type EnvironmentalPropType } from "../data/scenarioSchema";
+import CorralShelter from "./assemblies/CorralShelter";
+import { corralLayouts } from "./assemblies/corralLayout";
 
-export const EditorModels = memo(function EditorModels({ objects, sheltering, lanternIntensity = 1 }: { objects: SceneObject[]; sheltering?: boolean; lanternIntensity?: number }) {
+export const EditorModels = memo(function EditorModels({ objects, sheltering, lanternIntensity = 1, corralMembers, corralRooms }: { objects: SceneObject[]; sheltering?: boolean; lanternIntensity?: number; corralMembers?: ReadonlySet<string>; corralRooms?: ReadonlyMap<string, string> }) {
    const lamps = objectLanternPlacements(objects);
    const placements = (type: string, variant?: string, open?: boolean) => objects.filter((o) => o.object === type && (variant === undefined || o.variant === variant) && (open === undefined || !!o.open === open))
       .map((o) => ({ id: o.id, position: [o.position[0], o.position[1] + sandboxDimensions(objectSlot(o)).groundOffset * o.size, o.position[2]] as [number, number, number], rotationY: o.rotation * Math.PI / 180, scale: sandboxScale(objectSlot(o)), fanSpeed: resolvedAnimation(o), sensorWind: resolvedAnimation(o), sensorLedMode: o.sensorLedMode, sensorWindLines: o.sensorWindLines, fanLightOpacity: o.fanLightOpacity, fanDustAmount: o.fanDustAmount, animation: vegetationAnimation(resolvedAnimation(o)), windIntensity: o.windIntensity }));
@@ -102,10 +105,10 @@ export const EditorModels = memo(function EditorModels({ objects, sheltering, la
             </ObjectAppearance>
          )
       ))}
-      {SANDBOX_VARIANTS.enclosure!.map(({ id }) => <group key={id}>
-         <ObjectAppearance group="enclosure"><EnclosureInstances variant={id as EnclosureVariant} placements={placements("enclosure", id, false)} /></ObjectAppearance>
-         <ObjectAppearance group="enclosure"><EnclosureInstances variant={id as EnclosureVariant} open placements={placements("enclosure", id, true)} /></ObjectAppearance>
-      </group>)}
+      {SANDBOX_VARIANTS.enclosure!.flatMap(({ id }) => [false, true].map(sheltered => <group key={`${id}-${sheltered}`}>
+         <ObjectAppearance group="enclosure"><EnclosureInstances variant={id as EnclosureVariant} sheltered={sheltered} corralRooms={corralRooms} placements={placements("enclosure", id, false).filter(p => !!corralMembers?.has(p.id) === sheltered)} /></ObjectAppearance>
+         <ObjectAppearance group="enclosure"><EnclosureInstances variant={id as EnclosureVariant} sheltered={sheltered} corralRooms={corralRooms} open placements={placements("enclosure", id, true).filter(p => !!corralMembers?.has(p.id) === sheltered)} /></ObjectAppearance>
+      </group>))}
       {objects.filter((o) => ["duck", "chicken", "farmer", "cube", "supply-system", "crop-cover"].includes(o.object)).map((o) => <group key={o.id} userData={{ sceneObjectId: o.id }} position={o.position} rotation={[0, o.rotation * Math.PI / 180, 0]} scale={sandboxScale(objectSlot(o))}>
          <Suspense fallback={null}>
             {o.object === "duck" && <ObjectAppearance group="duck"><Duck surface={o.surface} animation={resolvedAnimation(o) as DuckAnimation} /></ObjectAppearance>}
@@ -313,6 +316,10 @@ export default function EditorScene({ scene, interactive = false }: { scene: Sce
    const groundedObjects = useMemo(() => objects.map((o) => ({ ...o, position: [o.position[0], o.position[1] + objectTerrainSupport(scene, o).height, o.position[2]] as SceneObject["position"] })), [objects, scene.tiles, scene.bounds, scene.terrainCells, scene.relief, scene.seed, scene.terrainStyle, scene.undulation]);
    // eslint-disable-next-line react-hooks/exhaustive-deps
    const optimizedObjects = useMemo(() => partitionOptimizedObjects(groundedObjects, optimization), [groundedObjects, optimization.reduced, optimization.showOutlines, optimization.keep.minX, optimization.keep.maxX, optimization.keep.minZ, optimization.keep.maxZ]);
+   const corrals = useMemo(() => corralLayouts(scene, groundedObjects), [scene, groundedObjects]);
+   const corralMembers = useMemo(() => new Set(corrals.flatMap(corral => corral.members)), [corrals]);
+   const corralRooms = useMemo(() => new Map(corrals.flatMap(corral => corral.members.map(id => [id, corral.id] as const))), [corrals]);
+   const mountedIds = useMemo(() => new Set(optimizedObjects.solid.map(o => o.id)), [optimizedObjects.solid]);
    const lanterns = lampsEnabled ? pathLanternPlacements(optimizedObjects.solid, scene.lanterns) : [];
    const lanternEditing = interactive && state.mode === "global" && state.lanternEdit && state.navigationTool === "edit" && state.ready && !state.busy;
    const active = objectsById.get(renderDraft?.id ?? state.selectedId ?? "");
@@ -464,11 +471,17 @@ export default function EditorScene({ scene, interactive = false }: { scene: Sce
          <BaseBg scene={terrainScene} offset={scene.baseBgOffset} thickness={scene.baseBgThickness} />
    </> }];
    for (const batch of batches) parts.push({ id: batch.id, stage: batch.stage, preview: previews.get(batch.id)!, node:
-      <EditorModels objects={batch.objects} lanternIntensity={scene.lighting?.lanternIntensity} sheltering={atmosphere.weather === "hail" || atmosphere.weather === "hailstorm"} /> });
+      <EditorModels objects={batch.objects} corralMembers={corralMembers} corralRooms={corralRooms} lanternIntensity={scene.lighting?.lanternIntensity} sheltering={atmosphere.weather === "hail" || atmosphere.weather === "hailstorm"} /> });
+   if (!debug?.hiddenLayers.includes("structures") && !debug?.hiddenGroups.includes("enclosure")) {
+      parts.push({ id: "corral-roofs", stage: "structures", preview: terrainPreview, node: <ObjectAppearance group="enclosure">
+         {corrals.filter(corral => corral.members.some(id => mountedIds.has(id))).map(layout => <CorralShelter key={layout.id} layout={layout} />)}
+      </ObjectAppearance> });
+   }
    parts.push({ id: "decoration", stage: "environment", preview: terrainPreview, node: <>
          {scene.stoneBorder && !debug?.hideBorders && !debug?.hiddenLayers.includes("environment") && <TerrainStoneBorder scene={optimization.borderScene} />}
          {!debug?.plainGround && !debug?.hiddenLayers.includes("environment") && !debug?.hiddenGroups.includes("pen-litter") && <PenLitter scene={litterDraft ? { ...terrainScene, penLitter: { ...(scene.penLitter ?? DEFAULT_PEN_LITTER), zones: litterDraft } } : terrainScene} />}
-         <OptimizationOutlines objects={optimizedObjects.outlined} color={scene.loading?.color ?? DEFAULT_LOADING.color} lineWidth={optimization.lineWidth} />
+         <OptimizationOutlines objects={optimizedObjects.outlined} color={scene.loading?.color ?? DEFAULT_LOADING.color} lineWidth={optimization.lineWidth} corralMembers={corralMembers}
+            corrals={optimization.showOutlines ? corrals.filter(corral => !corral.members.some(id => mountedIds.has(id))) : []} />
          <PathLantern placements={lanterns} intensity={scene.lighting?.lanternIntensity} />
    </> });
    parts.push({ id: "atmosphere", stage: "atmosphere", preview: terrainPreview, node: <>
@@ -532,7 +545,8 @@ export default function EditorScene({ scene, interactive = false }: { scene: Sce
             const o = objectsById.get(source.id) ?? source;
             const b = footprint(o), d = sandboxDimensions(objectSlot(o));
             const editable = editorLayer(o) === state.layer;
-            return <mesh key={o.id} position={[o.position[0] + (b.minX + b.maxX) / 2, o.position[1] + groundHeight(o) + d.height * o.size / 2, o.position[2] + (b.minZ + b.maxZ) / 2]}
+            const height = corralMembers.has(o.id) ? CORRAL_WALL_HEIGHT : d.height;
+            return <mesh key={o.id} position={[o.position[0] + (b.minX + b.maxX) / 2, o.position[1] + groundHeight(o) + height * o.size / 2, o.position[2] + (b.minZ + b.maxZ) / 2]}
                onPointerMove={move} onPointerUp={finish} onClick={(e) => {
                   if (e.button !== 0 || e.delta > 4 || !editable) return;
                   e.stopPropagation(); const s = useEditorStore.getState();
@@ -546,7 +560,7 @@ export default function EditorScene({ scene, interactive = false }: { scene: Sce
                   if (!editable || state.selectedId !== o.id || state.draft) return;
                   beginDrag(o, e);
                }}>
-               <boxGeometry args={[Math.max(0.2, b.maxX - b.minX), Math.max(0.2, d.height * o.size), Math.max(0.2, b.maxZ - b.minZ)]} /><meshBasicMaterial visible={false} />
+               <boxGeometry args={[Math.max(0.2, b.maxX - b.minX), Math.max(0.2, height * o.size), Math.max(0.2, b.maxZ - b.minZ)]} /><meshBasicMaterial visible={false} />
             </mesh>;
          })}
          {active && (() => { const b = footprint(active); return <mesh position={[active.position[0] + (b.minX + b.maxX) / 2, groundHeight(active) + 0.035, active.position[2] + (b.minZ + b.maxZ) / 2]} rotation={[-Math.PI / 2, 0, 0]} raycast={() => null}>

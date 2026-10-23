@@ -12,6 +12,7 @@ const HEM_MATERIAL = new MeshStandardMaterial({ color: "#16181b", roughness: 0.5
 const FRAME_MATERIAL = new MeshStandardMaterial({ color: "#15171a", roughness: 0.55, metalness: 0.3, flatShading: true });
 const METAL_MATERIAL = new MeshStandardMaterial({ color: "#6d7076", roughness: 0.5, metalness: 0.4, flatShading: true });
 const WOOD_MATERIAL = new MeshStandardMaterial({ color: "#a8602f", roughness: 0.85, flatShading: true });
+WOOD_MATERIAL.userData.woodSurface = "all";
 const SOIL_MATERIAL = new MeshStandardMaterial({ color: "#4a2f20", roughness: 1, flatShading: true });
 const CROP_MATERIAL = new MeshStandardMaterial({ color: "#b98f3a", roughness: 0.9, flatShading: true });
 

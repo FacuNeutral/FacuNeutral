@@ -8,7 +8,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Box3, type Group } from "three";
 import { useProgress } from "@react-three/drei";
 import CanvasViewport from "../core/CanvasViewport";
-import TextureTuningControls from "../ui/TextureTuningControls";
+import TextureTuningControls, { WoodPaletteControls } from "../ui/TextureTuningControls";
 import { FanEffectControls, HouseInteriorControls, SensorControls } from "../ui/EditorObjectControls";
 import type { SensorSettings } from "../objects/primary/sensor/Sensor.types";
 import type { FanEffectSettings } from "../environment/effects/FanAtmosphere";
@@ -226,6 +226,7 @@ export default function ModelTestLab({ onSandbox, onEditor, debugScene }: { onSa
             </div>
 
             <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-neutral-800 bg-neutral-900 p-2 text-xs">
+               {slot.object === "none" && (model.terrain === "corral-roof" || model.terrain === "corral-inside") && <WoodPaletteControls />}
                {slot.object !== "none" && <details className="min-w-56">
                   <summary className="cursor-pointer">Tono e iluminación del objeto</summary>
                   {slot.object === "house" && <HouseInteriorControls roomId={model.terrain === "house-inside" ? "lab-house-inside" : "lab-model"} />}

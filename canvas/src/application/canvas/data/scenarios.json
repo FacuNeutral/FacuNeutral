@@ -14180,11 +14180,11 @@
           "id": "5b71fcb7-3b46-4a6e-b668-3c722f94b9a7",
           "object": "sensor-02",
           "position": [
-            -7.243764027752604,
+            -7.561982209754632,
             0,
-            6.5785310184129315
+            5.2156523892176665
           ],
-          "rotation": 270,
+          "rotation": 0,
           "animation": "gusts",
           "sensorLedMode": "data",
           "size": 3,

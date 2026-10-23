@@ -5,6 +5,7 @@
 //   node scripts/model-snapshots.mjs --model chicken:brown [--mode auto|light|normal|exhaustive] [--animations walk,peck] [--fresh] [--only <test ids>] [--views front,iso] [--viewmodes uv,textured] [--url http://localhost:8080]
 //   node scripts/model-snapshots.mjs --set <modelId> <testId> <ok|false|pending> [note]
 //   Add --tuning <group>:<hue-degrees>:<brightness> to check color controls in an isolated browser.
+//   Add --wood light|warm to check either shared structural timber palette.
 
 import { readFile } from "node:fs/promises";
 import path from "node:path";
@@ -63,6 +64,11 @@ if (flag("animations")) query.set("labAnimations", flag("animations"));
 for (const [name, param] of [["only", "labOnly"], ["views", "labViews"], ["viewmodes", "labViewModes"]]) if (flag(name)) query.set(param, flag(name));
 if (args.includes("--fresh")) query.set("labReset", "1");
 await page.addInitScript(() => localStorage.setItem("poultry-track:canvas-mode", "lab"));
+if (flag("wood")) {
+   const palette = flag("wood");
+   if (!["light", "warm"].includes(palette)) { await browser.close(); throw new Error("--wood must be light or warm"); }
+   await page.addInitScript(value => localStorage.setItem("poultry-track:wood-palette", value), palette);
+}
 if (flag("tuning")) {
    const [group, hueValue, brightnessValue] = flag("tuning").split(":");
    const hue = Number(hueValue), brightness = Number(brightnessValue);

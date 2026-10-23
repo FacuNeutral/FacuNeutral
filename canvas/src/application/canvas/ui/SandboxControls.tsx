@@ -16,7 +16,7 @@ import type { SupplyAnimation } from "../objects/primary/supply-system/SupplySys
 import { CoverLiftControls, FanEffectControls, HouseInteriorControls, SensorControls } from "./EditorObjectControls";
 import { SENSOR_WIND_OPTIONS, type SensorSettings, type SensorWind } from "../objects/primary/sensor/Sensor.types";
 import type { CropCoverAnimation } from "../objects/primary/crop-cover/CropCover.types";
-import TextureTuningControls from "./TextureTuningControls";
+import TextureTuningControls, { WoodPaletteControls } from "./TextureTuningControls";
 import { objectTextureGroup } from "../state/terrainTextureTuning";
 import { TEXTURE_GROUPS } from "../state/terrainTextureTuning";
 import { TEXTURE_QUALITIES, TEXTURE_QUALITY_LABELS, useTerrainTextureQuality } from "../state/terrainTextureQuality";
@@ -262,7 +262,7 @@ export default function SandboxControls({ value, onChange }: SandboxControlsProp
          <OptionGroup title="Suelo" options={value.scene === "main" ? [{ id: "context" as const, label: "Según estructura" }, ...GROUNDS] : GROUNDS} selected={value.ground} onSelect={(ground) => onChange({ ...value, ground })} />
          <OptionGroup title="Terreno" options={RELIEFS} selected={value.relief} onSelect={(relief) => onChange({ ...value, relief })} />
          <OptionGroup title="Calidad de texturas (pasto)" options={TEXTURE_QUALITIES.map((id) => ({ id, label: TEXTURE_QUALITY_LABELS[id] }))} selected={textureQuality} onSelect={setTextureQuality} />
-         <section className="space-y-2 text-sm text-neutral-300">{TEXTURE_GROUPS.map(group => <TextureTuningControls key={group} group={group} className="mt-1 h-2.5 w-full cursor-pointer" labelClassName="block text-xs text-neutral-300" />)}</section>
+         <section className="space-y-2 text-sm text-neutral-300"><WoodPaletteControls />{TEXTURE_GROUPS.map(group => <TextureTuningControls key={group} group={group} className="mt-1 h-2.5 w-full cursor-pointer" labelClassName="block text-xs text-neutral-300" />)}</section>
          <section>
             <div className="mb-2 flex items-center justify-between">
                <h2 className="text-xs font-semibold uppercase tracking-wider text-neutral-400">Tamaño del plano</h2>

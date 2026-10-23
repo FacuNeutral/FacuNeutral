@@ -1,6 +1,6 @@
 /* eslint-disable react-hooks/immutability -- Owned Three.js materials animate in the frame loop. */
 import { Html } from "@react-three/drei";
-import { Eye, EyeOff } from "lucide-react";
+import { House } from "lucide-react";
 import { useFrame, useThree } from "@react-three/fiber";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Group, InstancedMesh, MathUtils, Matrix4, Mesh, type MeshStandardMaterial } from "three";
@@ -11,6 +11,7 @@ import { HOUSE_MODELS, type HouseVariant } from "./houseModel";
 import { getHouseInteriorModel } from "./houseInteriorModel";
 import HouseFire from "./HouseFire";
 import { animateSensorLed, createSensorLedMaterial, SENSOR_LED_GEOMETRY } from "../sensor/sensorModel";
+import { tuneTerrainMaterial } from "../../../state/terrainTextureTuning";
 
 export default function HouseInterior({ placement, variant, preview = false }: { placement: EnvironmentPlacement; variant: HouseVariant; preview?: boolean }) {
    const canvas = useThree(state => state.gl.domElement);
@@ -42,7 +43,7 @@ export default function HouseInterior({ placement, variant, preview = false }: {
    const batches = useMemo(() => getHouseInteriorModel(), []);
    const materials = useMemo(() => {
       const copies = [...batches.map(batch => batch.material.clone()), source.material.clone()];
-      copies.forEach(material => { material.userData.labPreview = true; });
+      copies.forEach(material => { material.userData.labPreview = true; tuneTerrainMaterial(material, "house"); });
       // Coverage fading keeps the merged exterior depth-tested against its own hidden faces.
       const exteriorMaterial = copies[copies.length - 1];
       exteriorMaterial.alphaHash = true;
@@ -91,12 +92,16 @@ export default function HouseInterior({ placement, variant, preview = false }: {
          <HouseInteriorLights settings={settings} reveal={room} />
       </group>
       {/* Screen-space HTML switches to a smaller icon-only control below 70% zoom. */}
-      <Html portal={portal} center transform={false} position={[0, 0.6, 0]} zIndexRange={[20, 10]}>
+      <Html portal={portal} center transform={false} position={[0, 0.55, 1.95]} zIndexRange={[20, 10]}>
          <button type="button" aria-label={inside ? "Ocultar interior" : "Mostrar interior"} title={inside ? "Ocultar interior" : "Mostrar interior"} aria-pressed={inside}
             className={`flex items-center justify-center gap-2 whitespace-nowrap rounded-full border border-primary/40 bg-slate-950/45 text-sm text-primary shadow-lg backdrop-blur-sm transition-colors hover:bg-slate-950/65 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${compact ? "h-8 w-8" : "h-10 w-[164px]"}`}
             onPointerDown={event => event.stopPropagation()} onWheel={event => event.stopPropagation()}
             onClick={event => { event.stopPropagation(); update(roomId, { inside: !inside }); }}>
-            {inside ? <EyeOff size={compact ? 16 : 20} className="shrink-0" aria-hidden="true" /> : <Eye size={compact ? 16 : 20} className="shrink-0" aria-hidden="true" />}
+            {inside ? <House size={compact ? 16 : 20} className="shrink-0" aria-hidden="true" /> :
+               <svg width={compact ? 16 : 20} height={compact ? 16 : 20} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className="shrink-0" aria-hidden="true">
+                  <path d="m3 16 9-5 9 5-9 5Z" fill="currentColor" fillOpacity={0.12} />
+                  <path d="M3 16V7l9-5 9 5v9M12 2v9" />
+               </svg>}
             {!compact && <span className="text-white">{inside ? "Ocultar interior" : "Mostrar interior"}</span>}
          </button>
       </Html>

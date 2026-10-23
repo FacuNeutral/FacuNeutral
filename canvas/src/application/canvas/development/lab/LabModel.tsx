@@ -58,6 +58,7 @@ import { mountSensorOnNearbyWall } from "../../scene/config/sensorPlacement";
 import SensorInstances from "../../objects/primary/sensor/Sensor";
 import { EnvironmentalPropInstances } from "../../objects/environmental/props/EnvironmentalProp";
 import { ENVIRONMENTAL_PROP_TYPES, type EnvironmentalPropType } from "../../data/scenarioSchema";
+import CorralShelter from "../../scene/assemblies/CorralShelter";
 
 const sensorWall: SceneObject = { id: "lab-sensor-wall", object: "enclosure", variant: "wall", position: [0, 0, 0], rotation: 0, size: 1, free: false };
 const sensorWallScene = { id: "testing", name: "Wall mounting", tiles: 4, hour: 12, ground: "grass", objects: [sensorWall] } as const;
@@ -107,6 +108,13 @@ const LabModel = forwardRef<Group, { slot: SandboxSlot; terrain?: LabModelDefini
 
    return (
       <group ref={ref}>
+         {(terrain === "corral-roof" || terrain === "corral-inside") && <ObjectAppearance group="enclosure">
+            <CorralShelter layout={{ id: "lab-corral", x: 0, z: 0, width: 3, depth: 6, eave: 2.65, members: [], control: [0, .6, 0] }} previewInside={terrain === "corral-inside"} />
+            <EnclosureInstances variant="wall-fan" sheltered placements={[{ id: "lab-corral-fan", position: [0, 0, -3] }]} />
+            <EnclosureInstances variant="wall-window" sheltered placements={[{ id: "lab-corral-window", position: [-1.5, 0, 1.5], rotationY: Math.PI / 2 }, { id: "lab-corral-window-back", position: [-1.5, 0, -1.5], rotationY: Math.PI / 2 }]} />
+            <EnclosureInstances variant="fence" sheltered cutaway={terrain === "corral-inside"} placements={[{ id: "lab-corral-front", position: [0, 0, 3] }, { id: "lab-corral-side", position: [1.5, 0, -1.5], rotationY: Math.PI / 2 }]} />
+            <EnclosureInstances variant="double-gate" sheltered placements={[{ id: "lab-corral-gate", position: [1.5, 0, 1.5], rotationY: Math.PI / 2 }]} />
+         </ObjectAppearance>}
          {terrain === "sensor-wall" && <>
             <ObjectAppearance group="enclosure"><EnclosureInstances variant="wall" placements={[{ id: sensorWall.id }]} /></ObjectAppearance>
             <ObjectAppearance group="sensor-01"><SensorInstances type="sensor-01" placements={(() => {

@@ -1,4 +1,4 @@
-import { BoxGeometry, BufferGeometry, ExtrudeGeometry, Float32BufferAttribute, Mesh, Shape, Vector3, type ColorRepresentation } from "three";
+import { BoxGeometry, BufferGeometry, Color, ExtrudeGeometry, Float32BufferAttribute, Mesh, Shape, Vector3, type ColorRepresentation } from "three";
 import { assembleEnvironmentModel, createEnvironmentModel, paintFacets, type EnvironmentModel } from "../../shared/environmentModel";
 
 export type Point = [number, number, number];
@@ -11,6 +11,10 @@ export class PrimaryBuilder {
 
    add(name: string, geometry: BufferGeometry, color: ColorRepresentation, variation = 0.05) {
       const part = paintFacets(geometry, color, variation);
+      const pigment = new Color(color);
+      const protectedPart = /brick|mortar|chimney|roof-tile|roof-underlay|plaster|pane|soil|straw|bedding|egg|flower|petal|leaf|metal|bolt|pin|hinge|strap|latch|ring|collar|glass|bulb|flame|visor|kernel/.test(name);
+      const wood = !protectedPart && pigment.r > pigment.g * 1.15 && pigment.g > pigment.b * 1.3;
+      part.setAttribute("woodMask", new Float32BufferAttribute(new Float32Array(part.getAttribute("position").count).fill(wood ? 1 : 0), 1));
       this.ranges.push({ name, start: this.vertexCount, count: part.getAttribute("position").count });
       this.vertexCount += part.getAttribute("position").count;
       this.parts.push(part);
@@ -36,6 +40,7 @@ export class PrimaryBuilder {
 
    finish(name: string, source: string): EnvironmentModel {
       const model = assembleEnvironmentModel(name, this.parts);
+      model.material.userData.woodSurface = "vertex";
       model.source = source;
       model.geometry.userData = { parts: this.ranges, units: "meters", license: "Procedural geometry authored for this project; reference supplied by user" };
       return model;

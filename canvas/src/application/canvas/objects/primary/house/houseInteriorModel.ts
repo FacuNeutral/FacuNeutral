@@ -60,6 +60,7 @@ export function getHouseInteriorModel(): InteriorBatch[] {
       window: new MeshStandardMaterial({ color: "#dce9e8", transparent: true, opacity: 0.12, depthWrite: false, roughness: 0.12, metalness: 0.05 }),
    };
    type Mat = keyof typeof materials;
+   materials.wood.userData.woodSurface = "all";
    const parts = Object.fromEntries(Object.keys(materials).map(k => [k, []])) as Record<Mat, BufferGeometry[]>;
    // Build repeated primitives once; copies retain the exact bevels and vertex layout.
    const templates = new Map<string, BufferGeometry>();

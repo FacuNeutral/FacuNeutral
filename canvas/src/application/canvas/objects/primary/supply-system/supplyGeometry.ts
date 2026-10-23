@@ -197,6 +197,7 @@ function paintedWoodMaps() {
 }
 export const SUPPLY_WOOD_MATERIAL = new MeshPhysicalMaterial({ ...paintedWoodMaps(), vertexColors: true, flatShading: true,
    roughness: 0.95, metalness: 0, clearcoat: 0, bumpScale: 0.002, side: DoubleSide });
+SUPPLY_WOOD_MATERIAL.userData.woodSurface = "all";
 
 export const VISOR_GEOMETRY = new CylinderGeometry(0.721, 0.721, 1.57, 2, 1, true, -Math.PI / 6, Math.PI / 3);
 export const VISOR_MATERIAL = new MeshPhysicalMaterial({ color: "#e2f4ff", transparent: true, opacity: 0.1, depthWrite: false,

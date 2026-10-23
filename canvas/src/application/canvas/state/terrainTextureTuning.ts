@@ -55,6 +55,14 @@ export const DEFAULT_TREE_TUNING: TextureTuning = { ...DEFAULT_TUNING, darkGreen
 export const DEFAULT_METAL_TUNING: TextureTuning = { ...DEFAULT_TUNING, metalness: 0.95, roughness: 0.19, reflection: 1.8, textureStrength: 0.28 };
 
 const KEY = "poultry-track:terrain-texture-tuning";
+const WOOD_KEY = "poultry-track:wood-palette";
+export type WoodPalette = "light" | "warm";
+export const WOOD_PALETTE_LABELS: Record<WoodPalette, string> = { light: "Madera clara", warm: "Madera cálida original" };
+function initialWoodPalette(): WoodPalette {
+   try { return localStorage.getItem(WOOD_KEY) === "warm" ? "warm" : "light"; } catch { return "light"; }
+}
+const woodUniform = { value: initialWoodPalette() === "light" ? 1 : 0 };
+const WOOD_GROUPS = new Set<TextureGroup>(["house", "enclosure", "nesting-box", "supply-system", "crop-cover", "bags-chest", "chicken-cage", "rack", "tools"]);
 
 function initial(): Record<TextureGroup, TextureTuning> {
    const result = Object.fromEntries(TUNING_GROUPS.map((group) => [group, { ...DEFAULT_TUNING }])) as Record<TextureGroup, TextureTuning>;
@@ -94,6 +102,8 @@ function sync(tunings: Record<TextureGroup, TextureTuning>) {
 }
 
 interface TextureTuningState {
+   woodPalette: WoodPalette;
+   setWoodPalette: (palette: WoodPalette) => void;
    tunings: Record<TextureGroup, TextureTuning>;
    setTuning: (group: TextureGroup, patch: Partial<TextureTuning>) => void;
 }
@@ -102,6 +112,12 @@ export const useTerrainTextureTuning = create<TextureTuningState>((set, get) => 
    const tunings = initial();
    sync(tunings);
    return {
+      woodPalette: initialWoodPalette(),
+      setWoodPalette: palette => {
+         woodUniform.value = palette === "light" ? 1 : 0;
+         set({ woodPalette: palette });
+         try { localStorage.setItem(WOOD_KEY, palette); } catch { /* Storage unavailable. */ }
+      },
       tunings,
       setTuning: (group, patch) => {
          const next = { ...get().tunings, [group]: { ...get().tunings[group], ...patch } };
@@ -127,6 +143,23 @@ export function tuneTerrainMaterial<T extends Material>(material: T, group: Text
    const previousKey = material.customProgramCacheKey;
    material.onBeforeCompile = (shader: WebGLProgramParametersWithUniforms, renderer) => {
       previous.call(material, shader, renderer);
+      if (WOOD_GROUPS.has(group) && (material.userData.woodSurface || ["bags-chest", "chicken-cage", "rack", "tools"].includes(group))) {
+         const surface = material.userData.woodSurface;
+         shader.uniforms.lightWoodPalette = woodUniform;
+         let mask = "1.0";
+         if (surface === "vertex") {
+            shader.vertexShader = "attribute float woodMask;\nvarying float vWoodMask;\n" + shader.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\nvWoodMask = woodMask;");
+            shader.fragmentShader = "varying float vWoodMask;\n" + shader.fragmentShader;
+            mask = "vWoodMask";
+         } else if (surface !== "all") {
+            // Imported props share an atlas: select brown timber, excluding neutral hardware and yellow straw.
+            mask = "smoothstep(1.25, 1.65, diffuseColor.r / max(diffuseColor.g, 0.001)) * smoothstep(1.4, 2.0, diffuseColor.g / max(diffuseColor.b, 0.001))";
+         }
+         shader.fragmentShader = "uniform float lightWoodPalette;\n" + shader.fragmentShader.replace("#include <color_fragment>", `#include <color_fragment>
+            float woodTone = clamp(pow(max(dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722)), 0.001) / 0.30, 0.45), 0.18, 1.15);
+            diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.672, 0.539, 0.332) * woodTone, (${mask}) * lightWoodPalette);
+         `);
+      }
       shader.uniforms.textureHue = uniforms[group].hue;
       shader.uniforms.textureBrightness = uniforms[group].brightness;
       if (group === "supply-metal") {
@@ -142,6 +175,6 @@ export function tuneTerrainMaterial<T extends Material>(material: T, group: Text
       }
       shader.fragmentShader = "uniform float textureHue;\nuniform float textureBrightness;\n" + shader.fragmentShader.replace("#include <color_fragment>", `#include <color_fragment>${FRAGMENT}`);
    };
-   material.customProgramCacheKey = () => `${previousKey.call(material)}|texture-tuning|${group}`;
+   material.customProgramCacheKey = () => `${previousKey.call(material)}|texture-tuning|${group}|wood:${material.userData.woodSurface ?? "atlas"}`;
    return material;
 }
