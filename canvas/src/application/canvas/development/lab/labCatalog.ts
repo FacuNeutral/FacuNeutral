@@ -35,7 +35,7 @@ const LAB_OBJECTS: { object: SandboxObject; label: string }[] = [
    { object: "long-leaf", label: "Planta hoja larga" },
 ];
 
-export interface LabModel { id: string; label: string; object: SandboxObject; variant?: string; terrain?: "loading" | "hologram" | "hologram-departure" | "grass" | "tiles" | "modular" | "straw-tiles" | "straw-modular" | "undulating" | "pen-litter" | "rain-puddles" | "landscape" | "optimization" | "house-inside" | "sensor-wall" | "corral-roof" | "corral-inside" }
+export interface LabModel { id: string; label: string; object: SandboxObject; variant?: string; terrain?: "loading" | "hologram" | "hologram-departure" | "grass" | "tiles" | "modular" | "straw-tiles" | "straw-modular" | "undulating" | "pen-litter" | "rain-puddles" | "landscape" | "optimization" | "house-inside" | "sensor-wall" | "corral-roof" | "corral-inside" | "corral-rain" | "corral-ground" }
 
 export const LAB_MODELS: LabModel[] = LAB_OBJECTS.flatMap(({ object, label }): LabModel[] => {
    const variants = SANDBOX_VARIANTS[object];
@@ -44,7 +44,9 @@ export const LAB_MODELS: LabModel[] = LAB_OBJECTS.flatMap(({ object, label }): L
 });
 
 LAB_MODELS.push(
+   { id: "corral:ground", label: "Corral · piso al ras y paja procedural", object: "none", terrain: "corral-ground" },
    { id: "corral:roof", label: "Corral · cubierta de madera", object: "none", terrain: "corral-roof" },
+   { id: "corral:rain", label: "Corral · ventanas cerradas por lluvia", object: "none", terrain: "corral-rain" },
    { id: "corral:inside", label: "Corral · cercos elevados e interior", object: "none", terrain: "corral-inside" },
    { id: "sensor-01:wall", label: "Sensor IoT 01 · montaje en pared", object: "sensor-01", terrain: "sensor-wall" },
    { id: "house:inside", label: "Casa · interior amueblado", object: "house", variant: "brick-terracotta", terrain: "house-inside" },

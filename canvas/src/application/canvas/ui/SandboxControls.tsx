@@ -153,7 +153,8 @@ const ANIMATIONS: { id: ChickenAnimation; label: string }[] = [
 ];
 
 /** Animation or state choices that apply to the slot's object. */
-export function sandboxAnimationOptions(slot: Pick<SandboxSlot, "object" | "variant">): { id: string; label: string }[] {
+export function sandboxAnimationOptions(slot: Pick<SandboxSlot, "object" | "variant"> & { terrain?: string }): { id: string; label: string }[] {
+   if (slot.terrain?.startsWith("corral-")) return [{ id: "idle", label: "Automático" }, { id: "corral-open", label: "Abrir ventanas" }, { id: "corral-close", label: "Cerrar ventanas (lluvia)" }];
    if (slot.object === "sensor-02") return SENSOR_WIND_OPTIONS;
    return slot.object === "fan" || (slot.object === "enclosure" && slot.variant === "wall-fan") ? FAN_SPEED_OPTIONS : slot.object === "tree" && slot.variant !== "peach" ? [...TREE_ANIMATIONS] : slot.object === "supply-system" ? SUPPLY_ANIMATIONS : slot.object === "crop-cover" ? CROP_COVER_ANIMATIONS : isVegetation(slot.object) ? VEGETATION_ANIMATIONS : slot.object === "farmer" ? FARMER_ANIMATIONS
       : isBird(slot.object) ? (slot.variant === "rooster" ? ANIMATIONS : ANIMATIONS.filter((a) => a.id !== "crow")) : [];

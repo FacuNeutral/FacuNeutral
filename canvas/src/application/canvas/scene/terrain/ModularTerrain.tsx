@@ -15,7 +15,7 @@ import TerrainVegetation from "./TerrainVegetation";
 import AquaticWildlife from "../../objects/environmental/aquatic-wildlife/AquaticWildlife";
 import { aquaticPlacements } from "./aquaticPlacements";
 import { CLIFF_ROCK_GEOMETRIES } from "./cliffRockGeometry";
-import { getStrawTopTexture, getDirtTopTexture, getDirtWallTexture, getStoneTopTexture, stoneGrassMask, STONE_TEXTURE_VARIANTS, getGrassTopTexture, getGrassWallTexture, GRASS_SIDE_VARIANTS, GRASS_TOP_VARIANTS, GRASS_WALL_HEIGHT, TILE_VARIANTS } from "./groundTextures";
+import { getDirtTopTexture, getDirtWallTexture, getStoneTopTexture, stoneGrassMask, STONE_TEXTURE_VARIANTS, getGrassTopTexture, getGrassWallTexture, GRASS_SIDE_VARIANTS, GRASS_TOP_VARIANTS, GRASS_WALL_HEIGHT, TILE_VARIANTS } from "./groundTextures";
 import { useTerrainTextureQuality } from "../../state/terrainTextureQuality";
 import { tuneTerrainMaterial } from "../../state/terrainTextureTuning";
 import { getPropsGeometry, terrainRimInset } from "./groundGeometry";
@@ -310,11 +310,11 @@ function ModularTerrainContent(props: TerrainProps) {
       const stone = Array.from({ length: STONE_TEXTURE_VARIANTS }, (_, variant) => tuneTerrainMaterial(new MeshStandardMaterial({
          map: getStoneTopTexture(quality, variant), vertexColors: true, roughness: 1,
       }), "stone"));
-      const straw = Array.from({ length: 2 }, (_, variant) => tuneTerrainMaterial(new MeshStandardMaterial({
-         map: getStrawTopTexture(quality, variant), vertexColors: true, roughness: 1,
+      const straw = Array.from({ length: 2 }, () => tuneTerrainMaterial(new MeshStandardMaterial({
+         color: "#604126", vertexColors: true, roughness: 1,
       }), "straw"));
       const dirtWall = tuneTerrainMaterial(new MeshStandardMaterial({ map: getDirtWallTexture(quality), vertexColors: true, roughness: 1 }), "dirt");
-      [...grasses, ...walls, ...dirt, ...stone, dirtWall, ...straw].forEach(m => sharedMaps.add(m.map!));
+      [...grasses, ...walls, ...dirt, ...stone, dirtWall, ...straw].forEach(m => { if (m.map) sharedMaps.add(m.map); });
       const path = new MeshStandardMaterial({ vertexColors: true, roughness: 1 });
       const rock = new MeshStandardMaterial({ vertexColors: true, roughness: 1, flatShading: true });
       const soil = rock.clone();

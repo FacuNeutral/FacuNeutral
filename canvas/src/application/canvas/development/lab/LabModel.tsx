@@ -1,4 +1,7 @@
 import { useCanvasDebug, debugObjectEnabled } from "../debug/debugOptions";
+import { EditorModels } from "../../scene/EditorScene";
+import { corralGroundScene, corralLayouts } from "../../scene/assemblies/corralLayout";
+import type { Scenario } from "../../data/scenarioSchema";
 import type { SceneObject } from "../../data/scenarioSchema";
 import LoadingPoints from "../../core/LoadingPoints";
 import { LoadingHologramModel } from "../../core/LoadingHologram";
@@ -60,7 +63,7 @@ import { EnvironmentalPropInstances } from "../../objects/environmental/props/En
 import { ENVIRONMENTAL_PROP_TYPES, type EnvironmentalPropType } from "../../data/scenarioSchema";
 import CorralShelter from "../../scene/assemblies/CorralShelter";
 
-const sensorWall: SceneObject = { id: "lab-sensor-wall", object: "enclosure", variant: "wall", position: [0, 0, 0], rotation: 0, size: 1, free: false };
+const sensorWall: SceneObject = { id: "lab-sensor-wall", object: "enclosure", variant: "wall" as const, position: [0, 0, 0], rotation: 0, size: 1, free: false };
 const sensorWallScene = { id: "testing", name: "Wall mounting", tiles: 4, hour: 12, ground: "grass", objects: [sensorWall] } as const;
 
 const grassLabCell = (x: number, z: number) => ({
@@ -95,7 +98,47 @@ function LoadingPointLab() {
    }, [scene]);
    return <LoadingPoints positions={loadingLabPoints} color="#f4f7ff" size={2.5} />;
 }
-const LabModel = forwardRef<Group, { slot: SandboxSlot; terrain?: LabModelDefinition["terrain"] }>(function LabModel({ slot, terrain }, ref) {
+// Exercise the production assembly against raised exterior terrain and a lower pen floor.
+const corralGroundLabScene: Scenario = {
+   id: "testing", name: "Corral ground alignment", tiles: 8, hour: 12, ground: "grass", relief: "flat", terrainStyle: "illustrated",
+   undulation: { enabled: true, intensity: .8, seed: 1 },
+   penLitter: { straw: .45, feathers: .18 },
+   terrainCells: Object.fromEntries(Array.from({ length: 64 }, (_, i) => {
+      const x = i % 8 - 4, z = Math.floor(i / 8) - 4;
+      const pen = x >= -2 && x <= 1 && z >= -2 && z <= 1;
+      return [`${x},${z}`, { type: pen ? "straw" : "grass", height: pen || z >= 2 ? -.35 : .2 }];
+   })),
+   objects: [
+      ...[-2.25, .75].flatMap((x, i) => [
+         { id: `lab-ground-front-${i}`, object: "enclosure" as const, variant: "fence" as const, position: [x, 0, 2.25] as [number, number, number], rotation: 0 as const, size: 1, free: true },
+         { id: `lab-ground-back-${i}`, object: "enclosure" as const, variant: "wall" as const, position: [x, 0, -3.75] as [number, number, number], rotation: 0 as const, size: 1, free: true },
+      ]),
+      ...[-2.25, .75].flatMap((z, i) => [
+         { id: `lab-ground-left-${i}`, object: "enclosure" as const, variant: i ? "wall-fan" as const : "wall" as const, position: [-3.75, 0, z] as [number, number, number], rotation: 90 as const, size: 1, free: true },
+         { id: `lab-ground-right-${i}`, object: "enclosure" as const, variant: i ? "double-gate" as const : "fence" as const, position: [2.25, 0, z] as [number, number, number], rotation: 90 as const, size: 1, free: true },
+      ]),
+   ],
+};
+
+const corralGroundLayouts = corralLayouts(corralGroundLabScene, corralGroundLabScene.objects);
+const corralGroundSurface = corralGroundScene(corralGroundLabScene, corralGroundLayouts);
+const corralGroundMembers = new Set(corralGroundLayouts.flatMap(c => c.members));
+const corralGroundRooms = new Map(corralGroundLayouts.flatMap(c => c.members.map(id => [id, c.id] as const)));
+const corralGroundObjects = corralGroundLabScene.objects.map(o => ({ ...o, position: [o.position[0], corralGroundLayouts.find(c => c.members.includes(o.id))?.floorY ?? 0, o.position[2]] as [number, number, number] }));
+function CorralGroundLab() {
+   const cellAt = (x: number, z: number) => {
+      const key = `${x},${z}`, cell = corralGroundSurface.terrainCells?.[key];
+      return cell?.type === "straw" ? { ...cell, height: cell.height! - .05, surface: cell.surface!.map(y => y - .05) } : cell;
+   };
+   return <>
+      <ModularTerrain tiles={8} cellAt={cellAt} heightAt={(x, z) => cellAt(x, z)?.height ?? 0} tileType={(x, z) => cellAt(x, z)?.type ?? "grass"} stones={0} />
+      <EditorModels objects={corralGroundObjects} corralMembers={corralGroundMembers} corralRooms={corralGroundRooms} />
+      <ObjectAppearance group="enclosure">{corralGroundLayouts.map(c => <CorralShelter key={c.id} layout={{ ...c, eave: (c.floorY ?? 0) + 2.65 }} previewInside />)}</ObjectAppearance>
+      <PenLitter scene={corralGroundSurface} />
+   </>;
+}
+
+const LabModel = forwardRef<Group, { slot: SandboxSlot; terrain?: LabModelDefinition["terrain"]; raining?: boolean }>(function LabModel({ slot, terrain, raining = false }, ref) {
    const debug = useCanvasDebug();
    const scale = sandboxScale(slot);
    const y = useMemo(() => {
@@ -108,12 +151,15 @@ const LabModel = forwardRef<Group, { slot: SandboxSlot; terrain?: LabModelDefini
 
    return (
       <group ref={ref}>
-         {(terrain === "corral-roof" || terrain === "corral-inside") && <ObjectAppearance group="enclosure">
-            <CorralShelter layout={{ id: "lab-corral", x: 0, z: 0, width: 3, depth: 6, eave: 2.65, members: [], control: [0, .6, 0] }} previewInside={terrain === "corral-inside"} />
+         {terrain === "corral-ground" && <CorralGroundLab />}
+         {(terrain === "corral-roof" || terrain === "corral-inside" || terrain === "corral-rain") && <ObjectAppearance group="enclosure">
+            <CorralShelter layout={{ id: "lab-corral", x: 0, z: 0, width: 9, depth: 6, eave: 2.65, members: [], control: [0, .6, 0] }} previewInside={terrain !== "corral-roof"} />
             <EnclosureInstances variant="wall-fan" sheltered placements={[{ id: "lab-corral-fan", position: [0, 0, -3] }]} />
-            <EnclosureInstances variant="wall-window" sheltered placements={[{ id: "lab-corral-window", position: [-1.5, 0, 1.5], rotationY: Math.PI / 2 }, { id: "lab-corral-window-back", position: [-1.5, 0, -1.5], rotationY: Math.PI / 2 }]} />
-            <EnclosureInstances variant="fence" sheltered cutaway={terrain === "corral-inside"} placements={[{ id: "lab-corral-front", position: [0, 0, 3] }, { id: "lab-corral-side", position: [1.5, 0, -1.5], rotationY: Math.PI / 2 }]} />
-            <EnclosureInstances variant="double-gate" sheltered placements={[{ id: "lab-corral-gate", position: [1.5, 0, 1.5], rotationY: Math.PI / 2 }]} />
+            <EnclosureInstances variant="wall-window" sheltered raining={String(animation) === "corral-close" || (String(animation) !== "corral-open" && (raining || terrain === "corral-rain"))} placements={[-3, 3].map(x => ({ id: `lab-back-${x}`, position: [x, 0, -3] as [number, number, number] }))} />
+            <EnclosureInstances variant="fence" sheltered cutaway={terrain !== "corral-roof"} corralWindows={new Set(["lab-front--3", "lab-front-3"])} placements={[-3, 3].map(x => ({ id: `lab-front-${x}`, position: [x, 0, 3] as [number, number, number] }))} />
+            <EnclosureInstances variant="wall" sheltered placements={[-1.5, 1.5].map(z => ({ id: `lab-left-${z}`, position: [-4.5, 0, z] as [number, number, number], rotationY: Math.PI / 2 }))} />
+            <EnclosureInstances variant="fence" sheltered cutaway={terrain !== "corral-roof"} placements={[{ id: "lab-corral-side", position: [4.5, 0, -1.5], rotationY: Math.PI / 2 }]} />
+            <EnclosureInstances variant="double-gate" sheltered placements={[{ id: "lab-corral-gate", position: [0, 0, 3] }, { id: "lab-side-gate", position: [4.5, 0, 1.5], rotationY: Math.PI / 2 }]} />
          </ObjectAppearance>}
          {terrain === "sensor-wall" && <>
             <ObjectAppearance group="enclosure"><EnclosureInstances variant="wall" placements={[{ id: sensorWall.id }]} /></ObjectAppearance>

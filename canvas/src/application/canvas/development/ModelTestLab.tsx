@@ -98,7 +98,7 @@ export default function ModelTestLab({ onSandbox, onEditor, debugScene }: { onSa
       const animation = stage?.animation ?? animations[model.id];
       return animation ? { ...base, animation: animation as typeof base.animation } : base;
    }, [model, animations, stage, fanEffects, sensorSettings]);
-   const animationOptions = sandboxAnimationOptions(slot);
+   const animationOptions = sandboxAnimationOptions({ ...slot, terrain: model.terrain });
    const view = stage?.view ?? state.view;
    const viewMode = stage?.viewMode ?? settingsViewMode;
    const dark = viewMode !== "textured";
@@ -125,7 +125,7 @@ export default function ModelTestLab({ onSandbox, onEditor, debugScene }: { onSa
    }, [patch]);
 
    const runTests = useCallback(async (mode: Exclude<TestMode, "off">, animationIds?: string[], filter: LabPlanFilter = {}, reset = false) => {
-      const options = sandboxAnimationOptions(slot);
+      const options = sandboxAnimationOptions({ ...slot, terrain: model.terrain });
       const chosen = mode === "exhaustive" ? options : options.filter((option) => animationIds?.includes(option.id));
       const plan = filterLabPlan(buildLabPlan(mode, chosen), filter);
       const status = { state: "running", done: 0, total: plan.length };
@@ -160,7 +160,7 @@ export default function ModelTestLab({ onSandbox, onEditor, debugScene }: { onSa
          setRunning(false);
          setResultsKey((value) => value + 1);
       }
-   }, [model.id, slot]);
+   }, [model.id, model.terrain, slot]);
 
    const started = useRef(false);
    useEffect(() => {
@@ -217,7 +217,7 @@ export default function ModelTestLab({ onSandbox, onEditor, debugScene }: { onSa
                      : <Lights underside={underside} dark={dark} solid={viewMode === "uv"} hour={hour} rainy={rainy} />}
                   {!underside && !dark && !model.terrain && <Terrain tiles={state.tiles} tileType={tileType} relief="flat" gap={0.01} stones={0} />}
                   {rainy && !dark && <Rain tiles={state.tiles} />}
-                  <LabModel ref={target} slot={slot} terrain={model.terrain} />
+                  <LabModel ref={target} slot={slot} terrain={model.terrain} raining={rainy} />
                   <LabViewModeEffects mode={viewMode} target={target} modelKey={`${model.id}-${state.tiles}`} />
                   <LabCameraRig target={target} view={view} revision={revision} modelKey={`${model.id}-${state.tiles}`} />
                   {effects && !dark && <SceneEffects intensity={0.7} hour={hour} wind={0.5} />}
@@ -226,7 +226,7 @@ export default function ModelTestLab({ onSandbox, onEditor, debugScene }: { onSa
             </div>
 
             <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-neutral-800 bg-neutral-900 p-2 text-xs">
-               {slot.object === "none" && (model.terrain === "corral-roof" || model.terrain === "corral-inside") && <WoodPaletteControls />}
+               {slot.object === "none" && (model.terrain === "corral-roof" || model.terrain === "corral-inside" || model.terrain === "corral-rain") && <WoodPaletteControls />}
                {slot.object !== "none" && <details className="min-w-56">
                   <summary className="cursor-pointer">Tono e iluminación del objeto</summary>
                   {slot.object === "house" && <HouseInteriorControls roomId={model.terrain === "house-inside" ? "lab-house-inside" : "lab-model"} />}
@@ -239,7 +239,7 @@ export default function ModelTestLab({ onSandbox, onEditor, debugScene }: { onSa
                   <select className="rounded border border-neutral-700 bg-neutral-800 px-1.5 py-1" value={slot.animation} onChange={(event) => setAnimations((value) => ({ ...value, [model.id]: event.target.value }))}>
                      {animationOptions.map((option) => <option key={option.id} value={option.id}>{option.label}</option>)}
                   </select></label>}
-               <button disabled={running || testMode === "off"} title={testMode === "off" ? "Activa un modo de testing en la configuración inferior" : undefined} onClick={() => testMode !== "off" && void runTests(testMode, sandboxAnimationOptions(slot).map((option) => option.id))} className={`${button} ${idle} disabled:cursor-not-allowed disabled:opacity-40`}>▶ Ejecutar tests ({TEST_MODE_LABELS[testMode].label})</button>
+               <button disabled={running || testMode === "off"} title={testMode === "off" ? "Activa un modo de testing en la configuración inferior" : undefined} onClick={() => testMode !== "off" && void runTests(testMode, sandboxAnimationOptions({ ...slot, terrain: model.terrain }).map((option) => option.id))} className={`${button} ${idle} disabled:cursor-not-allowed disabled:opacity-40`}>▶ Ejecutar tests ({TEST_MODE_LABELS[testMode].label})</button>
                {(slot.object === "fan" || slot.variant === "wall-fan") && <FanEffectControls fanLightOpacity={slot.fanLightOpacity} fanDustAmount={slot.fanDustAmount}
                   onChange={(change) => setFanEffects((value) => ({ ...value, [model.id]: { ...value[model.id], ...change } }))} />}
                {(slot.object === "sensor-01" || slot.object === "sensor-02") && <SensorControls {...slot} station={slot.object === "sensor-02"}

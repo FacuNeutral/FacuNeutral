@@ -7,7 +7,7 @@ import { useCanvasDebug } from "../../development/debug/debugOptions";
 import { useLayoutEffect, useMemo, useRef } from "react";
 import { MeshStandardMaterial, Object3D, type InstancedMesh, type Material } from "three";
 import { getCapGeometry, getColumnGeometry, getPropsGeometry } from "./groundGeometry";
-import { getStrawTopTexture, getDirtTopTexture, getDirtWallTexture, getStoneTopTexture, stoneGrassMask, STONE_TEXTURE_VARIANTS, getGrassColumnTexture, getGrassSideTexture, getGrassTopTexture, GRASS_SIDE_VARIANTS, GRASS_TOP_VARIANTS, TILE_VARIANTS } from "./groundTextures";
+import { getDirtTopTexture, getDirtWallTexture, getStoneTopTexture, stoneGrassMask, STONE_TEXTURE_VARIANTS, getGrassColumnTexture, getGrassSideTexture, getGrassTopTexture, GRASS_SIDE_VARIANTS, GRASS_TOP_VARIANTS, TILE_VARIANTS } from "./groundTextures";
 import { useTerrainTextureQuality, type TextureQuality } from "../../state/terrainTextureQuality";
 import { tuneTerrainMaterial } from "../../state/terrainTextureTuning";
 import { CAP_HEIGHT, DEFAULT_TILE_GAP, MAX_TILE_GAP, MAX_TILES, TILE_DEPTH, TILE_SIZE, type GroundTileType, type TerrainRelief } from "./terrain.types";
@@ -75,9 +75,10 @@ function getCapMaterial(type: GroundTileType, variant: number, quality: TextureQ
          return material;
       }
       const top = tuneTerrainMaterial(new MeshStandardMaterial({
-         map: type === "straw" ? getStrawTopTexture(quality, variant) : type === "stone" ? getStoneTopTexture(quality, variant) : getDirtTopTexture(quality, variant), roughness: 1,
+         color: type === "straw" ? "#604126" : "#ffffff",
+         map: type === "straw" ? null : type === "stone" ? getStoneTopTexture(quality, variant) : getDirtTopTexture(quality, variant), roughness: 1,
       }), type === "straw" ? "straw" : type === "stone" ? "stone" : "dirt");
-      const side = tuneTerrainMaterial(new MeshStandardMaterial({ map: type === "stone" ? getStoneTopTexture(quality, variant % 2) : getDirtWallTexture(quality), roughness: 1 }), type === "straw" ? "straw" : type === "stone" ? "stone" : "dirt");
+      const side = tuneTerrainMaterial(new MeshStandardMaterial({ color: type === "straw" ? "#604126" : "#ffffff", map: type === "straw" ? null : type === "stone" ? getStoneTopTexture(quality, variant % 2) : getDirtWallTexture(quality), roughness: 1 }), type === "straw" ? "straw" : type === "stone" ? "stone" : "dirt");
       material = [side, side, top, side, side, side];
       capMaterials.set(key, material);
    }

@@ -48,3 +48,23 @@ export function buildCorralRoof(width: number, length: number) {
    model.geometry.computeBoundingBox(); model.geometry.computeBoundingSphere();
    return model;
 }
+
+/** Long staggered boards replace the corral straw surface with a continuous timber deck. */
+export function buildCorralFloor(width: number, depth: number) {
+   const b = new PrimaryBuilder();
+   b.box("floor-dark-joints", [width, .008, depth], [0, .004, 0], "#382516");
+   const rows = Math.max(1, Math.ceil(depth / .28)), rowWidth = depth / rows;
+   for (let row = 0; row < rows; row++) {
+      const z = -depth / 2 + (row + .5) * rowWidth;
+      const length = 2.8, offset = row % 2 ? length / 2 : 0;
+      for (let start = -width / 2 - offset, column = 0; start < width / 2; start += length, column++) {
+         const left = Math.max(-width / 2, start), right = Math.min(width / 2, start + length);
+         if (right - left < .02) continue;
+         const color = ["#b76325", "#cb702a", "#bf6625", "#d47a30"][(row + column) % 4];
+         b.box(`floor-board-${row}-${column}`, [right - left - .009, .024, rowWidth - .009], [(left + right) / 2, .02, z], color);
+         for (const x of [left + .045, right - .045]) b.box(`floor-metal-nail-${row}-${column}-${x}`, [.012, .003, .012], [x, .033, z], "#494541");
+         b.box(`floor-grain-${row}-${column}`, [(right - left) * .7, .001, .004], [(left + right) / 2, .0325, z + rowWidth * .22], "#a95822");
+      }
+   }
+   return b.finish("corral-board-floor", "Long staggered timber floorboards with fine joints and recessed nail heads");
+}

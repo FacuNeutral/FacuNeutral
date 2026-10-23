@@ -3,7 +3,7 @@ import { useFrame, useThree } from "@react-three/fiber";
 import { House } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { MathUtils, type Mesh } from "three";
-import { buildCorralRoof } from "../../objects/primary/enclosure/corralRoofModel";
+import { buildCorralFloor, buildCorralRoof } from "../../objects/primary/enclosure/corralRoofModel";
 import { DEFAULT_HOUSE_ROOM, useHouseInterior } from "../../state/houseInterior";
 import { tuneTerrainMaterial } from "../../state/terrainTextureTuning";
 import type { CorralLayout } from "./corralLayout";
@@ -19,6 +19,8 @@ export default function CorralShelter({ layout, previewInside }: { layout: Corra
    const [compact, setCompact] = useState(compactRef.current);
    const rotated = layout.width > layout.depth;
    const model = useMemo(() => buildCorralRoof(Math.min(layout.width, layout.depth), Math.max(layout.width, layout.depth)), [layout.width, layout.depth]);
+   const floor = useMemo(() => buildCorralFloor(layout.width, layout.depth), [layout.width, layout.depth]);
+   useEffect(() => () => { floor.geometry.dispose(); floor.material.dispose(); }, [floor]);
    const material = useMemo(() => {
       const copy = model.material.clone();
       // As with the house, appearance wrappers must not clone an animated material.
@@ -40,6 +42,7 @@ export default function CorralShelter({ layout, previewInside }: { layout: Corra
       if (roof.current) { roof.current.visible = opacity > 0; roof.current.castShadow = opacity > .5; }
    });
    return <group name="corral-shelter">
+      <mesh name="corral-board-floor" position={[layout.x, (layout.floorY ?? 0) - .034, layout.z]} geometry={floor.geometry} material={floor.material} dispose={null} receiveShadow />
       <mesh ref={roof} name="corral-gambrel-roof" position={[layout.x, layout.eave - .025, layout.z]} rotation={[0, rotated ? Math.PI / 2 : 0, 0]}
          geometry={model.geometry} material={material} dispose={null} visible={!inside} castShadow receiveShadow />
       {previewInside === undefined && <Html portal={portal} position={layout.control} center zIndexRange={[20, 10]}>

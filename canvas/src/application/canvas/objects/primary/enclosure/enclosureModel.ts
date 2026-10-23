@@ -281,25 +281,30 @@ function buildCorralBoards(variant: EnclosureVariant, cutaway: boolean) {
             }
             b.profile(`fan-board-lower-${i}`, lower, .13, [0, 0, -.065], color);
             b.profile(`fan-board-upper-${i}`, upper, .13, [0, 0, -.065], color);
-         } else if (variant === "wall-window" && hi > -.828 && lo < .828) {
-            const left = Math.max(lo, -.828), right = Math.min(hi, .828);
+         } else if (variant === "wall-window" && hi > -1.05 && lo < 1.05) {
+            const left = Math.max(lo, -1.05), right = Math.min(hi, 1.05);
             for (const [a, c] of [[lo, left], [right, hi]]) if (c > a) box(`window-board-edge-${i}-${a}`, [c - a, top, .13], [(a + c) / 2, top / 2, 0], color);
-            box(`window-board-lower-${i}`, [right - left, .664, .13], [(left + right) / 2, .332, 0], color);
-            box(`window-board-upper-${i}`, [right - left, top - 1.464, .13], [(left + right) / 2, (top + 1.464) / 2, 0], color);
+            box(`window-board-lower-${i}`, [right - left, .75, .13], [(left + right) / 2, .375, 0], color);
+            box(`window-board-upper-${i}`, [right - left, top - 2.15, .13], [(left + right) / 2, (top + 2.15) / 2, 0], color);
          } else box(`vertical-board-${i}`, [.264, top, .13], [x, top / 2, 0], color);
       }
       const opening = variant === "wall-fan" || variant === "wall-window";
       for (const x of opening ? [-1.5, 1.5] : [-1.5, 0, 1.5]) {
          box(`stud-${x}`, [x === 0 ? .12 : .24, height, .24], [x, height / 2, 0], timber);
       }
-      for (const y of cutaway ? [.07] : opening ? [.12, 1.68, height - .15] : [.12, 1.12, height - .15]) {
+      for (const y of cutaway ? [.07] : opening ? [.12, height - .15] : [.12, 1.12, height - .15]) {
          box(`cross-rail-${y}`, [2.8, cutaway ? .09 : .14, .10], [0, y, -.115], trim);
       }
       box("finished-top-cap", [3.04, .07, .28], [0, height - .035, 0], trim);
    };
    section(false);
    if (variant === "fence-corner" || variant === "wall-corner") section(true);
-   if (variant === "wall-fan" || variant === "wall-window") {
+   if (variant === "wall-window") {
+      for (const x of [-1.10, 1.10]) b.box(`large-window-jamb-${x}`, [.10, 1.60, .24], [x, 1.45, 0], trim);
+      for (const y of [.70, 2.20]) b.box(`large-window-frame-${y}`, [2.30, .10, .24], [0, y, 0], trim);
+      b.box("large-window-sill", [2.40, .08, .34], [0, .63, 0], trim);
+   }
+   if (variant === "wall-fan") {
       const source = ENCLOSURE_MODELS[variant].geometry;
       for (const part of source.userData.parts as { name: string; start: number; count: number }[]) {
          if (!/^(fan-(gray-collar|collar-bolt)|window-(jamb|frame|sill|mullion))/.test(part.name)) continue;
@@ -353,3 +358,16 @@ export function shelteredEnclosureModel(variant: EnclosureVariant) {
    shelteredModels.set(variant, result);
    return result;
 }
+
+const sash = new PrimaryBuilder();
+for (const x of [-.525, .525]) sash.box(`sash-stile-${x}`, [.045, 1.40, .055], [x, .70, 0], edge);
+for (const y of [.025, 1.375]) sash.box(`sash-rail-${y}`, [1.05, .05, .055], [0, y, 0], edge);
+sash.box("metal-window-handle", [.022, .14, .035], [.45, .70, .04], "#494b49");
+export const CORRAL_WINDOW_SASH = sash.finish("corral-sliding-window-sash", "Half-width sliding timber and glass sash");
+export const CORRAL_WINDOW_GLASS = new MeshStandardMaterial({ color: "#b9dce2", roughness: .12, metalness: .12, transparent: true, opacity: .23, depthWrite: false });
+export const CORRAL_WINDOW_PANE = new BoxGeometry(1.00, 1.30, .012);
+
+const screen = new PrimaryBuilder();
+for (let x = -1.04; x <= 1.05; x += .105) screen.box(`metal-screen-vertical-${x}`, [.008, 1.40, .008], [x, .70, 0], "#575952");
+for (let y = 0; y <= 1.40; y += .10) screen.box(`metal-screen-horizontal-${y}`, [2.10, .008, .008], [0, y, 0], "#575952");
+export const CORRAL_WINDOW_SCREEN = screen.finish("corral-exterior-window-screen", "Fine fixed metal mesh mounted outside the glass");
