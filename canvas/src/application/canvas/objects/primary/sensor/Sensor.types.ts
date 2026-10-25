@@ -1,9 +1,9 @@
 import type { EnvironmentPlacement } from "../../../shared/environmentModel";
 
-export type SensorType = "sensor-01" | "sensor-02";
+export type SensorType = "sensor-01" | "sensor-02" | "sensor-camera";
 export type SensorWind = "static" | "breeze" | "wind" | "gusts";
 export type SensorLedMode = "steady" | "data" | "blink" | "off";
-export interface SensorSettings { sensorLedMode?: SensorLedMode; sensorWindLines?: boolean }
+export interface SensorSettings { cameraMotion?: boolean; cameraScan?: boolean; cameraScanColor?: string; cameraScanAngle?: number; cameraScanThickness?: number; sensorLedMode?: SensorLedMode; sensorWindLines?: boolean }
 export type SensorPlacement = EnvironmentPlacement & SensorSettings & { sensorWind?: string };
 export const SENSOR_WIND_OPTIONS: { id: SensorWind; label: string }[] = [
    { id: "breeze", label: "Brisa" }, { id: "wind", label: "Viento sostenido" },

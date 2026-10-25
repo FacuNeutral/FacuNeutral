@@ -4,8 +4,10 @@ import { tileHeight } from "../terrain/terrainHeight";
 import { TILE_SIZE } from "../terrain/terrain.types";
 import { CORRAL_WALL_HEIGHT } from "../../objects/primary/enclosure/enclosureModel";
 
+export interface CorralSection { coordinate: number; span: number; axis: 0 | 2 }
 export interface CorralLayout {
    id: string; x: number; z: number; width: number; depth: number; eave: number; floorY?: number;
+   sections?: [string, CorralSection[]][];
    windows?: string[]; windowSides?: [string, number][]; members: string[]; control: [number, number, number];
 }
 
@@ -48,15 +50,44 @@ export function corralLayouts(scene: Scenario, objects: SceneObject[]): CorralLa
       // Choose two bays on each facade, leaving the gate and fan bay untouched.
       const alongX = gate ? boolAxis(gate.rotation) : right - left >= front - back;
       const windows: string[] = [];
+      const sections = new Map<string, CorralSection[]>();
       for (const edge of alongX ? [back, front] : [left, right]) {
          const candidates = members.filter(o => ["wall", "wall-window", "fence"].includes(o.variant ?? "fence")
             && boolAxis(o.rotation) === alongX
             && Math.abs(o.position[alongX ? 2 : 0] - edge) < .2 * o.size);
          const start = alongX ? left : back, end = alongX ? right : front;
-         for (const fraction of [.25, .75]) {
-            const target = start + (end - start) * fraction;
+         const openings: { bay: SceneObject; center: number }[] = [];
+         const divider = members.find(o => ["gate", "double-gate", "wall-fan"].includes(o.variant ?? "")
+            && boolAxis(o.rotation) === alongX
+            && Math.abs(o.position[alongX ? 2 : 0] - edge) < .2 * o.size);
+         const middle = divider?.position[alongX ? 0 : 2] ?? (start + end) / 2;
+         const halfDivider = divider ? 1.5 * divider.size : 0;
+         // Center each opening in the usable wall beside the door/fan, including off-center entrances.
+         for (const target of [(start + middle - halfDivider) / 2, (middle + halfDivider + end) / 2]) {
             const bay = candidates.filter(o => !windows.includes(o.id)).sort((a, b) => Math.abs(a.position[alongX ? 0 : 2] - target) - Math.abs(b.position[alongX ? 0 : 2] - target))[0];
-            if (bay) windows.push(bay.id);
+            if (bay) { windows.push(bay.id); openings.push({ bay, center: target }); }
+         }
+         // Place openings at the exact facade quarters and fill the remaining wall continuously.
+         // These are render spans only: authored objects, identifiers and editor history stay intact.
+         const axis = (alongX ? 0 : 2) as 0 | 2;
+         const facade = members.filter(o => boolAxis(o.rotation) === alongX && Math.abs(o.position[alongX ? 2 : 0] - edge) < .2 * o.size);
+         const fixed = facade.filter(o => !candidates.includes(o)).map(bay => ({ bay, center: bay.position[axis] }));
+         const reserved = [...openings, ...fixed].sort((a, b) => a.center - b.center);
+         // Leave unusual custom layouts alone if a quarter opening would intersect an existing fixture.
+         if (reserved.some((r, i) => r.center - 1.5 * r.bay.size < start - .01 || r.center + 1.5 * r.bay.size > end + .01 || (i > 0 && r.center - 1.5 * r.bay.size < reserved[i - 1].center + 1.5 * reserved[i - 1].bay.size - .01))) continue;
+         const solids = candidates.filter(o => !windows.includes(o.id));
+         if (!solids.length) continue;
+         for (const bay of candidates) sections.set(bay.id, []);
+         for (const { bay, center } of openings) sections.set(bay.id, [{ coordinate: center, span: 3 * bay.size, axis }]);
+         let cursor = start;
+         for (const r of [...reserved, { bay: { size: 0 } as SceneObject, center: end }]) {
+            const stop = r.center - 1.5 * r.bay.size;
+            if (stop - cursor > .01) {
+               const coordinate = (cursor + stop) / 2;
+               const owner = solids.slice().sort((a, b) => Math.abs(a.position[axis] - coordinate) - Math.abs(b.position[axis] - coordinate))[0];
+               sections.get(owner.id)!.push({ coordinate, span: stop - cursor, axis });
+            }
+            cursor = r.center + 1.5 * r.bay.size;
          }
       }
       const windowSides: [string, number][] = windows.map(id => {
@@ -65,7 +96,7 @@ export function corralLayouts(scene: Scenario, objects: SceneObject[]): CorralLa
          const outward = (bay.position[0] - centerX) * Math.sin(angle) + (bay.position[2] - centerZ) * Math.cos(angle);
          return [id, outward > 0 ? 1 : -1];
       });
-      result.push({ windows, windowSides, id: `corral:${scene.id}:${minX},${minZ}`, x: (left + right) / 2, z: (back + front) / 2,
+      result.push({ sections: [...sections], windows, windowSides, id: `corral:${scene.id}:${minX},${minZ}`, x: (left + right) / 2, z: (back + front) / 2,
          width: right - left, depth: front - back, floorY,
          eave: Math.max(...members.map(o => o.position[1] + CORRAL_WALL_HEIGHT * o.size)),
          members: members.map(o => o.id), control: gate

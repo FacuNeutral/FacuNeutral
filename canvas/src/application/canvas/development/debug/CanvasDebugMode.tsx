@@ -20,7 +20,7 @@ const labels: Record<string, string> = {
    duck: "Patos", chicken: "Gallinas y gallos", farmer: "Farmer", tree: "Árboles", rock: "Piedras", flowers: "Flores",
    "round-leaf": "Cultivos de hoja redonda", "long-leaf": "Cultivos de hoja larga", house: "Casas", "nesting-box": "Nidales",
    "supply-system": "Silos y depósitos", "crop-cover": "Toldos de cultivo", "path-lantern": "Farolas / lámparas", cube: "Cubos",
-   "sensor-01": "Sensores IoT 01", "sensor-02": "Sensores IoT 02",
+   "sensor-01": "Sensores IoT 01", "sensor-02": "Sensores IoT 02", "sensor-camera": "Cámaras IoT",
    "bags-chest": "Cofres", "chicken-cage": "Jaulas", "feathers-bag": "Bolsas de plumas", rack: "Estantes", "straw-stack": "Pilas de paja", tools: "Herramientas", fan: "Ventiladores",
 };
 const toggleItem = <T,>(values: T[], value: T) => values.includes(value) ? values.filter(item => item !== value) : [...values, value];

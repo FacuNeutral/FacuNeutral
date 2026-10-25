@@ -73,12 +73,19 @@ import SensorInstances from "../objects/primary/sensor/Sensor";
 import { EnvironmentalPropInstances } from "../objects/environmental/props/EnvironmentalProp";
 import { ENVIRONMENTAL_PROP_TYPES, type EnvironmentalPropType } from "../data/scenarioSchema";
 import CorralShelter from "./assemblies/CorralShelter";
-import { corralGroundScene, corralLayouts } from "./assemblies/corralLayout";
+import { type CorralSection, corralGroundScene, corralLayouts } from "./assemblies/corralLayout";
 
-export const EditorModels = memo(function EditorModels({ objects, sheltering, lanternIntensity = 1, corralMembers, corralRooms, corralWindows, corralWindowSides, raining }: { objects: SceneObject[]; sheltering?: boolean; lanternIntensity?: number; corralMembers?: ReadonlySet<string>; corralRooms?: ReadonlyMap<string, string>; corralWindows?: ReadonlySet<string>; corralWindowSides?: ReadonlyMap<string, number>; raining?: boolean }) {
+export const EditorModels = memo(function EditorModels({ objects, sheltering, lanternIntensity = 1, corralMembers, corralRooms, corralWindows, corralWindowSides, corralSections, raining }: { objects: SceneObject[]; sheltering?: boolean; lanternIntensity?: number; corralMembers?: ReadonlySet<string>; corralRooms?: ReadonlyMap<string, string>; corralWindows?: ReadonlySet<string>; corralWindowSides?: ReadonlyMap<string, number>; corralSections?: ReadonlyMap<string, CorralSection[]>; raining?: boolean }) {
    const lamps = objectLanternPlacements(objects);
    const placements = (type: string, variant?: string, open?: boolean) => objects.filter((o) => o.object === type && (variant === undefined || o.variant === variant) && (open === undefined || !!o.open === open))
-      .map((o) => ({ id: o.id, position: [o.position[0], o.position[1] + sandboxDimensions(objectSlot(o)).groundOffset * o.size, o.position[2]] as [number, number, number], rotationY: o.rotation * Math.PI / 180, scale: sandboxScale(objectSlot(o)), fanSpeed: resolvedAnimation(o), sensorWind: resolvedAnimation(o), sensorLedMode: o.sensorLedMode, sensorWindLines: o.sensorWindLines, fanLightOpacity: o.fanLightOpacity, fanDustAmount: o.fanDustAmount, animation: vegetationAnimation(resolvedAnimation(o)), windIntensity: o.windIntensity }));
+      .map((o) => ({ id: o.id, position: [o.position[0], o.position[1] + sandboxDimensions(objectSlot(o)).groundOffset * o.size, o.position[2]] as [number, number, number], rotationY: o.rotation * Math.PI / 180, scale: sandboxScale(objectSlot(o)), fanSpeed: resolvedAnimation(o), sensorWind: resolvedAnimation(o), cameraMotion: o.cameraMotion, cameraScan: o.cameraScan, cameraScanColor: o.cameraScanColor, cameraScanAngle: o.cameraScanAngle, cameraScanThickness: o.cameraScanThickness, sensorLedMode: o.sensorLedMode, sensorWindLines: o.sensorWindLines, fanLightOpacity: o.fanLightOpacity, fanDustAmount: o.fanDustAmount, animation: vegetationAnimation(resolvedAnimation(o)), windIntensity: o.windIntensity })).flatMap(p => {
+         const sections = type === "enclosure" ? corralSections?.get(p.id) : undefined;
+         return sections ? sections.map(section => {
+            const position = [...p.position] as [number, number, number];
+            position[section.axis] = section.coordinate;
+            return { ...p, position, spanScale: section.span / (3 * p.scale) };
+         }) : [p];
+      });
    return <>
       {[...new Set(lamps.map(lamp => lamp.lightIntensity))].map(level => <ObjectAppearance key={level} group="path-lantern">
          <PathLantern placements={lamps.filter(lamp => lamp.lightIntensity === level)} intensity={lanternIntensity * level} />
@@ -89,7 +96,7 @@ export const EditorModels = memo(function EditorModels({ objects, sheltering, la
       <ObjectAppearance group="round-leaf"><CropPlantInstances variant="round-leaf" plants={placements("round-leaf")} /></ObjectAppearance><ObjectAppearance group="long-leaf"><CropPlantInstances variant="long-leaf" plants={placements("long-leaf")} /></ObjectAppearance>
       <ObjectAppearance group="house"><HouseInstances variant="white-slate" placements={placements("house", "white-slate")} /></ObjectAppearance><ObjectAppearance group="house"><HouseInstances variant="brick-terracotta" placements={placements("house", "brick-terracotta")} /></ObjectAppearance>
       {(["soil", "straw", "eggs"] as const).map((v) => <ObjectAppearance group="nesting-box" key={v}><NestingBoxInstances key={v} variant={v} placements={placements("nesting-box", v)} /></ObjectAppearance>)}
-      {(["sensor-01", "sensor-02"] as const).map(type => <ObjectAppearance group={type} key={type}>
+      {(["sensor-01", "sensor-02", "sensor-camera"] as const).map(type => <ObjectAppearance group={type} key={type}>
          <SensorInstances type={type} placements={placements(type)} />
       </ObjectAppearance>)}
       {ENVIRONMENTAL_PROP_TYPES.map((type) => (
@@ -324,6 +331,7 @@ export default function EditorScene({ scene, interactive = false }: { scene: Sce
    // eslint-disable-next-line react-hooks/exhaustive-deps
    const optimizedObjects = useMemo(() => partitionOptimizedObjects(groundedObjects, optimization), [groundedObjects, optimization.reduced, optimization.showOutlines, optimization.keep.minX, optimization.keep.maxX, optimization.keep.minZ, optimization.keep.maxZ]);
    const corrals = useMemo(() => corralLayouts(scene, groundedObjects), [scene, groundedObjects]);
+   const corralSections = useMemo(() => new Map(corrals.flatMap(c => c.sections ?? [])), [corrals]);
    const corralMembers = useMemo(() => new Set(corrals.flatMap(corral => corral.members)), [corrals]);
    const corralRooms = useMemo(() => new Map(corrals.flatMap(corral => corral.members.map(id => [id, corral.id] as const))), [corrals]);
    const corralWindows = useMemo(() => new Set(corrals.flatMap(corral => corral.windows ?? [])), [corrals]);
@@ -356,7 +364,10 @@ export default function EditorScene({ scene, interactive = false }: { scene: Sce
       const x = gesture?.axis === "z" || gesture?.axis === "y" ? gesture.origin[0] : p.x + (gesture?.offset[0] ?? 0);
       const z = gesture?.axis === "x" || gesture?.axis === "y" ? gesture.origin[2] : p.z + (gesture?.offset[2] ?? 0);
       const position = snapPosition(o, x, z);
-      if (gesture?.axis === "y") position[1] = Math.max(-10, Math.min(30, Math.round((p.y + gesture.offset[1]) * 2) / 2));
+      if (gesture?.axis === "y") {
+         const step = o.object === "sensor-camera" ? .05 : .5;
+         position[1] = Math.max(-10, Math.min(30, Math.round((p.y + gesture.offset[1]) / step) * step));
+      }
       const moved = { ...o, position };
       s.set({ draft: gesture?.axis === "y" ? moved : mountSensorOnNearbyWall(scene, mountLanternOnNearbyPost(scene, moved)) });
    };
@@ -489,7 +500,7 @@ export default function EditorScene({ scene, interactive = false }: { scene: Sce
          <BaseBg scene={terrainScene} offset={scene.baseBgOffset} thickness={scene.baseBgThickness} />
    </> }];
    for (const batch of batches) parts.push({ id: batch.id, stage: batch.stage, preview: previews.get(batch.id)!, node:
-      <EditorModels objects={batch.objects} corralMembers={corralMembers} corralRooms={corralRooms} corralWindows={corralWindows} corralWindowSides={corralWindowSides} raining={sky.rain} lanternIntensity={scene.lighting?.lanternIntensity} sheltering={atmosphere.weather === "hail" || atmosphere.weather === "hailstorm"} /> });
+      <EditorModels objects={batch.objects} corralSections={corralSections} corralMembers={corralMembers} corralRooms={corralRooms} corralWindows={corralWindows} corralWindowSides={corralWindowSides} raining={sky.rain} lanternIntensity={scene.lighting?.lanternIntensity} sheltering={atmosphere.weather === "hail" || atmosphere.weather === "hailstorm"} /> });
    if (!debug?.hiddenLayers.includes("structures") && !debug?.hiddenGroups.includes("enclosure")) {
       parts.push({ id: "corral-roofs", stage: "structures", preview: terrainPreview, node: <ObjectAppearance group="enclosure">
          {corrals.filter(corral => corral.members.some(id => mountedIds.has(id))).map(layout => <CorralShelter key={layout.id} layout={layout} />)}

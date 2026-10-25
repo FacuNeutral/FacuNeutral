@@ -4,7 +4,7 @@ import { Group, MathUtils } from "three";
 import EnvironmentInstances from "../../../shared/EnvironmentInstances";
 import type { EnvironmentModelProps, EnvironmentPlacement } from "../../../shared/environmentModel";
 import { FanInstances, type FanPlacement, type FanSpeed } from "../fan/Fan";
-import { ENCLOSURE_MODELS, CORRAL_WINDOW_SASH, CORRAL_WINDOW_SCREEN, CORRAL_WINDOW_GLASS, CORRAL_WINDOW_PANE, WINDOW_GLASS_MODEL, enclosureModel, shelteredEnclosureModel, cutawayEnclosureModel, poseGate, type EnclosureVariant } from "./enclosureModel";
+import { CORRAL_FAN_CENTER, ENCLOSURE_MODELS, CORRAL_WINDOW_SASH, CORRAL_WINDOW_SCREEN, CORRAL_WINDOW_GLASS, CORRAL_WINDOW_PANE, WINDOW_GLASS_MODEL, enclosureModel, shelteredEnclosureModel, cutawayEnclosureModel, poseGate, type EnclosureVariant } from "./enclosureModel";
 import { DEFAULT_HOUSE_ROOM, useHouseInterior } from "../../../state/houseInterior";
 
 export interface EnclosureProps extends EnvironmentModelProps { variant?: EnclosureVariant; open?: boolean; fanSpeed?: FanSpeed }
@@ -28,7 +28,7 @@ export function EnclosureInstances({ variant = "fence", placements, open = false
       <EnvironmentInstances model={sheltered ? shelteredEnclosureModel(variant) : enclosureModel(variant, open)} placements={solidBays} castShadow={castShadow} receiveShadow={receiveShadow} />
       {canCut && <EnvironmentInstances model={cutawayEnclosureModel(variant)} placements={placements.filter(p => reduced(p.id))} castShadow={castShadow} receiveShadow={receiveShadow} />}
       {variant === "wall-window" && !sheltered && <EnvironmentInstances model={WINDOW_GLASS_MODEL} placements={placements} castShadow={false} receiveShadow={false} />}
-      {variant === "wall-fan" && <FanInstances placements={placements} mounted />}
+      {variant === "wall-fan" && <FanInstances placements={sheltered ? placements.map(p => ({ ...p, position: [p.position?.[0] ?? 0, (p.position?.[1] ?? 0) + (CORRAL_FAN_CENTER - .9) * (p.scale ?? 1), p.position?.[2] ?? 0] as [number, number, number] })) : placements} mounted />}
    </>;
 }
 

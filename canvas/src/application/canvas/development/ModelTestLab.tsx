@@ -242,7 +242,7 @@ export default function ModelTestLab({ onSandbox, onEditor, debugScene }: { onSa
                <button disabled={running || testMode === "off"} title={testMode === "off" ? "Activa un modo de testing en la configuración inferior" : undefined} onClick={() => testMode !== "off" && void runTests(testMode, sandboxAnimationOptions({ ...slot, terrain: model.terrain }).map((option) => option.id))} className={`${button} ${idle} disabled:cursor-not-allowed disabled:opacity-40`}>▶ Ejecutar tests ({TEST_MODE_LABELS[testMode].label})</button>
                {(slot.object === "fan" || slot.variant === "wall-fan") && <FanEffectControls fanLightOpacity={slot.fanLightOpacity} fanDustAmount={slot.fanDustAmount}
                   onChange={(change) => setFanEffects((value) => ({ ...value, [model.id]: { ...value[model.id], ...change } }))} />}
-               {(slot.object === "sensor-01" || slot.object === "sensor-02") && <SensorControls {...slot} station={slot.object === "sensor-02"}
+               {(slot.object === "sensor-01" || slot.object === "sensor-02" || slot.object === "sensor-camera") && <SensorControls {...slot} camera={slot.object === "sensor-camera"} station={slot.object === "sensor-02"}
                   onChange={change => setSensorSettings(value => ({ ...value, [model.id]: { ...value[model.id], ...change } }))} />}
                <label className="flex items-center gap-1.5">Suelo
                   <select className="rounded border border-neutral-700 bg-neutral-800 px-1.5 py-1" value={state.ground} onChange={(event) => patch({ ground: event.target.value as GroundTileType })}>

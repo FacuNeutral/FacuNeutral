@@ -145,7 +145,7 @@ const LabModel = forwardRef<Group, { slot: SandboxSlot; terrain?: LabModelDefini
       const geometry = sandboxGeometry(slot);
       return (geometry ? geometryGroundHeight(geometry, 0, 0, scale, "flat", 1) : 0) + sandboxDimensions(slot).groundOffset * slot.size;
    }, [slot, scale]);
-   const placements = [{ id: "lab-model", position: [0, y, 0] as [number, number, number], scale, fanSpeed: slot.animation, sensorWind: slot.animation, sensorLedMode: slot.sensorLedMode, sensorWindLines: slot.sensorWindLines, fanLightOpacity: slot.fanLightOpacity, fanDustAmount: slot.fanDustAmount, animation: vegetationAnimation(slot.animation), windIntensity: slot.windIntensity }];
+   const placements = [{ id: "lab-model", position: [0, y + (slot.object === "sensor-camera" ? 1.8 : 0), 0] as [number, number, number], scale, fanSpeed: slot.animation, sensorWind: slot.animation, cameraMotion: slot.cameraMotion, cameraScan: slot.cameraScan, cameraScanColor: slot.cameraScanColor, cameraScanAngle: slot.cameraScanAngle, cameraScanThickness: slot.cameraScanThickness, sensorLedMode: slot.sensorLedMode, sensorWindLines: slot.sensorWindLines, fanLightOpacity: slot.fanLightOpacity, fanDustAmount: slot.fanDustAmount, animation: vegetationAnimation(slot.animation), windIntensity: slot.windIntensity }];
    const { object, variant, animation } = slot;
    if (debug && object !== "none" && !debugObjectEnabled(debug, object as SceneObject["object"], object === "enclosure" ? `enclosure:${variant ?? "wall"}` : object)) return <group ref={ref} />;
 
@@ -161,6 +161,17 @@ const LabModel = forwardRef<Group, { slot: SandboxSlot; terrain?: LabModelDefini
             <EnclosureInstances variant="fence" sheltered cutaway={terrain !== "corral-roof"} placements={[{ id: "lab-corral-side", position: [4.5, 0, -1.5], rotationY: Math.PI / 2 }]} />
             <EnclosureInstances variant="double-gate" sheltered placements={[{ id: "lab-corral-gate", position: [0, 0, 3] }, { id: "lab-side-gate", position: [4.5, 0, 1.5], rotationY: Math.PI / 2 }]} />
          </ObjectAppearance>}
+         {terrain === "camera-scan" && <>
+            <Terrain tiles={4} tileType={() => "dirt"} relief="flat" gap={0} stones={0} />
+            <ObjectAppearance group="enclosure"><EnclosureInstances variant="wall" placements={[{ id: "camera-lab-wall", position: [0, 0, -1.9] }]} /></ObjectAppearance>
+            <mesh position={[.2, .55, .8]} castShadow receiveShadow>
+               <boxGeometry args={[1.3, 1.1, 1.1]} /><meshStandardMaterial color="#a57437" roughness={.9} />
+            </mesh>
+            <ObjectAppearance group="sensor-camera"><SensorInstances type="sensor-camera" placements={[-1.2, -.4, .4, 1.2].map((x, index) => ({
+               ...placements[0], id: `camera-scan-${index}`, position: [x, index === 0 || index === 3 ? 1.35 : 1.6, -1.8], rotationY: -Math.PI / 2,
+               cameraMotion: slot.cameraMotion ?? index === 0,
+            }))} /></ObjectAppearance>
+         </>}
          {terrain === "sensor-wall" && <>
             <ObjectAppearance group="enclosure"><EnclosureInstances variant="wall" placements={[{ id: sensorWall.id }]} /></ObjectAppearance>
             <ObjectAppearance group="sensor-01"><SensorInstances type="sensor-01" placements={(() => {
@@ -204,7 +215,7 @@ const LabModel = forwardRef<Group, { slot: SandboxSlot; terrain?: LabModelDefini
          {object === "house" && <ObjectAppearance group="house"><HouseInstances variant={variant as HouseVariant} placements={placements} previewInside={terrain === "house-inside"} /></ObjectAppearance>}
          {object === "nesting-box" && <ObjectAppearance group="nesting-box"><NestingBoxInstances variant={variant as NestingBoxVariant} placements={placements} /></ObjectAppearance>}
          {(object === "round-leaf" || object === "long-leaf") && <ObjectAppearance group={object as "round-leaf" | "long-leaf"}><CropPlantInstances variant={object as CropPlantVariant} plants={placements} /></ObjectAppearance>}
-         {terrain !== "sensor-wall" && (object === "sensor-01" || object === "sensor-02") && <ObjectAppearance group={object}>
+         {terrain !== "sensor-wall" && terrain !== "camera-scan" && (object === "sensor-01" || object === "sensor-02" || object === "sensor-camera") && <ObjectAppearance group={object}>
             <SensorInstances type={object} placements={placements.map(placement => ({ ...placement, rotationY: -Math.PI / 2 }))} />
          </ObjectAppearance>}
          {ENVIRONMENTAL_PROP_TYPES.includes(object as EnvironmentalPropType) && (

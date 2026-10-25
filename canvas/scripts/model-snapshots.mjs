@@ -5,7 +5,7 @@
 //   node scripts/model-snapshots.mjs --model chicken:brown [--mode auto|light|normal|exhaustive] [--animations walk,peck] [--fresh] [--only <test ids>] [--views front,iso] [--viewmodes uv,textured] [--url http://localhost:8080]
 //   node scripts/model-snapshots.mjs --set <modelId> <testId> <ok|false|pending> [note]
 //   Add --tuning <group>:<hue-degrees>:<brightness> to check color controls in an isolated browser.
-//   Add --wood light|warm to check either shared structural timber palette.
+//   Add --corral-paint walls,roof,floor (or none) to check independent corral finishes.
 
 import { readFile } from "node:fs/promises";
 import path from "node:path";
@@ -64,10 +64,15 @@ if (flag("animations")) query.set("labAnimations", flag("animations"));
 for (const [name, param] of [["only", "labOnly"], ["views", "labViews"], ["viewmodes", "labViewModes"]]) if (flag(name)) query.set(param, flag(name));
 if (args.includes("--fresh")) query.set("labReset", "1");
 await page.addInitScript(() => localStorage.setItem("poultry-track:canvas-mode", "lab"));
-if (flag("wood")) {
-   const palette = flag("wood");
-   if (!["light", "warm"].includes(palette)) { await browser.close(); throw new Error("--wood must be light or warm"); }
-   await page.addInitScript(value => localStorage.setItem("poultry-track:wood-palette", value), palette);
+if (flag("corral-paint")) {
+   const value = flag("corral-paint");
+   const parts = value === "none" ? [] : value.split(",");
+   if (parts.some(part => !["walls", "roof", "floor"].includes(part))) {
+      await browser.close(); throw new Error("--corral-paint expects walls,roof,floor or none");
+   }
+   await page.addInitScript(parts => localStorage.setItem("poultry-track:corral-white-paint", JSON.stringify(
+      Object.fromEntries(["walls", "roof", "floor"].map(part => [part, parts.includes(part)])),
+   )), parts);
 }
 if (flag("tuning")) {
    const [group, hueValue, brightnessValue] = flag("tuning").split(":");

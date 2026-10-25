@@ -1,3 +1,4 @@
+import CameraSensors from "./CameraSensor";
 import { useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import { Group, MathUtils } from "three";
@@ -65,6 +66,7 @@ function SensorMotion({ type, placement }: { type: SensorType; placement: Sensor
 
 /** Static bodies are instanced; each device owns independent bearings and LED timing. */
 export default function SensorInstances({ type, placements }: { type: SensorType; placements: SensorPlacement[] }) {
+   if (type === "sensor-camera") return <CameraSensors placements={placements} />;
    const bodies = type === "sensor-02" ? placements.map(p => ({ ...p, rotationY: (p.rotationY ?? 0) + Math.PI / 2 })) : placements;
    return <group dispose={null}>
       <EnvironmentInstances model={type === "sensor-01" ? SENSOR_CABINET : SENSOR_STATION} placements={bodies} />

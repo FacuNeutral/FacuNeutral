@@ -173,7 +173,7 @@ function paintedWoodMaps() {
       const fine = Math.sin(v * 6 + Math.sin(u * 2) * 0.45);
       const bristle = Math.sin(v * 13 + Math.sin(u * 4) * 0.22);
       const vein = Math.pow(Math.max(0, stroke), 7);
-      const tone = 0.99 - vein * 0.035 + fine * 0.008 + bristle * 0.003;
+      const tone = 0.98 - vein * 0.14 + fine * 0.022 + bristle * 0.008;
       const offset = (y * width + x) * 4;
       pigment[offset] = Math.min(255, Math.round(tone * 255));
       pigment[offset + 1] = pigment[offset];
@@ -196,7 +196,7 @@ function paintedWoodMaps() {
    return { map, bumpMap };
 }
 export const SUPPLY_WOOD_MATERIAL = new MeshPhysicalMaterial({ ...paintedWoodMaps(), vertexColors: true, flatShading: true,
-   roughness: 0.95, metalness: 0, clearcoat: 0, bumpScale: 0.002, side: DoubleSide });
+   roughness: 0.95, metalness: 0, clearcoat: 0, bumpScale: 0.006, side: DoubleSide });
 SUPPLY_WOOD_MATERIAL.userData.woodSurface = "all";
 
 export const VISOR_GEOMETRY = new CylinderGeometry(0.721, 0.721, 1.57, 2, 1, true, -Math.PI / 6, Math.PI / 3);

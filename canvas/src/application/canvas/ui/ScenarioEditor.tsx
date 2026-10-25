@@ -28,6 +28,7 @@ const TYPES = [
    { type: "supply-system", label: "Agua y maíz", category: "Equipamiento", icon: Waves }, { type: "nesting-box", label: "Nidales", category: "Equipamiento", icon: Box },
    { type: "sensor-01", label: "Sensor IoT 01", category: "Equipamiento", icon: Box },
    { type: "sensor-02", label: "Sensor IoT 02", category: "Equipamiento", icon: Box },
+   { type: "sensor-camera", label: "Cámara IoT", category: "Equipamiento", icon: Box },
    { type: "crop-cover", label: "Toldo de cultivo", category: "Equipamiento", icon: Sprout },
    { type: "duck", label: "Pato", category: "Personajes", icon: Feather },
    { type: "chicken", label: "Aves", category: "Personajes", icon: Feather }, { type: "farmer", label: "Granjera", category: "Personajes", icon: UserRound },
@@ -110,7 +111,7 @@ export default function ScenarioEditor() {
    const chooseModel = (variant: SceneObject["variant"]) => {
       s.set({ navigationTool: "edit", objectTool: "move" });
       if (selected) { s.replaceSelected(s.catalogType, variant); return; }
-      const object: SceneObject = { id: crypto.randomUUID(), object: s.catalogType, variant, position: [0, 0, 0], rotation: 0, free: s.catalogType === "path-lantern" || s.catalogType === "sensor-01", size: 1, ...scene.defaults?.[s.catalogType] };
+      const object: SceneObject = { id: crypto.randomUUID(), object: s.catalogType, variant, position: [0, 0, 0], rotation: 0, free: s.catalogType === "path-lantern" || s.catalogType === "sensor-01" || s.catalogType === "sensor-camera", size: 1, ...scene.defaults?.[s.catalogType] };
       object.position = snapPosition(object, 0, 0); s.set({ draft: mountSensorOnNearbyWall(scene, mountLanternOnNearbyPost(scene, object)), selectedId: null }); setInspectorOpen(false);
    };
    return <div className="scenario-editor">
@@ -218,7 +219,7 @@ export default function ScenarioEditor() {
                      <h3>{s.draft ? "Objeto en colocación" : "Objeto seleccionado"}</h3>
                      <div className="editor-selected-model"><Thumbnail object={{ ...selected, position: [0, 0, 0], rotation: 0 }} /><div><strong>{TYPES.find((type) => type.type === selected.object)?.label}</strong><p>{SANDBOX_VARIANTS[selected.object]?.find((variant) => variant.id === selected.variant)?.label ?? selected.variant}</p></div><button className="editor-icon-button" aria-label="Deseleccionar objeto" onClick={s.clearSelection}><X size={14} /></button></div>
                      <h4>Transformación</h4><EditorObjectControls object={selected} onChange={s.patchSelected} sizeBase={scene.defaults?.[selected.object]?.sizeBase ?? 1} onBaseChange={(size) => s.setSizeBase(selected.object, size)} />
-                     <div className="editor-coordinates">{(["X", "Y", "Z"] as const).map((axis, index) => <label key={axis} className={`axis-${axis.toLowerCase()}`}>{axis}<input aria-label={`Posición ${axis}`} type="number" step={index === 1 ? 0.5 : selected.free ? 0.1 : 1.5} min={index === 1 ? -10 : -100} max={index === 1 ? 30 : 100} value={+selected.position[index].toFixed(3)} onChange={(event) => { const position: SceneObject["position"] = [...selected.position]; position[index] = +event.target.value; s.patchSelected({ position }); }} /></label>)}</div>
+                     <div className="editor-coordinates">{(["X", "Y", "Z"] as const).map((axis, index) => <label key={axis} className={`axis-${axis.toLowerCase()}`}>{axis}<input aria-label={`Posición ${axis}`} type="number" step={index === 1 ? selected.object === "sensor-camera" ? 0.05 : 0.5 : selected.free ? 0.1 : 1.5} min={index === 1 ? -10 : -100} max={index === 1 ? 30 : 100} value={+selected.position[index].toFixed(3)} onChange={(event) => { const position: SceneObject["position"] = [...selected.position]; position[index] = +event.target.value; s.patchSelected({ position }); }} /></label>)}</div>
                      {selected.object === "sensor-01" && <p className="editor-info">Al acercarlo a una pared, se fija a su superficie con el centro al 60 % de la altura y el frente hacia afuera.</p>}
                      {selected.object === "path-lantern" && <p className="editor-info">Al acercarlo a una reja metálica, el farol se coloca automáticamente sobre el poste más cercano.</p>}
                      <p className="editor-info">Rotación {selected.rotation}° · {isStructure(selected) ? "Estructura: cuadrícula y giros de 90°" : selected.free ? "Movimiento libre" : "Movimiento en cuadrícula"}</p>

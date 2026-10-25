@@ -9,7 +9,7 @@ const IVORY = "#d9cdb3", EDGE = "#eee2c9", IRON = "#353d40", STEEL = "#747d7b";
 const source = "Procedural IoT equipment reconstructed from user-supplied sensor references";
 
 /** Authored in +Z front, transformed to the existing sensors' +X front at the boundary. */
-class SensorBuilder {
+export class SensorBuilder {
    private parts: BufferGeometry[] = [];
    private names: { name: string; start: number; count: number }[] = [];
    private count = 0;

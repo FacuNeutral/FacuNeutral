@@ -2,16 +2,18 @@
 //* @context Canvas
 //* @utility Hue and brightness sliders shared by terrain texture groups and object types.
 
-import { BRIGHTNESS_RANGE, DEFAULT_TUNING, DEFAULT_METAL_TUNING, DEFAULT_TREE_TUNING, HUE_RANGE, TEXTURE_GROUP_LABELS, WOOD_PALETTE_LABELS, useTerrainTextureTuning, type TextureGroup, type WoodPalette } from "../state/terrainTextureTuning";
+import { BRIGHTNESS_RANGE, DEFAULT_TUNING, DEFAULT_METAL_TUNING, DEFAULT_TREE_TUNING, HUE_RANGE, TEXTURE_GROUP_LABELS, CORRAL_PAINT_PARTS, CORRAL_PAINT_LABELS, useTerrainTextureTuning, type TextureGroup } from "../state/terrainTextureTuning";
 
 export function WoodPaletteControls() {
-   const palette = useTerrainTextureTuning(state => state.woodPalette);
-   const setPalette = useTerrainTextureTuning(state => state.setWoodPalette);
-   return <label className="block space-y-1 text-sm">Madera de todas las estructuras
-      <select aria-label="Madera de todas las estructuras" className="editor-input w-full rounded bg-neutral-800 p-1" value={palette} onChange={event => setPalette(event.target.value as WoodPalette)}>
-         {(Object.keys(WOOD_PALETTE_LABELS) as WoodPalette[]).map(value => <option key={value} value={value}>{WOOD_PALETTE_LABELS[value]}</option>)}
-      </select>
-   </label>;
+   const paint = useTerrainTextureTuning(state => state.corralPaint);
+   const setPaint = useTerrainTextureTuning(state => state.setCorralPaint);
+   return <fieldset className="space-y-2 text-sm">
+      <legend>Pintura blanca · solo corral</legend>
+      {CORRAL_PAINT_PARTS.map(part => <label key={part} className="flex items-center gap-2">
+         <input type="checkbox" checked={paint[part]} onChange={event => setPaint(part, event.target.checked)} />
+         {CORRAL_PAINT_LABELS[part]}
+      </label>)}
+   </fieldset>;
 }
 
 const track = (background: string) => ({ background, height: 10, borderRadius: 999, appearance: "none" as const, WebkitAppearance: "none" as const });
@@ -24,7 +26,7 @@ export default function TextureTuningControls({ group, className = "", labelClas
    const defaults = group === "supply-metal" ? DEFAULT_METAL_TUNING : group === "tree" ? DEFAULT_TREE_TUNING : DEFAULT_TUNING;
    const changed = Object.entries(defaults).some(([key, value]) => tuning[key as keyof typeof tuning] !== value);
    return <div className="space-y-2">
-      {["house", "enclosure", "nesting-box", "supply-system", "crop-cover", "bags-chest", "chicken-cage", "rack", "tools"].includes(group) && <WoodPaletteControls />}
+      {group === "enclosure" && <WoodPaletteControls />}
       <label className={labelClassName}>Tono · {TEXTURE_GROUP_LABELS[group]}: {Math.round(tuning.hue)}°
          <input aria-label={`Tono de ${TEXTURE_GROUP_LABELS[group]}`} className={className} style={track(HUE_GRADIENT)} type="range" min={-HUE_RANGE} max={HUE_RANGE} step={1} value={tuning.hue} onChange={(e) => setTuning(group, { hue: +e.target.value })} />
       </label>

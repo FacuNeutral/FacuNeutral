@@ -23,7 +23,7 @@ import { TEXTURE_QUALITIES, TEXTURE_QUALITY_LABELS, useTerrainTextureQuality } f
 
 import { FAN_SPEED_OPTIONS, type FanSpeed } from "../objects/primary/fan/Fan";
 
-export type SandboxObject = "duck" | "chicken" | "farmer" | "round-leaf" | "long-leaf" | "rock" | "tree" | "flowers" | "house" | "nesting-box" | "supply-system" | "crop-cover" | "enclosure" | "cube" | "bags-chest" | "chicken-cage" | "fan" | "feathers-bag" | "rack" | "straw-stack" | "tools" | "path-lantern" | "sensor-01" | "sensor-02" | "none";
+export type SandboxObject = "duck" | "chicken" | "farmer" | "round-leaf" | "long-leaf" | "rock" | "tree" | "flowers" | "house" | "nesting-box" | "supply-system" | "crop-cover" | "enclosure" | "cube" | "bags-chest" | "chicken-cage" | "fan" | "feathers-bag" | "rack" | "straw-stack" | "tools" | "path-lantern" | "sensor-01" | "sensor-02" | "sensor-camera" | "none";
 
 const isBird = (object: SandboxObject) => object === "chicken" || object === "duck";
 const isAnimated = (object: SandboxObject) => isBird(object) || object === "farmer";
@@ -108,6 +108,7 @@ const ENVIRONMENT_OBJECTS: { id: SandboxObject; label: string }[] = [
    { id: "feathers-bag", label: "Bolsa de plumas" },
    { id: "sensor-01", label: "Sensor IoT 01" },
    { id: "sensor-02", label: "Sensor IoT 02" },
+   { id: "sensor-camera", label: "Cámara IoT" },
    { id: "rack", label: "Estante / Rack" },
    { id: "straw-stack", label: "Pila de paja" },
    { id: "tools", label: "Herramientas" },
@@ -393,7 +394,7 @@ export default function SandboxControls({ value, onChange }: SandboxControlsProp
             </section>
          )}
          {slot.object === "house" && <HouseInteriorControls roomId={`house-test-${value.activeSlot}`} />}
-         {(slot.object === "sensor-01" || slot.object === "sensor-02") && <SensorControls {...slot} station={slot.object === "sensor-02"} onChange={updateSlot} />}
+         {(slot.object === "sensor-01" || slot.object === "sensor-02" || slot.object === "sensor-camera") && <SensorControls {...slot} camera={slot.object === "sensor-camera"} station={slot.object === "sensor-02"} onChange={updateSlot} />}
          {slot.object !== "none" && <TextureTuningControls group={objectTextureGroup(slot.object, slot.variant)} className="mt-1 w-full cursor-pointer" />}
          <OptionGroup<string>
             title={slot.object === "fan" || slot.variant === "wall-fan" ? "Velocidad del ventilador" : "Animación / estado"}

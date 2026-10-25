@@ -6,6 +6,7 @@ export interface EnvironmentModelProps {
    position?: [number, number, number];
    rotationY?: number;
    scale?: number;
+   spanScale?: number;
    onSelect?: (id: string) => void;
 }
 

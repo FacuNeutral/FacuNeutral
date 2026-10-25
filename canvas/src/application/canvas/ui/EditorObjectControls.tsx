@@ -8,7 +8,7 @@ import { objectTextureGroup } from "../state/terrainTextureTuning";
 import { DEFAULT_FAN_DUST_AMOUNT, DEFAULT_FAN_LIGHT_OPACITY, type FanEffectSettings } from "../environment/effects/FanAtmosphere";
 import { SENSOR_LED_OPTIONS, type SensorSettings } from "../objects/primary/sensor/Sensor.types";
 
-export function SensorControls({ sensorLedMode = "data", sensorWindLines = true, station = false, onChange }: SensorSettings & { station?: boolean; onChange: (patch: SensorSettings) => void }) {
+export function SensorControls({ sensorLedMode = "data", sensorWindLines = true, station = false, camera = false, cameraMotion = true, cameraScan = true, cameraScanColor = "#ff352b", cameraScanAngle = 42, cameraScanThickness = .008, onChange }: SensorSettings & { station?: boolean; camera?: boolean; onChange: (patch: SensorSettings) => void }) {
    return <section className="space-y-2 text-xs">
       <label className="block">LED de estado
          <select aria-label="LED de estado" className="mt-1 w-full rounded bg-neutral-800 p-2" value={sensorLedMode}
@@ -18,6 +18,14 @@ export function SensorControls({ sensorLedMode = "data", sensorWindLines = true,
       </label>
       {station && <label className="flex items-center gap-2"><input type="checkbox" checked={sensorWindLines}
          onChange={event => onChange({ sensorWindLines: event.target.checked })} />Líneas de viento</label>}
+      {camera && <>
+         <label className="flex items-center gap-2"><input type="checkbox" checked={cameraMotion} onChange={event => onChange({ cameraMotion: event.target.checked })} />Movimiento de cámara</label>
+         <label className="flex items-center gap-2"><input type="checkbox" checked={cameraScan} onChange={event => onChange({ cameraScan: event.target.checked })} />Escáner láser</label>
+         <label className="block">Color del escáner<input aria-label="Color del escáner" className="ml-2" type="color" value={cameraScanColor} onChange={event => onChange({ cameraScanColor: event.target.value })} /></label>
+         <label className="block">Apertura del escáner: {cameraScanAngle}°<input aria-label="Apertura del escáner" className="block w-full" type="range" min="10" max="90" step="1" value={cameraScanAngle} onChange={event => onChange({ cameraScanAngle: +event.target.value })} /></label>
+         <label className="block">Grosor del láser: {(cameraScanThickness * 1000).toFixed(0)} mm<input aria-label="Grosor del láser" className="block w-full" type="range" min="0.002" max="0.03" step="0.001" value={cameraScanThickness} onChange={event => onChange({ cameraScanThickness: +event.target.value })} /></label>
+         <p className="text-neutral-400">Seis rayos de hasta 1,25 m crecen y decrecen mientras giran formando un cono.</p>
+      </>}
       <p className="text-neutral-400">Recepción de datos: destellos breves en grupos, con pausas entre transmisiones.</p>
    </section>;
 }
@@ -88,7 +96,17 @@ export default function EditorObjectControls({ object, onChange, sizeBase = 1, o
    const options = animationOptions(object.object, object.variant);
    return <div className="space-y-3">
       {object.object === "house" && <HouseInteriorControls roomId={object.id} />}
-      {(object.object === "sensor-01" || object.object === "sensor-02") && <SensorControls {...object} station={object.object === "sensor-02"} onChange={onChange} />}
+      {(object.object === "sensor-01" || object.object === "sensor-02" || object.object === "sensor-camera") && <SensorControls {...object} camera={object.object === "sensor-camera"} station={object.object === "sensor-02"} onChange={onChange} />}
+      {object.object === "sensor-camera" && object.id !== "defaults" && <section className="space-y-2">
+         <label className="editor-slider-label">Altura de la cámara (m)
+            <input aria-label="Altura de la cámara" type="number" min="-10" max="30" step="0.05" value={+object.position[1].toFixed(3)}
+               onChange={event => { if (event.target.value !== "" && Number.isFinite(event.target.valueAsNumber)) onChange({ position: [object.position[0], Math.max(-10, Math.min(30, event.target.valueAsNumber)), object.position[2]] }); }} />
+         </label>
+         <div className="flex gap-2">{([-1, 1] as const).map(direction => <button type="button" key={direction} className="editor-button" aria-label={direction < 0 ? "Bajar cámara" : "Subir cámara"}
+            onClick={() => onChange({ position: [object.position[0], Math.max(-10, Math.min(30, Math.round((object.position[1] + direction * .05) * 100) / 100)), object.position[2]] })}>
+            {direction < 0 ? "↓ Bajar" : "↑ Subir"} 5 cm
+         </button>)}</div>
+      </section>}
       <EditorSizeControls object={object} sizeBase={sizeBase} onChange={(size) => onChange({ size })} onBaseChange={onBaseChange} />
       {object.object === "path-lantern" && <label className="editor-slider-label">Intensidad de esta farola: {(object.lightIntensity ?? 1).toFixed(2)}×
          <input aria-label="Intensidad de esta farola" type="range" min="0" max="4" step="0.05" value={object.lightIntensity ?? 1} onChange={event => onChange({ lightIntensity: +event.target.value })} />

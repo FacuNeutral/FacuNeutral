@@ -14,13 +14,16 @@ export type EnvironmentalPropType = typeof ENVIRONMENTAL_PROP_TYPES[number];
 
 export const objectSchema = z.object({
    id: z.string().min(1).max(120),
-   object: z.enum(["duck", "chicken", "farmer", "round-leaf", "long-leaf", "rock", "tree", "flowers", "house", "nesting-box", "supply-system", "crop-cover", "enclosure", "cube", "path-lantern", "sensor-01", "sensor-02", ...ENVIRONMENTAL_PROP_TYPES]),
+   object: z.enum(["duck", "chicken", "farmer", "round-leaf", "long-leaf", "rock", "tree", "flowers", "house", "nesting-box", "supply-system", "crop-cover", "enclosure", "cube", "path-lantern", "sensor-01", "sensor-02", "sensor-camera", ...ENVIRONMENTAL_PROP_TYPES]),
    variant: z.enum(["wall", "wall-window", "wall-fan", "wall-corner", "fence", "fence-corner", "gate", "double-gate", "metal-fence", "metal-gate", "wall-brick-broken", "plain", "moss", "apple", "peach", "white-slate", "brick-terracotta", "soil", "straw", "eggs", "water", "corn", "brown", "white", "rooster", "bed", "garden", "tools-01", "tools-02"]).optional(),
    position: z.tuple([z.number().finite().min(-100).max(100), z.number().finite().min(-10).max(30), z.number().finite().min(-100).max(100)]).transform((p) => p as [number, number, number]),
    rotation: z.union([z.literal(0), z.literal(45), z.literal(90), z.literal(135), z.literal(180), z.literal(225), z.literal(270), z.literal(315)]),
    animation: animationSchema.optional(), windIntensity: z.number().min(1).max(4).optional(),
    lightIntensity: z.number().min(0).max(4).optional(),
    rollerLift: z.number().min(0).max(1.5).optional(), edgeLift: z.number().min(0).max(1.5).optional(),
+   cameraMotion: z.boolean().optional(), cameraScan: z.boolean().optional(),
+   cameraScanColor: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(),
+   cameraScanAngle: z.number().min(10).max(90).optional(), cameraScanThickness: z.number().min(.002).max(.03).optional(),
    sensorLedMode: z.enum(["steady", "data", "blink", "off"]).optional(), sensorWindLines: z.boolean().optional(),
    fanLightOpacity: z.number().min(0).max(1).optional(), fanDustAmount: z.number().min(0).max(1).optional(),
    surface: z.object({ roughness: z.number().min(0).max(5).optional(), reflection: z.number().min(0).max(6).optional() }).optional(),

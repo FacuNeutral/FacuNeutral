@@ -247,6 +247,8 @@ export const enclosureModel = (variant: EnclosureVariant, open = false) => open 
    : open && variant === "metal-gate" ? OPEN_METAL_GATE_MODEL : ENCLOSURE_MODELS[variant];
 
 export const CORRAL_WALL_HEIGHT = 2.65;
+// The outside of the collar and the top of the window trim share one elevation.
+export const CORRAL_FAN_CENTER = 2.25 - .64;
 const shelteredModels = new Map<EnclosureVariant, ReturnType<typeof buildEnclosure>>();
 const cutawayModels = new Map<EnclosureVariant, ReturnType<typeof buildEnclosure>>();
 
@@ -257,11 +259,11 @@ function buildCorralBoards(variant: EnclosureVariant, cutaway: boolean) {
    const timber = wood, trim = edge;
    const boards = ["#cb702a", "#bb6024", "#da8034", "#c16a29"];
    const section = (corner: boolean) => {
-      const box = (name: string, size: [number, number, number], position: [number, number, number], color: string) => {
+      const box = (name: string, size: [number, number, number], position: [number, number, number], color: string, variation = .025) => {
          const geometry = new BoxGeometry(...size);
          geometry.translate(...position);
          if (corner) { geometry.rotateY(-Math.PI / 2); geometry.translate(1.5, 0, 1.5); }
-         b.add(`${corner ? "return-" : ""}${name}`, geometry, color, .025);
+         b.add(`${corner ? "return-" : ""}${name}`, geometry, color, variation);
       };
       for (let i = 0; i < 10; i++) {
          const x = -1.38 + (i + .5) * .276;
@@ -276,8 +278,8 @@ function buildCorralBoards(variant: EnclosureVariant, cutaway: boolean) {
             for (let step = 0; step <= 12; step++) {
                const lx = right - (right - left) * step / 12;
                const ux = left + (right - left) * step / 12;
-               lower.push([lx, .9 - Math.sqrt(Math.max(0, .575 ** 2 - lx ** 2))]);
-               upper.push([ux, .9 + Math.sqrt(Math.max(0, .575 ** 2 - ux ** 2))]);
+               lower.push([lx, CORRAL_FAN_CENTER - Math.sqrt(Math.max(0, .575 ** 2 - lx ** 2))]);
+               upper.push([ux, CORRAL_FAN_CENTER + Math.sqrt(Math.max(0, .575 ** 2 - ux ** 2))]);
             }
             b.profile(`fan-board-lower-${i}`, lower, .13, [0, 0, -.065], color);
             b.profile(`fan-board-upper-${i}`, upper, .13, [0, 0, -.065], color);
@@ -290,12 +292,15 @@ function buildCorralBoards(variant: EnclosureVariant, cutaway: boolean) {
       }
       const opening = variant === "wall-fan" || variant === "wall-window";
       for (const x of opening ? [-1.5, 1.5] : [-1.5, 0, 1.5]) {
-         box(`stud-${x}`, [x === 0 ? .12 : .24, height, .24], [x, height / 2, 0], timber);
+         // The center stud stops below the cap; shared end posts use a uniform finish.
+         const studHeight = x === 0 ? height - .07 : height;
+         box(`stud-${x}`, [x === 0 ? .12 : .24, studHeight, .24], [x, studHeight / 2, 0], timber, 0);
       }
       for (const y of cutaway ? [.07] : opening ? [.12, height - .15] : [.12, 1.12, height - .15]) {
          box(`cross-rail-${y}`, [2.8, cutaway ? .09 : .14, .10], [0, y, -.115], trim);
       }
-      box("finished-top-cap", [3.04, .07, .28], [0, height - .035, 0], trim);
+      // Fit between end posts so adjacent bays and perpendicular corners never overlap.
+      box("finished-top-cap", [2.756, .07, .28], [0, height - .035, 0], trim);
    };
    section(false);
    if (variant === "fence-corner" || variant === "wall-corner") section(true);
@@ -313,10 +318,13 @@ function buildCorralBoards(variant: EnclosureVariant, cutaway: boolean) {
             const attribute = source.getAttribute(name);
             geometry.setAttribute(name, new Float32BufferAttribute(attribute.array.slice(part.start * 3, (part.start + part.count) * 3), 3));
          }
+         geometry.translate(0, CORRAL_FAN_CENTER - .9, 0);
          b.add(part.name, geometry, variant === "wall-fan" ? "#7c8386" : trim, .025);
       }
    }
-   return b.finish(`enclosure-${variant}-sheltered${cutaway ? "-cutaway" : ""}`, "Vertical timber boards, spaced joints and exposed framing from the user's reference");
+   const model = b.finish(`enclosure-${variant}-sheltered${cutaway ? "-cutaway" : ""}`, "Vertical timber boards, spaced joints and exposed framing from the user's reference");
+   model.material.userData.corralPaint = "walls";
+   return model;
 }
 
 export function cutawayEnclosureModel(variant: EnclosureVariant) {
@@ -354,7 +362,9 @@ export function shelteredEnclosureModel(variant: EnclosureVariant) {
       }
    }
    geometry.computeVertexNormals(); geometry.computeBoundingBox(); geometry.computeBoundingSphere();
-   const result = { ...source, name: `${source.name}-sheltered`, geometry };
+   const material = source.material.clone();
+   material.userData.corralPaint = "walls";
+   const result = { ...source, name: `${source.name}-sheltered`, geometry, material };
    shelteredModels.set(variant, result);
    return result;
 }
@@ -364,6 +374,7 @@ for (const x of [-.525, .525]) sash.box(`sash-stile-${x}`, [.045, 1.40, .055], [
 for (const y of [.025, 1.375]) sash.box(`sash-rail-${y}`, [1.05, .05, .055], [0, y, 0], edge);
 sash.box("metal-window-handle", [.022, .14, .035], [.45, .70, .04], "#494b49");
 export const CORRAL_WINDOW_SASH = sash.finish("corral-sliding-window-sash", "Half-width sliding timber and glass sash");
+CORRAL_WINDOW_SASH.material.userData.corralPaint = "walls";
 export const CORRAL_WINDOW_GLASS = new MeshStandardMaterial({ color: "#b9dce2", roughness: .12, metalness: .12, transparent: true, opacity: .23, depthWrite: false });
 export const CORRAL_WINDOW_PANE = new BoxGeometry(1.00, 1.30, .012);
 

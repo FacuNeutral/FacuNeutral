@@ -19,12 +19,19 @@ export default function CorralShelter({ layout, previewInside }: { layout: Corra
    const [compact, setCompact] = useState(compactRef.current);
    const rotated = layout.width > layout.depth;
    const model = useMemo(() => buildCorralRoof(Math.min(layout.width, layout.depth), Math.max(layout.width, layout.depth)), [layout.width, layout.depth]);
-   const floor = useMemo(() => buildCorralFloor(layout.width, layout.depth), [layout.width, layout.depth]);
+   const floor = useMemo(() => {
+      const model = buildCorralFloor(layout.width, layout.depth);
+      model.material.userData.corralPaint = "floor";
+      model.material.userData.labPreview = true;
+      tuneTerrainMaterial(model.material, "enclosure");
+      return model;
+   }, [layout.width, layout.depth]);
    useEffect(() => () => { floor.geometry.dispose(); floor.material.dispose(); }, [floor]);
    const material = useMemo(() => {
       const copy = model.material.clone();
       // As with the house, appearance wrappers must not clone an animated material.
       copy.userData.labPreview = true;
+      copy.userData.corralPaint = "roof";
       tuneTerrainMaterial(copy, "enclosure");
       copy.alphaHash = true; copy.transparent = false; copy.depthWrite = true;
       copy.opacity = inside ? 0 : 1;

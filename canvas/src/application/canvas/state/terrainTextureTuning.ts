@@ -6,7 +6,7 @@ import type { Material, WebGLProgramParametersWithUniforms } from "three";
 import { create } from "zustand";
 
 export const TEXTURE_GROUPS = ["grass", "dirt", "stone", "straw", "water"] as const;
-export const OBJECT_TEXTURE_GROUPS = ["duck", "chicken", "farmer", "round-leaf", "long-leaf", "rock", "tree", "flowers", "house", "nesting-box", "supply-system", "crop-cover", "enclosure", "cube", "bags-chest", "chicken-cage", "feathers-bag", "rack", "straw-stack", "tools", "fan", "path-lantern", "sensor-01", "sensor-02"] as const;
+export const OBJECT_TEXTURE_GROUPS = ["duck", "chicken", "farmer", "round-leaf", "long-leaf", "rock", "tree", "flowers", "house", "nesting-box", "supply-system", "crop-cover", "enclosure", "cube", "bags-chest", "chicken-cage", "feathers-bag", "rack", "straw-stack", "tools", "fan", "path-lantern", "sensor-01", "sensor-02", "sensor-camera"] as const;
 export type ObjectTextureGroup = typeof OBJECT_TEXTURE_GROUPS[number];
 const TUNING_GROUPS = [...TEXTURE_GROUPS, ...OBJECT_TEXTURE_GROUPS, "rock-moss", "supply-metal", "enclosure-metal"] as const;
 export type TextureGroup = typeof TUNING_GROUPS[number];
@@ -33,6 +33,7 @@ export const TEXTURE_GROUP_LABELS: Record<TextureGroup, string> = {
    "path-lantern": "Farolas",
    "sensor-01": "Sensor IoT 01",
    "sensor-02": "Sensor IoT 02",
+   "sensor-camera": "Cámaras IoT",
 };
 
 export interface TextureTuning {
@@ -55,14 +56,17 @@ export const DEFAULT_TREE_TUNING: TextureTuning = { ...DEFAULT_TUNING, darkGreen
 export const DEFAULT_METAL_TUNING: TextureTuning = { ...DEFAULT_TUNING, metalness: 0.95, roughness: 0.19, reflection: 1.8, textureStrength: 0.28 };
 
 const KEY = "poultry-track:terrain-texture-tuning";
-const WOOD_KEY = "poultry-track:wood-palette";
-export type WoodPalette = "light" | "warm";
-export const WOOD_PALETTE_LABELS: Record<WoodPalette, string> = { light: "Madera clara", warm: "Madera cálida original" };
-function initialWoodPalette(): WoodPalette {
-   try { return localStorage.getItem(WOOD_KEY) === "warm" ? "warm" : "light"; } catch { return "light"; }
+export const CORRAL_PAINT_PARTS = ["walls", "roof", "floor"] as const;
+export type CorralPaintPart = typeof CORRAL_PAINT_PARTS[number];
+export const CORRAL_PAINT_LABELS: Record<CorralPaintPart, string> = { walls: "Paredes y puertas", roof: "Techo", floor: "Piso" };
+const PAINT_KEY = "poultry-track:corral-white-paint";
+function initialCorralPaint(): Record<CorralPaintPart, boolean> {
+   let saved: Record<string, unknown> = {};
+   try { saved = JSON.parse(localStorage.getItem(PAINT_KEY) ?? "{}"); } catch { /* Storage unavailable. */ }
+   return Object.fromEntries(CORRAL_PAINT_PARTS.map(part => [part, typeof saved?.[part] === "boolean" ? saved[part] : true])) as Record<CorralPaintPart, boolean>;
 }
-const woodUniform = { value: initialWoodPalette() === "light" ? 1 : 0 };
-const WOOD_GROUPS = new Set<TextureGroup>(["house", "enclosure", "nesting-box", "supply-system", "crop-cover", "bags-chest", "chicken-cage", "rack", "tools"]);
+const paintUniforms = Object.fromEntries(Object.entries(initialCorralPaint()).map(([part, enabled]) => [part, { value: enabled ? 1 : 0 }])) as Record<CorralPaintPart, { value: number }>;
+const WOOD_GROUPS = new Set<TextureGroup>(["enclosure", "nesting-box", "supply-system", "crop-cover", "bags-chest", "chicken-cage", "rack", "tools"]);
 
 function initial(): Record<TextureGroup, TextureTuning> {
    const result = Object.fromEntries(TUNING_GROUPS.map((group) => [group, { ...DEFAULT_TUNING }])) as Record<TextureGroup, TextureTuning>;
@@ -102,8 +106,8 @@ function sync(tunings: Record<TextureGroup, TextureTuning>) {
 }
 
 interface TextureTuningState {
-   woodPalette: WoodPalette;
-   setWoodPalette: (palette: WoodPalette) => void;
+   corralPaint: Record<CorralPaintPart, boolean>;
+   setCorralPaint: (part: CorralPaintPart, enabled: boolean) => void;
    tunings: Record<TextureGroup, TextureTuning>;
    setTuning: (group: TextureGroup, patch: Partial<TextureTuning>) => void;
 }
@@ -112,11 +116,12 @@ export const useTerrainTextureTuning = create<TextureTuningState>((set, get) => 
    const tunings = initial();
    sync(tunings);
    return {
-      woodPalette: initialWoodPalette(),
-      setWoodPalette: palette => {
-         woodUniform.value = palette === "light" ? 1 : 0;
-         set({ woodPalette: palette });
-         try { localStorage.setItem(WOOD_KEY, palette); } catch { /* Storage unavailable. */ }
+      corralPaint: initialCorralPaint(),
+      setCorralPaint: (part, enabled) => {
+         const corralPaint = { ...get().corralPaint, [part]: enabled };
+         paintUniforms[part].value = enabled ? 1 : 0;
+         set({ corralPaint });
+         try { localStorage.setItem(PAINT_KEY, JSON.stringify(corralPaint)); } catch { /* Storage unavailable. */ }
       },
       tunings,
       setTuning: (group, patch) => {
@@ -145,7 +150,11 @@ export function tuneTerrainMaterial<T extends Material>(material: T, group: Text
       previous.call(material, shader, renderer);
       if (WOOD_GROUPS.has(group) && (material.userData.woodSurface || ["bags-chest", "chicken-cage", "rack", "tools"].includes(group))) {
          const surface = material.userData.woodSurface;
-         shader.uniforms.lightWoodPalette = woodUniform;
+         // Paint is opt-in on the corral kit, never inherited by other wooden structures.
+         const paintPart = group === "enclosure" ? material.userData.corralPaint as CorralPaintPart | undefined : undefined;
+         shader.uniforms.corralWhitePaint = paintPart ? paintUniforms[paintPart] : { value: 0 };
+         shader.vertexShader = "varying vec3 vTimberPosition;\nvarying vec3 vTimberNormal;\n" + shader.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\nvTimberPosition = position; vTimberNormal = normal;");
+         shader.fragmentShader = "varying vec3 vTimberPosition;\nvarying vec3 vTimberNormal;\n" + shader.fragmentShader;
          let mask = "1.0";
          if (surface === "vertex") {
             shader.vertexShader = "attribute float woodMask;\nvarying float vWoodMask;\n" + shader.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\nvWoodMask = woodMask;");
@@ -155,9 +164,16 @@ export function tuneTerrainMaterial<T extends Material>(material: T, group: Text
             // Imported props share an atlas: select brown timber, excluding neutral hardware and yellow straw.
             mask = "smoothstep(1.25, 1.65, diffuseColor.r / max(diffuseColor.g, 0.001)) * smoothstep(1.4, 2.0, diffuseColor.g / max(diffuseColor.b, 0.001))";
          }
-         shader.fragmentShader = "uniform float lightWoodPalette;\n" + shader.fragmentShader.replace("#include <color_fragment>", `#include <color_fragment>
-            float woodTone = clamp(pow(max(dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722)), 0.001) / 0.30, 0.45), 0.18, 1.15);
-            diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.672, 0.539, 0.332) * woodTone, (${mask}) * lightWoodPalette);
+         shader.fragmentShader = "uniform float corralWhitePaint;\n" + shader.fragmentShader.replace("#include <color_fragment>", `#include <color_fragment>
+            float woodTone = clamp(dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722)) / 0.25, 0.40, 1.40);
+            vec3 timberNormal = abs(vTimberNormal);
+            vec2 timberUV = timberNormal.y > 0.5 ? vTimberPosition.zx : (timberNormal.x > 0.5 ? vTimberPosition.zy : vTimberPosition.xy);
+            float timberFlow = timberUV.x + sin(timberUV.y * 2.5 + timberUV.x * 3.0) * 0.018;
+            float timberStroke = sin(timberFlow * 95.0);
+            float timberGrain = 1.0 - pow(max(0.0, timberStroke), 12.0) * 0.14 + sin(timberFlow * 215.0) * 0.018;
+            vec3 warmTimber = vec3(0.5972, 0.1620, 0.0232) * woodTone * timberGrain;
+            vec3 whiteTimber = vec3(0.88, 0.87, 0.82) * clamp(pow(woodTone, 0.18), 0.80, 1.05) * timberGrain;
+            diffuseColor.rgb = mix(diffuseColor.rgb, mix(warmTimber, whiteTimber, corralWhitePaint), ${mask});
          `);
       }
       shader.uniforms.textureHue = uniforms[group].hue;
@@ -173,8 +189,8 @@ export function tuneTerrainMaterial<T extends Material>(material: T, group: Text
             .replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\nroughnessFactor = metalRoughness;")
             .replace("#include <lights_fragment_maps>", "#include <lights_fragment_maps>\nradiance *= metalReflection;\niblIrradiance *= metalReflection;\n#ifdef USE_CLEARCOAT\nclearcoatRadiance *= metalReflection;\n#endif");
       }
-      shader.fragmentShader = "uniform float textureHue;\nuniform float textureBrightness;\n" + shader.fragmentShader.replace("#include <color_fragment>", `#include <color_fragment>${FRAGMENT}`);
+      shader.fragmentShader = "uniform float textureHue;\nuniform float textureBrightness;\n" + shader.fragmentShader.replace("#include <roughnessmap_fragment>", `${FRAGMENT}#include <roughnessmap_fragment>`);
    };
-   material.customProgramCacheKey = () => `${previousKey.call(material)}|texture-tuning|${group}|wood:${material.userData.woodSurface ?? "atlas"}`;
+   material.customProgramCacheKey = () => `${previousKey.call(material)}|texture-tuning|${group}|wood:${material.userData.woodSurface ?? "atlas"}|paint:${material.userData.corralPaint ?? "none"}`;
    return material;
 }

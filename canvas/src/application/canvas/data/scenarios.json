@@ -1036,7 +1036,7 @@
       },
       "bounds": {
         "minX": -11,
-        "maxX": 14,
+        "maxX": 15,
         "minZ": -9,
         "maxZ": 12
       },
@@ -3195,8 +3195,7 @@
           "orientation": 0
         },
         "7,0": {
-          "textureVariant": 0,
-          "type": "stone",
+          "type": "grass",
           "height": 0
         },
         "8,0": {
@@ -3212,36 +3211,7 @@
         "10,0": {
           "textureVariant": 0,
           "type": "stone",
-          "height": 0,
-          "present": true,
-          "path": [
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0
-          ],
-          "profile": "flat"
+          "height": 0
         },
         "11,0": {
           "textureVariant": 0,
@@ -3568,8 +3538,7 @@
           "orientation": 0
         },
         "7,1": {
-          "textureVariant": 0,
-          "type": "stone",
+          "type": "grass",
           "height": 0
         },
         "8,1": {
@@ -3580,36 +3549,7 @@
         "9,1": {
           "textureVariant": 0,
           "type": "stone",
-          "height": 0,
-          "present": true,
-          "path": [
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0
-          ],
-          "profile": "flat"
+          "height": 0
         },
         "10,1": {
           "textureVariant": 0,
@@ -9887,7 +9827,37 @@
         },
         "12,1": {
           "textureVariant": 0,
-          "type": "stone"
+          "type": "stone",
+          "height": 0,
+          "present": true,
+          "path": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "profile": "flat"
         },
         "0,7": {
           "vegetation": "tall-grass",
@@ -10287,7 +10257,37 @@
         },
         "12,0": {
           "textureVariant": 0,
-          "type": "stone"
+          "type": "stone",
+          "height": 0,
+          "present": true,
+          "path": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "profile": "flat"
         },
         "13,0": {
           "textureVariant": 0,
@@ -10298,28 +10298,28 @@
           "type": "stone"
         },
         "13,-1": {
-          "textureVariant": 0,
-          "type": "stone"
+          "type": "grass",
+          "height": 0
         },
         "13,-2": {
-          "textureVariant": 0,
-          "type": "stone"
+          "type": "grass",
+          "height": 0
         },
         "13,-3": {
-          "textureVariant": 0,
-          "type": "stone"
+          "type": "grass",
+          "height": 0
         },
         "13,-4": {
-          "textureVariant": 0,
-          "type": "stone"
+          "type": "grass",
+          "height": 0
         },
         "13,-5": {
-          "textureVariant": 0,
-          "type": "stone"
+          "type": "grass",
+          "height": 0
         },
         "13,-6": {
-          "textureVariant": 0,
-          "type": "stone"
+          "type": "grass",
+          "height": 0
         },
         "13,-7": {
           "textureVariant": 0,
@@ -10857,12 +10857,12 @@
           "type": "stone"
         },
         "-7,-7": {
-          "textureVariant": 0,
-          "type": "stone"
+          "type": "grass",
+          "height": 0
         },
         "-7,-8": {
-          "textureVariant": 0,
-          "type": "stone"
+          "type": "grass",
+          "height": 0
         },
         "12,6": {
           "vegetation": "meadow",
@@ -11025,6 +11025,46 @@
             0.000043,
             0
           ]
+        },
+        "15,-6": {
+          "textureVariant": 0,
+          "type": "stone"
+        },
+        "15,-7": {
+          "textureVariant": 0,
+          "type": "stone"
+        },
+        "15,-8": {
+          "textureVariant": 0,
+          "type": "stone"
+        },
+        "15,-2": {
+          "textureVariant": 0,
+          "type": "stone"
+        },
+        "15,-1": {
+          "textureVariant": 0,
+          "type": "stone"
+        },
+        "15,0": {
+          "textureVariant": 0,
+          "type": "stone"
+        },
+        "15,1": {
+          "textureVariant": 0,
+          "type": "stone"
+        },
+        "15,-3": {
+          "textureVariant": 0,
+          "type": "stone"
+        },
+        "15,-4": {
+          "textureVariant": 0,
+          "type": "stone"
+        },
+        "15,-5": {
+          "textureVariant": 0,
+          "type": "stone"
         }
       },
       "lighting": {
@@ -11762,6 +11802,11 @@
           "size": 3,
           "animation": "idle",
           "sizeBase": 3
+        },
+        "sensor-camera": {
+          "size": 0.9,
+          "animation": "idle",
+          "sizeBase": 0.9
         }
       },
       "tiles": 30,
@@ -12166,9 +12211,9 @@
           "object": "house",
           "variant": "brick-terracotta",
           "position": [
-            -12.751852536201476,
+            -11.829,
             0,
-            -11.2446537733078
+            -11.25
           ],
           "rotation": 90,
           "size": 1.3,
@@ -13076,7 +13121,7 @@
           "object": "enclosure",
           "variant": "metal-fence",
           "position": [
-            -9,
+            -7.5,
             0,
             -12.75
           ],
@@ -13090,7 +13135,7 @@
           "object": "enclosure",
           "variant": "metal-fence",
           "position": [
-            -7.5,
+            -6,
             0,
             -12.75
           ],
@@ -13104,7 +13149,7 @@
           "object": "enclosure",
           "variant": "metal-fence",
           "position": [
-            -6,
+            -4.5,
             0,
             -12.75
           ],
@@ -13118,7 +13163,7 @@
           "object": "enclosure",
           "variant": "metal-fence",
           "position": [
-            -4.5,
+            -3,
             0,
             -12.75
           ],
@@ -13132,7 +13177,7 @@
           "object": "enclosure",
           "variant": "metal-fence",
           "position": [
-            -3,
+            -1.5,
             0,
             -12.75
           ],
@@ -13146,7 +13191,7 @@
           "object": "enclosure",
           "variant": "metal-fence",
           "position": [
-            -1.5,
+            0,
             0,
             -12.75
           ],
@@ -13160,7 +13205,7 @@
           "object": "enclosure",
           "variant": "metal-fence",
           "position": [
-            0,
+            1.5,
             0,
             -12.75
           ],
@@ -13174,7 +13219,7 @@
           "object": "enclosure",
           "variant": "metal-fence",
           "position": [
-            1.5,
+            3,
             0,
             -12.75
           ],
@@ -13188,7 +13233,7 @@
           "object": "enclosure",
           "variant": "metal-fence",
           "position": [
-            3,
+            4.5,
             0,
             -12.75
           ],
@@ -13202,7 +13247,7 @@
           "object": "enclosure",
           "variant": "metal-fence",
           "position": [
-            4.5,
+            6,
             0,
             -12.75
           ],
@@ -13216,7 +13261,7 @@
           "object": "enclosure",
           "variant": "metal-fence",
           "position": [
-            6,
+            7.5,
             0,
             -12.75
           ],
@@ -13230,7 +13275,7 @@
           "object": "enclosure",
           "variant": "metal-fence",
           "position": [
-            7.5,
+            9,
             0,
             -12.75
           ],
@@ -13244,7 +13289,7 @@
           "object": "enclosure",
           "variant": "metal-fence",
           "position": [
-            9,
+            10.5,
             0,
             -12.75
           ],
@@ -13258,7 +13303,7 @@
           "object": "enclosure",
           "variant": "metal-fence",
           "position": [
-            10.5,
+            12,
             0,
             -12.75
           ],
@@ -13272,7 +13317,7 @@
           "object": "enclosure",
           "variant": "metal-fence",
           "position": [
-            12,
+            13.5,
             0,
             -12.75
           ],
@@ -13286,7 +13331,7 @@
           "object": "enclosure",
           "variant": "metal-fence",
           "position": [
-            13.5,
+            15,
             0,
             -12.75
           ],
@@ -13300,7 +13345,7 @@
           "object": "enclosure",
           "variant": "metal-fence",
           "position": [
-            15,
+            16.5,
             0,
             -12.75
           ],
@@ -13314,7 +13359,7 @@
           "object": "enclosure",
           "variant": "metal-fence",
           "position": [
-            16.5,
+            18,
             0,
             -12.75
           ],
@@ -13328,7 +13373,7 @@
           "object": "enclosure",
           "variant": "metal-fence",
           "position": [
-            18,
+            19.5,
             0,
             -12.75
           ],
@@ -13342,7 +13387,7 @@
           "object": "enclosure",
           "variant": "metal-fence",
           "position": [
-            19.5,
+            21,
             0,
             -12.75
           ],
@@ -13356,7 +13401,7 @@
           "object": "enclosure",
           "variant": "metal-fence",
           "position": [
-            21,
+            22.5,
             0,
             -12.75
           ],
@@ -13370,7 +13415,7 @@
           "object": "enclosure",
           "variant": "metal-fence",
           "position": [
-            -9,
+            -7.5,
             0,
             -9.75
           ],
@@ -13384,7 +13429,7 @@
           "object": "enclosure",
           "variant": "metal-fence",
           "position": [
-            -7.5,
+            -6,
             0,
             -9.75
           ],
@@ -13398,7 +13443,7 @@
           "object": "enclosure",
           "variant": "metal-fence",
           "position": [
-            -6,
+            -4.5,
             0,
             -9.75
           ],
@@ -13412,7 +13457,7 @@
           "object": "enclosure",
           "variant": "metal-fence",
           "position": [
-            -4.5,
+            -3,
             0,
             -9.75
           ],
@@ -13426,7 +13471,7 @@
           "object": "enclosure",
           "variant": "metal-fence",
           "position": [
-            -3,
+            -1.5,
             0,
             -9.75
           ],
@@ -13440,7 +13485,7 @@
           "object": "enclosure",
           "variant": "metal-fence",
           "position": [
-            -1.5,
+            0,
             0,
             -9.75
           ],
@@ -13454,7 +13499,7 @@
           "object": "enclosure",
           "variant": "metal-fence",
           "position": [
-            0,
+            1.5,
             0,
             -9.75
           ],
@@ -13468,7 +13513,7 @@
           "object": "enclosure",
           "variant": "metal-fence",
           "position": [
-            1.5,
+            3,
             0,
             -9.75
           ],
@@ -13482,7 +13527,7 @@
           "object": "enclosure",
           "variant": "metal-fence",
           "position": [
-            3,
+            4.5,
             0,
             -9.75
           ],
@@ -13496,7 +13541,7 @@
           "object": "enclosure",
           "variant": "metal-fence",
           "position": [
-            4.5,
+            6,
             0,
             -9.75
           ],
@@ -13510,7 +13555,7 @@
           "object": "enclosure",
           "variant": "metal-fence",
           "position": [
-            6,
+            7.5,
             0,
             -9.75
           ],
@@ -13524,7 +13569,7 @@
           "object": "enclosure",
           "variant": "metal-fence",
           "position": [
-            7.5,
+            9,
             0,
             -9.75
           ],
@@ -13538,7 +13583,7 @@
           "object": "enclosure",
           "variant": "metal-fence",
           "position": [
-            9,
+            10.5,
             0,
             -9.75
           ],
@@ -13552,7 +13597,7 @@
           "object": "enclosure",
           "variant": "metal-fence",
           "position": [
-            10.5,
+            12,
             0,
             -9.75
           ],
@@ -13566,7 +13611,7 @@
           "object": "enclosure",
           "variant": "metal-fence",
           "position": [
-            12,
+            13.5,
             0,
             -9.75
           ],
@@ -13580,7 +13625,7 @@
           "object": "enclosure",
           "variant": "metal-fence",
           "position": [
-            13.5,
+            15,
             0,
             -9.75
           ],
@@ -13594,7 +13639,7 @@
           "object": "enclosure",
           "variant": "metal-fence",
           "position": [
-            15,
+            16.5,
             0,
             -9.75
           ],
@@ -13608,7 +13653,7 @@
           "object": "enclosure",
           "variant": "metal-fence",
           "position": [
-            16.5,
+            18,
             0,
             -9.75
           ],
@@ -13622,7 +13667,7 @@
           "object": "enclosure",
           "variant": "metal-fence",
           "position": [
-            18,
+            19.5,
             0,
             -9.75
           ],
@@ -13636,7 +13681,7 @@
           "object": "enclosure",
           "variant": "metal-fence",
           "position": [
-            18.75,
+            20.25,
             0,
             -9
           ],
@@ -13650,7 +13695,7 @@
           "object": "enclosure",
           "variant": "metal-fence",
           "position": [
-            18.75,
+            20.25,
             0,
             -7.5
           ],
@@ -13664,7 +13709,7 @@
           "object": "enclosure",
           "variant": "metal-fence",
           "position": [
-            18.75,
+            20.25,
             0,
             -3
           ],
@@ -13678,7 +13723,7 @@
           "object": "enclosure",
           "variant": "metal-fence",
           "position": [
-            18.75,
+            20.25,
             0,
             -1.5
           ],
@@ -13692,7 +13737,7 @@
           "object": "enclosure",
           "variant": "metal-fence",
           "position": [
-            12,
+            13.5,
             0,
             -0.75
           ],
@@ -13706,7 +13751,7 @@
           "object": "enclosure",
           "variant": "metal-fence",
           "position": [
-            13.5,
+            15,
             0,
             -0.75
           ],
@@ -13720,7 +13765,7 @@
           "object": "enclosure",
           "variant": "metal-fence",
           "position": [
-            15,
+            16.5,
             0,
             -0.75
           ],
@@ -13734,7 +13779,7 @@
           "object": "enclosure",
           "variant": "metal-fence",
           "position": [
-            16.5,
+            18,
             0,
             -0.75
           ],
@@ -13748,7 +13793,7 @@
           "object": "enclosure",
           "variant": "metal-fence",
           "position": [
-            18,
+            19.5,
             0,
             -0.75
           ],
@@ -13762,7 +13807,7 @@
           "object": "enclosure",
           "variant": "metal-fence",
           "position": [
-            12,
+            13.5,
             0,
             2.25
           ],
@@ -13776,7 +13821,7 @@
           "object": "enclosure",
           "variant": "metal-fence",
           "position": [
-            13.5,
+            15,
             0,
             2.25
           ],
@@ -13790,7 +13835,7 @@
           "object": "enclosure",
           "variant": "metal-fence",
           "position": [
-            15,
+            16.5,
             0,
             2.25
           ],
@@ -13804,7 +13849,7 @@
           "object": "enclosure",
           "variant": "metal-fence",
           "position": [
-            19.5,
+            21,
             0,
             2.25
           ],
@@ -13818,7 +13863,7 @@
           "object": "enclosure",
           "variant": "metal-fence",
           "position": [
-            21,
+            22.5,
             0,
             2.25
           ],
@@ -13880,9 +13925,9 @@
           "id": "ed7bde72-ec23-4f89-b227-67ed03e6f016",
           "object": "straw-stack",
           "position": [
-            -10.946070711973206,
+            -9.178423310873832,
             0,
-            6.8085014900149465
+            4.896425761711497
           ],
           "rotation": 0,
           "animation": "idle",
@@ -13987,9 +14032,9 @@
           "id": "28f1f500-8378-4e24-91e2-bcaea641eafb",
           "object": "feathers-bag",
           "position": [
-            -10.280720752925191,
+            -9.312812302245234,
             0,
-            -6.117385570468514
+            -5.028585834736091
           ],
           "rotation": 315,
           "size": 0.8,
@@ -13999,7 +14044,7 @@
           "id": "lantern-path-metal--10--8-0--1-1",
           "object": "path-lantern",
           "position": [
-            -9.75,
+            -8.25,
             0.69,
             -12.75
           ],
@@ -14012,7 +14057,7 @@
           "id": "lantern-path-metal--10--7-0-1-1",
           "object": "path-lantern",
           "position": [
-            -9.75,
+            -8.25,
             0.6892159794967342,
             -9.75
           ],
@@ -14024,7 +14069,7 @@
           "id": "lantern-path-metal--3--8-0--1-1",
           "object": "path-lantern",
           "position": [
-            -2.25,
+            -0.75,
             0.6738340072298529,
             -12.75
           ],
@@ -14036,7 +14081,7 @@
           "id": "lantern-path-metal--3--7-0-1-1",
           "object": "path-lantern",
           "position": [
-            -2.25,
+            -0.75,
             0.6873871003888435,
             -9.75
           ],
@@ -14048,7 +14093,7 @@
           "id": "lantern-path-metal-3--8-0--1-1",
           "object": "path-lantern",
           "position": [
-            5.25,
+            6.75,
             0.68893329198236,
             -12.75
           ],
@@ -14060,7 +14105,7 @@
           "id": "lantern-path-metal-3--7-0-1-1",
           "object": "path-lantern",
           "position": [
-            5.25,
+            6.75,
             0.6839771669799267,
             -9.75
           ],
@@ -14072,7 +14117,7 @@
           "id": "lantern-path-metal-8--8-0--1-1",
           "object": "path-lantern",
           "position": [
-            12.75,
+            14.25,
             0.6815915359339018,
             -12.75
           ],
@@ -14084,7 +14129,7 @@
           "id": "lantern-path-metal-8--7-0-1-1",
           "object": "path-lantern",
           "position": [
-            12.75,
+            14.25,
             0.69,
             -9.75
           ],
@@ -14096,7 +14141,7 @@
           "id": "lantern-path-metal-12--8-0--1--1",
           "object": "path-lantern",
           "position": [
-            18.75,
+            20.25,
             0.69,
             -12.75
           ],
@@ -14108,7 +14153,7 @@
           "id": "lantern-path-metal-12--7-0-1--1",
           "object": "path-lantern",
           "position": [
-            18.75,
+            20.25,
             0.6885508202861766,
             -9.75
           ],
@@ -14120,7 +14165,7 @@
           "id": "lantern-path-metal-13--1--1-0--1",
           "object": "path-lantern",
           "position": [
-            18.75,
+            20.25,
             0.6636690599950833,
             -0.75
           ],
@@ -14132,7 +14177,7 @@
           "id": "lantern-path-metal-8-0-0--1-1",
           "object": "path-lantern",
           "position": [
-            12.75,
+            14.25,
             0.6571716210333737,
             -0.7499999999999999
           ],
@@ -14144,7 +14189,7 @@
           "id": "lantern-path-metal-8-1-0-1-1",
           "object": "path-lantern",
           "position": [
-            12.75,
+            14.25,
             0.69,
             2.25
           ],
@@ -14156,7 +14201,7 @@
           "id": "lantern-path-metal-12-1-0-1-1",
           "object": "path-lantern",
           "position": [
-            18.75,
+            20.25,
             0.690524979896468,
             2.25
           ],
@@ -14180,14 +14225,88 @@
           "id": "5b71fcb7-3b46-4a6e-b668-3c722f94b9a7",
           "object": "sensor-02",
           "position": [
-            -7.561982209754632,
+            -7.222414538453997,
             0,
-            5.2156523892176665
+            6.805616797911945
           ],
           "rotation": 0,
           "animation": "gusts",
           "sensorLedMode": "data",
           "size": 3,
+          "free": true
+        },
+        {
+          "id": "pen-camera-1",
+          "object": "sensor-camera",
+          "position": [
+            -11.276429123570187,
+            1.87,
+            8.124641856139414
+          ],
+          "rotation": 90,
+          "cameraMotion": true,
+          "cameraScan": true,
+          "cameraScanColor": "#ff352b",
+          "cameraScanAngle": 72,
+          "cameraScanThickness": 0.018,
+          "sensorLedMode": "data",
+          "size": 0.9,
+          "free": true
+        },
+        {
+          "id": "pen-camera-2",
+          "object": "sensor-camera",
+          "position": [
+            -11.256144133624291,
+            1.87,
+            -6.598758422287625
+          ],
+          "rotation": 270,
+          "animation": "idle",
+          "cameraMotion": true,
+          "cameraScan": true,
+          "cameraScanColor": "#ff352b",
+          "cameraScanAngle": 71,
+          "cameraScanThickness": 0.018,
+          "sensorLedMode": "data",
+          "size": 0.9,
+          "free": false,
+          "open": false
+        },
+        {
+          "id": "pen-camera-3",
+          "object": "sensor-camera",
+          "position": [
+            -8.12,
+            1.75,
+            -1.95
+          ],
+          "rotation": 0,
+          "cameraMotion": true,
+          "cameraScan": true,
+          "cameraScanColor": "#ff352b",
+          "cameraScanAngle": 71,
+          "cameraScanThickness": 0.018,
+          "sensorLedMode": "data",
+          "size": 0.9,
+          "free": true
+        },
+        {
+          "id": "pen-camera-4",
+          "object": "sensor-camera",
+          "position": [
+            -8.12,
+            1.75,
+            3.45
+          ],
+          "rotation": 0,
+          "cameraMotion": true,
+          "cameraScan": true,
+          "cameraScanColor": "#ff352b",
+          "cameraScanAngle": 72,
+          "cameraScanThickness": 0.018,
+          "sensorLedMode": "data",
+          "size": 0.9,
           "free": true
         }
       ]
