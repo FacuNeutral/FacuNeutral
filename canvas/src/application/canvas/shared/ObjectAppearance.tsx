@@ -24,7 +24,7 @@ function AppearanceContent({ group, children }: { group: TextureGroup; children:
             material.onBeforeCompile = source.onBeforeCompile;
             material.customProgramCacheKey = source.customProgramCacheKey;
             const materialGroup = source.userData.textureGroup;
-            if (materialGroup !== "water") tuneTerrainMaterial(material, materialGroup === "supply-metal" || materialGroup === "enclosure-metal" ? materialGroup : group);
+            if (materialGroup !== "water") tuneTerrainMaterial(material, materialGroup === "supply-metal" || materialGroup === "enclosure-metal" || materialGroup === "enclosure" ? materialGroup : group);
             materials.set(source, material);
             owned.add(material);
          }

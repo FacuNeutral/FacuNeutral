@@ -47,8 +47,8 @@ export function sandboxDimensions(slot: Pick<SandboxSlot, "object" | "variant">)
          : { scale: 0.45, height: 0.45, width: 0.45 * 0.614 / 0.95, depth: 0.45 * 0.894 / 0.95, groundOffset: 0 };
       case "duck": return { scale: 0.6, height: 0.6, width: 0.6 * 10026 / 14599, depth: 0.6 * 16383 / 14599, groundOffset: 0 };
       case "cube": return { scale: 1, height: 1, width: 1, depth: 1, groundOffset: 0 };
-      case "bags-chest": return { scale: 1, height: 0.90, width: 1.00, depth: 0.70, groundOffset: 0 };
-      case "chicken-cage": return { scale: 1, height: 0.65, width: 0.67, depth: 1.00, groundOffset: 0 };
+      case "bags-chest": return { scale: 1, height: 1.18, width: 1.00, depth: 0.94, groundOffset: 0 };
+      case "chicken-cage": return { scale: 1, height: 0.62, width: 1.00, depth: 0.67, groundOffset: 0 };
       case "feathers-bag": return { scale: 1, height: 0.92, width: 0.91, depth: 1.00, groundOffset: 0 };
       case "rack": return { scale: 1, height: 0.98, width: 0.97, depth: 0.46, groundOffset: 0 };
       case "straw-stack": return { scale: 1, height: 0.95, width: 1.00, depth: 1.00, groundOffset: 0 };

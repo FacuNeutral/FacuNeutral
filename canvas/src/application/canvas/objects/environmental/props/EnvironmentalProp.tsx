@@ -8,6 +8,7 @@ import type { EnvironmentModel, EnvironmentModelProps, EnvironmentPlacement } fr
 import type { EnvironmentalPropType } from "../../../data/scenarioSchema";
 
 import { FanInstances, type FanPlacement } from "../../primary/fan/Fan";
+import { STORAGE_MODELS } from "./storageModels";
 
 const preparedModels = new WeakMap<Object3D, EnvironmentModel[]>();
 
@@ -125,6 +126,9 @@ export function EnvironmentalPropInstances({
    if (!placements.length) return null;
 
    if (type === "fan") return <FanInstances placements={placements} />;
+   if (type === "bags-chest" || type === "chicken-cage" || type === "rack") {
+      return <EnvironmentInstances model={STORAGE_MODELS[type]} placements={placements} />;
+   }
 
    if (type === "tools") {
       const isVariant2 = variant === "tools-02";
@@ -141,7 +145,7 @@ export function EnvironmentalPropInstances({
       );
    }
 
-   const isFbx = type === "chicken-cage" || type === "straw-stack";
+   const isFbx = type === "straw-stack";
    const url = environmentalModelUrls[type as keyof typeof environmentalModelUrls];
 
    return (

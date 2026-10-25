@@ -14149,13 +14149,13 @@
           "id": "a582633b-f1e0-423f-b172-b170e3176c01",
           "object": "chicken-cage",
           "position": [
-            -13.5,
+            -13.351978123073415,
             0,
-            4.5
+            4.411841313388727
           ],
-          "rotation": 180,
-          "size": 1.15,
-          "free": false
+          "rotation": 90,
+          "size": 1.55,
+          "free": true
         },
         {
           "id": "71cba450-e89f-4f9f-8cbd-4dc65d6bc51f",
