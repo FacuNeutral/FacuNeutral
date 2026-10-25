@@ -46,6 +46,19 @@ export const terrainCellSchema = z.object({
 export type TerrainCell = z.infer<typeof terrainCellSchema>;
 /** Post-processing shaders and wind-blown particles; every value in [0, 1]. */
 export const atmosphereSchema = z.object({
+   infrared: z.object({
+      mode: z.enum(["off", "scanning", "result"]),
+      scanSpeed: z.number().min(0.25).max(4).optional(),
+      scanDuration: z.number().min(0.5).max(20).optional(),
+      sepiaColor: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(),
+      bodyColor: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(),
+      bandColor: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(),
+      glowColor: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(),
+      markerColor: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(),
+      laserColor: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(),
+   }).optional(),
+   /** Legacy switch; explicit infrared.mode always takes precedence. */
+   infraredVision: z.boolean().optional(),
    effects: z.object({ enabled: z.boolean(), intensity: z.number().min(0).max(1),
       grain: z.number().min(0).max(1).optional(),
       smoothing: z.number().min(0).max(1).optional(),

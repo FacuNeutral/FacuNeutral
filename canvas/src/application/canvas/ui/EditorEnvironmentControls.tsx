@@ -1,6 +1,7 @@
 import { useEditorStore } from "@/zustand/editor/editor.store";
 import { DEFAULT_PATH_STONES, type Scenario } from "../data/scenarioSchema";
 import { resolveAtmosphere } from "../environment/atmosphere";
+import { resolveInfrared, type InfraredSettings } from "../environment/effects/infraredVision";
 import { NEUTRAL_SUN_TINT } from "../environment/lighting/timeOfDay";
 import { WIND_MODE_SETTINGS, type WindMode } from "../environment/weather/windMode";
 import { WEATHER_MODES, WEATHER_SETTINGS, type WeatherMode } from "../environment/weather/weatherMode";
@@ -76,12 +77,27 @@ export function AtmosphereControls({ scene }: { scene: Scenario }) {
    const patch = useEditorStore((s) => s.patchScenario);
    const atmosphere = resolveAtmosphere(scene.atmosphere);
    const { effects, particles } = atmosphere;
+   const infrared = resolveInfrared(atmosphere);
+   const setInfrared = (next: Partial<InfraredSettings>) => patch({ atmosphere: { ...atmosphere, infrared: { ...infrared, ...next } } });
    const weather = atmosphere.weather ?? "clear";
    const fog = atmosphere.fog ?? WEATHER_SETTINGS[weather].fog;
    const setEffects = (next: Partial<typeof effects>) => patch({ atmosphere: { ...atmosphere, effects: { ...effects, ...next } } });
    const setParticles = (next: Partial<typeof particles>) => patch({ atmosphere: { ...atmosphere, particles: { ...particles, ...next } } });
    const percent = (value: number) => `${Math.round(value * 100)}%`;
    return <>
+      <section className="editor-card">
+         <h3>Infrared vision</h3>
+         <label className="block text-sm">Modo<select className={input} aria-label="Modo infrarrojo" value={infrared.mode} onChange={e => setInfrared({ mode: e.target.value as InfraredSettings["mode"] })}>
+            <option value="off">off</option><option value="scanning">scanning</option><option value="result">result</option>
+         </select></label>
+         <label className="block text-sm">Duración del escaneo: {infrared.scanDuration.toFixed(1)} s<input className={input} aria-label="Duración del escaneo" type="range" min="0.5" max="20" step="0.5" value={infrared.scanDuration} onChange={e => setInfrared({ scanDuration: +e.target.value })} /></label>
+         <label className="block text-sm">Velocidad de los puntos: {infrared.scanSpeed.toFixed(2)}×<input className={input} aria-label="Velocidad de los puntos" type="range" min="0.25" max="4" step="0.25" value={infrared.scanSpeed} onChange={e => setInfrared({ scanSpeed: +e.target.value })} /></label>
+         {([
+            ["sepiaColor", "Violeta del ambiente"], ["bodyColor", "Color de entidades"], ["bandColor", "Aro de escaneo"],
+            ["glowColor", "Resplandor"], ["markerColor", "Puntos de detección"], ["laserColor", "Láseres"],
+         ] as const).map(([key, label]) => <label key={key} className="flex items-center justify-between gap-2 text-sm">{label}<input type="color" aria-label={label} value={infrared[key]} onChange={e => setInfrared({ [key]: e.target.value })} /></label>)}
+         <p className="editor-info">Scanning descubre aves y humanos progresivamente con un parpadeo hasta quedar rojos. Result conserva sus colores naturales y muestra su clasificación. Los huevos quedan excluidos. Los láseres solo se activan durante el escaneo.</p>
+      </section>
       <section className="editor-card">
          <h3>Efecto visual<input type="checkbox" role="switch" className="editor-switch" aria-label="Activar shaders" checked={effects.enabled} onChange={(e) => setEffects({ enabled: e.target.checked })} /></h3>
          <label className="block text-sm">Intensidad: {percent(effects.intensity)}

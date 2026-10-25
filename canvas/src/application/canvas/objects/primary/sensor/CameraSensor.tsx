@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useRef } from "react";
+import { useContext, useEffect, useMemo, useRef } from "react";
+import { InfraredVisionContext } from "../../../environment/effects/infraredVision";
 import { useFrame } from "@react-three/fiber";
 import { CylinderGeometry, Float32BufferAttribute, Group, MeshBasicMaterial, Quaternion, Vector3, type BufferGeometry } from "three";
 import EnvironmentInstances from "../../../shared/EnvironmentInstances";
@@ -37,6 +38,8 @@ function createLaserCone(angle: number, thickness: number) {
 }
 
 function CameraDevice({ placement }: { placement: SensorPlacement }) {
+   const infrared = useContext(InfraredVisionContext);
+   const scanning = infrared ?? placement.cameraScan !== false;
    const head = useRef<Group>(null), cone = useRef<Group>(null);
    const time = useRef(0);
    const scanTime = useRef({ value: 0 });
@@ -74,14 +77,14 @@ function CameraDevice({ placement }: { placement: SensorPlacement }) {
          cone.current.visible = (t * LASER_BLINK_HZ) % 1 < .6;
          cone.current.rotation.z = t * .4;
       }
-      if (moving || placement.cameraScan !== false || placement.sensorLedMode !== "off") state.invalidate();
+      if (moving || scanning || placement.sensorLedMode !== "off") state.invalidate();
    });
    return <group name="camera-sensor" userData={{ sceneObjectId: placement.id }} position={placement.position}
       rotation={[0, (placement.rotationY ?? 0) + Math.PI / 2, 0]} scale={placement.scale ?? 1} dispose={null}>
       <group ref={head} name="camera-pan-tilt" position={[0, .23, .19]}>
          <mesh geometry={CAMERA_HEAD.geometry} material={CAMERA_HEAD.material} castShadow receiveShadow />
          <mesh geometry={SENSOR_LED_GEOMETRY} material={led} position={[0, .18, .31]} scale={[.026, .025, .026]} />
-         {placement.cameraScan !== false && <group ref={cone} position={CAMERA_LENS}>
+         {scanning && <group ref={cone} position={CAMERA_LENS}>
             <mesh geometry={geometry} material={laser} frustumCulled={false} raycast={() => null} />
          </group>}
       </group>

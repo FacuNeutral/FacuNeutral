@@ -11075,10 +11075,22 @@
         "lanternIntensity": 1.3
       },
       "atmosphere": {
+        "infrared": {
+          "mode": "off",
+          "scanSpeed": 2.25,
+          "scanDuration": 5,
+          "sepiaColor": "#7a6f85",
+          "bodyColor": "#d1001f",
+          "bandColor": "#ff5542",
+          "glowColor": "#ff1a88",
+          "markerColor": "#d1001f",
+          "laserColor": "#d1001f"
+        },
+        "infraredVision": true,
         "effects": {
           "enabled": true,
-          "intensity": 0.65,
-          "grain": 0.94,
+          "intensity": 0.05,
+          "grain": 0.87,
           "smoothing": 0
         },
         "groundDust": 0.17,

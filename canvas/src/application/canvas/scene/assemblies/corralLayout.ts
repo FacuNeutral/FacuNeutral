@@ -11,6 +11,11 @@ export interface CorralLayout {
    windows?: string[]; windowSides?: [string, number][]; members: string[]; control: [number, number, number];
 }
 
+/** Test live world coordinates against the same footprints used by corral shelters. */
+export function insideCorral(x: number, z: number, corrals: readonly Pick<CorralLayout, "x" | "z" | "width" | "depth">[]) {
+   return corrals.some(c => Math.abs(x - c.x) <= c.width / 2 && Math.abs(z - c.z) <= c.depth / 2);
+}
+
 /** Derive structures from connected authored pen floors, independently of litter visibility. */
 export function corralLayouts(scene: Scenario, objects: SceneObject[]): CorralLayout[] {
    const cells = new Set(Object.keys(defaultLitterZones(scene)));

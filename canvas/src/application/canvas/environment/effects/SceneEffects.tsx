@@ -15,6 +15,9 @@ import { resolveTimeOfDay } from "../lighting/timeOfDay";
 import { windDirection, windTravel } from "../weather/wind";
 import { SunlightGradeEffect } from "./SunlightGradeEffect";
 import { sceneEffectLevels } from "./sceneEffectLevels";
+import { InfraredVisionEffect } from "./InfraredVisionEffect";
+import type { InfraredSettings } from "./infraredVision";
+import type { CorralLayout } from "../../scene/assemblies/corralLayout";
 
 export interface SceneEffectsProps {
    /** 0–1: scales every effect together. */
@@ -31,9 +34,13 @@ export interface SceneEffectsProps {
    smoothing?: number;
    enabled?: boolean;
    children?: ReactNode;
+   infraredSources?: ReadonlySet<string>;
+   infraredSettings?: InfraredSettings;
+   infraredLabels?: ReadonlyMap<string, "ave" | "humano">;
+   infraredCorrals?: readonly CorralLayout[];
 }
 
-export default function SceneEffects({ intensity, hour, wind, seed = 1, sunColor, sunlight = 1, grain = 0.18, smoothing = 0.75, enabled = true, children, weather }: SceneEffectsProps) {
+export default function SceneEffects({ intensity, hour, wind, seed = 1, sunColor, sunlight = 1, grain = 0.18, smoothing = 0.75, enabled = true, children, weather, infraredSources, infraredSettings, infraredLabels, infraredCorrals }: SceneEffectsProps) {
    const debug = useCanvasDebug();
    const effect = (name: Parameters<typeof debugEffectEnabled>[1]) => debugEffectEnabled(debug, name);
    const camera = useThree((state) => state.camera);
@@ -52,6 +59,10 @@ export default function SceneEffects({ intensity, hour, wind, seed = 1, sunColor
       pass.configuration.denoiseIterations = 1;
    }, []);
    const grade = useMemo(() => new SunlightGradeEffect(camera), [camera]);
+   const infrared = useMemo(() => infraredSources ? new InfraredVisionEffect(scene, camera, infraredSources, infraredLabels) : null, [scene, camera, infraredSources, infraredLabels]);
+   useEffect(() => { if (infrared && infraredSettings) infrared.setSettings(infraredSettings); }, [infrared, infraredSettings]);
+   useEffect(() => { infrared?.setCorrals(infraredCorrals ?? []); }, [infrared, infraredCorrals]);
+   useEffect(() => () => infrared?.dispose(), [infrared]);
    useEffect(() => () => grade.dispose(), [grade]);
    const levels = sceneEffectLevels(intensity);
    const preset = useMemo(() => resolveTimeOfDay(hour), [hour]);
@@ -71,7 +82,7 @@ export default function SceneEffects({ intensity, hour, wind, seed = 1, sunColor
    });
 
    const hasEffects = (enabled && ["ao", "grade", "bloom", "vignette"].some(name => effect(name as Parameters<typeof effect>[0])))
-      || effect("toneMapping") || (enabled && smoothing > 0 && effect("smoothing")) || (enabled && grain > 0 && effect("grain")) || !!children;
+      || effect("toneMapping") || (enabled && smoothing > 0 && effect("smoothing")) || (enabled && grain > 0 && effect("grain")) || !!children || !!infrared;
    if (!hasEffects) return null;
    return <group userData={preparation}><EffectComposer ref={composer} enabled={!preparing} multisampling={debug?.multisampling ?? 4}>
       {enabled && effect("ao") && <N8AO ref={configureAo} halfRes quality="performance" aoRadius={levels.ao.radius} distanceFalloff={1} intensity={levels.ao.intensity} color="#1b1309" />}
@@ -80,6 +91,7 @@ export default function SceneEffects({ intensity, hour, wind, seed = 1, sunColor
       {enabled && effect("bloom") && <Bloom mipmapBlur intensity={levels.bloom.intensity} luminanceThreshold={levels.bloom.threshold} luminanceSmoothing={0.25} />}
       {enabled && effect("vignette") && <Vignette darkness={levels.vignette.darkness} offset={levels.vignette.offset} />}
       {effect("toneMapping") && <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />}
+      {infrared && <primitive object={infrared} dispose={null} />}
       {enabled && effect("smoothing") && smoothing > 0 && <FXAA opacity={smoothing} />}
       {enabled && effect("grain") && grain > 0 && <Noise blendFunction={BlendFunction.SOFT_LIGHT} opacity={grain * 0.16} />}
    </EffectComposer></group>;

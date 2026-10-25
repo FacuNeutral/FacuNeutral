@@ -1,8 +1,9 @@
+import { InfraredResultContext } from "../../../environment/effects/infraredVision";
 /* eslint-disable react-hooks/immutability -- Owned Three.js materials animate in the frame loop. */
 import { Html } from "@react-three/drei";
 import { House } from "lucide-react";
 import { useFrame, useThree } from "@react-three/fiber";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useContext, useEffect, useMemo, useRef, useState } from "react";
 import { Group, InstancedMesh, MathUtils, Matrix4, Mesh, type MeshStandardMaterial } from "three";
 import type { EnvironmentPlacement } from "../../../shared/environmentModel";
 import { DEFAULT_HOUSE_ROOM, useHouseInterior } from "../../../state/houseInterior";
@@ -14,10 +15,13 @@ import { animateSensorLed, createSensorLedMaterial, SENSOR_LED_GEOMETRY } from "
 import { tuneTerrainMaterial } from "../../../state/terrainTextureTuning";
 
 export default function HouseInterior({ placement, variant, preview = false }: { placement: EnvironmentPlacement; variant: HouseVariant; preview?: boolean }) {
+   const resultMode = useContext(InfraredResultContext);
+   const [hovered, setHovered] = useState(false);
    const canvas = useThree(state => state.gl.domElement);
    // Match the viewport's 80-unit camera zoom baseline (100%).
    const isCompact = useRef(useThree(state => state.camera.zoom) < 80 * 0.7);
    const [compact, setCompact] = useState(isCompact.current);
+   const expanded = resultMode ? hovered : !compact;
    // Keep the HTML portal stable while the canvas connects its pointer events.
    const portal = useMemo(() => ({ current: canvas.parentElement! }), [canvas]);
    const roomId = preview ? "lab-house-inside" : placement.id;
@@ -94,15 +98,17 @@ export default function HouseInterior({ placement, variant, preview = false }: {
       {/* Screen-space HTML switches to a smaller icon-only control below 70% zoom. */}
       <Html portal={portal} center transform={false} position={[0, 0.55, 1.95]} zIndexRange={[20, 10]}>
          <button type="button" aria-label={inside ? "Ocultar interior" : "Mostrar interior"} title={inside ? "Ocultar interior" : "Mostrar interior"} aria-pressed={inside}
-            className={`flex items-center justify-center gap-2 whitespace-nowrap rounded-full border border-primary/40 bg-slate-950/45 text-sm text-primary shadow-lg backdrop-blur-sm transition-colors hover:bg-slate-950/65 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${compact ? "h-8 w-8" : "h-10 w-[164px]"}`}
+            style={{ transform: "scale(0.91)", gap: expanded ? 8 : 0, transition: "width 300ms cubic-bezier(0.22, 1, 0.36, 1), height 300ms cubic-bezier(0.22, 1, 0.36, 1), gap 300ms ease, background-color 150ms ease" }}
+            onMouseEnter={() => setHovered(true)} onMouseLeave={() => setHovered(false)}
+            className={`flex items-center justify-center overflow-hidden whitespace-nowrap rounded-md border bg-slate-950/45 text-sm ${resultMode ? "border-slate-400/40 text-slate-400" : "border-primary/40 text-primary"} shadow-lg backdrop-blur-sm hover:bg-slate-950/65 focus-visible:outline-none focus-visible:ring-2 ${resultMode ? "focus-visible:ring-slate-400" : "focus-visible:ring-primary"} ${!expanded ? "h-8 w-8" : "h-10 w-[164px]"}`}
             onPointerDown={event => event.stopPropagation()} onWheel={event => event.stopPropagation()}
             onClick={event => { event.stopPropagation(); update(roomId, { inside: !inside }); }}>
-            {inside ? <House size={compact ? 16 : 20} className="shrink-0" aria-hidden="true" /> :
-               <svg width={compact ? 16 : 20} height={compact ? 16 : 20} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className="shrink-0" aria-hidden="true">
+            {inside ? <House size={20} className="shrink-0" aria-hidden="true" /> :
+               <svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className="shrink-0" aria-hidden="true">
                   <path d="m3 16 9-5 9 5-9 5Z" fill="currentColor" fillOpacity={0.12} />
                   <path d="M3 16V7l9-5 9 5v9M12 2v9" />
                </svg>}
-            {!compact && <span className="text-white">{inside ? "Ocultar interior" : "Mostrar interior"}</span>}
+            <span aria-hidden={!expanded} className={`overflow-hidden ${resultMode ? "text-slate-300" : "text-white"}`} style={{ maxWidth: expanded ? 124 : 0, opacity: expanded ? 1 : 0, transform: expanded ? "translateX(0)" : "translateX(-6px)", transition: "max-width 300ms cubic-bezier(0.22, 1, 0.36, 1), opacity 200ms ease, transform 300ms ease" }}>{inside ? "Ocultar interior" : "Mostrar interior"}</span>
          </button>
       </Html>
    </group>;

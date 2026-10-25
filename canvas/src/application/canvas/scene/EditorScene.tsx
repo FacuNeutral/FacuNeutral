@@ -19,6 +19,7 @@ import { sandboxScale, sandboxDimensions } from "./config/sandboxSizing";
 import { mainGroundType } from "./config/mainScene";
 import TimeOfDayLighting from "../environment/lighting/TimeOfDayLighting";
 import SceneEffects from "../environment/effects/SceneEffects";
+import { InfraredResultContext, InfraredVisionContext, resolveInfrared } from "../environment/effects/infraredVision";
 import GroundDust from "../environment/effects/GroundDust";
 import WindParticles from "../environment/particles/WindParticles";
 import { WindModeContext, windModeSettings } from "../environment/weather/windMode";
@@ -240,6 +241,13 @@ function SelectedModelOutline({ id, color }: { id: string; color: string }) {
 
 /** Keep weather animation renders local: terrain and model placement must not rebuild every frame. */
 function SceneWeather({ scene, terrainScene, lightingOnly = false, effectsOnly = false }: { scene: Scenario; terrainScene: Scenario; lightingOnly?: boolean; effectsOnly?: boolean }) {
+   const infraredCorrals = useMemo(() => corralLayouts(scene, scene.objects), [scene]);
+   const infraredSettings = useMemo(() => resolveInfrared(scene.atmosphere), [scene.atmosphere]);
+   const infraredSources = useMemo(() => infraredSettings.mode !== "off"
+      ? new Set(scene.objects.filter(object => ["chicken", "duck", "farmer"].includes(object.object)).map(object => object.id))
+      : undefined, [infraredSettings.mode, scene.objects]);
+   const infraredLabels = useMemo(() => new Map(scene.objects.filter(object => ["chicken", "duck", "farmer"].includes(object.object))
+      .map(object => [object.id, object.object === "farmer" ? "humano" as const : "ave" as const])), [scene.objects]);
    const debug = useCanvasDebug();
    const effect = (name: Parameters<typeof debugEffectEnabled>[1]) => debugEffectEnabled(debug, name);
    const atmosphere = debugAtmosphere(scene.atmosphere, debug);
@@ -266,8 +274,8 @@ function SceneWeather({ scene, terrainScene, lightingOnly = false, effectsOnly =
       {effect("puddles") && !debug?.dryWater && <Puddles weather={sky} scene={terrainScene} puddles={visiblePuddles} amount={sky.rainAmount} />}
       {effect("mist") && <Mist weather={sky} hour={scene.hour} tiles={scene.tiles} color={rainFogColor} opacity={fogOpacity} seed={scene.seed} />}
 
-      {(atmosphere.effects.enabled || showGroundDust) && <SceneEffects weather={sky} enabled={atmosphere.effects.enabled} intensity={atmosphere.effects.intensity} grain={atmosphere.effects.grain} smoothing={atmosphere.effects.smoothing} hour={scene.hour} wind={particleWind} seed={scene.seed} sunColor={scene.lighting?.color} sunlight={sky.sunlight}>
-         {showGroundDust && <GroundDust weather={sky} scene={terrainScene} amount={groundDustAmount} wind={particleWind} daylight={1 - resolveTimeOfDay(scene.hour).stars} />}
+      {(atmosphere.effects.enabled || showGroundDust || infraredSources) && <SceneEffects infraredCorrals={infraredCorrals} infraredSources={infraredSources} infraredSettings={infraredSettings} infraredLabels={infraredLabels} weather={sky} enabled={atmosphere.effects.enabled && !infraredSources} intensity={atmosphere.effects.intensity} grain={atmosphere.effects.grain} smoothing={atmosphere.effects.smoothing} hour={scene.hour} wind={particleWind} seed={scene.seed} sunColor={scene.lighting?.color} sunlight={sky.sunlight}>
+         {showGroundDust && !infraredSources && <GroundDust weather={sky} scene={terrainScene} amount={groundDustAmount} wind={particleWind} daylight={1 - resolveTimeOfDay(scene.hour).stars} />}
       </SceneEffects>}
       </>}
       {!effectsOnly && effect("fog") && <RainFog weather={sky} hour={scene.hour} color={rainFogColor} opacity={fogOpacity} size={scene.tiles * TILE_SIZE} />}
@@ -518,7 +526,7 @@ export default function EditorScene({ scene, interactive = false }: { scene: Sce
       {effect("particles") && atmosphere.particles.enabled && atmosphere.particles.amount > 0 && <WindParticles tiles={scene.tiles} hour={scene.hour} amount={Math.min(1, atmosphere.particles.amount * (windy?.amount ?? 1))} wind={particleWind} seed={scene.seed} lighting={scene.lighting} />}
    </> });
    parts.sort((a, b) => LOADING_STAGES.indexOf(a.stage) - LOADING_STAGES.indexOf(b.stage));
-   return <WindModeContext.Provider value={windy}>
+   return <InfraredResultContext.Provider value={resolveInfrared(atmosphere).mode === "result"}><InfraredVisionContext.Provider value={resolveInfrared(atmosphere).mode === "scanning"}><WindModeContext.Provider value={windy}>
       <SceneWeather scene={scene} terrainScene={terrainScene} lightingOnly />
       <Bounds key={scene.id} fit={!interactive} clip={!interactive} margin={1.15}>
          <ProgressiveScene key={scene.id} parts={parts} postprocessing={effect("toneMapping") || atmosphere.effects.enabled || atmosphere.groundDust > 0} />
@@ -598,7 +606,7 @@ export default function EditorScene({ scene, interactive = false }: { scene: Sce
          {active && <SelectedModelOutline color={scene.loading?.color ?? DEFAULT_LOADING.color} key={active.id} id={active.id} />}
          {state.mode === "placement" && active && (!state.draft || state.dragging) && <EditorGizmo object={{ ...active, position: [active.position[0], active.position[1] + groundHeight(active), active.position[2]] }} onDragStart={(event, axis) => beginDrag(active, event, axis)} onDragMove={move} onDragEnd={finish} />}
       </>}
-   </WindModeContext.Provider>;
+   </WindModeContext.Provider></InfraredVisionContext.Provider></InfraredResultContext.Provider>;
 }
 
 
