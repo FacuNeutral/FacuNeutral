@@ -73,6 +73,7 @@ interface Source {
    proxy: Mesh;
    root?: Object3D;
    laser: boolean;
+   originalVisible: boolean;
 }
 interface Anchor { root: Object3D; local: Box3; source: Source }
 
@@ -215,12 +216,15 @@ export class InfraredVisionEffect extends Effect {
          } else {
             proxy.material = this.thermal;
          }
-         this.sources.set(node, { mesh: node, proxy, root, laser });
+         this.sources.set(node, { mesh: node, proxy, root, laser, originalVisible: node.visible });
          this.maskScene.add(proxy);
       });
       for (const [mesh, entry] of this.sources) if (!present.has(mesh)) {
          this.maskScene.remove(entry.proxy);
-         if (entry.laser) (entry.proxy.material as Material).dispose();
+         if (entry.laser) {
+            mesh.visible = entry.originalVisible;
+            (entry.proxy.material as Material).dispose();
+         }
          if (entry.proxy instanceof InstancedMesh) entry.proxy.dispose();
          this.sources.delete(mesh);
       }
@@ -238,8 +242,7 @@ export class InfraredVisionEffect extends Effect {
 
    private visible(entry: Source) {
       for (let node: Object3D | null = entry.mesh; node; node = node.parent) {
-         // Infrared keeps the laser bright through its rapid blink's off phase.
-         if (!node.visible && !(entry.laser && node === entry.mesh.parent)) return false;
+         if (!node.visible) return false;
       }
       return true;
    }
@@ -251,10 +254,14 @@ export class InfraredVisionEffect extends Effect {
       this.uniforms.get("resultExposure")!.value = renderer.toneMappingExposure;
       if (this.time >= this.nextDiscovery) { this.discover(); this.nextDiscovery = this.time + 0.5; }
       // Start when models are available, so loading never consumes the reveal sequence.
-      if (this.settings.mode === "scanning" && this.anchors.length > 0) this.scanElapsed += delta;
+      if (this.settings.mode === "scanning" && this.sources.size > 0) this.scanElapsed += delta;
+      const scanActive = this.settings.mode === "scanning" && this.scanElapsed < this.settings.scanDuration;
       for (const entry of this.sources.values()) {
          const { mesh, proxy } = entry;
-         proxy.visible = this.visible(entry) && (!entry.laser || this.settings.mode === "scanning");
+         // Use the acquisition timer for both the original beams and the infrared pass.
+         // The camera's parent group keeps flashing until this shared deadline.
+         if (entry.laser) mesh.visible = entry.originalVisible && scanActive;
+         proxy.visible = this.visible(entry) && (!entry.laser || scanActive);
          if (this.settings.mode === "scanning" && entry.root && !entry.laser) {
             proxy.visible &&= infraredAcquisition(this.scanElapsed,
                this.detectionRanks.get(entry.root.userData.sceneObjectId) ?? 0,
@@ -442,7 +449,10 @@ export class InfraredVisionEffect extends Effect {
       this.target.dispose(); this.resultTarget.dispose(); this.thermal.dispose();
       this.markerGeometry.dispose(); this.markerMaterial.dispose();
       for (const entry of this.sources.values()) {
-         if (entry.laser) (entry.proxy.material as Material).dispose();
+         if (entry.laser) {
+            entry.mesh.visible = entry.originalVisible;
+            (entry.proxy.material as Material).dispose();
+         }
          if (entry.proxy instanceof InstancedMesh) entry.proxy.dispose();
       }
       this.sources.clear(); this.maskScene.clear();

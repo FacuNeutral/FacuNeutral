@@ -18,6 +18,28 @@ beforeEach(() => {
 const object = () => store.getState().db.scenarios.find((s) => s.id === "testing")!.objects[0];
 
 describe("editor slices and prototype history", () => {
+   it("shares camera scan dimensions with existing and future cameras and restores them through history", async () => {
+      const scene = () => store.getState().db.scenarios.find(scene => scene.id === "testing")!;
+      const first = cube({ id: "camera-a", object: "sensor-camera", cameraScanAngle: 60, cameraScanThickness: .01 });
+      const second = cube({ id: "camera-b", object: "sensor-camera", cameraScanAngle: 30, cameraScanThickness: .004, cameraScanColor: "#ffffff" });
+      store.getState().patchScenario({ objects: [first, second, cube()] });
+      store.getState().select(first.id);
+      store.getState().patchSelected({ cameraScanAngle: 72 });
+      expect(scene().objects.slice(0, 2).map(camera => [camera.cameraScanAngle, camera.cameraScanThickness])).toEqual([[72, .01], [72, .01]]);
+      store.getState().patchSelected({ cameraScanThickness: .018 });
+      expect(scene().defaults?.["sensor-camera"]).toMatchObject({ cameraScanAngle: 72, cameraScanThickness: .018 });
+      expect(scene().objects[1].cameraScanColor).toBe("#ffffff");
+      expect(scene().objects[2]).toEqual(cube());
+      store.getState().undo();
+      expect(scene().objects[1].cameraScanThickness).toBe(.01);
+      store.getState().undo();
+      expect(scene().objects.slice(0, 2)).toEqual([first, second]);
+      store.getState().redo(); store.getState().redo();
+      const save = vi.spyOn(scenarioRepository, "save").mockResolvedValue(undefined);
+      await store.getState().save();
+      const saved = databaseSchema.parse(save.mock.calls[0][0]).scenarios.find(scene => scene.id === "testing")!;
+      expect(saved.defaults?.["sensor-camera"]).toMatchObject({ cameraScanAngle: 72, cameraScanThickness: .018 });
+   });
    it("persists loading controls and preserves opt-outs through undo, redo and reload", async () => {
       const settings = { ...DEFAULT_LOADING, platformTile: "stone" as const, ambientLightColor: "#4455ff", keyLightColor: "#aabbff", fillLightColor: "#667788", rimLightColor: "#ff99cc", enabled: false, points: false, color: "#ff00cc", secondaryColor: "#e879f9", cardOpacity: 0, cardGridSize: 180, cardGridLineWidth: 2.5, cardGridColor: "#667788", maxPoints: 0, pointSize: 3, revealSeconds: 1.5, targetSeconds: 0,
          stages: { terrain: true, structures: false, equipment: true, environment: false, entities: true, atmosphere: false } };

@@ -24,7 +24,7 @@ export function SensorControls({ sensorLedMode = "data", sensorWindLines = true,
          <label className="block">Color del escáner<input aria-label="Color del escáner" className="ml-2" type="color" value={cameraScanColor} onChange={event => onChange({ cameraScanColor: event.target.value })} /></label>
          <label className="block">Apertura del escáner: {cameraScanAngle}°<input aria-label="Apertura del escáner" className="block w-full" type="range" min="10" max="90" step="1" value={cameraScanAngle} onChange={event => onChange({ cameraScanAngle: +event.target.value })} /></label>
          <label className="block">Grosor del láser: {(cameraScanThickness * 1000).toFixed(0)} mm<input aria-label="Grosor del láser" className="block w-full" type="range" min="0.002" max="0.03" step="0.001" value={cameraScanThickness} onChange={event => onChange({ cameraScanThickness: +event.target.value })} /></label>
-         <p className="text-neutral-400">Seis rayos de hasta 1,25 m crecen y decrecen mientras giran formando un cono.</p>
+         <p className="text-neutral-400">Seis rayos de hasta 1,25 m parpadean rápidamente mientras giran formando un cono. La apertura y el grosor se aplican a todas las cámaras.</p>
       </>}
       <p className="text-neutral-400">Recepción de datos: destellos breves en grupos, con pausas entre transmisiones.</p>
    </section>;

@@ -7,6 +7,7 @@ export const SCENARIO_IDS = ["main-1", "main-3", "main-4", "testing"] as const;
 export const animationSchema = z.enum(["off", "low", "high", "idle", "walk", "peck", "sleep", "flap", "crow", "relax", "herding", "static", "strong-wind", "Gentle Breeze", "Strong Gusts", "manual", "fill", "drain", "cycle", "rolled", "covered", "roll", "cover", "breeze", "wind", "gusts"]).catch("idle");
 export const objectDefaultsSchema = z.object({ size: z.number().min(0.25).max(3), animation: animationSchema,
    sizeBase: z.number().min(0.25).max(3).optional(),
+   cameraScanAngle: z.number().min(10).max(90).optional(), cameraScanThickness: z.number().min(.002).max(.03).optional(),
    lightIntensity: z.number().min(0).max(4).optional(),
    windIntensity: z.number().min(1).max(4).optional() });
 export const ENVIRONMENTAL_PROP_TYPES = ["bags-chest", "chicken-cage", "feathers-bag", "rack", "straw-stack", "tools", "fan"] as const;

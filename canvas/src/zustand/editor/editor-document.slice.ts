@@ -157,6 +157,17 @@ export const createEditorDocumentSlice: EditorSlice<EditorDocumentSlice> = (set,
          const object = selected();
          if (!object || !editable()) return;
          const next = { ...object, ...patch };
+         if (object.object === "sensor-camera" && (patch.cameraScanAngle !== undefined || patch.cameraScanThickness !== undefined)) {
+            const scene = get().db.scenarios.find(entry => entry.id === get().scenarioId)!;
+            const scan = { cameraScanAngle: next.cameraScanAngle ?? 42, cameraScanThickness: next.cameraScanThickness ?? .008 };
+            const draft = get().draft;
+            const saved = get().patchScenario({
+               objects: scene.objects.map(entry => entry.object === "sensor-camera" ? { ...entry, ...scan } : entry),
+               defaults: { ...scene.defaults, "sensor-camera": { size: 1, animation: "idle", ...scene.defaults?.["sensor-camera"], ...scan } },
+            });
+            if (saved && draft) set({ draft: { ...next, ...scan } });
+            return;
+         }
          next.position = snapPosition(next, next.position[0], next.position[2]);
          if (get().draft) set({ draft: next }); else get().commit(next);
       },

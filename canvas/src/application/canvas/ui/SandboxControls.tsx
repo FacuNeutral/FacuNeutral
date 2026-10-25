@@ -238,8 +238,11 @@ export default function SandboxControls({ value, onChange }: SandboxControlsProp
    const size = objectSize(slot);
    const layout = sandboxLayout(value);
    const textureQuality = useTerrainTextureQuality((state) => state.quality), setTextureQuality = useTerrainTextureQuality((state) => state.setQuality);
-   const updateSlot = (patch: Partial<SandboxSlot>) =>
-      onChange({ ...value, slots: value.slots.map((s, i) => (i === value.activeSlot ? { ...s, ...patch } : s)) });
+   const updateSlot = (patch: Partial<SandboxSlot>) => {
+      const scan = slot.object === "sensor-camera" && (patch.cameraScanAngle !== undefined || patch.cameraScanThickness !== undefined)
+         ? { cameraScanAngle: patch.cameraScanAngle ?? slot.cameraScanAngle ?? 42, cameraScanThickness: patch.cameraScanThickness ?? slot.cameraScanThickness ?? .008 } : {};
+      onChange({ ...value, slots: value.slots.map((s, i) => ({ ...s, ...(i === value.activeSlot ? patch : {}), ...(s.object === "sensor-camera" ? scan : {}) })) });
+   };
    const addSlot = () =>
       onChange({ ...value, slots: [...value.slots, { object: "cube", size: 1, animation: "idle" }], activeSlot: value.slots.length });
 
