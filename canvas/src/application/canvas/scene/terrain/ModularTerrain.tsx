@@ -227,9 +227,9 @@ export function buildTerrain({ tiles, cellAt, heightAt, tileType, includeCell, s
             const exposed: Point[] = [a, b, [b[0], Math.min(b[1], lowB), b[2], 0], [a[0], Math.min(a[1], lowA), a[2], 0]];
             if (type === "grass") emitWall(wallBucket, exposed, t, end); else emitWall(buckets[DIRT_WALL_BUCKET], exposed, t, end);
             const bottom = Math.max(lowA, lowB), top = Math.min(a[1], b[1]) - 0.12;
-            // Paired spans pack much larger stones; vertical courses vary by column.
+            // Only interior elevation changes get masonry; the outer edge uses perimeter boulders.
             const paired = Math.abs(a[1]-b[1])<0.001 && Math.abs(lowA-lowB)<0.001;
-            if (!cell?.vegetation && (neighbour || level === undefined) && (!paired || s % 2 === 0)) for (let y = bottom, row=0; y < top - 0.04; row++) {
+            if (!cell?.vegetation && neighbour && (!paired || s % 2 === 0)) for (let y = bottom, row=0; y < top - 0.04; row++) {
                const n=0.5+0.5*Math.sin(ix*17+iz*29+s*13+row*7);
                const height=Math.min(0.65+n*0.35,top-y);
                const shift=paired ? TILE_SIZE/8 : 0;

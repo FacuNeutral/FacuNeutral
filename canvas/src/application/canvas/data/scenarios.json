@@ -987,7 +987,7 @@
       },
       "loading": {
         "enabled": true,
-        "showScreen": false,
+        "showScreen": true,
         "points": false,
         "color": "#5a16da",
         "secondaryColor": "#a59ce8",
@@ -1015,7 +1015,7 @@
           "atmosphere": true
         }
       },
-      "hour": 12,
+      "hour": 9.25,
       "ground": "grass",
       "relief": "flat",
       "gap": 0.01,
@@ -11027,50 +11027,285 @@
           ]
         },
         "15,-6": {
+          "perimeterRocks": false,
           "textureVariant": 0,
           "type": "stone"
         },
         "15,-7": {
+          "perimeterRocks": false,
           "textureVariant": 0,
           "type": "stone"
         },
         "15,-8": {
+          "perimeterRocks": false,
           "textureVariant": 0,
           "type": "stone"
         },
         "15,-2": {
+          "perimeterRocks": false,
           "textureVariant": 0,
           "type": "stone"
         },
         "15,-1": {
+          "perimeterRocks": false,
           "textureVariant": 0,
           "type": "stone"
         },
         "15,0": {
+          "perimeterRocks": false,
           "textureVariant": 0,
           "type": "stone"
         },
         "15,1": {
+          "perimeterRocks": false,
           "textureVariant": 0,
           "type": "stone"
         },
         "15,-3": {
+          "perimeterRocks": false,
           "textureVariant": 0,
           "type": "stone"
         },
         "15,-4": {
+          "perimeterRocks": false,
           "textureVariant": 0,
           "type": "stone"
         },
         "15,-5": {
+          "perimeterRocks": false,
           "textureVariant": 0,
           "type": "stone"
+        },
+        "15,-9": {
+          "textureVariant": 0,
+          "type": "grass"
+        },
+        "15,2": {},
+        "15,3": {},
+        "15,4": {},
+        "15,5": {
+          "vegetation": "tall-grass",
+          "growth": 0,
+          "type": "grass",
+          "present": true,
+          "orientation": 0
+        },
+        "15,6": {
+          "vegetation": "tall-grass",
+          "growth": 0,
+          "type": "grass",
+          "present": true,
+          "orientation": 0
+        },
+        "15,7": {
+          "type": "grass",
+          "height": 0,
+          "surface": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "15,8": {
+          "type": "grass",
+          "height": 0.041477,
+          "present": true,
+          "surface": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0.009558,
+            0.009558,
+            0.009558,
+            0.009558,
+            0.009558,
+            0.041477,
+            0.041477,
+            0.041477,
+            0.041477,
+            0.041477,
+            0.083637,
+            0.083637,
+            0.083637,
+            0.083637,
+            0.083637,
+            0.123236,
+            0.123236,
+            0.123236,
+            0.123236,
+            0.123236
+          ],
+          "waterLevel": -0.12,
+          "profile": "bank"
+        },
+        "15,9": {
+          "vegetation": "tall-grass",
+          "growth": 0,
+          "type": "grass",
+          "height": 0.127227,
+          "present": true,
+          "surface": [
+            0.123236,
+            0.123236,
+            0.123236,
+            0.123236,
+            0.123236,
+            0.147474,
+            0.147474,
+            0.147474,
+            0.147474,
+            0.147474,
+            0.127227,
+            0.127227,
+            0.127227,
+            0.127227,
+            0.127227,
+            0.012593,
+            0.012593,
+            0.012593,
+            0.012593,
+            0.012593,
+            -0.148048,
+            -0.148048,
+            -0.148048,
+            -0.148048,
+            -0.148048
+          ],
+          "waterLevel": -0.12,
+          "profile": "bank",
+          "orientation": 0
+        },
+        "15,10": {
+          "type": "grass",
+          "height": -0.377316,
+          "present": true,
+          "surface": [
+            -0.148048,
+            -0.148048,
+            -0.148048,
+            -0.148048,
+            -0.148048,
+            -0.297187,
+            -0.297187,
+            -0.297187,
+            -0.297187,
+            -0.297187,
+            -0.377316,
+            -0.377316,
+            -0.377316,
+            -0.377316,
+            -0.377316,
+            -0.38,
+            -0.38,
+            -0.38,
+            -0.38,
+            -0.38,
+            -0.38,
+            -0.38,
+            -0.38,
+            -0.38,
+            -0.38
+          ],
+          "waterLevel": -0.12,
+          "profile": "river"
+        },
+        "15,11": {
+          "type": "grass",
+          "height": -0.38,
+          "present": true,
+          "surface": [
+            -0.38,
+            -0.38,
+            -0.38,
+            -0.38,
+            -0.38,
+            -0.38,
+            -0.38,
+            -0.38,
+            -0.38,
+            -0.38,
+            -0.38,
+            -0.38,
+            -0.38,
+            -0.38,
+            -0.38,
+            -0.38,
+            -0.38,
+            -0.38,
+            -0.38,
+            -0.38,
+            -0.38,
+            -0.38,
+            -0.38,
+            -0.38,
+            -0.38
+          ],
+          "waterLevel": -0.12,
+          "profile": "river"
+        },
+        "15,12": {
+          "type": "grass",
+          "height": -0.38,
+          "present": true,
+          "surface": [
+            -0.38,
+            -0.38,
+            -0.38,
+            -0.38,
+            -0.38,
+            -0.38,
+            -0.38,
+            -0.38,
+            -0.38,
+            -0.38,
+            -0.38,
+            -0.38,
+            -0.38,
+            -0.38,
+            -0.38,
+            -0.38,
+            -0.38,
+            -0.38,
+            -0.38,
+            -0.38,
+            -0.38,
+            -0.38,
+            -0.38,
+            -0.38,
+            -0.38
+          ],
+          "waterLevel": -0.12,
+          "profile": "river"
         }
       },
       "lighting": {
         "ambient": 1.05,
         "sun": 1.25,
-        "color": "#fff3de",
+        "color": "#dfcba9",
         "shadows": true,
         "lanternIntensity": 1.3
       },
@@ -11821,7 +12056,7 @@
           "sizeBase": 0.9
         }
       },
-      "tiles": 30,
+      "tiles": 31,
       "objects": [
         {
           "id": "main-wall--11.25--6.75",

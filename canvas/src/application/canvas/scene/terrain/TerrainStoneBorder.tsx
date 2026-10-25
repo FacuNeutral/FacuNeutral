@@ -66,6 +66,7 @@ export function perimeterBoulders(scene: Scenario): Boulder[] {
       const along = (from + i) * TILE_SIZE;
       const x = side === 0 || side === 3 ? along : side === 1 ? minX + 0.2 : maxX - 0.2;
       const z = side === 0 ? minZ + 0.2 : side === 3 ? maxZ - 0.2 : along;
+      if (scene.terrainCells?.[`${Math.round(x / TILE_SIZE)},${Math.round(z / TILE_SIZE)}`]?.perimeterRocks === false) continue;
       const surface = scenarioSurface(scene, x, z);
       if (!surface.present || (surface.waterLevel !== undefined && !surface.supportsObjects)) continue;
       const noise = 0.5 + 0.5 * Math.sin(i * 31 + side * 17);

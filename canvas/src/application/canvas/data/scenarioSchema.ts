@@ -34,6 +34,8 @@ export const objectSchema = z.object({
    }
 });
 export const terrainCellSchema = z.object({
+   /** An explicit false leaves this perimeter tile free of large border rocks. */
+   perimeterRocks: z.boolean().optional(),
    textureVariant: z.number().int().min(0).max(31).optional(),
    vegetation: z.enum(VEGETATION_TYPES).optional(), growth: z.number().int().min(0).max(3).optional(),
    type: z.enum(["grass", "dirt", "stone", "soil", "straw"]).optional(), height: z.number().finite().min(-20).max(20).optional(),

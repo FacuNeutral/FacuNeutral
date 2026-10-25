@@ -81,7 +81,7 @@ const landscapeType = (x: number): GroundTileType => x === 1 ? "stone" : "grass"
 const landscapeScene = { id: "testing" as const, name: "Landscape lab", hour: 12, ground: "grass" as const, tiles: 5, objects: [],
    terrainCells: Object.fromEntries(Array.from({ length: 25 }, (_, i) => {
       const x = i % 5 - 2, z = Math.floor(i / 5) - 2;
-      return [`${x},${z}`, { ...landscapeCell(x), type: landscapeType(x) }];
+      return [`${x},${z}`, { ...landscapeCell(x), type: landscapeType(x), perimeterRocks: x === 2 && Math.abs(z) < 2 ? false : undefined }];
    })) };
 const landscapeLamps = [0.75, 2.25].map((x, i) => ({ id: `lab-lantern-${i}`, position: [x, 0.69, 2.25] as [number, number, number] }));
 
