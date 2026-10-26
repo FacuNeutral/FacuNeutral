@@ -1,0 +1,56 @@
+{
+  "version": 1,
+  "selected": "system",
+  "profiles": {
+    "general": {
+      "hour": 6.75,
+      "weather": "clear",
+      "windMode": "windy",
+      "fog": 0,
+      "infrared": "off",
+      "scanSpeed": 1,
+      "scanDuration": 4,
+      "cameraMotion": true
+    },
+    "storm": {
+      "hour": 17,
+      "weather": "rainy",
+      "windMode": "windy",
+      "fog": 0.5,
+      "infrared": "off",
+      "scanSpeed": 1,
+      "scanDuration": 4,
+      "cameraMotion": true
+    },
+    "entities": {
+      "hour": 21,
+      "weather": "clear",
+      "windMode": "off",
+      "fog": 0,
+      "infrared": "scanning",
+      "scanSpeed": 1,
+      "scanDuration": 4,
+      "cameraMotion": true
+    },
+    "supplies": {
+      "hour": 10,
+      "weather": "clear",
+      "windMode": "off",
+      "fog": 0,
+      "infrared": "off",
+      "scanSpeed": 1,
+      "scanDuration": 4,
+      "cameraMotion": true
+    },
+    "system": {
+      "hour": 12,
+      "weather": "clear",
+      "windMode": "off",
+      "fog": 0,
+      "infrared": "off",
+      "scanSpeed": 1,
+      "scanDuration": 4,
+      "cameraMotion": true
+    }
+  }
+}

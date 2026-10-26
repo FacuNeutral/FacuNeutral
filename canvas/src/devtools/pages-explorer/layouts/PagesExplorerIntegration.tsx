@@ -28,7 +28,7 @@ if (IS_EXPLORER_IFRAME) {
 export default function PagesExplorerIntegration({ children }: { children: React.ReactNode }) {
   useDevtoolsKeyboard();
 
-  if (!IS_DEV_MODE) return <>{children}</>;
+  if (import.meta.env.VITE_PRODUCTION?.toLowerCase() === "true" || !IS_DEV_MODE) return <>{children}</>;
   if (IS_EXPLORER_IFRAME) return <>{children}</>;
 
   return (

@@ -25,7 +25,7 @@ import WindParticles from "../environment/particles/WindParticles";
 import { WindModeContext, windModeSettings } from "../environment/weather/windMode";
 import { tintForWeather, weatherSettings } from "../environment/weather/weatherMode";
 import { useWeatherTransition } from "../environment/weather/useWeatherTransition";
-import { resolveTimeOfDay } from "../environment/lighting/timeOfDay";
+import { resolveLighting, resolveTimeOfDay } from "../environment/lighting/timeOfDay";
 import Rain from "../environment/particles/Rain";
 import Hail from "../environment/particles/Hail";
 import Mist from "../environment/particles/Mist";
@@ -282,7 +282,8 @@ function SceneWeather({ scene, terrainScene, lightingOnly = false, effectsOnly =
    </>;
 }
 
-export default function EditorScene({ scene, interactive = false }: { scene: Scenario; interactive?: boolean }) {
+export default function EditorScene({ scene: authoredScene, interactive = false }: { scene: Scenario; interactive?: boolean }) {
+   const scene = useMemo(() => ({ ...authoredScene, lighting: resolveLighting(authoredScene.hour, authoredScene.lighting) }), [authoredScene]);
    const debug = useCanvasDebug();
    const loading = useLoadingSession();
    const authoredCorrals = useMemo(() => corralLayouts(scene, scene.objects), [scene]);

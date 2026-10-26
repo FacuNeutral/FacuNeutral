@@ -14,14 +14,50 @@ Two entry scenes share the same viewport (`core/CanvasViewport.tsx`: orthographi
 
 | Scene | File | Purpose |
 | --- | --- | --- |
-| `Canvas` | `Canvas.tsx` | Normal scene |
+| `Canvas` | `Canvas.tsx` | Saved farm scene; `presentation` disables editing and viewport diagnostics |
 | `CanvasSandBox` | `development/CanvasSandBox.tsx` | Testing scene to validate renders in isolation; hosts the Model Test Lab, the sandbox and the scenario editor |
 
-`CanvasSandBox` remembers the last mode (`lab`, `sandbox` or `editor`) in `localStorage` (`poultry-track:canvas-mode`) and opens the Model Test Lab by default. The lab (`development/ModelTestLab.tsx`, `development/lab/`) shows one model on at most 8x8 tiles with fixed views (top, front, back, left, right, bottom, iso; bottom hides ground and background), plain or shader rendering, and a per-model review list (`new`, checked, bug) persisted in the dev server's `.canvas-test/settings.json` under `lab` (not in the browser; a legacy `localStorage` copy is imported once and removed). Every created or modified model is tested there (skill `model-lab-testing`).
+When used without `standalone`, `CanvasSandBox` remembers the last mode (`lab`, `sandbox` or `editor`) in `localStorage` (`poultry-track:canvas-mode`) and opens the Model Test Lab by default. The lab (`development/ModelTestLab.tsx`, `development/lab/`) shows one model on at most 8x8 tiles with fixed views (top, front, back, left, right, bottom, iso; bottom hides ground and background), plain or shader rendering, and a per-model review list (`new`, checked, bug) persisted in the dev server's `.canvas-test/settings.json` under `lab` (not in the browser; a legacy `localStorage` copy is imported once and removed). Every created or modified model is tested there (skill `model-lab-testing`).
 
 General testing settings live in the lab/sandbox header menu "⚙ Configuración" (`development/lab/TestSettingsMenu.tsx`, store `state/canvasTestSettings.ts`): testing mode as a string (`off`, `light`, `normal`, `exhaustive`; default from `VITE_CANVAS_TEST_MODE`) and view mode (`textured`, `uv`, `mesh`, `skeleton`; `uv` is a Blender-like solid view on mid gray; `mesh` and `skeleton` use a soft black background). The dev plugin `vite-plugin-canvas-test.ts` persists them in the git-ignored `canvas/.canvas-test/` folder together with test snapshots and per-model results, which the top-right lab panel lists as group > subgroup > view with OK / False. `node scripts/model-snapshots.mjs` runs the plan of the active mode headless (plans in `development/lab/testPlans.ts`). `Ctrl + Alt + C` anywhere copies a snapshot of the 3D canvas (no UI) to the clipboard (`core/CanvasCaptureBridge.tsx`).
 
-`src/pages/CanvasPage.tsx` (route `/`) picks one with a ternary driven by the Vite variable `VITE_CANVAS_SANDBOX`: `"true"` mounts `CanvasSandBox`; anything else (default `false`) mounts `Canvas`. Set it in `.env`; `.env.example` ships it as `false`. Restart the dev server after changing it. The former landing now lives at `/landing`.
+`src/pages/CanvasPage.tsx` (route `/`) uses `VITE_PRODUCTION` (case-insensitive `true`; `.env.example` defaults to `FALSE`). With `TRUE`, it opens **Simulador de entorno**: the saved farm fills the viewport without section navigation, editing, FPS, debugging or page-explorer tools. Restart Vite after changing the variable. The landing remains at `/landing`.
+
+Outside production, `ui/CanvasSectionMenu.tsx` provides four colored circular icon buttons at the bottom right: **Diseñador de entorno**, farm editor, object sandbox and Model Test Lab. `localStorage` key `poultry-track:canvas-section` remembers the development section; a fresh visit opens the designer. A `labModel` query parameter opens the lab for automated checks. The sandbox mounts with `standalone`, bypassing its legacy saved mode. `VITE_CANVAS_SANDBOX` no longer selects the root view.
+
+## Environment Presentation and Dialogues
+
+`ui/EnvironmentDesigner.tsx` overlays the saved farm with scenario tabs, step navigation, illustrative sensor details and a dialogue panel. The transparent guide portrait (`canvas/src/assets/images/farmer-photo.png`, relative to the repository root) extends above its circular backing and the panel. `ui/environment-designer.css` handles mobile, tablet and desktop layouts. Scenario navigation activates its saved control profile for the simulated farm; it does not rewrite authored geometry, trigger physical equipment or connect live sensors.
+
+Edit `data/environment-story.json` to change the designer's text and flow. It is a bundled JSON content database, not a writable backend. The current scenarios are Tormenta, Entidades, Suministros and Sistema, each with four steps: Sensores, Analizar, Actuar and Resumen (16 dialogues total).
+
+`ui/EnvironmentWeatherCard.tsx` (styles in `ui/environment-weather-card.css`) displays the simulated hour and weather from the active control profile in the upper-right corner of the scene workspace. Its translucent black surface uses a yellow upper border and illustrations for sunny days, pink at dawn, warm peach at sunset, muted blue for cloudy or wet weather, and violet at night. SVG sun, moon and clouds move gently; stars twinkle, rain falls and a lightning bolt appears intermittently during rainy weather. Reduced-motion preferences disable these animations. The card labels the environment as simulated and does not invent temperature readings.
+
+Camera controls (fullscreen, zoom and reset) sit in the lower-right corner of the scene workspace, beside the tools panel when expanded. Minimizing that panel moves the weather card and camera controls to the screen edge and arranges the section buttons horizontally beside the camera controls. Responsive layouts place scenario navigation below the weather card and keep the dialogue above the lower controls.
+
+| Field | Purpose |
+| --- | --- |
+| `schemaVersion`, `initialScenarioId` | Content version and initial scenario (currently `system`) |
+| `narrator` | Speaker ID, displayed guide name and portrait alternative text |
+| `ui` | Designer headings, accessible labels, button text, status copy and hints |
+| `stages` | Shared stage IDs and labels |
+| `scenarios[]` | Stable ID, name, icon key, color, subtitle, illustrative sensor details and ordered steps |
+| `initialStepId`, `nextScenarioId` | First step and destination after the scenario ends |
+| `steps[]` | Stable ID, `stageId`, `speakerId`, ordered `dialogue` paragraphs and `nextStepId` |
+
+Keep IDs unique within their scope and references valid. Steps reference an existing stage and the configured narrator. `nextStepId: null` finishes a scenario; `nextScenarioId: null` offers a restart at the first scenario in the array. Back follows the preceding array entry, so keep step order consistent with an acyclic `nextStepId` chain. Scenario tabs reset to `initialStepId`; stage buttons open the corresponding step. Icon keys map to React icons in `EnvironmentDesigner.tsx`: `storm`, `camera`, `supplies`, `system` (unknown keys fall back to Settings).
+
+The JSON currently drives the development designer only. Production displays the farm without these overlays.
+
+### Scenario Control Tools
+
+Outside production, the designer's right panel replaces the application placeholder with `ui/ScenarioControlTools.tsx` (styles in `ui/scenario-control-tools.css`). Its profile selector has exactly five options: General, Tormenta, Entidades, Suministros and Sistema. Each profile independently remembers sky weather, wind, fog, hour, infrared mode (off/scanning/result), scan duration/speed and camera motion. Selecting a story scenario activates its profile; the tools selector can preview any profile independently of the dialogue. Mobile/tablet width controls and minimize/restore remain available.
+
+`data/scneraies.json` is the writable control database (spelling intentionally matches the requested database name), separate from `data/scenarios.json`, which owns farm layouts. `data/scenarioControls.ts` validates all five profiles and provides the pure `applyScenarioControls(scene, database, event)` runtime adapter. `state/scenarioControlsStore.ts` loads profiles and the last selected tool profile, previews edits immediately, and serializes automatic saves, including changes made during an in-flight request. Failed loads disable editing; failed saves retain edits and expose a retry button. Browser storage is not used for these settings.
+
+`vite-plugin-scenario-controls.ts` serves `GET`/`PUT /api/scneraies` in Vite development and preview, validates payloads, rejects foreign-origin writes and atomically replaces the JSON. Writes do not trigger a page reload. Static deployments use the JSON bundled at build time; runtime persistence requires an equivalent writable backend.
+
+Production mounts no tools and uses General regardless of the last development selection. `Canvas` accepts `controlProfile="storm"` (or `entities`, `supplies`, `system`, `general`) so a production event controller can apply the corresponding saved settings as events occur. No live event source is connected yet; step-specific automation remains future integration. Environment overrides never alter the editor's farm database.
 
 ## Debugging
 
@@ -97,7 +133,7 @@ src/application/canvas/
 │   └── weather/                  # wind.ts (shared deterministic wind), day/rain presets, fog
 ├── ui/                           # Menu, HUD, inspector, alerts, loading overlay
 ├── state/                        # Selection, weather, simulation controls
-├── data/                         # Sensor adapters and simulated fixtures
+├── data/                         # Sensor adapters, fixtures and environment-story.json
 ├── shared/                       # Shared types, materials, hooks, pure helpers
 ├── assets/
 │   ├── models/                   # entities/, environmental/, primary/

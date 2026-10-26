@@ -51,7 +51,7 @@ try {
    }
    const errors = [];
    page.on("pageerror", error => errors.push(error.message));
-   await page.addInitScript(() => localStorage.setItem("poultry-track:canvas-mode", "editor"));
+   await page.addInitScript(() => localStorage.setItem("poultry-track:canvas-section", "designer"));
    await page.goto(values.url, { waitUntil: "networkidle", timeout: 120_000 });
    await page.getByRole("button", { name: "Debugging", exact: true }).click({ timeout: 120_000 });
    await page.waitForFunction(() => window.__canvasDebug?.metrics, undefined, { timeout: 120_000 });

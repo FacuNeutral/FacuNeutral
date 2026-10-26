@@ -54,6 +54,12 @@ La base arquitectónica vigente se encuentra en `estructuras-niveladas-v7.png`. 
 - Forma de conexión entre la aplicación y la visualización 3D.
 - Comportamientos simulados de las gallinas.
 
+## Scenario controls
+
+With `VITE_PRODUCTION=FALSE`, the environment designer's right panel provides five independent profiles: General, Tormenta, Entidades, Suministros and Sistema. Adjust weather, wind, fog, time of day and infrared camera scanning to preview changes immediately. Each profile and the last selected profile are saved automatically in [`src/application/canvas/data/scneraies.json`](src/application/canvas/data/scneraies.json), through the local `/api/scneraies` endpoint. Save failures appear in the panel with a retry action.
+
+With `VITE_PRODUCTION=TRUE`, the controls are hidden and the simulator uses General. A production event controller can pass `controlProfile` to `Canvas` to activate a saved event profile; a live event source is not connected yet. Static deployments read the bundled JSON and need an equivalent backend for runtime writes. Farm geometry remains in the separate `scenarios.json` database.
+
 ## Documento del entorno
 
 Consultar [README del entorno 3D](README-entorno-3D.md) para el listado de escenario, entidades, objetos fundamentales y extras.

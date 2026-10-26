@@ -2,7 +2,8 @@ import { useEditorStore } from "@/zustand/editor/editor.store";
 import { DEFAULT_PATH_STONES, type Scenario } from "../data/scenarioSchema";
 import { resolveAtmosphere } from "../environment/atmosphere";
 import { resolveInfrared, type InfraredSettings } from "../environment/effects/infraredVision";
-import { NEUTRAL_SUN_TINT } from "../environment/lighting/timeOfDay";
+import { useState } from "react";
+import { DAY_PROFILE_IDS, lightingProfiles, resolveLighting, type LightingProfiles, type TimeOfDay, TIME_OF_DAY_PRESETS } from "../environment/lighting/timeOfDay";
 import { WIND_MODE_SETTINGS, type WindMode } from "../environment/weather/windMode";
 import { WEATHER_MODES, WEATHER_SETTINGS, type WeatherMode } from "../environment/weather/weatherMode";
 import { resolvePuddles } from "../scene/terrain/puddles";
@@ -19,23 +20,51 @@ export function LightingControls({ scene }: { scene: Scenario }) {
    const editing = useEditorStore((s) => s.lanternEdit);
    const set = useEditorStore((s) => s.set);
    const count = pathLanternPlacements(scene.objects, scene.lanterns).length + scene.objects.filter(object => object.object === "path-lantern").length;
-   const lighting = scene.lighting ?? { ambient: 1, sun: 1, color: NEUTRAL_SUN_TINT, shadows: true };
+   const [selectedProfileId, setProfileId] = useState<TimeOfDay>("day");
+   const [hourError, setHourError] = useState(false);
+   const profiles = lightingProfiles(scene.lighting);
+   const profileId = DAY_PROFILE_IDS.find(id => profiles[id].hour === scene.hour % 24) ?? selectedProfileId;
+   const lighting = resolveLighting(scene.hour, scene.lighting);
+   const profile = profiles[profileId];
+   const updateProfile = (changes: Partial<LightingProfiles[TimeOfDay]>) => {
+      const next = { ...profile, ...changes };
+      if (DAY_PROFILE_IDS.some(id => id !== profileId && profiles[id].hour === next.hour)) {
+         setHourError(true);
+         return;
+      }
+      setHourError(false);
+      patch({ hour: next.hour, lighting: { ...lighting, profiles: { ...profiles, [profileId]: next } } });
+   };
    return <section className="editor-card">
       <h3>Iluminación general</h3>
       <label className="block text-sm">Hora: {scene.hour.toFixed(1)}<input className={input} type="range" min="0" max="24" step="0.25" value={scene.hour} onChange={(e) => patch({ hour: +e.target.value })} /></label>
-      {(["ambient", "sun"] as const).map((key) => <label key={key} className="block text-sm">{key === "ambient" ? "Luz ambiente" : "Intensidad solar"}: {lighting[key].toFixed(2)}×
-         <input className={input} type="range" min="0" max="4" step="0.05" value={lighting[key]} onChange={(e) => patch({ lighting: { ...lighting, [key]: +e.target.value } })} />
+      <p className="editor-info">Luz actual interpolada: ambiente {lighting.ambient.toFixed(2)}× · sol {lighting.sun.toFixed(2)}× · faroles {lighting.lanternIntensity.toFixed(2)}× <span style={{ color: lighting.color }}>●</span> {lighting.color}</p>
+      <label className="block text-sm">Editar perfil
+         <select className={input} aria-label="Perfil de iluminación" value={profileId} onChange={event => {
+            const id = event.target.value as TimeOfDay;
+            setProfileId(id); setHourError(false); patch({ hour: profiles[id].hour });
+         }}>{DAY_PROFILE_IDS.map(id => <option key={id} value={id}>{TIME_OF_DAY_PRESETS[id].label}</option>)}</select>
+      </label>
+      <label className="block text-sm">Hora del perfil
+         <input className={input} aria-label="Hora del perfil" type="number" min="0" max="23.75" step="0.25" value={profile.hour} onChange={event => {
+            if (event.target.value !== "" && event.target.validity.valid) updateProfile({ hour: +event.target.value });
+         }} />
+      </label>
+      {hourError && <p role="alert" className="editor-info">Cada perfil debe tener una hora distinta.</p>}
+      <p className="editor-info">Estos valores se guardan en {TIME_OF_DAY_PRESETS[profileId].label} a las {profile.hour.toFixed(2)} h. Entre perfiles se mezclan automáticamente, también durante la medianoche. Al editar se previsualiza la hora del perfil.</p>
+      {(["ambient", "sun"] as const).map((key) => <label key={key} className="block text-sm">{key === "ambient" ? "Luz ambiente" : "Intensidad solar"}: {profile[key].toFixed(2)}×
+         <input aria-label={key === "ambient" ? "Luz ambiente del perfil" : "Intensidad solar del perfil"} className={input} type="range" min="0" max="4" step="0.05" value={profile[key]} onChange={(e) => updateProfile({ [key]: +e.target.value })} />
       </label>)}
-      <label className="block text-sm">Luz de faroles: {(lighting.lanternIntensity ?? 1).toFixed(2)}×
-         <input aria-label="Luz de todos los faroles" className={input} type="range" min="0" max="4" step="0.05" value={lighting.lanternIntensity ?? 1} onChange={(e) => patch({ lighting: { ...lighting, lanternIntensity: +e.target.value } })} />
+      <label className="block text-sm">Luz de faroles: {profile.lanternIntensity.toFixed(2)}×
+         <input aria-label="Luz de todos los faroles" className={input} type="range" min="0" max="4" step="0.05" value={profile.lanternIntensity} onChange={(e) => updateProfile({ lanternIntensity: +e.target.value })} />
       </label>
       <div className="editor-summary-row"><span>Faroles colocados</span><strong>{count}</strong></div>
       <button className="editor-button" onClick={() => { useEditorStore.getState().clearSelection(); set({ mode: "placement", layer: "structures", catalogType: "path-lantern", navigationTool: "edit" }); }}>Ver farolas en Estructuras</button>
       <button className="editor-button" aria-pressed={editing} onClick={() => set({ lanternEdit: !editing, navigationTool: "edit", puddleEdit: false, hailPaint: "off", litterPaint: "off" })}>{editing ? "Terminar edición de faroles" : "Colocar / quitar faroles"}</button>
       <p className="editor-info">{editing ? "Haz clic en los marcadores de los postes metálicos: violeta coloca un farol; dorado lo quita. Usa Cámara para recorrer el escenario." : "Selecciona una farola en Estructuras para moverla, escalarla y ajustar su intensidad. Este control regula la luz de todas; 0 las apaga."}</p>
       <button className="editor-button" disabled={!count} onClick={() => patch({ lanterns: [], objects: scene.objects.filter(object => object.object !== "path-lantern") })}>Quitar todos los faroles</button>
-      <label className="flex items-center justify-between text-sm">Color del sol<input aria-label="Color del sol" type="color" value={lighting.color} onChange={(e) => patch({ lighting: { ...lighting, color: e.target.value } })} /></label>
-      <label className="flex gap-2 text-sm"><input type="checkbox" checked={lighting.shadows} onChange={(e) => patch({ lighting: { ...lighting, shadows: e.target.checked } })} />Sombras</label>
+      <label className="flex items-center justify-between text-sm">Color del sol<input aria-label="Color del sol" type="color" value={profile.color} onChange={(e) => updateProfile({ color: e.target.value })} /></label>
+      <label className="flex gap-2 text-sm"><input type="checkbox" checked={lighting.shadows} onChange={(e) => patch({ lighting: { ...scene.lighting, ...lighting, profiles, shadows: e.target.checked } })} />Sombras</label>
    </section>;
 }
 function PuddleControls({ scene }: { scene: Scenario }) {

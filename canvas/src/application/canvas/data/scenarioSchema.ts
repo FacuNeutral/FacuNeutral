@@ -93,6 +93,15 @@ export const optimizationSchema = z.object({
 }).refine(value => !value.protectedBounds ||
    (value.protectedBounds.minX <= value.protectedBounds.maxX && value.protectedBounds.minZ <= value.protectedBounds.maxZ), "Invalid protected bounds");
 export type OptimizationSettings = z.infer<typeof optimizationSchema>;
+const lightingProfileSchema = z.object({
+   hour: z.number().min(0).max(23.75), ambient: z.number().min(0).max(4), sun: z.number().min(0).max(4),
+   color: z.string().regex(/^#[0-9a-fA-F]{6}$/), lanternIntensity: z.number().min(0).max(4),
+});
+const lightingProfilesSchema = z.object({ morning: lightingProfileSchema, day: lightingProfileSchema,
+   sunset: lightingProfileSchema, night: lightingProfileSchema }).refine(
+   profiles => new Set(Object.values(profiles).map(profile => profile.hour)).size === 4,
+   "Lighting profiles must have distinct hours",
+);
 export const scenarioSchema = z.object({ id: z.enum(SCENARIO_IDS), name: z.string().min(1).max(100),
    optimization: optimizationSchema.optional(),
    loading: loadingSettingsSchema.optional(),
@@ -111,7 +120,7 @@ export const scenarioSchema = z.object({ id: z.enum(SCENARIO_IDS), name: z.strin
       zones: z.record(z.string().regex(/^-?\d+,-?\d+$/), z.boolean()).optional() }).optional(),
    bounds: z.object({ minX: z.number().int(), maxX: z.number().int(), minZ: z.number().int(), maxZ: z.number().int() }).optional(),
    terrainCells: z.record(z.string().regex(/^-?\d+,-?\d+$/), terrainCellSchema).optional(),
-   lighting: z.object({ ambient: z.number().min(0).max(4), sun: z.number().min(0).max(4), color: z.string().regex(/^#[0-9a-fA-F]{6}$/), shadows: z.boolean(), lanternIntensity: z.number().min(0).max(4).optional() }).optional(),
+   lighting: z.object({ ambient: z.number().min(0).max(4), sun: z.number().min(0).max(4), color: z.string().regex(/^#[0-9a-fA-F]{6}$/), shadows: z.boolean(), lanternIntensity: z.number().min(0).max(4).optional(), profiles: lightingProfilesSchema.optional() }).optional(),
    atmosphere: atmosphereSchema.optional(),
    /** Hand-edited puddles; absent means automatic placement. */
    puddles: z.array(puddleSchema).max(200).optional(),

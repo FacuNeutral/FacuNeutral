@@ -1,0 +1,66 @@
+.primary-button {
+  position: relative;
+  isolation: isolate;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  min-height: 64px;
+  padding: 0 18px;
+  border: 1px solid #c197ff8c;
+  border-radius: 19px;
+  color: #fff;
+  background: linear-gradient(#17151d24, #17151d24), linear-gradient(140deg, #b448ef, #6e75d2 80%);
+  box-shadow: inset 0 1px 2px #ead7ff9c, inset 0 -2px 3px #30116d66, 0 8px 20px #10071e66, 0 0 22px #9143ee38;
+  font: inherit;
+  font-size: 18px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform 500ms cubic-bezier(.42, 0, 1, 1);
+}
+.primary-button__content { display: inline-flex; align-items: center; justify-content: center; gap: 9px; }
+.primary-button__content > svg { width: 28px; height: 28px; flex-shrink: 0; stroke-width: 2.6; }
+.primary-button--icon { width: 64px; padding: 0; }
+.primary-button--icon .primary-button__content > svg { width: 34px; height: 34px; }
+.primary-button--subtle {
+  color: #ac79f3;
+  border-color: #45404f;
+  background: linear-gradient(145deg, #2a292f, #1c1c22);
+  box-shadow: inset 0 1px 2px #a59abf18, 0 8px 18px #0005;
+}
+.primary-button--solid::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: -9px;
+  border: 1px solid #a562f52b;
+  border-radius: 27px;
+  background: #8842e90a;
+  pointer-events: none;
+}
+.primary-button--solid::after {
+  content: "";
+  position: absolute;
+  inset: 3px;
+  border: 1px solid #d6b2ff;
+  border-radius: 16px;
+  box-shadow: inset 0 0 5px #bc80ff66, 0 0 8px #bc80ff80;
+  opacity: 0;
+  pointer-events: none;
+  animation: primary-button-light-pulse 4s linear infinite;
+}
+/* One second of outward light, followed by three seconds of rest. */
+@keyframes primary-button-light-pulse {
+  0% { inset: 3px; border-radius: 16px; opacity: 0; animation-timing-function: ease-out; }
+  5% { inset: 0; border-radius: 19px; opacity: .55; animation-timing-function: ease-out; }
+  25%, 100% { inset: -12px; border-radius: 31px; opacity: 0; }
+}
+.primary-button:hover:not(:disabled) { transform: scale(1.025); }
+.primary-button:active:not(:disabled) { transform: scale(.99); }
+.primary-button:focus-visible { outline: 2px solid #e4caff; outline-offset: 12px; }
+.primary-button:disabled { opacity: .35; cursor: default; }
+.primary-button:disabled::after { display: none; }
+@media (prefers-reduced-motion: reduce) {
+  .primary-button { transition: none; }
+  .primary-button--solid::after { animation: none; }
+}

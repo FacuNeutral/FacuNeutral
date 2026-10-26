@@ -1,0 +1,16 @@
+.scenario-tools { flex: 1; min-height: 0; overflow-y: auto; margin-top: 16px; padding: 18px; border: 1px solid #454050; border-radius: 16px; background: linear-gradient(150deg, #22182b55, #0b0e13cc); color: #e3ddeb; scrollbar-width: thin; scrollbar-color: #655071 transparent; }
+.scenario-tools-heading { display: flex; gap: 10px; align-items: center; color: #c084fc; margin-bottom: 20px; }
+.scenario-tools h3 { margin: 0; font-size: 14px; font-weight: 600; color: #eee8f4; }
+.scenario-tools-heading p, .scenario-tools-hint { font-size: 10px; line-height: 1.6; color: #aaa0b6; margin: 5px 0 0; }
+.scenario-tools fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+.scenario-tools label { display: block; font-size: 12px; line-height: 1.5; margin-top: 13px; }
+.scenario-tools select { display: block; width: 100%; margin-top: 7px; padding: 10px; border: 1px solid #4b405b; border-radius: 9px; background: #15121d; color: #eee8f4; font: inherit; }
+.scenario-tools input[type="range"] { display: block; width: 100%; accent-color: #b16afa; margin-top: 10px; cursor: pointer; }
+.scenario-tools output { float: right; color: #cba2f5; font-variant-numeric: tabular-nums; }
+.scenario-tools-group { border-top: 1px solid #a68bbb26; margin-top: 20px; padding-top: 18px; }
+.scenario-tools h4 { display: flex; align-items: center; gap: 8px; font-size: 12px; margin: 0 0 12px; color: #d3b9ed; }
+.scenario-tools .scenario-tools-check { display: flex; gap: 8px; align-items: center; }
+.scenario-tools input[type="checkbox"] { accent-color: #b16afa; }
+.scenario-tools-status { font-size: 10px; color: #bca7cd; margin-top: 22px; }
+.scenario-tools-retry { border: 1px solid #8960b3; border-radius: 8px; padding: 8px 12px; margin-top: 10px; cursor: pointer; font-size: 12px; }
+.scenario-tools :is(select, input, button):focus-visible { outline: 2px solid #c084fc; outline-offset: 3px; }

@@ -2,10 +2,10 @@
 //* @context Canvas
 //* @utility Viewport compartido: canvas de React Three Fiber con camara ortografica isometrica y controles de orbita.
 
-import { Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { Suspense, useCallback, useEffect, useImperativeHandle, useRef, useState, type ReactNode, type Ref } from "react";
+import type { OrbitControls as OrbitControlsImpl } from "three-stdlib";
 import { WebGLRenderTarget, type OrthographicCamera } from "three";
 import type { Scenario } from "../data/scenarioSchema";
-import CanvasDebugMode from "../development/debug/CanvasDebugMode";
 import { useCanvasDebug } from "../development/debug/debugOptions";
 import { Canvas as R3FCanvas, useThree } from "@react-three/fiber";
 import { OrbitControls, useProgress } from "@react-three/drei";
@@ -57,36 +57,47 @@ function PrepareInitialShaders({ onReady }: { onReady: () => void }) {
    return null;
 }
 
-export default function CanvasViewport({ children, controlsEnabled = true, onPointerMissed, debugScene, loadingScene, debugDpr }: { children?: ReactNode; controlsEnabled?: boolean; onPointerMissed?: () => void; debugScene?: Scenario; loadingScene?: Scenario; debugDpr?: number }) {
-   const [debugging, setDebugging] = useState(() => {
-      try { return localStorage.getItem("poultry-track:canvas-debugging") === "true"; } catch { return false; }
-   });
-   useEffect(() => {
-      if (!debugScene) return;
-      try { localStorage.setItem("poultry-track:canvas-debugging", String(debugging)); } catch { /* Storage may be unavailable. */ }
-   }, [debugging, debugScene]);
+export interface CanvasViewControls {
+   zoom: (factor: number) => void;
+   reset: () => void;
+}
+
+export default function CanvasViewport({ children, controlsEnabled = true, onPointerMissed, loadingScene, debugDpr, showDiagnostics = true, viewControlsRef, onLoadingComplete, onLoadingFinishing }: { children?: ReactNode; controlsEnabled?: boolean; onPointerMissed?: () => void; loadingScene?: Scenario; debugDpr?: number; showDiagnostics?: boolean; viewControlsRef?: Ref<CanvasViewControls>; onLoadingComplete?: () => void; onLoadingFinishing?: () => void }) {
    const [preparedId, setPreparedId] = useState<string | null>(null);
    const sessionId = loadingScene?.id ?? "preview";
    const prepared = preparedId === sessionId;
    const onPrepared = useCallback(() => setPreparedId(sessionId), [sessionId]);
    const [retiredLoadingId, setRetiredLoadingId] = useState<string | null>(null);
-   const onLoadingComplete = useCallback(() => {
+   const handleLoadingComplete = useCallback(() => {
       setRetiredLoadingId(sessionId);
       onPrepared();
-   }, [sessionId, onPrepared]);
+      onLoadingComplete?.();
+   }, [sessionId, onPrepared, onLoadingComplete]);
    const cameraRef = useRef<OrthographicCamera | null>(null);
+   const orbitRef = useRef<OrbitControlsImpl | null>(null);
+   useEffect(() => {
+      if (prepared) orbitRef.current?.saveState();
+   }, [prepared]);
+   useImperativeHandle(viewControlsRef, () => ({
+      zoom: factor => {
+         const camera = cameraRef.current;
+         if (!camera || !controlsEnabled) return;
+         camera.zoom = Math.max(5, Math.min(600, camera.zoom * factor));
+         camera.updateProjectionMatrix();
+         orbitRef.current?.update();
+      },
+      reset: () => orbitRef.current?.reset(),
+   }), [controlsEnabled]);
    const debug = useCanvasDebug();
    const fullScene = loadingScene;
-   if (debugging && debugScene) return <CanvasDebugMode source={debugScene} onExit={() => setDebugging(false)} />;
    return (
       <div className="relative h-full w-full">
-         <LoadingSession key={fullScene?.id ?? "preview"} settings={fullScene?.loading} atmosphere={fullScene?.atmosphere} onComplete={onLoadingComplete}>
-         {prepared && debugDpr === undefined && <FpsCounter cameraRef={cameraRef} initialZoom={INITIAL_ZOOM} />}
-         {debugScene && <button className="absolute left-4 top-16 z-20 rounded border border-slate-500 bg-slate-900 px-3 py-2 text-sm text-white" onClick={() => setDebugging(true)}>Debugging</button>}
+         <LoadingSession key={fullScene?.id ?? "preview"} settings={fullScene?.loading} atmosphere={fullScene?.atmosphere} onComplete={handleLoadingComplete} onFinishing={onLoadingFinishing}>
+         {import.meta.env.VITE_PRODUCTION?.toLowerCase() !== "true" && showDiagnostics && prepared && debugDpr === undefined && <FpsCounter cameraRef={cameraRef} initialZoom={INITIAL_ZOOM} />}
          <R3FCanvas frameloop="always" onCreated={({ camera }) => { cameraRef.current = camera as OrthographicCamera; }} onPointerMissed={onPointerMissed} orthographic shadows="percentage" dpr={debugDpr ?? debug?.dpr ?? [1, 2]} gl={{ preserveDrawingBuffer: true }} camera={INITIAL_CAMERA}>
             <CanvasCaptureBridge />
             {retiredLoadingId !== sessionId && <LoadingHologramRenderer />}
-            <OrbitControls makeDefault enabled={controlsEnabled} />
+            <OrbitControls ref={orbitRef} makeDefault enabled={controlsEnabled} />
             <Suspense fallback={null}>{children}{!fullScene && !prepared && <PrepareInitialShaders onReady={onPrepared} />}</Suspense>
          </R3FCanvas>
          </LoadingSession>

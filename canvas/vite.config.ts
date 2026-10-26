@@ -6,6 +6,7 @@ import designTokensPlugin from "./vite-plugin-design-tokens";
 import scenariosPlugin from "./vite-plugin-scenarios";
 import canvasTestPlugin from "./vite-plugin-canvas-test";
 import canvasDebugPlugin from "./vite-plugin-canvas-debug";
+import scenarioControlsPlugin from "./vite-plugin-scenario-controls";
 
 // https://vitejs.dev/config/
 export default defineConfig(() => ({
@@ -16,7 +17,7 @@ export default defineConfig(() => ({
       overlay: false,
     },
   },
-  plugins: [react(), screenshotsPlugin(), designTokensPlugin(), scenariosPlugin(), canvasTestPlugin(), canvasDebugPlugin()],
+  plugins: [react(), screenshotsPlugin(), designTokensPlugin(), scenariosPlugin(), scenarioControlsPlugin(), canvasTestPlugin(), canvasDebugPlugin()],
   resolve: {
     alias: {
       "@": path.resolve(__dirname, "./src"),

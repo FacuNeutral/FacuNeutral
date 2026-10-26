@@ -1,0 +1,36 @@
+import { z } from "zod";
+import type { Scenario } from "./scenarioSchema";
+import { resolveAtmosphere } from "../environment/atmosphere";
+
+export const CONTROL_IDS = ["general", "storm", "entities", "supplies", "system"] as const;
+export type ControlId = typeof CONTROL_IDS[number];
+export const controlProfileSchema = z.object({
+   hour: z.number().min(0).max(23.75),
+   weather: z.enum(["clear", "overcast", "drizzle", "rainy", "hail", "hailstorm"]),
+   windMode: z.enum(["off", "windy", "gale"]),
+   fog: z.number().min(0).max(1),
+   infrared: z.enum(["off", "scanning", "result"]),
+   scanSpeed: z.number().min(0.25).max(4),
+   scanDuration: z.number().min(0.5).max(20),
+   cameraMotion: z.boolean(),
+});
+export const controlsDatabaseSchema = z.object({
+   version: z.literal(1),
+   selected: z.enum(CONTROL_IDS),
+   profiles: z.object({ general: controlProfileSchema, storm: controlProfileSchema,
+      entities: controlProfileSchema, supplies: controlProfileSchema, system: controlProfileSchema }),
+});
+export type ControlProfile = z.infer<typeof controlProfileSchema>;
+export type ControlsDatabase = z.infer<typeof controlsDatabaseSchema>;
+
+/** Runtime adapter shared by the development preview and production event flow. */
+export function applyScenarioControls(scene: Scenario, database: ControlsDatabase, event: ControlId = "general"): Scenario {
+   const profile = database.profiles[event];
+   const atmosphere = resolveAtmosphere(scene.atmosphere);
+   return { ...scene, hour: profile.hour,
+      atmosphere: { ...atmosphere, weather: profile.weather, windMode: profile.windMode, fog: profile.fog,
+         infrared: { ...atmosphere.infrared, mode: profile.infrared, scanSpeed: profile.scanSpeed, scanDuration: profile.scanDuration } },
+      objects: scene.objects.map(object => object.object === "sensor-camera"
+         ? { ...object, cameraMotion: profile.cameraMotion } : object),
+   };
+}

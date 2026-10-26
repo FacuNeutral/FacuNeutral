@@ -1,5 +1,4 @@
 import { useCanvasDebug, debugEffectEnabled } from "./debug/debugOptions";
-import type { Scenario } from "../data/scenarioSchema";
 //* @type Component
 //* @context Canvas
 //* @utility Exclusive model test lab: one model on an up-to-8x8 floor, seven fixed views, plain or shader rendering and a per-model review list (new / checked / bug).
@@ -69,7 +68,7 @@ function Lights({ underside, dark, solid, hour, rainy }: { underside: boolean; d
 
 const autoRun = typeof window === "undefined" ? null : readAutoRun();
 
-export default function ModelTestLab({ onSandbox, onEditor, debugScene }: { onSandbox: () => void; onEditor: () => void; debugScene?: Scenario }) {
+export default function ModelTestLab({ onSandbox, onEditor, sectionNavigation = true }: { onSandbox: () => void; onEditor: () => void; sectionNavigation?: boolean }) {
    const [state, setState] = useState<LabState>(() => ({ ...DEFAULT_LAB_STATE, ...(autoRun ? { modelId: autoRun.modelId } : {}) }));
    const [loaded, setLoaded] = useState(false);
    const [stage, setStage] = useState<LabTestStep | null>(null);
@@ -179,10 +178,10 @@ export default function ModelTestLab({ onSandbox, onEditor, debugScene }: { onSa
          <aside className="flex h-full w-64 shrink-0 flex-col border-r border-neutral-800 bg-neutral-900">
             <div className="space-y-2 border-b border-neutral-800 p-3">
                <h1 className="text-sm font-semibold">Pruebas de modelos</h1>
-               <div className="flex gap-2">
+               {sectionNavigation && <div className="flex gap-2">
                   <button className={`${button} ${idle}`} onClick={onSandbox}>Sandbox</button>
                   <button className={`${button} ${idle}`} onClick={onEditor}>Editar escenario</button>
-               </div>
+               </div>}
             </div>
             <ul className="min-h-0 flex-1 overflow-y-auto p-2">
                {sorted.map((entry) => {
@@ -211,7 +210,7 @@ export default function ModelTestLab({ onSandbox, onEditor, debugScene }: { onSa
 
             <div className="relative min-h-0 flex-1">
                <LabTestPanel modelId={model.id} modelLabel={model.label} refreshKey={resultsKey} running={running} />
-               <CanvasViewport debugScene={debugScene}>
+               <CanvasViewport>
                   {(model.terrain === "hologram" || model.terrain === "hologram-departure") && !dark
                      ? <color attach="background" args={["#000000"]} />
                      : <Lights underside={underside} dark={dark} solid={viewMode === "uv"} hour={hour} rainy={rainy} />}

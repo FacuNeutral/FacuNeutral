@@ -46,7 +46,7 @@
    initial-value: #a855f7;
 }
 
-/* Scoped to the viewport: editor and configuration menus retain their own theme. */
+/* The loader covers the entire application outside scene stacking contexts. */
 @property --loading-radial-x {
    syntax: "<percentage>";
    inherits: true;
@@ -58,7 +58,7 @@
    initial-value: 30%;
 }
 .scenario-loading-container {
-   position: absolute; inset: 0; z-index: 30; display: grid; place-items: center;
+   position: fixed; inset: 0; z-index: 2147483647; display: grid; place-items: center;
    background: radial-gradient(ellipse at var(--loading-radial-x) var(--loading-radial-y), rgb(35 35 35 / var(--loading-background-opacity, 0.6)), rgb(12 12 12 / var(--loading-background-opacity, 0.6)) 50%, rgb(0 0 0 / var(--loading-background-opacity, 0.6)));
    backdrop-filter: blur(3px); color: #fff;
    overflow: hidden; pointer-events: auto; transition: --loading-accent 1000ms ease;
@@ -124,6 +124,7 @@
    display: flex; min-height: 0; isolation: isolate;
    animation: loading-card-pulse 5s ease-in-out infinite;
 }
+.scenario-loading-credit { position: absolute; top: calc(100% + 18px); left: 0; width: 100%; }
 .scenario-loading-card {
    position: relative; width: 100%; min-height: 0; overflow-y: auto; box-sizing: border-box;
    padding: 18px clamp(18px, 3vh, 30px); border: 1px solid #ffffff38;

@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
 import { AnimatePresence, motion } from "motion/react";
+import { createPortal } from "react-dom";
 import type { AtmosphereSettings } from "../data/scenarioSchema";
 import { LoadingHologramContext } from "./LoadingHologram";
 import { DEFAULT_LOADING, type LoadingSettings } from "./loadingPolicy";
 import { INITIAL, LoadingContext, type LoadingSnapshot, type LoadingTask } from "./loadingContext";
+import DeveloperCredit from "../ui/DeveloperCredit";
 import "./loadingSession.css";
 
-export function LoadingSession({ settings = DEFAULT_LOADING, atmosphere, children, onComplete }: { settings?: LoadingSettings; atmosphere?: AtmosphereSettings; children: ReactNode; onComplete: () => void }) {
+export function LoadingSession({ settings = DEFAULT_LOADING, atmosphere, children, onComplete, onFinishing }: { settings?: LoadingSettings; atmosphere?: AtmosphereSettings; children: ReactNode; onComplete: () => void; onFinishing?: () => void }) {
    const showScreen = settings.showScreen;
    const [snapshot, setSnapshot] = useState(INITIAL);
    const [dismissed, setDismissed] = useState(false);
@@ -14,6 +16,9 @@ export function LoadingSession({ settings = DEFAULT_LOADING, atmosphere, childre
    const exitFinished = useRef(false);
    const fadeFinished = useRef(false);
    const hologramCanvas = useRef<HTMLCanvasElement>(null);
+   useEffect(() => {
+      if (snapshot.complete && !snapshot.error) onFinishing?.();
+   }, [snapshot.complete, snapshot.error, onFinishing]);
    const finishExit = useCallback(() => {
       if (!finished.current || !fadeFinished.current || failed.current || exitFinished.current) return;
       exitFinished.current = true;
@@ -38,7 +43,7 @@ export function LoadingSession({ settings = DEFAULT_LOADING, atmosphere, childre
    // Keep the scene's providers stable so retiring the loader never remounts the farm.
    return <LoadingContext.Provider value={value}><LoadingHologramContext.Provider value={dismissed || (!showScreen && !snapshot.error) ? null : hologram}>
       {children}
-      <AnimatePresence>{!dismissed && (showScreen || snapshot.error) && <LoadingOverlay key="loader" settings={settings} snapshot={snapshot} hologramCanvas={hologramCanvas} onFadeComplete={finishFade} />}</AnimatePresence>
+      {createPortal(<AnimatePresence>{!dismissed && (showScreen || snapshot.error) && <LoadingOverlay key="loader" settings={settings} snapshot={snapshot} hologramCanvas={hologramCanvas} onFadeComplete={finishFade} />}</AnimatePresence>, document.fullscreenElement ?? document.body)}
    </LoadingHologramContext.Provider></LoadingContext.Provider>;
 }
 
@@ -96,6 +101,7 @@ function LoadingOverlay({ settings, snapshot, hologramCanvas, onFadeComplete }: 
             </div>
             {snapshot.error && <div className="scenario-loading-error"><p>{snapshot.error}</p><button onClick={() => location.reload()}>Reintentar carga</button></div>}
          </section>
+         <DeveloperCredit className="scenario-loading-credit" />
          </div>
       </motion.div>;
 }

@@ -4,7 +4,7 @@ import { Box, Check, ChevronLeft, ChevronRight, CircleDashed, Focus, Globe, Grid
 import type { LucideIcon } from "lucide-react";
 import { useEditorStore } from "@/zustand/editor/editor.store";
 import type { Scenario, SceneObject } from "../data/scenarioSchema";
-import { presetLighting, TIME_OF_DAY_HOURS } from "../environment/lighting/timeOfDay";
+import { lightingProfiles } from "../environment/lighting/timeOfDay";
 import { isStructure } from "../scene/config/editorPlacement";
 import { EditorSizeControls } from "./EditorObjectControls";
 
@@ -91,7 +91,7 @@ export default function EditorDock({ scene, selected, panel, onPanelChange }: { 
             {s.mode === "global" && <>
                {popup("hour", "Hora", Sun, panel === "hour", <>
                   <label className="editor-slider-label">Hora {String(Math.floor(scene.hour)).padStart(2, "0")}:{String(Math.round((scene.hour % 1) * 60)).padStart(2, "0")}<input aria-label="Hora del escenario" type="range" min="0" max="24" step="0.25" value={scene.hour} onChange={(event) => s.patchScenario({ hour: +event.target.value })} /></label>
-                  {([{ label: "Mañana", time: "morning", icon: Sunrise }, { label: "Día", time: "day", icon: Sun }, { label: "Tarde", time: "sunset", icon: Sunset }, { label: "Noche", time: "night", icon: Moon }] as const).map((option) => <Choice key={option.label} label={option.label} icon={option.icon} active={scene.hour === TIME_OF_DAY_HOURS[option.time]} onClick={() => { s.patchScenario({ hour: TIME_OF_DAY_HOURS[option.time], lighting: { ...presetLighting(option.time, scene.lighting?.shadows ?? true), lanternIntensity: scene.lighting?.lanternIntensity } }); close(); }} />)}
+                  {([{ label: "Mañana", time: "morning", icon: Sunrise }, { label: "Día", time: "day", icon: Sun }, { label: "Tarde", time: "sunset", icon: Sunset }, { label: "Noche", time: "night", icon: Moon }] as const).map((option) => <Choice key={option.label} label={option.label} icon={option.icon} active={scene.hour === lightingProfiles(scene.lighting)[option.time].hour} onClick={() => { s.patchScenario({ hour: lightingProfiles(scene.lighting)[option.time].hour }); close(); }} />)}
                </>, blocked, () => onPanelChange("hour"))}
                <Tool label="Luz" icon={Lightbulb} active={panel === "lighting"} disabled={blocked} onClick={() => { close(); onPanelChange("lighting"); }} />
                <Tool label="Ambiente" icon={Sparkles} active={panel === "atmosphere"} disabled={blocked} onClick={() => { close(); onPanelChange("atmosphere"); }} />

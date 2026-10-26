@@ -127,7 +127,7 @@ export default function ScenarioEditor() {
       </header>
       <div className="editor-workspace" style={{ "--editor-inspector-width": inspectorWidth === null ? undefined : `${inspectorWidth}px` } as CSSProperties}>
          <div className="editor-viewport">
-            <CanvasViewport loadingScene={scene} debugScene={scene} controlsEnabled={!s.dragging && !s.draft} onPointerMissed={() => { if (s.navigationTool === "edit" && !s.draft) s.clearSelection(); }}><EditorScene scene={scene} interactive /></CanvasViewport>
+            <CanvasViewport loadingScene={scene} controlsEnabled={!s.dragging && !s.draft} onPointerMissed={() => { if (s.navigationTool === "edit" && !s.draft) s.clearSelection(); }}><EditorScene scene={scene} interactive /></CanvasViewport>
             <div className="editor-scene-status"><span className={s.revision !== s.savedRevision ? "is-pending" : ""} />{s.revision !== s.savedRevision ? "Cambios pendientes" : "Escenario guardado"}</div>
             <EditorDock key={`${s.scenarioId}-${s.mode}`} scene={scene} selected={selected} panel={panel} onPanelChange={panelChange} />
          </div>

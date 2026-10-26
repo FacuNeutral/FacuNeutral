@@ -3,6 +3,7 @@
 //* @utility Lighting presets for each time of day: sky gradient, sun and fill light.
 
 import { Color } from "three";
+import type { Scenario } from "../../data/scenarioSchema";
 
 export type TimeOfDay = "morning" | "day" | "sunset" | "night";
 
@@ -73,6 +74,39 @@ const PRESET_LIGHTING_OVERRIDES: Partial<Record<TimeOfDay, { ambient: number; su
 
 export function presetLighting(time: TimeOfDay, shadows = true) {
    return { ambient: 1, sun: 1, color: TIME_OF_DAY_PRESETS[time].sun.color, ...PRESET_LIGHTING_OVERRIDES[time], shadows };
+}
+
+export type LightingSettings = NonNullable<Scenario["lighting"]>;
+export type LightingProfiles = NonNullable<LightingSettings["profiles"]>;
+export const DAY_PROFILE_IDS: TimeOfDay[] = ["morning", "day", "sunset", "night"];
+
+/** Keep legacy manual settings at noon while supplying independent defaults for the other anchors. */
+export function lightingProfiles(settings?: LightingSettings): LightingProfiles {
+   if (settings?.profiles) return settings.profiles;
+   const profile = (time: TimeOfDay): LightingProfiles[TimeOfDay] => {
+      const values = time === "day" && settings ? settings : presetLighting(time);
+      return { ambient: values.ambient, sun: values.sun, color: values.color,
+         hour: TIME_OF_DAY_HOURS[time], lanternIntensity: settings?.lanternIntensity ?? 1 };
+   };
+   return { morning: profile("morning"), day: profile("day"), sunset: profile("sunset"), night: profile("night") };
+}
+
+/** Linear interpolation between adjacent authored anchors, including the interval across midnight. */
+export function resolveLighting(hour: number, settings?: LightingSettings) {
+   const profiles = Object.values(lightingProfiles(settings)).sort((a, b) => a.hour - b.hour);
+   const h = ((hour % 24) + 24) % 24;
+   const next = profiles.findIndex(profile => profile.hour > h);
+   const a = profiles[(next === -1 ? profiles.length : next) - 1] ?? profiles[profiles.length - 1];
+   const b = profiles[next === -1 ? 0 : next];
+   const span = (b.hour - a.hour + 24) % 24;
+   const k = ((h - a.hour + 24) % 24) / span;
+   const mix = (x: number, y: number) => x + (y - x) * k;
+   return {
+      ambient: mix(a.ambient, b.ambient), sun: mix(a.sun, b.sun),
+      lanternIntensity: mix(a.lanternIntensity, b.lanternIntensity),
+      color: `#${new Color(a.color).lerp(new Color(b.color), k).getHexString()}`,
+      shadows: settings?.shadows ?? true,
+   };
 }
 
 /** Preset at each hour of the day; hours in between are interpolated. */

@@ -1015,7 +1015,7 @@
           "atmosphere": true
         }
       },
-      "hour": 12,
+      "hour": 7,
       "ground": "grass",
       "relief": "flat",
       "gap": 0.01,
@@ -11303,11 +11303,11 @@
         }
       },
       "lighting": {
-        "ambient": 1.05,
-        "sun": 1.25,
-        "color": "#fff3de",
+        "ambient": 1,
+        "sun": 1,
+        "color": "#ffc4ac",
         "shadows": true,
-        "lanternIntensity": 1.3
+        "lanternIntensity": 0.55
       },
       "atmosphere": {
         "infrared": {
@@ -11324,8 +11324,8 @@
         "infraredVision": true,
         "effects": {
           "enabled": true,
-          "intensity": 0.05,
-          "grain": 0.87,
+          "intensity": 0.95,
+          "grain": 0.59,
           "smoothing": 0
         },
         "groundDust": 0.17,
