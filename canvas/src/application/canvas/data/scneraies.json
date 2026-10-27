@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "selected": "system",
+  "selected": "storm",
   "profiles": {
     "general": {
       "hour": 6.75,
@@ -43,7 +43,7 @@
       "cameraMotion": true
     },
     "system": {
-      "hour": 12,
+      "hour": 12.25,
       "weather": "clear",
       "windMode": "off",
       "fog": 0,

@@ -40,7 +40,7 @@ export default function FpsCounter({ cameraRef, initialZoom }: { cameraRef: RefO
 
    if (!visible) return null;
    return (
-      <div className="pointer-events-none absolute left-2 top-2 z-10 rounded bg-black/60 px-2 py-1 font-mono text-xs text-white">
+      <div className="canvas-fps-counter pointer-events-none absolute left-2 top-2 z-10 rounded bg-black/60 px-2 py-1 font-mono text-xs text-white">
          <div>{fps} FPS</div>
          <div className="tabular-nums" aria-label="Zoom actual de la cámara">Zoom: {zoom}%</div>
       </div>

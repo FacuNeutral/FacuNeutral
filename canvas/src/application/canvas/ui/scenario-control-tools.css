@@ -1,4 +1,4 @@
-.scenario-tools { flex: 1; min-height: 0; overflow-y: auto; margin-top: 16px; padding: 18px; border: 1px solid #454050; border-radius: 16px; background: linear-gradient(150deg, #22182b55, #0b0e13cc); color: #e3ddeb; scrollbar-width: thin; scrollbar-color: #655071 transparent; }
+.scenario-tools { flex: 1; min-height: 0; overflow-y: auto; margin-top: 16px; padding: 18px; border: 1px solid #454050; border-radius: 16px; background: var(--ui-card-bg); backdrop-filter: blur(var(--ui-card-blur)); color: #e3ddeb; scrollbar-width: thin; scrollbar-color: #655071 transparent; }
 .scenario-tools-heading { display: flex; gap: 10px; align-items: center; color: #c084fc; margin-bottom: 20px; }
 .scenario-tools h3 { margin: 0; font-size: 14px; font-weight: 600; color: #eee8f4; }
 .scenario-tools-heading p, .scenario-tools-hint { font-size: 10px; line-height: 1.6; color: #aaa0b6; margin: 5px 0 0; }

@@ -23,10 +23,8 @@ export default function EnvironmentWeatherCard({ loading, controlProfile = "gene
 
    return <section className="story-weather" data-tone={tone} aria-label={`Hora y clima del entorno simulado: ${time}, ${label}`} aria-hidden={loading}>
       <div className="story-weather-copy">
-         <span className="story-weather-eyebrow">ENTORNO SIMULADO</span>
          <time dateTime={time}>{time}</time>
          <span className="story-weather-label">{label}</span>
-         <span className="story-weather-phase"><i />{phaseLabel}</span>
       </div>
       <svg key={`${phase}-${weather}`} className="story-weather-art" viewBox="0 0 150 130" fill="none" aria-hidden="true">
          <defs>
