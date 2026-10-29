@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { ChevronLeft, ChevronRight, Camera, CloudLightning, Settings, Wheat, Minus, Plus, House, Smartphone, Tablet, PanelRightOpen } from "lucide-react";
+import { useCallback, useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { ChevronLeft, ChevronRight, Minus, Plus, House, Smartphone, Tablet, PanelRightOpen } from "lucide-react";
 import { PrimaryButton } from "@/components/ui/primary-button";
 import farmerPhoto from "@/assets/images/farmer-photo.png";
 import story from "../data/environment-story.json";
@@ -12,8 +12,61 @@ import { CONTROL_IDS, type ControlId } from "../data/scenarioControls";
 import type { CanvasViewControls } from "../core/CanvasViewport";
 import "./environment-designer.css";
 
-const scenarioIcons = { storm: CloudLightning, camera: Camera, supplies: Wheat, system: Settings };
 const { scenarios, stages, ui, narrator } = story;
+
+/** Small shaded illustrations share the weather card's highlights and depth. */
+function ScenarioIcon({ kind }: { kind: string }) {
+   const id = useId().replace(/:/g, "");
+   const paint = `url(#${id}-paint)`;
+   return <svg className="story-scenario-art" viewBox="0 0 48 48" fill="none" aria-hidden="true" data-icon={kind}>
+      <defs>
+         <linearGradient id={`${id}-paint`} x1="12" y1="5" x2="34" y2="43" gradientUnits="userSpaceOnUse"><stop stopColor="#f3fbff" /><stop offset=".4" stopColor="currentColor" /><stop offset="1" stopColor="currentColor" stopOpacity=".6" /></linearGradient>
+         <linearGradient id={`${id}-ivory`} x2="0" y2="1"><stop stopColor="#fff4db" /><stop offset="1" stopColor="#a59d8d" /></linearGradient>
+         <radialGradient id={`${id}-lens`} cx=".35" cy=".3"><stop stopColor="#9edfe9" /><stop offset=".35" stopColor="#376879" /><stop offset="1" stopColor="#152b3a" /></radialGradient>
+      </defs>
+      {kind === "storm" ? <>
+         <path d="M13 31C3 31 3 19 11 17c-1-10 13-15 19-7 10-3 17 7 12 14 5 9-5 12-11 11H15Z" fill={paint} />
+         <path d="M11 19c1-6 7-8 11-6" stroke="#e8f7ff" strokeOpacity=".65" strokeWidth="2.5" strokeLinecap="round" />
+         <path d="m25 24-9 13h8l-3 10 13-17h-9l4-6Z" fill="#ffe29a" stroke="#fff0c2" strokeLinejoin="round" />
+         <path d="m10 36-2 5m29-5-2 5" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" />
+      </> : kind === "camera" ? <>
+         <path d="M8 29v10h10l7-10" stroke="#b2aa98" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" />
+         <rect x="3" y="31" width="7" height="13" rx="2" fill={`url(#${id}-ivory)`} />
+         <path d="m8 12 23-5 12 8-3 19-23 3-10-9Z" fill={`url(#${id}-ivory)`} stroke="#f6e9d1" strokeWidth=".8" />
+         <path d="m17 18 25-4-3 20-22 3Z" fill="#303b40" />
+         <path d="m7 11 25-5 13 7-28 6-11-5Z" fill="#fff0d2" />
+         <ellipse cx="29" cy="26" rx="8" ry="9" transform="rotate(13 29 26)" fill="#141d22" stroke="#7e8d8b" strokeWidth="1.5" />
+         <ellipse cx="29" cy="26" rx="5.5" ry="6.5" fill={`url(#${id}-lens)`} />
+         <ellipse cx="27" cy="23" rx="1.8" ry="2" fill="#e7ffff" opacity=".85" />
+         <g className="story-camera-infrared" stroke="#ff6677" strokeWidth="2" strokeLinecap="round">
+            <path d="m35 25 12-6" />
+            <path d="m35 28 12 3" />
+            <path d="m33 31 9 12" />
+         </g>
+         <circle cx="33" cy="11" r="2" fill="currentColor" />
+      </> : kind === "supplies" ? <>
+         <path d="M14 44 32 7" stroke="#a77b36" strokeWidth="3" strokeLinecap="round" />
+         <g fill={paint} stroke="#ffe4a6" strokeWidth=".6">
+            <path d="M29 15C22 9 28 3 34 3c3 6 1 11-5 12Z" />
+            <path d="M26 22c-9-1-12-7-10-13 8 0 13 5 10 13Zm1 0c0-8 7-12 14-10-1 8-6 12-14 10Z" />
+            <path d="M22 30c-10-1-13-7-11-13 8 1 13 6 11 13Zm1 0c0-8 7-12 14-10-1 8-6 12-14 10Z" />
+            <path d="M18 38c-10-1-13-7-11-13 8 1 13 6 11 13Zm1 0c0-8 7-12 14-10-1 8-6 12-14 10Z" />
+         </g>
+      </> : <>
+         <rect x="7" y="7" width="34" height="34" rx="4" fill={paint} stroke="#bfffd1" strokeWidth=".8" />
+         <path d="M10 39h27a3 3 0 0 0 3-3V11" stroke="#17462d" strokeOpacity=".55" strokeWidth="2" strokeLinecap="round" />
+         <rect x="13" y="13" width="22" height="22" rx="2" fill="#163b2b" stroke="#b0f5c5" strokeOpacity=".6" />
+         <g stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
+            <path d="M19 15v5m10-5v5m-10 8v5m10-5v5M15 19h5m-5 10h5m8-10h5m-5 10h5" />
+         </g>
+         <rect x="19" y="19" width="10" height="10" rx="1.5" fill={paint} />
+         <path d="M21 21h5" stroke="#e0ffea" strokeOpacity=".75" strokeWidth="1.2" strokeLinecap="round" />
+         <circle cx="36.5" cy="11.5" r="1.5" fill="#c3ffcf" />
+         <circle cx="11" cy="11" r="1" fill="#f1fff4" opacity=".8" />
+         <circle cx="37" cy="37" r="1" fill="#f1fff4" opacity=".6" />
+      </>}
+   </svg>;
+}
 
 function MenuSkeleton({ layout = "row", count = 4 }: { layout?: "row" | "column" | "dialogue" | "app"; count?: number }) {
    return <div className={`story-menu-skeleton story-menu-skeleton--${layout}`} style={{ "--skeleton-count": count } as CSSProperties} aria-hidden="true">
@@ -28,6 +81,7 @@ export default function EnvironmentDesigner({ children }: { children?: ReactNode
    const hostRef = useRef<HTMLDivElement>(null);
    const appPanelRef = useRef<HTMLElement>(null);
    const dialogueRef = useRef<HTMLElement>(null);
+   const cameraToolsRef = useRef<HTMLElement>(null);
    const [hostSize, setHostSize] = useState(() => ({ width: window.innerWidth, height: window.innerHeight }));
    const [loading, setLoading] = useState(true);
    const [loadingFinishing, setLoadingFinishing] = useState(false);
@@ -52,10 +106,17 @@ export default function EnvironmentDesigner({ children }: { children?: ReactNode
    useEffect(() => {
       if (!dialogueRef.current || !hostRef.current) return;
       const host = hostRef.current;
-      const observer = new ResizeObserver(([entry]) => {
-         host.style.setProperty("--story-dialogue-height", `${entry.borderBoxSize[0]?.blockSize ?? entry.target.getBoundingClientRect().height}px`);
+      const observer = new ResizeObserver(entries => {
+         for (const entry of entries) {
+            const camera = entry.target === cameraToolsRef.current;
+            const size = camera
+               ? entry.borderBoxSize[0]?.inlineSize ?? entry.target.getBoundingClientRect().width
+               : entry.borderBoxSize[0]?.blockSize ?? entry.target.getBoundingClientRect().height;
+            host.style.setProperty(camera ? "--story-camera-width" : "--story-dialogue-height", `${size}px`);
+         }
       });
       observer.observe(dialogueRef.current);
+      if (cameraToolsRef.current) observer.observe(cameraToolsRef.current);
       return () => observer.disconnect();
    }, []);
    useEffect(() => {
@@ -110,7 +171,7 @@ export default function EnvironmentDesigner({ children }: { children?: ReactNode
       <div className="story-workspace" inert={loading || overlayOpen}>
       <div className="story-scene"><Canvas presentation showDiagnostics controlProfile={controlProfile} viewControlsRef={viewControls} onLoadingComplete={onLoadingComplete} onLoadingFinishing={onLoadingFinishing} /></div>
       <EnvironmentWeatherCard loading={loading} controlProfile={controlProfile} />
-      <nav className="story-camera-tools story-glass" style={{ "--camera-button-count": appMinimized ? 4 : 3 } as CSSProperties} aria-label={ui.viewControls.label} aria-hidden={loading}>
+      <nav ref={cameraToolsRef} className="story-camera-tools story-glass" style={{ "--camera-button-count": appMinimized ? 4 : 3 } as CSSProperties} aria-label={ui.viewControls.label} aria-hidden={loading}>
          {loading && <MenuSkeleton layout="column" count={appMinimized ? 4 : 3} />}
          {appMinimized && <button aria-label={ui.appPreview.restore} title={ui.appPreview.restore} aria-expanded={false} aria-controls="story-app-content" onClick={() => setAppMinimized(false)}><PanelRightOpen size={18} /></button>}
          <button aria-label={ui.viewControls.zoomIn} title={ui.viewControls.zoomIn} onClick={() => viewControls.current?.zoom(1.2)}><Plus size={26} /></button>
@@ -119,12 +180,10 @@ export default function EnvironmentDesigner({ children }: { children?: ReactNode
       </nav>
       <div className="story-hud" aria-hidden={loading}>
       <div className="story-top">
-         <nav className="story-scenarios story-glass" aria-label={ui.scenariosLabel}>
+         <nav className="story-scenarios story-glass" style={{ "--active-scenario-index": scenarios.indexOf(scenario), "--scenario-count": scenarios.length } as CSSProperties} aria-label={ui.scenariosLabel}>
             {loading && <MenuSkeleton />}
-            {scenarios.map(entry => {
-               const Icon = scenarioIcons[entry.icon as keyof typeof scenarioIcons] ?? Settings;
-               return <button key={entry.id} style={{ "--tab-color": entry.color } as CSSProperties} aria-pressed={scenarioId === entry.id} onClick={() => chooseScenario(entry.id)}><Icon size={28} strokeWidth={1.6} /><span>{entry.name}</span></button>;
-            })}
+            <span className="story-scenario-highlight" aria-hidden="true" />
+            {scenarios.map(entry => <button key={entry.id} style={{ "--tab-color": entry.color } as CSSProperties} aria-pressed={scenarioId === entry.id} onClick={() => chooseScenario(entry.id)}><ScenarioIcon kind={entry.icon} /><span>{entry.name}</span></button>)}
          </nav>
          <nav className="story-progress story-stage-selector story-glass" aria-label={ui.stagesLabel}>
             {loading && <MenuSkeleton count={scenario.steps.length} />}

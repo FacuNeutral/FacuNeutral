@@ -8,13 +8,23 @@ function context(supported = true) {
       getExtension: () => supported ? { TIME_ELAPSED_EXT: 4, GPU_DISJOINT_EXT: 5 } : null,
       isContextLost: () => false, getQuery: () => null,
       createQuery: () => ({}), beginQuery: vi.fn(), endQuery: vi.fn(), deleteQuery: vi.fn(),
-      getParameter: () => disjoint,
+      getParameter: vi.fn(() => disjoint),
       getQueryParameter: vi.fn((query: unknown, parameter: number) => parameter === 2 ? available : 2_500_000),
    };
    return { gl, ready: () => { available = true; }, disjoint: () => { disjoint = true; } };
 }
 
 describe("asynchronous GPU frame timer", () => {
+   it("does not contact the driver when there are no pending samples", () => {
+      const fixture = context(), { gl } = fixture, timer = createGpuFrameTimer(gl as unknown as WebGL2RenderingContext);
+      for (let i = 0; i < 70; i++) timer.poll();
+      expect(gl.getParameter).not.toHaveBeenCalled();
+      for (let i = 0; i < 10; i++) { timer.begin(); timer.end(); }
+      fixture.ready();
+      expect(timer.poll()).toBe(2.5);
+      for (let i = 0; i < 70; i++) expect(timer.poll()).toBe(2.5);
+      expect(gl.getParameter).toHaveBeenCalledTimes(1);
+   });
    it("does not query unsupported hardware", () => {
       const { gl } = context(false), timer = createGpuFrameTimer(gl as unknown as WebGL2RenderingContext);
       for (let i = 0; i < 20; i++) { timer.begin(); timer.end(); }

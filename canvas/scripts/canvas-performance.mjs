@@ -83,10 +83,13 @@ try {
          const changed = snapshot && ((snapshot.options !== initial.options && JSON.stringify(snapshot.options) !== JSON.stringify(initial.options)) ||
             (snapshot.scenario !== initial.scenario && JSON.stringify(snapshot.scenario) !== JSON.stringify(initial.scenario)));
          return { hidden: document.hidden, changed,
-            snapshot: snapshot ? { sampledAt: snapshot.sampledAt, metrics: snapshot.metrics, hardware: snapshot.hardware, peaks: snapshot.peaks } : null };
+            snapshot: snapshot ? { sampledAt: snapshot.sampledAt, debugStartedAt: snapshot.debugStartedAt, debugElapsedMs: snapshot.debugElapsedMs, metrics: snapshot.metrics, hardware: snapshot.hardware, peaks: snapshot.peaks } : null };
       }, expectedHandle);
       if (sample.hidden || !sample.snapshot) throw new Error("Debugging closed or tab hidden during measurement.");
       const snapshot = sample.snapshot;
+      if (snapshot.debugStartedAt !== initial.debugStartedAt || !Number.isFinite(snapshot.debugElapsedMs) || snapshot.debugElapsedMs < 0) {
+         throw new Error("Debugging session restarted or session timing is unavailable during measurement.");
+      }
       if (sample.changed) {
          throw new Error("Scene or debug settings changed during measurement. Repeat with a fixed workload.");
       }
@@ -97,6 +100,7 @@ try {
       if (snapshot.sampledAt === last) continue;
       last = snapshot.sampledAt;
       samples.push({ elapsedMs: Date.now() - started, sampledAt: snapshot.sampledAt,
+         debugElapsedMs: snapshot.debugElapsedMs,
          metrics: snapshot.metrics, hardware: snapshot.hardware, sessionPeaks: snapshot.peaks });
    }
    if (samples.length < 2 || Date.now() - last > 3000) throw new Error("Insufficient or stale canvas telemetry; no valid benchmark produced.");
@@ -105,6 +109,7 @@ try {
    const hardwareSummary = summarize(hardwareSamples.map(hardware => ({ metrics: {}, hardware })));
    Object.assign(summary, hardwareSummary);
    const report = { schemaVersion: 1, startedAt, durationMs, actualDurationMs: Date.now() - started, warmupMs,
+      debugStartedAt: initial.debugStartedAt,
       environment: { ...environment, browserVersion: browser.version(), headless: values.headless },
       scenario: initial.scenario, options: initial.options,
       ...(workload ? { workload } : {}),
@@ -112,8 +117,10 @@ try {
       summary, stallsDuringCapture: Math.max(0, samples.at(-1).metrics.stalls - initial.metrics.stalls),
       samples, hardwareSamples,
       notes: ["Statistics aggregate ~500 ms debug windows; p95.p95 is not an all-frame p95.",
+         "debugStartedAt is the debugging entry Unix timestamp in ms; samples.debugElapsedMs measures time since entry, including warmup, while elapsedMs measures time since capture began.",
          "Session peaks include warmup; summary maxima cover only capture samples.",
          "Hardware sensors belong to the server machine and include other applications; JS heap belongs to the page.",
+         "GPU utilization depends on power state and clocks: inspect hardwareSamples.gpus performanceState, graphicsClockMHz, memoryClockMHz and powerWatts alongside frame timings.",
          "Missing/unsupported metrics remain null in samples and absent from summaries.",
          "Scene animations and random effects are live; repeat runs and compare their variation."] };
    if (baseline) report.comparison = compareReports(baseline, report);

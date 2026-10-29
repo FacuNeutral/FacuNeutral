@@ -37,7 +37,6 @@ export default function DebugMetricsBridge({ onSample }: { onSample: (metrics: D
       const before = addEffect(() => gl.info.reset());
       const after = addAfterEffect(() => {
          gpuTimer.end();
-         const gpuMs = gpuTimer.poll();
          const now = performance.now();
          if (document.hidden) { resetTiming(); return; }
          if (!timing.current.rendered) return;
@@ -50,6 +49,8 @@ export default function DebugMetricsBridge({ onSample }: { onSample: (metrics: D
          last = now;
          if (!started) started = now;
          if (now - started < 500 || !durations.length) return;
+         // Driver queries belong to the telemetry cadence, not the render loop.
+         const gpuMs = gpuTimer.poll();
          const sorted = [...durations].sort((a, b) => a - b);
          let sceneTriangles = 0;
          const buffers = new Set<ArrayBufferLike>();

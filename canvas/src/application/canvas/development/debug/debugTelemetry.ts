@@ -6,6 +6,8 @@ import type { Scenario } from "../../data/scenarioSchema";
 
 export interface DebugSnapshot {
    sampledAt: number;
+   debugStartedAt: number;
+   debugElapsedMs: number;
    metrics: DebugMetrics;
    hardware: HardwareTelemetry | null;
    peaks: MetricPeaks;

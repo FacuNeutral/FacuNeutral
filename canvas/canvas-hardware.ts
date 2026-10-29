@@ -16,7 +16,7 @@ export function createHardwareReader() {
          let gpus: HardwareTelemetry["gpus"] = [];
          try {
             const { stdout } = await execute("nvidia-smi", [
-               "--query-gpu=index,name,utilization.gpu,temperature.gpu,memory.used,memory.total", "--format=csv,noheader,nounits",
+               "--query-gpu=index,name,utilization.gpu,temperature.gpu,memory.used,memory.total,pstate,clocks.current.graphics,clocks.current.memory,power.draw", "--format=csv,noheader,nounits",
             ], { timeout: 2000, windowsHide: true, maxBuffer: 64_000 });
             gpus = parseNvidiaTelemetry(stdout);
             if (gpus.length && Date.now() - thermalSampledAt > 300_000) {

@@ -2,6 +2,14 @@ import { describe, expect, it } from "vitest";
 import { parseNvidiaTelemetry, parseNvidiaThermalLimits } from "./hardwareTelemetry";
 
 describe("native GPU telemetry", () => {
+   it("captures power states and clocks so utilization changes can be interpreted", () => {
+      expect(parseNvidiaTelemetry("0, NVIDIA GTX 970, 38, 55, 3000, 4096, P5, 734, 810, 31.62")[0]).toMatchObject({
+         performanceState: "P5", graphicsClockMHz: 734, memoryClockMHz: 810, powerWatts: 31.62,
+      });
+      expect(parseNvidiaTelemetry("0, NVIDIA GTX 970, 18, 58, 3000, 4096, N/A, N/A, N/A, N/A")[0]).toMatchObject({
+         utilizationPercent: 18, performanceState: null, graphicsClockMHz: null, memoryClockMHz: null, powerWatts: null,
+      });
+   });
    it("reads per-device throttling limits and leaves unsupported limits unknown", () => {
       const report = "Header\nGPU 00000000:09:00.0\n    Temperature\n        GPU Slowdown Temp : 91 C\nGPU 00000000:10:00.0\n    Temperature\n        GPU Slowdown Temp : N/A\n";
       expect(parseNvidiaThermalLimits(report)).toEqual([91, null]);

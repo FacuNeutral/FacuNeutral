@@ -72,6 +72,71 @@
   ],
   "scenarios": [
     {
+      "id": "system",
+      "name": "Sensores",
+      "icon": "system",
+      "color": "#70e89b",
+      "subtitle": "Una granja conectada",
+      "sensor": {
+        "name": "Red de monitoreo",
+        "reading": "24 sensores · en línea"
+      },
+      "initialStepId": "detect",
+      "nextScenarioId": "storm",
+      "steps": [
+        {
+          "id": "detect",
+          "stageId": "sensors",
+          "speakerId": "farmer",
+          "dialogue": [
+            "Todo comienza en los sensores.",
+            "Veamos cómo los datos se convierten en acciones para cuidar la granja."
+          ],
+          "nextStepId": "understand"
+        },
+        {
+          "id": "understand",
+          "stageId": "analyze",
+          "speakerId": "farmer",
+          "dialogue": [
+            "La aplicación reúne las lecturas y muestra el estado de cada zona.",
+            "La granjera distingue de un vistazo qué está en orden y qué necesita atención."
+          ],
+          "nextStepId": "respond"
+        },
+        {
+          "id": "respond",
+          "stageId": "act",
+          "speakerId": "farmer",
+          "dialogue": [
+            "Ante una situación que requiere atención, se presenta una recomendación.",
+            "La granjera mantiene el control y decide los próximos pasos."
+          ],
+          "nextStepId": "verify"
+        },
+        {
+          "id": "verify",
+          "stageId": "verify",
+          "speakerId": "farmer",
+          "dialogue": [
+            "Después de decidir cómo actuar, la granjera revisa el estado de la zona y las nuevas lecturas.",
+            "Este seguimiento permite comprobar el resultado y decidir si hace falta otra intervención."
+          ],
+          "nextStepId": "recap"
+        },
+        {
+          "id": "recap",
+          "stageId": "summary",
+          "speakerId": "farmer",
+          "dialogue": [
+            "Detectar, comprender y acompañar: ese es el recorrido del monitoreo.",
+            "Ahora puedes volver al inicio y explorar cada situación de la granja."
+          ],
+          "nextStepId": null
+        }
+      ]
+    },
+    {
       "id": "storm",
       "name": "Tormenta",
       "icon": "storm",
@@ -82,7 +147,7 @@
         "reading": "Viento · 42 km/h"
       },
       "initialStepId": "detect",
-      "nextScenarioId": "entities",
+      "nextScenarioId": "supplies",
       "steps": [
         {
           "id": "detect",
@@ -137,71 +202,6 @@
       ]
     },
     {
-      "id": "entities",
-      "name": "Entidades",
-      "icon": "camera",
-      "color": "#42e6bf",
-      "subtitle": "Saber qué ocurre en la granja",
-      "sensor": {
-        "name": "Cámara del acceso norte",
-        "reading": "Detección · una persona"
-      },
-      "initialStepId": "detect",
-      "nextScenarioId": "supplies",
-      "steps": [
-        {
-          "id": "detect",
-          "stageId": "sensors",
-          "speakerId": "farmer",
-          "dialogue": [
-            "La cámara detectó una persona en el acceso norte.",
-            "Ahora ubicamos el evento en el mapa."
-          ],
-          "nextStepId": "understand"
-        },
-        {
-          "id": "understand",
-          "stageId": "analyze",
-          "speakerId": "farmer",
-          "dialogue": [
-            "La aplicación relaciona la detección con la cámara y la zona de acceso.",
-            "La granjera puede entender dónde ocurrió el evento y revisar su contexto."
-          ],
-          "nextStepId": "respond"
-        },
-        {
-          "id": "respond",
-          "stageId": "act",
-          "speakerId": "farmer",
-          "dialogue": [
-            "Se presenta una notificación con la ubicación del evento.",
-            "La granjera revisa la imagen y decide si necesita intervenir."
-          ],
-          "nextStepId": "verify"
-        },
-        {
-          "id": "verify",
-          "stageId": "verify",
-          "speakerId": "farmer",
-          "dialogue": [
-            "La granjera comprueba el acceso y revisa si la presencia detectada requiere seguimiento.",
-            "El evento conserva su ubicación y contexto para facilitar la revisión."
-          ],
-          "nextStepId": "recap"
-        },
-        {
-          "id": "recap",
-          "stageId": "summary",
-          "speakerId": "farmer",
-          "dialogue": [
-            "La detección se convirtió en información clara para la granjera.",
-            "El evento queda como referencia para revisar lo que ocurrió en el acceso."
-          ],
-          "nextStepId": null
-        }
-      ]
-    },
-    {
       "id": "supplies",
       "name": "Suministros",
       "icon": "supplies",
@@ -212,7 +212,7 @@
         "reading": "Reserva de agua · 18 %"
       },
       "initialStepId": "detect",
-      "nextScenarioId": "system",
+      "nextScenarioId": "entities",
       "steps": [
         {
           "id": "detect",
@@ -267,14 +267,14 @@
       ]
     },
     {
-      "id": "system",
-      "name": "Sistema",
-      "icon": "system",
-      "color": "#c16aff",
-      "subtitle": "Una granja conectada",
+      "id": "entities",
+      "name": "Localización",
+      "icon": "camera",
+      "color": "#42e6bf",
+      "subtitle": "Saber qué ocurre en la granja",
       "sensor": {
-        "name": "Red de monitoreo",
-        "reading": "24 sensores · en línea"
+        "name": "Cámara del acceso norte",
+        "reading": "Detección · una persona"
       },
       "initialStepId": "detect",
       "nextScenarioId": null,
@@ -284,8 +284,8 @@
           "stageId": "sensors",
           "speakerId": "farmer",
           "dialogue": [
-            "Todo comienza en los sensores.",
-            "Veamos cómo los datos se convierten en acciones para cuidar la granja."
+            "La cámara detectó una persona en el acceso norte.",
+            "Ahora ubicamos el evento en el mapa."
           ],
           "nextStepId": "understand"
         },
@@ -294,8 +294,8 @@
           "stageId": "analyze",
           "speakerId": "farmer",
           "dialogue": [
-            "La aplicación reúne las lecturas y muestra el estado de cada zona.",
-            "La granjera distingue de un vistazo qué está en orden y qué necesita atención."
+            "La aplicación relaciona la detección con la cámara y la zona de acceso.",
+            "La granjera puede entender dónde ocurrió el evento y revisar su contexto."
           ],
           "nextStepId": "respond"
         },
@@ -304,8 +304,8 @@
           "stageId": "act",
           "speakerId": "farmer",
           "dialogue": [
-            "Ante una situación que requiere atención, se presenta una recomendación.",
-            "La granjera mantiene el control y decide los próximos pasos."
+            "Se presenta una notificación con la ubicación del evento.",
+            "La granjera revisa la imagen y decide si necesita intervenir."
           ],
           "nextStepId": "verify"
         },
@@ -314,8 +314,8 @@
           "stageId": "verify",
           "speakerId": "farmer",
           "dialogue": [
-            "Después de decidir cómo actuar, la granjera revisa el estado de la zona y las nuevas lecturas.",
-            "Este seguimiento permite comprobar el resultado y decidir si hace falta otra intervención."
+            "La granjera comprueba el acceso y revisa si la presencia detectada requiere seguimiento.",
+            "El evento conserva su ubicación y contexto para facilitar la revisión."
           ],
           "nextStepId": "recap"
         },
@@ -324,8 +324,8 @@
           "stageId": "summary",
           "speakerId": "farmer",
           "dialogue": [
-            "Detectar, comprender y acompañar: ese es el recorrido del monitoreo.",
-            "Ahora puedes volver al inicio y explorar cada situación de la granja."
+            "La detección se convirtió en información clara para la granjera.",
+            "El evento queda como referencia para revisar lo que ocurrió en el acceso."
           ],
           "nextStepId": null
         }

@@ -23,6 +23,7 @@ export function createGpuFrameTimer(gl: WebGL2RenderingContext) {
       },
       poll() {
          if (!extension || gl.isContextLost()) { clearPending(); return null; }
+         if (!pending.length) return milliseconds;
          if (gl.getParameter(extension.GPU_DISJOINT_EXT)) { clearPending(); return null; }
          while (pending.length && gl.getQueryParameter(pending[0], gl.QUERY_RESULT_AVAILABLE)) {
             const query = pending.shift()!;

@@ -1,6 +1,8 @@
 .canvas-debug-mode { position: fixed; inset: 0; z-index: 100; display: flex; flex-direction: column; background: #151a20; color: #e7edf5; font: 14px/1.5 system-ui, sans-serif; }
 .canvas-debug-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 18px; border-bottom: 1px solid #384351; }
 .canvas-debug-header small { display: block; color: #aebdd0; }
+.canvas-debug-elapsed { margin: 6px 0; color: #aebdd0; }
+.canvas-debug-elapsed output { color: #e7edf5; font-weight: 650; font-variant-numeric: tabular-nums; }
 .canvas-debug-mode button, .canvas-debug-mode select { border: 1px solid #566477; border-radius: 7px; background: #263244; color: #f1f5fa; padding: 6px 10px; cursor: pointer; }
 .canvas-debug-workspace { display: flex; flex: 1; min-height: 0; }
 .canvas-debug-viewport { position: relative; flex: 1; min-width: 0; }

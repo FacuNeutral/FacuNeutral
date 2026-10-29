@@ -24,6 +24,8 @@ The 3D canvas README lives inside this skill, at [resources/README.md](resources
 
 When the user requests canvas performance analysis or optimization, read [resources/performance-testing.md](resources/performance-testing.md). Use `canvas/scripts/canvas-performance.mjs` to collect the debugging panel's raw telemetry before and after changes, under matching conditions. Report measured changes and unavailable metrics; do not infer improvements from screenshots or object counts alone. Performance capture does not replace the Model Test Lab when a model is changed.
 
+For recurring GPU utilization spikes after entering debugging, read [resources/gpu-utilization-cycles.md](resources/gpu-utilization-cycles.md) for the observed case, power-state hypothesis and follow-up checks.
+
 ## Procedure
 
 1. **Read the whole README** ([resources/README.md](resources/README.md)) with the available file-reading tool before creating or editing anything. Do this on every canvas task, even if it was already read earlier in the conversation: it may have changed.

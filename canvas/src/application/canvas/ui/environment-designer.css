@@ -426,7 +426,7 @@
 /* Follow the dialogue height and center within the scene, clear of the dock. */
 .environment-designer[data-hud-layout="compact"] .story-weather {
  top: auto; right: auto; left: calc((100% - var(--story-workspace-inset)) / 2); transform: translateX(-50%);
- bottom: calc(var(--overlay-gap) + var(--story-dialogue-height, 194px) + 12px);
+ bottom: calc(var(--overlay-gap) * 2 + var(--story-dialogue-height, 194px));
  transition: none;
 }
 /* Center navigation in the visible scene rather than the narrower dialogue HUD. */
@@ -435,7 +435,7 @@
 .environment-designer[data-hud-layout="regular"] .story-top { max-width: calc(100% + var(--story-hud-inset) - var(--story-workspace-inset) - 420px - var(--overlay-gap) * 4); }
 .environment-designer .story-scenarios { max-width: 100%; }
 /* Share the quieter violet finish between navigation and the next action. */
-.environment-designer { --story-violet-gradient: linear-gradient(#17151d24, #17151d24), linear-gradient(140deg, #b448efcc, #6e75d2cc 80%); }
+.environment-designer { --story-violet-start: #9826e6cc; --story-violet-end: #4e50cfcc; --story-violet-gradient: linear-gradient(#17151d24, #17151d24), linear-gradient(140deg, var(--story-violet-start), var(--story-violet-end) 80%); }
 .environment-designer .story-actions .primary-button--solid { background: var(--story-violet-gradient); }
 /* Match the dialogue surface while fitting either three or four round controls. */
 .environment-designer[data-hud-layout] .story-camera-tools {
@@ -448,3 +448,53 @@
  width: var(--camera-button-size); height: var(--camera-button-size); flex-shrink: 0;
 }
 .environment-designer .story-camera-tools button svg { transform: scale(.9); }
+
+/* A single sliding surface keeps scenario changes continuous. */
+@property --story-gradient-angle { syntax: "<angle>"; inherits: false; initial-value: 140deg; }
+.environment-designer .story-scenarios { --scenario-padding: 0px; --scenario-edge-radius: 26.2px; padding: 0; }
+.environment-designer .story-scenarios button {
+ z-index: 1; height: 100%; justify-content: center; border-radius: 0; color: #fff; transition: color 320ms ease, transform 320ms ease, background 320ms ease;
+}
+.environment-designer .story-scenarios button:first-of-type { border-radius: var(--scenario-edge-radius) 0 0 var(--scenario-edge-radius); }
+.environment-designer .story-scenarios button:last-of-type { border-radius: 0 var(--scenario-edge-radius) var(--scenario-edge-radius) 0; }
+.environment-designer .story-scenarios button[aria-pressed="true"] { background: transparent; border-color: transparent; color: #fff; box-shadow: none; transform: translateY(-1px); }
+.story-scenarios .story-scenario-art { color: var(--tab-color); filter: grayscale(1) drop-shadow(0 2px 2px #0006); transition: filter 320ms ease; }
+.story-scenarios button[aria-pressed="true"] .story-scenario-art { filter: grayscale(0) saturate(1.3) brightness(1.06) drop-shadow(0 2px 2px #0006); }
+.story-scenario-highlight {
+ position: absolute; z-index: 0; pointer-events: none; isolation: isolate; overflow: hidden;
+ top: var(--scenario-padding); bottom: var(--scenario-padding); left: var(--scenario-padding);
+ width: calc((100% - var(--scenario-padding) * 2) / var(--scenario-count));
+ transform: translateX(calc(var(--active-scenario-index) * 100%));
+ border: 1px solid #c6d0dc60; box-shadow: inset 0 1px 2px #edf3ff30;
+ transition: transform 520ms linear(0, .28 20%, .82 48%, 1.025 70%, .993 87%, 1), border-radius 280ms ease;
+}
+.story-scenario-highlight::before {
+ content: ""; position: absolute; inset: 0; z-index: -1;
+ background: linear-gradient(var(--story-gradient-angle), #535961b3, #25292fcc 80%);
+ animation: story-gradient-turn 14s linear infinite;
+}
+.story-scenarios:has(> button:first-of-type[aria-pressed="true"]) .story-scenario-highlight { border-radius: var(--scenario-edge-radius) 0 0 var(--scenario-edge-radius); }
+.story-scenarios:has(> button:last-of-type[aria-pressed="true"]) .story-scenario-highlight { border-radius: 0 var(--scenario-edge-radius) var(--scenario-edge-radius) 0; }
+.story-scenarios button[aria-pressed="true"] svg { animation: story-scenario-icon 3.2s ease-in-out infinite; transform-origin: center; }
+@keyframes story-gradient-turn { to { --story-gradient-angle: 500deg; } }
+@keyframes story-scenario-icon {
+ 0%, 100% { transform: translateY(0) rotate(0); }
+ 30% { transform: translateY(-1px) rotate(-4deg); }
+ 65% { transform: translateY(0) rotate(3deg); }
+}
+@container story-viewport (max-width: 760px) { .environment-designer .story-scenarios { --scenario-edge-radius: 21px; } }
+@media (prefers-reduced-motion: reduce) {
+ .environment-designer .story-scenarios button, .story-scenario-highlight { transition: none; }
+ .story-scenario-highlight::before, .story-scenarios button[aria-pressed="true"] svg { animation: none; }
+ .environment-designer .story-scenarios button[aria-pressed="true"] { transform: none; }
+}
+
+/* Reuse the camera-to-app gutter between neighboring overlay surfaces. */
+.environment-designer .story-progress.story-stage-selector { margin-top: var(--overlay-gap); }
+.environment-designer[data-hud-layout="compact"] .canvas-fps-counter { top: calc(var(--overlay-gap) * 3 + 64px + 36px); }
+.environment-designer .story-workspace .story-narrator {
+ --story-dialogue-side-gap: calc(var(--story-camera-width, 48px) + var(--overlay-gap) + max(0px, var(--overlay-gap) - var(--story-workspace-inset)));
+ left: calc((100% + var(--story-hud-inset) - var(--story-workspace-inset)) / 2);
+ right: auto; transform: translateX(-50%); max-width: none;
+ width: min(980px, calc(100% + var(--story-hud-inset) - var(--story-workspace-inset) - var(--story-dialogue-side-gap) * 2));
+}

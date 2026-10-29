@@ -28,21 +28,34 @@ function Toggle({ label, enabled, onChange, disabled = false }: { label: string;
    return <label className="canvas-debug-toggle"><input type="checkbox" checked={enabled} disabled={disabled} onChange={onChange} /><span>{label}</span></label>;
 }
 
+// Keep clock ticks local: updating the time must not reconcile the scene and controls.
+function SessionClock({ started }: { started: number }) {
+   const [elapsedMs, setElapsedMs] = useState(0);
+   useEffect(() => {
+      const timer = window.setInterval(() => setElapsedMs(performance.now() - started), 250);
+      return () => window.clearInterval(timer);
+   }, [started]);
+   return <p className="canvas-debug-elapsed">Tiempo en debugging: <output aria-label="Tiempo en debugging" aria-live="off">{[Math.floor(elapsedMs / 3600000), Math.floor(elapsedMs / 60000) % 60, Math.floor(elapsedMs / 1000) % 60].map(value => String(value).padStart(2, "0")).join(":")}</output></p>;
+}
+
 export default function CanvasDebugMode({ source, onExit }: { source: Scenario; onExit: () => void }) {
    const { options, ready, busy, status, update, load, action, exit } = useDebugSettings();
    const [metrics, setMetrics] = useState<DebugMetrics | null>(null);
    const [peaks, setPeaks] = useState<MetricPeaks>({});
+   const [session] = useState(() => ({ startedAt: Date.now(), started: performance.now() }));
    const sampledAt = useRef(0);
+   const sampledElapsedMs = useRef(0);
    const hardware = useHardwareTelemetry(sample => setPeaks(current => recordMetricPeaks(current, null, sample)));
    const recordMetrics = (sample: DebugMetrics) => {
       sampledAt.current = Date.now();
+      sampledElapsedMs.current = performance.now() - session.started;
       setMetrics(sample);
       setPeaks(current => recordMetricPeaks(current, sample));
    };
    useEffect(() => {
       if (!ready || !metrics) return;
-      return publishDebugSnapshot({ sampledAt: sampledAt.current, metrics, hardware, peaks, options, scenario: source });
-   }, [ready, metrics, hardware, peaks, options, source]);
+      return publishDebugSnapshot({ sampledAt: sampledAt.current, debugStartedAt: session.startedAt, debugElapsedMs: sampledElapsedMs.current, metrics, hardware, peaks, options, scenario: source });
+   }, [ready, metrics, hardware, peaks, options, source, session]);
    useEffect(() => {
       const blockEditorKeys = (event: KeyboardEvent) => {
          if (event.ctrlKey && event.altKey && event.code === "KeyC") return;
@@ -85,6 +98,7 @@ export default function CanvasDebugMode({ source, onExit }: { source: Scenario; 
                   <span>FPS</span><strong data-severity={fpsSeverity(metrics?.fps)}>{number(metrics?.fps)}</strong>
                </div>
                <strong>Monitoreo en vivo</strong>
+               <SessionClock started={session.started} />
                <div className="canvas-debug-peak-controls">
                   <button onClick={() => setPeaks(recordMetricPeaks({}, metrics, hardware))}>Reiniciar máximos</button>
                   <span>Actual <span>Máx.</span></span>
@@ -96,6 +110,7 @@ export default function CanvasDebugMode({ source, onExit }: { source: Scenario; 
                   </dl>
                   {hardware?.available && hardware.gpus.length ? hardware.gpus.map(gpu => <div key={gpu.index}>
                      <small className="canvas-debug-gpu-name">GPU {gpu.index} · {gpu.name}</small>
+                     <small>Estado: {gpu.performanceState ?? "N/D"} · GPU: {measured(gpu.graphicsClockMHz, "MHz", 0)} · VRAM: {measured(gpu.memoryClockMHz, "MHz", 0)} · {measured(gpu.powerWatts, "W")}</small>
                      <dl>
                         <div className="canvas-debug-emphasis"><dt>Carga GPU · equipo</dt><dd data-severity={capacitySeverity(gpu.utilizationPercent, 100)}>{measured(gpu.utilizationPercent, "%", 0)}</dd>{peak(`gpu:${gpu.index}:utilizationPercent`, "%")}</div>
                         <div className="canvas-debug-emphasis"><dt>VRAM GPU · equipo</dt><dd data-severity={capacitySeverity(gpu.memoryUsedMiB, gpu.memoryTotalMiB)}><span>{measured(gpu.memoryUsedMiB, "MiB", 0)}</span><span className="canvas-debug-capacity">/ {measured(gpu.memoryTotalMiB, "MiB", 0)}</span></dd>{peak(`gpu:${gpu.index}:memoryUsedMiB`, "MiB")}</div>
@@ -107,7 +122,7 @@ export default function CanvasDebugMode({ source, onExit }: { source: Scenario; 
                      <div title="Tiempo GPU de todas las pasadas del canvas, medido de forma asíncrona cuando el navegador lo admite."><dt>GPU canvas · frame</dt><dd data-severity={capacitySeverity(metrics?.gpuTimingSupported ? metrics.gpuMs : null, FRAME_BUDGET_MS)}>{metrics?.gpuTimingSupported ? measured(metrics.gpuMs, "ms") : "N/D"}</dd>{peak("gpuMs", "ms", 1)}</div>
                      <div title="Suma de buffers únicos de geometría e instancias referenciados por la escena. Es un mínimo de RAM: excluye imágenes, objetos JS y buffers internos del renderer."><dt>RAM buffers canvas · mín.</dt><dd>{measured(metrics?.sceneBuffersMiB, "MiB", 2)}</dd>{peak("sceneBuffersMiB", "MiB", 2)}</div>
                   </dl>
-                  <small>CPU/GPU del canvas: ms por cuadro, no % del hardware. RAM JS compartida con la página. Carga, VRAM y temperatura pertenecen al equipo del servidor e incluyen otras aplicaciones; requieren sensores NVIDIA. N/D = medición no disponible.</small>
+                  <small>CPU/GPU del canvas: ms por cuadro, no % del hardware. El uso GPU puede subir al bajar sus frecuencias en ahorro de energía, aunque la escena no cambie. RAM JS compartida con la página. Carga, VRAM y temperatura pertenecen al equipo del servidor e incluyen otras aplicaciones; requieren sensores NVIDIA. N/D = medición no disponible.</small>
                </div>
                <dl>
                   <div><dt>DPR real</dt><dd>{metrics?.dpr.toFixed(2) ?? "—"}</dd>{peak("dpr", "", 2)}</div>

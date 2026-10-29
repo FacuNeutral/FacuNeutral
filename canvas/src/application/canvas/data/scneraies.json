@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "selected": "storm",
+  "selected": "system",
   "profiles": {
     "general": {
       "hour": 6.75,
@@ -27,7 +27,7 @@
       "weather": "clear",
       "windMode": "off",
       "fog": 0,
-      "infrared": "scanning",
+      "infrared": "off",
       "scanSpeed": 1,
       "scanDuration": 4,
       "cameraMotion": true
