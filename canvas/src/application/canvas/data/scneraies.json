@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "selected": "system",
+  "selected": "entities",
   "profiles": {
     "general": {
       "hour": 6.75,

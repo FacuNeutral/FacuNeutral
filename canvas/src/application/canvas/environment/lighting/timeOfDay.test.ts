@@ -37,7 +37,7 @@ describe("hourly lighting profiles", () => {
 
    it("retains legacy settings at noon and supplies independent defaults", () => {
       const settings = { ambient: 0, sun: 2, color: "#123456", shadows: false, lanternIntensity: 0 };
-      expect(resolveLighting(12, settings)).toEqual(settings);
+      expect(resolveLighting(12, settings)).toEqual({ ...settings, grassHue: 0 });
       expect(resolveLighting(22, settings).color).toBe("#7b3aff");
       expect(resolveLighting(22, settings).lanternIntensity).toBe(0);
       expect(Number.isFinite(resolveLighting(0).ambient)).toBe(true);

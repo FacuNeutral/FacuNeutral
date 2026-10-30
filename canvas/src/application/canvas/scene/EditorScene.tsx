@@ -266,7 +266,7 @@ function SceneWeather({ scene, terrainScene, lightingOnly = false, effectsOnly =
    const shadowExtent = Math.max(lightBounds.maxX - lightBounds.minX + 1, lightBounds.maxZ - lightBounds.minZ + 1) * TILE_SIZE * 0.78;
    // Weather meshes stay mounted and warm invisibly once, then skip rendering while idle.
    return <>
-      {!effectsOnly && (effect("lighting") ? <TimeOfDayLighting hour={scene.hour} settings={effect("shadows") ? scene.lighting : { ambient: scene.lighting?.ambient ?? 1, sun: scene.lighting?.sun ?? 1, color: scene.lighting?.color ?? "#ffffff", shadows: false }} weather={sky} shadowExtent={shadowExtent}
+      {!effectsOnly && (effect("lighting") ? <TimeOfDayLighting hour={scene.hour} settings={effect("shadows") ? scene.lighting : { ...scene.lighting, ambient: scene.lighting?.ambient ?? 1, sun: scene.lighting?.sun ?? 1, color: scene.lighting?.color ?? "#ffffff", shadows: false }} weather={sky} shadowExtent={shadowExtent}
          shadowCenter={[(lightBounds.minX + lightBounds.maxX) * TILE_SIZE / 2, (lightBounds.minZ + lightBounds.maxZ) * TILE_SIZE / 2]} /> : <><color attach="background" args={["#7d8b96"]} /><ambientLight intensity={2} /></>)}
       {!lightingOnly && <>
       {effect("rain") && <Rain weather={sky} tiles={scene.tiles} seed={scene.seed} wind={particleWind} amount={sky.rainAmount} density={sky.rainDensity} />}

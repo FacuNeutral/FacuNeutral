@@ -1,4 +1,5 @@
 import { MeshStandardMaterial } from "three";
+import { tintGrassDecoration } from "../state/terrainTextureTuning";
 
 /** Local-space pigment follows each instanced stone, independent of camera and sunlight. */
 export function paintedStoneMaterial(roughness = 0.95) {
@@ -18,5 +19,5 @@ export function paintedStoneMaterial(roughness = 0.95) {
       `);
    };
    material.customProgramCacheKey = () => "painted-stone-v1";
-   return material;
+   return tintGrassDecoration(material);
 }

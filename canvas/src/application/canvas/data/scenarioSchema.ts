@@ -94,6 +94,7 @@ export const optimizationSchema = z.object({
    (value.protectedBounds.minX <= value.protectedBounds.maxX && value.protectedBounds.minZ <= value.protectedBounds.maxZ), "Invalid protected bounds");
 export type OptimizationSettings = z.infer<typeof optimizationSchema>;
 const lightingProfileSchema = z.object({
+   grassHue: z.number().min(-180).max(180).optional(),
    hour: z.number().min(0).max(23.75), ambient: z.number().min(0).max(4), sun: z.number().min(0).max(4),
    color: z.string().regex(/^#[0-9a-fA-F]{6}$/), lanternIntensity: z.number().min(0).max(4),
 });

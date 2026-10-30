@@ -2,6 +2,7 @@ import { BufferGeometry, DoubleSide, Float32BufferAttribute, CylinderGeometry, I
 import { ConvexGeometry } from "three/examples/jsm/geometries/ConvexGeometry.js";
 import { assembleEnvironmentModel, paintFacets, type EnvironmentModel } from "../../../shared/environmentModel";
 import type { TerrainVegetation, VegetationStage } from "../../../shared/terrainVegetation";
+import { tintGrassDecoration } from "../../../state/terrainTextureTuning";
 
 const cache = new Map<string, EnvironmentModel>();
 const TAU = Math.PI * 2;
@@ -162,6 +163,7 @@ export function vegetationModel(type: TerrainVegetation, stage: VegetationStage 
       else if (type === "wheat") wheat(parts, stage);
       else flower(parts, type);
       model = assembleEnvironmentModel(key, parts);
+      tintGrassDecoration(model.material, type !== "tall-grass");
       if (type === "tall-grass") model.material.side = DoubleSide;
       model.source = "assets/reference-render/objetcs/terrain-vegetation/";
       cache.set(key, model);

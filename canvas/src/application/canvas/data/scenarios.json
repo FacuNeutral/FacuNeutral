@@ -987,7 +987,7 @@
       },
       "loading": {
         "enabled": true,
-        "showScreen": true,
+        "showScreen": false,
         "points": false,
         "color": "#5a16da",
         "secondaryColor": "#a59ce8",
@@ -1015,7 +1015,7 @@
           "atmosphere": true
         }
       },
-      "hour": 7,
+      "hour": 22,
       "ground": "grass",
       "relief": "flat",
       "gap": 0.01,
@@ -11303,11 +11303,45 @@
         }
       },
       "lighting": {
-        "ambient": 1,
-        "sun": 1,
-        "color": "#ffc4ac",
+        "ambient": 2.25,
+        "sun": 1.7,
+        "color": "#9d6dfd",
         "shadows": true,
-        "lanternIntensity": 0.55
+        "lanternIntensity": 0.55,
+        "profiles": {
+          "morning": {
+            "grassHue": 0,
+            "hour": 7,
+            "ambient": 1,
+            "sun": 1.35,
+            "color": "#fbb89d",
+            "lanternIntensity": 0.55
+          },
+          "day": {
+            "grassHue": 0,
+            "hour": 12,
+            "ambient": 1.95,
+            "sun": 1.05,
+            "color": "#ffc4ac",
+            "lanternIntensity": 0.55
+          },
+          "sunset": {
+            "grassHue": 0,
+            "hour": 17.5,
+            "ambient": 1.1,
+            "sun": 1.9,
+            "color": "#feaf95",
+            "lanternIntensity": 0.55
+          },
+          "night": {
+            "grassHue": -159,
+            "hour": 22,
+            "ambient": 2.25,
+            "sun": 1.7,
+            "color": "#9d6dfd",
+            "lanternIntensity": 0.55
+          }
+        }
       },
       "atmosphere": {
         "infrared": {

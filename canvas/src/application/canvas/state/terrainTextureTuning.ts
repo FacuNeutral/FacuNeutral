@@ -93,6 +93,34 @@ function initial(): Record<TextureGroup, TextureTuning> {
 
 const uniforms = Object.fromEntries(TUNING_GROUPS.map((group) => [group, { hue: { value: 0 }, brightness: { value: 1 } }])) as
    Record<TextureGroup, { hue: { value: number }; brightness: { value: number } }>;
+const profileGrassHue = { value: 0 };
+
+/** Adds the active day profile's hue without changing the saved texture adjustments. */
+export function setProfileGrassHue(degrees: number) {
+   profileGrassHue.value = degrees * Math.PI / 180;
+}
+
+/** Recolor grass and green details while preserving flowers, stone and dry stalks. */
+export function tintGrassDecoration<T extends Material>(material: T, greenOnly = true): T {
+   const previous = material.onBeforeCompile;
+   const previousKey = material.customProgramCacheKey;
+   material.onBeforeCompile = (shader, renderer) => {
+      previous.call(material, shader, renderer);
+      shader.uniforms.decorationGrassHue = profileGrassHue;
+      shader.fragmentShader = "uniform float decorationGrassHue;\n" + shader.fragmentShader.replace("#include <roughnessmap_fragment>", `
+         {
+            vec3 grassOriginal = diffuseColor.rgb;
+            float grassMask = ${greenOnly ? "smoothstep(0.95, 1.10, grassOriginal.g / max(grassOriginal.r, 0.001)) * smoothstep(1.10, 1.40, grassOriginal.g / max(grassOriginal.b, 0.001))" : "1.0"};
+            float grassCos = cos(decorationGrassHue), grassSin = sin(decorationGrassHue);
+            vec3 grassAxis = vec3(0.57735);
+            vec3 grassRotated = grassOriginal * grassCos + cross(grassAxis, grassOriginal) * grassSin + grassAxis * dot(grassAxis, grassOriginal) * (1.0 - grassCos);
+            diffuseColor.rgb = mix(grassOriginal, clamp(grassRotated, 0.0, 1.0), grassMask);
+         }
+         #include <roughnessmap_fragment>`);
+   };
+   material.customProgramCacheKey = () => `${previousKey.call(material)}|grass-decoration:${greenOnly}`;
+   return material;
+}
 const metalUniforms = { metalness: { value: 0.95 }, roughness: { value: 0.19 }, reflection: { value: 1.8 }, textureStrength: { value: 0.28 } };
 export const treeFoliageUniforms = { darkGreenLift: { value: 1 } };
 
@@ -135,7 +163,7 @@ export const useTerrainTextureTuning = create<TextureTuningState>((set, get) => 
 
 const FRAGMENT = `
    {
-      float tuneCos = cos(textureHue), tuneSin = sin(textureHue);
+      float tuneCos = cos(textureHue + profileGrassHue), tuneSin = sin(textureHue + profileGrassHue);
       vec3 tuneAxis = vec3(0.57735);
       diffuseColor.rgb = diffuseColor.rgb * tuneCos + cross(tuneAxis, diffuseColor.rgb) * tuneSin + tuneAxis * dot(tuneAxis, diffuseColor.rgb) * (1.0 - tuneCos);
       diffuseColor.rgb = clamp(diffuseColor.rgb, 0.0, 1.0) * textureBrightness;
@@ -144,6 +172,7 @@ const FRAGMENT = `
 
 /** Makes a textured material follow the hue and brightness of its texture group; keeps any shader patch it already had. */
 export function tuneTerrainMaterial<T extends Material>(material: T, group: TextureGroup) {
+   if (["rock-moss", "flowers", "round-leaf", "long-leaf", "stone"].includes(group)) tintGrassDecoration(material);
    const previous = material.onBeforeCompile;
    const previousKey = material.customProgramCacheKey;
    material.onBeforeCompile = (shader: WebGLProgramParametersWithUniforms, renderer) => {
@@ -177,6 +206,7 @@ export function tuneTerrainMaterial<T extends Material>(material: T, group: Text
          `);
       }
       shader.uniforms.textureHue = uniforms[group].hue;
+      shader.uniforms.profileGrassHue = group === "grass" ? profileGrassHue : { value: 0 };
       shader.uniforms.textureBrightness = uniforms[group].brightness;
       if (group === "supply-metal") {
          shader.uniforms.metalFinish = metalUniforms.metalness;
@@ -189,8 +219,8 @@ export function tuneTerrainMaterial<T extends Material>(material: T, group: Text
             .replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\nroughnessFactor = metalRoughness;")
             .replace("#include <lights_fragment_maps>", "#include <lights_fragment_maps>\nradiance *= metalReflection;\niblIrradiance *= metalReflection;\n#ifdef USE_CLEARCOAT\nclearcoatRadiance *= metalReflection;\n#endif");
       }
-      shader.fragmentShader = "uniform float textureHue;\nuniform float textureBrightness;\n" + shader.fragmentShader.replace("#include <roughnessmap_fragment>", `${FRAGMENT}#include <roughnessmap_fragment>`);
+      shader.fragmentShader = "uniform float textureHue;\nuniform float profileGrassHue;\nuniform float textureBrightness;\n" + shader.fragmentShader.replace("#include <roughnessmap_fragment>", `${FRAGMENT}#include <roughnessmap_fragment>`);
    };
-   material.customProgramCacheKey = () => `${previousKey.call(material)}|texture-tuning|${group}|wood:${material.userData.woodSurface ?? "atlas"}|paint:${material.userData.corralPaint ?? "none"}`;
+   material.customProgramCacheKey = () => `${previousKey.call(material)}|texture-tuning-profile-hue|${group}|wood:${material.userData.woodSurface ?? "atlas"}|paint:${material.userData.corralPaint ?? "none"}`;
    return material;
 }

@@ -1,4 +1,5 @@
 import { BufferGeometry, Color, DoubleSide, Float32BufferAttribute, MeshStandardMaterial } from "three";
+import { tintGrassDecoration } from "../../../state/terrainTextureTuning";
 
 /** Bent ribbons with a lit ridge and darker roots, shared by river and perimeter clumps. */
 export const bankGrassGeometry = new BufferGeometry();
@@ -21,7 +22,7 @@ for (let blade = 0; blade < 11; blade++) {
 bankGrassGeometry.setAttribute("position", new Float32BufferAttribute(positions, 3));
 bankGrassGeometry.setAttribute("color", new Float32BufferAttribute(colors, 3));
 bankGrassGeometry.computeVertexNormals();
-export const bankGrassMaterial = new MeshStandardMaterial({ vertexColors: true, roughness: 1, side: DoubleSide });
+export const bankGrassMaterial = tintGrassDecoration(new MeshStandardMaterial({ vertexColors: true, roughness: 1, side: DoubleSide }), false);
 
 /** Broader leaves for perimeter seams; river grass keeps its original thin silhouette. */
 export const perimeterGrassGeometry = new BufferGeometry();

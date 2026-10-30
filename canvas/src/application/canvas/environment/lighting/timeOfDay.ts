@@ -82,11 +82,14 @@ export const DAY_PROFILE_IDS: TimeOfDay[] = ["morning", "day", "sunset", "night"
 
 /** Keep legacy manual settings at noon while supplying independent defaults for the other anchors. */
 export function lightingProfiles(settings?: LightingSettings): LightingProfiles {
-   if (settings?.profiles) return settings.profiles;
+   if (settings?.profiles) return Object.fromEntries(DAY_PROFILE_IDS.map(id =>
+      [id, { ...settings.profiles![id], grassHue: settings.profiles![id].grassHue ?? (id === "night" ? 150 : 0) }],
+   )) as LightingProfiles;
    const profile = (time: TimeOfDay): LightingProfiles[TimeOfDay] => {
       const values = time === "day" && settings ? settings : presetLighting(time);
       return { ambient: values.ambient, sun: values.sun, color: values.color,
-         hour: TIME_OF_DAY_HOURS[time], lanternIntensity: settings?.lanternIntensity ?? 1 };
+         hour: TIME_OF_DAY_HOURS[time], lanternIntensity: settings?.lanternIntensity ?? 1,
+         grassHue: time === "night" ? 150 : 0 };
    };
    return { morning: profile("morning"), day: profile("day"), sunset: profile("sunset"), night: profile("night") };
 }
@@ -104,6 +107,7 @@ export function resolveLighting(hour: number, settings?: LightingSettings) {
    return {
       ambient: mix(a.ambient, b.ambient), sun: mix(a.sun, b.sun),
       lanternIntensity: mix(a.lanternIntensity, b.lanternIntensity),
+      grassHue: mix(a.grassHue ?? 0, b.grassHue ?? 0),
       color: `#${new Color(a.color).lerp(new Color(b.color), k).getHexString()}`,
       shadows: settings?.shadows ?? true,
    };

@@ -6,6 +6,7 @@ import type { TerrainProps } from "./Terrain";
 import { TILE_SIZE } from "./terrain.types";
 import { cellSurfaceHeight } from "./terrainSurface";
 import { bankGrassGeometry, bankGrassMaterial } from "../../objects/environmental/grass-tuft/bankGrass";
+import { tintGrassDecoration } from "../../state/terrainTextureTuning";
 
 const padShape = new Shape();
 padShape.moveTo(0, 0);
@@ -78,6 +79,7 @@ function ornament(flower: boolean) {
 const flowerGeometry = ornament(true), pistilGeometry = ornament(false);
 const ornamentMaterial = new MeshStandardMaterial({ vertexColors: true, roughness: 0.85 });
 const reedMaterial = new MeshStandardMaterial({ vertexColors: true, roughness: 1, side: DoubleSide });
+[weedMaterial, padMaterial, reedMaterial].forEach(material => tintGrassDecoration(material));
 const reed = new BufferGeometry();
 const positions: number[] = [], colors: number[] = [];
 function triangle(points: number[][], hex: string) {
