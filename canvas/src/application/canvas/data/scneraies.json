@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "selected": "system",
+  "selected": "entities",
   "profiles": {
     "general": {
       "hour": 6.75,
@@ -47,14 +47,14 @@
       "scanSpeed": 1,
       "scanDuration": 4,
       "cameraMotion": true,
-      "portraitCharacter": "farmer",
+      "portraitCharacter": "chicken-farmer",
       "portraitAnimation": "cycle",
       "portraitEvent": "none",
       "portraitTint": "auto",
       "portraitTintIntensity": 0.35
     },
     "supplies": {
-      "hour": 10,
+      "hour": 17.75,
       "weather": "clear",
       "windMode": "off",
       "fog": 0,
@@ -64,12 +64,12 @@
       "cameraMotion": true,
       "portraitCharacter": "chicken-farmer",
       "portraitAnimation": "cycle",
-      "portraitEvent": "none",
+      "portraitEvent": "straw",
       "portraitTint": "evening",
-      "portraitTintIntensity": 0.2,
+      "portraitTintIntensity": 0.15,
       "portraitTintColors": {
         "morning": "#ff7aab",
-        "evening": "#2b52ee",
+        "evening": "#ee792b",
         "night": "#915cdb",
         "cloudy": "#8298ab"
       }

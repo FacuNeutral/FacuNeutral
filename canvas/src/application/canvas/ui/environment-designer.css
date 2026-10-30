@@ -360,13 +360,20 @@
  width: calc(100% - 2 * var(--portrait-artwork-overflow));
  height: calc(100% - var(--portrait-artwork-overflow));
 }
-/* Compensate for the shared transparent padding in all eight storm sprites. */
+/* Keep right-side details visible while retaining the curved lower cutout. */
 .story-workspace .story-portrait[data-character="strom-farmer"] .animated-portrait-artwork {
  mask-image: radial-gradient(ellipse closest-side, #000 calc(100% - .5px), transparent 100%), linear-gradient(#000 0 0), linear-gradient(#000 0 0);
  mask-size: calc(100% - var(--portrait-cutout-x) - 2 * var(--portrait-artwork-overflow)) calc(100% - var(--portrait-cutout-y) - var(--portrait-artwork-overflow)), 100% calc(75% + (var(--portrait-cutout-y) + var(--portrait-artwork-overflow)) / 4), 50% calc(90% + (var(--portrait-cutout-y) + var(--portrait-artwork-overflow)) / 10);
  mask-position: center bottom, center top, right top;
 }
+/* Compensate for the shared transparent padding in all eight storm sprites. */
 .story-workspace .story-portrait[data-character="strom-farmer"] .story-portrait-mask img { transform: translate(-5%, 10%) scale(1.425); transform-origin: 50% 100%; }
+/* End the open upper mask at the circle center so the arm follows its curve. */
+.story-workspace .story-portrait[data-character="chicken-farmer"] .animated-portrait-artwork {
+ mask-size: calc(100% - var(--portrait-cutout-x) - 2 * var(--portrait-artwork-overflow)) calc(100% - var(--portrait-cutout-y) - var(--portrait-artwork-overflow)), 100% calc(50% + (var(--portrait-cutout-y) + var(--portrait-artwork-overflow)) / 2);
+}
+/* Enlarge the chicken farmer while clipping the bust to the shared circle. */
+.story-workspace .story-portrait[data-character="chicken-farmer"] .story-portrait-mask img { transform: scale(1.1); transform-origin: 50% 100%; }
 
 /* Compact dialogue actions share the panel's quieter violet accents. */
 .story-actions > div { gap: 10px; }

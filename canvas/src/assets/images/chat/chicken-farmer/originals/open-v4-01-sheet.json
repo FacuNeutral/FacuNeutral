@@ -1,0 +1,78 @@
+{
+  "source": "canvas/src/assets/images/chat/chicken-farmer/sheets/blink-eight-v4.png",
+  "width": 1774,
+  "height": 887,
+  "cellSize": 627,
+  "columns": 4,
+  "rows": 2,
+  "rowOffsets": [
+    0,
+    0
+  ],
+  "frames": [
+    {
+      "name": "open-v4-01",
+      "left": 94,
+      "top": 11,
+      "right": 579,
+      "bottom": 620,
+      "touchesEdge": false
+    },
+    {
+      "name": "open-v4-02",
+      "left": 87,
+      "top": 12,
+      "right": 571,
+      "bottom": 619,
+      "touchesEdge": false
+    },
+    {
+      "name": "open-v4-03",
+      "left": 86,
+      "top": 12,
+      "right": 568,
+      "bottom": 619,
+      "touchesEdge": false
+    },
+    {
+      "name": "open-v4-04",
+      "left": 81,
+      "top": 12,
+      "right": 563,
+      "bottom": 619,
+      "touchesEdge": false
+    },
+    {
+      "name": "blink-v4-01",
+      "left": 94,
+      "top": 9,
+      "right": 579,
+      "bottom": 619,
+      "touchesEdge": false
+    },
+    {
+      "name": "blink-v4-02",
+      "left": 86,
+      "top": 10,
+      "right": 569,
+      "bottom": 618,
+      "touchesEdge": false
+    },
+    {
+      "name": "blink-v4-03",
+      "left": 85,
+      "top": 10,
+      "right": 568,
+      "bottom": 617,
+      "touchesEdge": false
+    },
+    {
+      "name": "blink-v4-04",
+      "left": 81,
+      "top": 12,
+      "right": 563,
+      "bottom": 618,
+      "touchesEdge": false
+    }
+  ]
+}

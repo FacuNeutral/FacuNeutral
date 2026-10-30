@@ -26,6 +26,7 @@ export default function ScenarioControlTools({ portraitDatabase }: { portraitDat
          <div className="scenario-tools-group"><h4><MessageCircle size={16} />Personaje del chat</h4>
             <p className="scenario-tools-hint">Se aplica al perfil seleccionado y se guarda automáticamente para este escenario.</p>
             <label>Personaje<select aria-label="Personaje" value={portrait.character.id} onChange={event => update({ portraitCharacter: event.target.value, portraitAnimation: "cycle" })}>{portraitDatabase.characters.map(character => <option key={character.id} value={character.id}>{character.name}</option>)}</select></label>
+            <p className="scenario-tools-hint">Elige un personaje para ver sus animaciones en la lista siguiente.</p>
             <label>Animación del chat<select aria-label="Animación del chat" value={portrait.animation} onChange={event => update({ portraitAnimation: event.target.value })}>
                <option value="cycle">Ciclo completo</option><option value="none">Sin animación</option>
                {portrait.character.clips.map(clip => <option key={clip.id} value={clip.id}>{clip.name}</option>)}
