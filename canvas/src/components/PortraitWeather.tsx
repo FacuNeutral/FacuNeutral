@@ -1,4 +1,4 @@
-import type { CSSProperties } from "react";
+import { useState, type CSSProperties } from "react";
 import type { PortraitWeatherEvent } from "./portraitWeatherEvents";
 import "./portrait-weather.css";
 
@@ -10,6 +10,34 @@ const windPaths = [
   "M-18 79 C18 85 27 57 46 64 C67 72 39 94 35 77 C31 61 69 53 108 70 S164 91 201 62",
   "M-15 201 C18 172 43 193 77 180 C115 165 102 144 90 157 C78 172 131 183 161 166 L201 146",
 ];
+
+const randomBetween = (min: number, max: number) => min + Math.random() * (max - min);
+function leafTrajectory(): CSSProperties {
+  const height = randomBetween(15, 195);
+  return {
+    "--leaf-start-y": `${height}px`,
+    "--leaf-mid-y": `${height + randomBetween(-38, 38)}px`,
+    "--leaf-end-y": `${height + randomBetween(-55, 55)}px`,
+    "--leaf-mid-x": `${randomBetween(65, 135)}px`,
+    "--leaf-turn": `${randomBetween(-150, 150)}deg`,
+    "--leaf-size": randomBetween(.65, 1.15),
+  } as CSSProperties;
+}
+
+function WindLeaf({ index }: { index: number }) {
+  const [timing] = useState(() => ({
+    animationDuration: `${randomBetween(7, 12)}s`,
+    animationDelay: `${-randomBetween(0, 12)}s`,
+  }));
+  const [trajectory, setTrajectory] = useState(leafTrajectory);
+  return <g className="portrait-weather-leaf" style={{ ...timing, ...trajectory }}
+    onAnimationIteration={() => setTrajectory(leafTrajectory())}>
+    <g style={{ transform: "rotate(var(--leaf-turn)) scale(var(--leaf-size))" }}>
+      <path d="M-5 0Q0-9 8-4Q8 4-5 0Z" fill={index % 2 ? "#d5a356" : "#97b65f"} />
+      <path d="m-6 1 11-4" stroke="#5e6e39" strokeWidth=".65" />
+    </g>
+  </g>;
+}
 
 /** Transparent foreground; the caller owns the event independently of portrait frames. */
 export default function PortraitWeather({ event, paused = false }: { event: PortraitWeatherEvent; paused?: boolean }) {
@@ -28,7 +56,7 @@ export default function PortraitWeather({ event, paused = false }: { event: Port
           <path className="portrait-weather-gust portrait-weather-gust-trail" d={d} pathLength="1" />
           <path className="portrait-weather-gust portrait-weather-gust-head" d={d} pathLength="1" />
         </g>)}
-        {Array.from({ length: 5 }, (_, i) => <g className="portrait-weather-leaf" key={i} style={timing(i, 4 + i * .35)}><g transform={`translate(-25 ${25 + i * 35}) rotate(${i * 47})`}><path d="M-5 0Q0-9 8-4Q8 4-5 0Z" fill={i % 2 ? "#d5a356" : "#97b65f"} /><path d="m-6 1 11-4" stroke="#5e6e39" strokeWidth=".65" /></g></g>)}
+        {Array.from({ length: 5 }, (_, i) => <WindLeaf key={i} index={i} />)}
       </>}
     </svg>
   </span>;

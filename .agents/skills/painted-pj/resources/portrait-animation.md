@@ -14,9 +14,23 @@ Project originals and prompt notes: [originals](../../../../canvas/src/assets/im
 
 - Default to 3 to 6 distinct images per animation unless the user requests another count. The latest gentle-idle revision requests ten moving inbetweens in addition to the exact neutral anchor. Reuse images when reversing motion. Return to the exact original file, never a regenerated approximation of frame zero.
 - Preserve canvas dimensions, alpha, camera, face position, pose, gaze, expression, outfit, palette, lighting and brushwork. Change only the animation's named features. Inspect each generated frame and the sequence at actual avatar size for drift or flicker.
-- By default, generate each frame separately using the built-in image tool and the original target as the identity anchor; include the previous frame when continuity benefits. Do not request a contact sheet as the deliverable. If the user explicitly authorizes deterministic localized deformation, use the workflow below to preserve stationary pixels exactly.
+- Prefer one sprite-sheet generation for the complete animation, anchored to the original portrait. Read the sheet workflow below. Use separate frame generation when explicitly requested or when a sheet fails continuity/detail review. If the user explicitly authorizes deterministic localized deformation, use the workflow below to preserve stationary pixels exactly.
 - Keep frames registered in one coordinate system. Do not independently crop, rescale, recenter or normalize the silhouette of each image. Record dimensions and alpha, and review the return to frame zero.
 - Save versioned character-specific resources and timing metadata. Keep neutral, static and blink files reusable independently; never hardcode anatomy or eye coordinates into the player.
+
+## Single-image sprite-sheet workflow
+
+Prefer one transparent sheet with a uniform grid containing the complete motion and blink set. For four wind poses and their moving blink variants, request four columns and two rows: open eyes on top, matching half/closed/closed/opening lids below. Request 1200 × 600 for eight 300 × 300 cells, or a larger exact multiple for source detail. Lock local framing, padding, scale, pose, lighting and attachment points across cells. No gutters, labels, grid lines or baked weather. When correcting hair, retain successful clothing motion; keep face-side curls compact with tiny tip movement instead of sideways extension or swinging roots.
+
+Preserve the unchanged generated sheet in the character's `sheets/` folder. Inspect actual dimensions and alpha. Slice square cells at native resolution with [extract-sheet.mjs](extract-sheet.mjs), which rejects nonsquare grid proportions. If the generator returns the correct sheet aspect ratio but fractional cell sizes, `--size 300` uniformly resizes the whole sheet onto the exact 300px lattice before slicing; record that normalization and retain the untouched generated source. Never independently crop silhouettes or stretch cells. Correct malformed proportions or clipped arms through generation instead of guessing character bounds. Require transparent padding beyond both elbows inside every cell.
+
+```powershell
+node .agents/skills/painted-pj/resources/extract-sheet.mjs --input canvas/src/assets/images/chat/strom-farmer/sheets/wind-v2.png --output canvas/src/assets/images/chat/strom-farmer/originals --columns 4 --rows 2 --names wind-v2-01,wind-v2-02,wind-v2-03,wind-v2-04,blink-v2-01,blink-v2-02,blink-v2-03,blink-v2-04
+```
+
+Extract the complete sheet, then test every original before accepting runtime derivatives. Register cells in the editor and review open-eye motion, moving blink, adjacent transitions and loop return at native and avatar size. Only then export uniform 300 × 300 runtime frames with `compress-images.mjs`. Already-300px cells require no upscaling. Keep the prompt, source dimensions, row-major cell map and review findings with the character. One sheet accelerates generation; it does not guarantee consistent paint or registration.
+
+When a whole generated row has a demonstrable shared registration offset, `--row-offsets 0,26` applies a documented common vertical correction in output pixels. Inspect corresponding fixed landmarks first, preserve the unchanged sheet and raw crops, and confirm neither row correction clips the silhouette. Do not use per-frame automatic fitting to conceal camera or anatomy drift. The extractor reports alpha bounds and edge contact for every cell.
 
 ## Static animation
 

@@ -1,5 +1,21 @@
 # strom-farmer
 
+## Active standalone frames
+
+The standalone full-portrait originals and runtime copies ("wind-01.png" through "wind-04.png" and "blink-01.png" through "blink-04.png") are active again at the user's request. Sheet-extracted v5 frames are inactive. Playback order and timing are unchanged.
+
+## Historical sheet-based revision (inactive)
+
+The previous eight frames came from ONE built-in generated sprite sheet, `sheets/wind-v4.png` (1774 × 887 RGBA). Earlier sheet attempts had clipped elbows and are rejected source attempts. The final sheet reconstructs complete elbows with transparent margins; viewer-right loose curls stay compact and downward. The generation prompt is saved in `sheets/wind-v4-prompt.txt`.
+
+`extract-sheet.mjs` uniformly maps the 4 × 2 sheet to 1200 × 600, then extracts eight 300 × 300 frames. The second row was 26 output pixels higher; a shared +26px vertical translation aligns the whole blink row without changing individual silhouettes. Raw unaligned v4 crops and the untouched generated sheet remain available. Active aligned sources are `originals/wind-v5-01.png` through `wind-v5-04.png` and `originals/blink-v5-01.png` through `blink-v5-04.png`. The cell map and alpha bounds are in `originals/wind-v5-01-sheet.json`. No significant alpha touches a cell edge; right margins are 13–20px. Runtime copies are byte-identical because extracted frames are already 300 × 300.
+
+Existing frame IDs, ordering and timing were preserved, including the user's 100ms blink. Only asset paths changed. All eight registered originals passed live editor checks in `.canvas-test/portraits/strom-sheet-v5`, with seven retained registration/broad-change warnings. Small generative pose/paint differences remain toward pose four; technical success is not user approval. Native crops and live avatar playback were visually inspected.
+
+Leaves now use independent randomized periods, phases, heights, scales and rotations. Each completed pass chooses a new curved vertical trajectory, with an invisible interval between passes. CSS pause and reduced-motion behavior still apply. Five curl/wake paths remain unchanged.
+
+## Historical standalone-frame revision
+
 Created with the built-in image-generation tool on 2026-10-30. Generated images remain pending user review.
 
 ## Identity and source files

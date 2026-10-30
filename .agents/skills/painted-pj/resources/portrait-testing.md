@@ -2,6 +2,8 @@
 
 Use the canvas **Editor de animaciones** section, or `/?portraitLab=1`, for raster portrait animation work. This is a DOM portrait tool, separate from the 3D Model Test Lab. Start the canvas Vite server before running its scripts. The editor supports multiple characters listed in `canvas/src/application/canvas/data/portrait-animations.json`.
 
+For a generated sprite sheet, preserve the complete source in `sheets/`, extract all cells into `originals/` without resizing, and apply the checks below to every cell before creating any runtime derivative. Sheet dimensions may differ from a prior standalone portrait: the new clip must share one square-cell registration and use its first open-eye cell as its base. Compare that base visually with the identity source as well.
+
 ## Required after every image creation or modification
 
 1. Save the full-resolution PNG under `canvas/src/assets/images/chat/<character-folder>/originals/`. Retain its dimensions, alpha and registration with the original neutral portrait. Do not compress or overwrite a reference to prepare a test.
