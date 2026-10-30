@@ -5,9 +5,25 @@ import { useCanvasDebug, debugEffectEnabled } from "../../development/debug/debu
 
 import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
-import { CanvasTexture, DirectionalLight, HemisphereLight, Object3D, SRGBColorSpace } from "three";
+import { CanvasTexture, DirectionalLight, HemisphereLight, Object3D, ShaderChunk, SRGBColorSpace } from "three";
 import { resolveTimeOfDay } from "./timeOfDay";
 import { type WeatherMode, type WeatherSettings, tintForWeather, weatherSettings } from "../weather/weatherMode";
+
+// Preserve Three's five-tap Vogel PCF pattern exactly, rotating a constant disk
+// instead of evaluating sin/cos for each tap in every shadow-receiving pixel.
+// ShaderChunk is shared by Three's built-in materials; install before compilation.
+// Matching the native calls also makes this idempotent across Vite hot reloads.
+const vogelCall = /vogelDiskSample\(\s*([0-4]),\s*5,\s*phi\s*\)/g;
+if (ShaderChunk.shadowmap_pars_fragment.match(vogelCall)?.length === 10) {
+   ShaderChunk.shadowmap_pars_fragment = ShaderChunk.shadowmap_pars_fragment
+      .replace(/float phi = interleavedGradientNoise\( gl_FragCoord.xy \) \* PI2;/g,
+         "$&\n mat2 poultryShadowRotation = mat2(cos(phi), sin(phi), -sin(phi), cos(phi));")
+      .replace(vogelCall, (_call, index: string) => {
+         const sample = Number(index), angle = 2.399963229728653 * sample;
+         const radius = Math.sqrt((sample + 0.5) / 5);
+         return `(poultryShadowRotation * vec2(${(radius * Math.cos(angle)).toFixed(12)}, ${(radius * Math.sin(angle)).toFixed(12)}))`;
+      });
+}
 
 function drawSky(canvas: HTMLCanvasElement, sky: string[], stars: number) {
    const context = canvas.getContext("2d");
@@ -32,12 +48,30 @@ function drawSky(canvas: HTMLCanvasElement, sky: string[], stars: number) {
    }
 }
 
-export default function TimeOfDayLighting({ hour, settings, weather, shadowExtent = 12, shadowCenter = [0, 0] }: { hour: number; settings?: { ambient: number; sun: number; color: string; shadows: boolean }; weather?: WeatherMode | WeatherSettings; shadowExtent?: number; shadowCenter?: [number, number] }) {
+interface LightingProps {
+   hour: number;
+   settings?: { ambient: number; sun: number; color: string; shadows: boolean };
+   weather?: WeatherMode | WeatherSettings;
+   shadowExtent?: number;
+   shadowCenter?: [number, number];
+}
+
+export default function TimeOfDayLighting(props: LightingProps) {
+   const debug = useCanvasDebug();
+   // Disabled lighting never constructs a sky texture or subscribes to frames.
+   return debugEffectEnabled(debug, "lighting") ? <ActiveLighting {...props} />
+      : <><color attach="background" args={["#7d8b96"]} /><ambientLight intensity={2} /></>;
+}
+
+function ActiveLighting({ hour, settings, weather, shadowExtent = 12, shadowCenter = [0, 0] }: LightingProps) {
    const debug = useCanvasDebug();
    const sky = typeof weather === "object" ? weather : weatherSettings(weather);
    const resolved = useMemo(() => resolveTimeOfDay(hour), [hour]);
    const hemisphere = useRef<HemisphereLight>(null);
    const sun = useRef<DirectionalLight>(null);
+   const shadows = debugEffectEnabled(debug, "shadows") && (settings?.shadows ?? true);
+   const shadowSize = debug?.shadowSize ?? 2048;
+   const shadowElapsed = useRef(0);
    const lastSky = useRef("");
    const lastTint = useRef("");
    const preset = resolved;
@@ -58,11 +92,22 @@ export default function TimeOfDayLighting({ hour, settings, weather, shadowExten
       lastSky.current = "";
       lastTint.current = "";
    }, [texture, skyKey, starsLevel]);
-   useFrame(() => {
+   useFrame((_, delta) => {
       if (hemisphere.current) {
          hemisphere.current.intensity = preset.hemisphere.intensity * (settings?.ambient ?? 1) * sky.ambient;
       }
-      if (sun.current) sun.current.intensity = preset.sun.intensity * (settings?.sun ?? 1) * sky.sun;
+      if (sun.current) {
+         sun.current.intensity = preset.sun.intensity * (settings?.sun ?? 1) * sky.sun;
+         // Keep the full-resolution filtered map, but refresh moving shadows at 30 Hz.
+         // The first frame and frames below 30 FPS always receive a fresh map.
+         if (shadows) {
+            shadowElapsed.current += delta;
+            if (!sun.current.shadow.map || shadowElapsed.current >= 1 / 30) {
+               sun.current.shadow.needsUpdate = true;
+               shadowElapsed.current %= 1 / 30;
+            }
+         }
+      }
       const tintKey = `${hour},${sky.desaturate},${sky.darken}`;
       if (lastTint.current === tintKey) return;
       lastTint.current = tintKey;
@@ -81,13 +126,25 @@ export default function TimeOfDayLighting({ hour, settings, weather, shadowExten
    });
 
    useEffect(() => () => texture.dispose(), [texture]);
+   useLayoutEffect(() => {
+      const light = sun.current;
+      if (!light) return;
+      shadowElapsed.current = 0;
+      light.shadow.needsUpdate = shadows;
+      // castShadow=false alone retains the old render target. Release it on
+      // disable, resolution changes and unmount; null lets Three allocate afresh.
+      return () => {
+         light.shadow.dispose();
+         light.shadow.map = null;
+         light.shadow.mapPass = null;
+      };
+   }, [shadows, shadowSize]);
    const [cx, cz] = shadowCenter;
    const target = useMemo(() => {
       const object = new Object3D(); object.position.set(cx, 0, cz); return object;
    }, [cx, cz]);
    const distanceScale = Math.max(1, shadowExtent / 8);
 
-   if (!debugEffectEnabled(debug, "lighting")) return <><color attach="background" args={["#7d8b96"]} /><ambientLight intensity={2} /></>;
    return (
       <>
          <primitive object={texture} attach="background" />
@@ -98,8 +155,9 @@ export default function TimeOfDayLighting({ hour, settings, weather, shadowExten
             target={target}
             color={settings?.color ?? preset.sun.color}
             intensity={preset.sun.intensity * (settings?.sun ?? 1) * sky.sun}
-            castShadow={debugEffectEnabled(debug, "shadows") && (settings?.shadows ?? true)}
-            shadow-mapSize={[debug?.shadowSize ?? 2048, debug?.shadowSize ?? 2048]}
+            castShadow={shadows}
+            shadow-autoUpdate={false}
+            shadow-mapSize={[shadowSize, shadowSize]}
             shadow-camera-left={-shadowExtent}
             shadow-camera-right={shadowExtent}
             shadow-camera-top={shadowExtent}

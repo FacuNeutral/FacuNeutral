@@ -8,22 +8,9 @@ import { containsCell, DEFAULT_OPTIMIZATION, isProtectedObject, optimizationPoli
 /** Runs only in complete scenarios, never in isolated model previews. */
 export function useSceneOptimization(scene: Scenario) {
    const settings = scene.optimization ?? DEFAULT_OPTIMIZATION;
-   const { get, setDpr } = useThree();
-   const originalDpr = useRef(get().viewport.dpr);
    const policy = optimizationPolicy(settings.mode);
    const full = useMemo(() => sceneBounds({ tiles: scene.tiles, bounds: scene.bounds }), [scene.tiles, scene.bounds]);
    const keep = useMemo(() => protectedBounds(scene), [scene]);
-   useEffect(() => {
-      setDpr(policy.dpr);
-   }, [policy.dpr, setDpr]);
-   useFrame(() => {
-      // Canvas reconfiguration can reapply its base DPR after a scenario edit.
-      if (get().viewport.dpr !== policy.dpr) setDpr(policy.dpr);
-   });
-   useEffect(() => {
-      const original = originalDpr.current;
-      return () => setDpr(original);
-   }, [setDpr]);
    const reduced = policy.reduced;
    const terrainBounds = reduced ? keep : full;
    const renderedScene = useMemo(() => reduced ? { ...scene, bounds: terrainBounds } : scene, [scene, terrainBounds, reduced]);

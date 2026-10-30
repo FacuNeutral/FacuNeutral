@@ -987,7 +987,7 @@
       },
       "loading": {
         "enabled": true,
-        "showScreen": false,
+        "showScreen": true,
         "points": false,
         "color": "#5a16da",
         "secondaryColor": "#a59ce8",
@@ -14137,9 +14137,9 @@
           "id": "9b92f2d5-7f4a-478b-ad79-350638cc4bb7",
           "object": "bags-chest",
           "position": [
-            -13.38861207734503,
+            -13.192370168718462,
             0,
-            -3.0134606639785613
+            -2.8617602544289493
           ],
           "rotation": 90,
           "size": 1.55,

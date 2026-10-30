@@ -20,12 +20,8 @@
     "multisampling": 0,
     "shadowSize": 2048,
     "hiddenLayers": [],
-    "hiddenGroups": [
-      "path-lantern"
-    ],
-    "disabledEffects": [
-      "lanternLights"
-    ],
+    "hiddenGroups": [],
+    "disabledEffects": [],
     "plainGround": false,
     "dryWater": false,
     "hideBorders": false

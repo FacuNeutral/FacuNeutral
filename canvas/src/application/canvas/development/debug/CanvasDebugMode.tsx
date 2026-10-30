@@ -42,7 +42,8 @@ export default function CanvasDebugMode({ source, onExit }: { source: Scenario; 
    const { options, ready, busy, status, update, load, action, exit } = useDebugSettings();
    const [metrics, setMetrics] = useState<DebugMetrics | null>(null);
    const [peaks, setPeaks] = useState<MetricPeaks>({});
-   const [session] = useState(() => ({ startedAt: Date.now(), started: performance.now() }));
+   const [session, setSession] = useState(() => ({ startedAt: Date.now(), started: performance.now() }));
+   const [rendererGeneration, setRendererGeneration] = useState(0);
    const sampledAt = useRef(0);
    const sampledElapsedMs = useRef(0);
    const hardware = useHardwareTelemetry(sample => setPeaks(current => recordMetricPeaks(current, null, sample)));
@@ -78,6 +79,16 @@ export default function CanvasDebugMode({ source, onExit }: { source: Scenario; 
       return [...entries.entries()];
    }, [source]);
    const patch = (value: Partial<DebugOptions>) => update(value);
+   const recreateRenderer = () => {
+      // A new WebGL context also releases Three's cached lighting variants.
+      // Keep the current controls; reset the camera, simulation and measurement.
+      setMetrics(null);
+      setPeaks({});
+      sampledAt.current = 0;
+      sampledElapsedMs.current = 0;
+      setSession({ startedAt: Date.now(), started: performance.now() });
+      setRendererGeneration(value => value + 1);
+   };
    const number = (value?: number) => value === undefined ? "—" : Math.round(value).toLocaleString("es-AR");
    const measured = (value: number | null | undefined, suffix: string, decimals = 1) => typeof value === "number" && Number.isFinite(value) ? `${value.toFixed(decimals)} ${suffix}` : "N/D";
    const peak = (key: string, suffix = "", decimals = 0) => <dd className="canvas-debug-peak" data-peak={key} title="Máximo registrado desde el último reinicio">
@@ -88,7 +99,7 @@ export default function CanvasDebugMode({ source, onExit }: { source: Scenario; 
       <div className="canvas-debug-workspace">
          <main className="canvas-debug-viewport">
             {ready && <DebugContext.Provider value={options}>
-               <CanvasViewport loadingScene={scene} debugDpr={options.dpr}>
+               <CanvasViewport key={rendererGeneration} loadingScene={scene} debugDpr={options.dpr}>
                   <DebugMetricsBridge onSample={recordMetrics} />
                   <DebugScene scene={scene} />
                </CanvasViewport>
@@ -149,10 +160,13 @@ export default function CanvasDebugMode({ source, onExit }: { source: Scenario; 
                <button onClick={() => void action("restore")}>Restaurar original</button>
                <button onClick={() => void action("defaults")}>Guardar como default</button>
                <button onClick={() => update(disableAllDebugChecks(options, groups.map(([id]) => id)))}>Desactivar todos los checks</button>
+               <button onClick={recreateRenderer}>Recrear canvas y liberar caché</button>
             </div>
             <p>Los cambios se guardan automáticamente. Restaurar original recupera el default guardado; guardar como default reemplaza ese punto de restauración.</p>
+            <p>Para comparar sin recursos de pruebas anteriores, desmarca los efectos y pulsa «Recrear canvas y liberar caché». Conserva los checks y reinicia la cámara, las animaciones y las métricas. Después activa un efecto por vez.</p>
             <section><h2>Renderizado</h2>
-               <label>DPR · {options.dpr.toFixed(2)}<input aria-label="DPR" type="range" min="0.5" max="2" step="0.25" value={options.dpr} onChange={event => patch({ dpr: +event.target.value })} /></label>
+               <label>Resolución del canvas · {Math.round(options.dpr * 100)} % (DPR {options.dpr.toFixed(2)})<input aria-label="Resolución del canvas" aria-describedby="canvas-resolution-help" type="range" min="0.5" max="2" step="0.25" value={options.dpr} onChange={event => patch({ dpr: +event.target.value })} /></label>
+               <p id="canvas-resolution-help">Calidad máxima: 50 % reduce la resolución; 100 % usa un píxel por píxel de pantalla CSS; 200 % duplica el ancho y el alto. El canvas ajusta la escala automáticamente para no superar 1920 px de ancho, incluso al cambiar la ventana o el zoom. Se conserva al salir.</p>
                <label>Texturas del terreno<select value={options.textureQuality} onChange={event => patch({ textureQuality: event.target.value as DebugOptions["textureQuality"] })}><option value="original">Calidad original</option><option value="low">Baja</option><option value="full">Completa</option></select></label>
                <label>Resolución de sombras<select value={options.shadowSize} onChange={event => patch({ shadowSize: +event.target.value })}>{[512, 1024, 2048, 4096].map(size => <option key={size} value={size}>{size} × {size}</option>)}</select></label>
                <label>MSAA del posprocesado<select value={options.multisampling} onChange={event => patch({ multisampling: +event.target.value })}>{[0, 2, 4, 8].map(size => <option key={size} value={size}>{size === 0 ? "Desactivado" : `${size} muestras`}</option>)}</select></label>

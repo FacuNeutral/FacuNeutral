@@ -4,7 +4,7 @@
 
 import { Suspense, useCallback, useEffect, useImperativeHandle, useRef, useState, type ReactNode, type Ref } from "react";
 import type { OrbitControls as OrbitControlsImpl } from "three-stdlib";
-import { WebGLRenderTarget, type OrthographicCamera } from "three";
+import { WebGLRenderer, WebGLRenderTarget, type OrthographicCamera, type WebGLRendererParameters } from "three";
 import type { Scenario } from "../data/scenarioSchema";
 import { useCanvasDebug } from "../development/debug/debugOptions";
 import { Canvas as R3FCanvas, useThree } from "@react-three/fiber";
@@ -14,10 +14,14 @@ import FpsCounter from "./FpsCounter";
 import { LoadingSession } from "./loadingSession";
 import { useLoadingSession } from "./loadingContext";
 import { LoadingHologramRenderer } from "./LoadingHologram";
+import CanvasResolutionBoundary from "./CanvasResolutionBoundary";
+import { DEFAULT_OPTIMIZATION, optimizationPolicy } from "../scene/optimization";
+import { limitCanvasRenderer } from "./canvasResolution";
 
 const INITIAL_ZOOM = 80;
 // Keep preview framing intact when loading state rerenders the viewport.
 const INITIAL_CAMERA = { position: [10, 10, 10] as [number, number, number], zoom: INITIAL_ZOOM, near: 0.1, far: 200 };
+const createRenderer = (defaults: WebGLRendererParameters) => limitCanvasRenderer(new WebGLRenderer({ ...defaults, preserveDrawingBuffer: true }));
 
 /** Submit the initial material programs together before their first synchronous use. */
 function PrepareInitialShaders({ onReady }: { onReady: () => void }) {
@@ -91,16 +95,16 @@ export default function CanvasViewport({ children, controlsEnabled = true, onPoi
    const debug = useCanvasDebug();
    const fullScene = loadingScene;
    return (
-      <div className="relative h-full w-full">
+      <CanvasResolutionBoundary requestedDpr={debugDpr ?? debug?.dpr ?? (loadingScene ? optimizationPolicy(loadingScene.optimization?.mode ?? DEFAULT_OPTIMIZATION.mode).dpr : undefined)}>{dpr => <>
          <LoadingSession key={fullScene?.id ?? "preview"} settings={fullScene?.loading} atmosphere={fullScene?.atmosphere} onComplete={handleLoadingComplete} onFinishing={onLoadingFinishing}>
          {import.meta.env.VITE_PRODUCTION?.toLowerCase() !== "true" && showDiagnostics && prepared && debugDpr === undefined && <FpsCounter cameraRef={cameraRef} initialZoom={INITIAL_ZOOM} />}
-         <R3FCanvas frameloop="always" onCreated={({ camera }) => { cameraRef.current = camera as OrthographicCamera; }} onPointerMissed={onPointerMissed} orthographic shadows="percentage" dpr={debugDpr ?? debug?.dpr ?? [1, 2]} gl={{ preserveDrawingBuffer: true }} camera={INITIAL_CAMERA}>
+         <R3FCanvas frameloop="always" onCreated={({ camera }) => { cameraRef.current = camera as OrthographicCamera; }} onPointerMissed={onPointerMissed} orthographic shadows="percentage" dpr={dpr} gl={createRenderer} camera={INITIAL_CAMERA}>
             <CanvasCaptureBridge />
             {retiredLoadingId !== sessionId && <LoadingHologramRenderer />}
             <OrbitControls ref={orbitRef} makeDefault enabled={controlsEnabled} />
             <Suspense fallback={null}>{children}{!fullScene && !prepared && <PrepareInitialShaders onReady={onPrepared} />}</Suspense>
          </R3FCanvas>
          </LoadingSession>
-      </div>
+      </>}</CanvasResolutionBoundary>
    );
 }
