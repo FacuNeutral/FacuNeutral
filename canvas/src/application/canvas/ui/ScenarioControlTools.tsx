@@ -1,13 +1,18 @@
-import { CloudSun, Clock3, ScanEye, SlidersHorizontal } from "lucide-react";
+import { CloudSun, Clock3, ScanEye, SlidersHorizontal, MessageCircle } from "lucide-react";
+import { PORTRAIT_WEATHER } from "@/components/portraitWeatherEvents";
+import { DEFAULT_PORTRAIT_TINT_COLORS, PORTRAIT_TINTS, type PortraitTintColor } from "@/components/portraitTint";
+import { scenarioPortrait, type PortraitDatabase } from "../data/portraitAnimations";
 import story from "../data/environment-story.json";
 import { type ControlId, type ControlProfile } from "../data/scenarioControls";
 import { useScenarioControls } from "../state/scenarioControlsStore";
 import { WEATHER_MODES, WEATHER_SETTINGS } from "../environment/weather/weatherMode";
 import "./scenario-control-tools.css";
 
-export default function ScenarioControlTools() {
+export default function ScenarioControlTools({ portraitDatabase }: { portraitDatabase: PortraitDatabase }) {
    const { database, loaded, status, select, patch, save, load } = useScenarioControls();
    const profile = database.profiles[database.selected];
+   const portrait = scenarioPortrait(portraitDatabase, profile.portraitCharacter, profile.portraitAnimation);
+   const tintColors = profile.portraitTintColors ?? DEFAULT_PORTRAIT_TINT_COLORS;
    const update = (value: Partial<ControlProfile>) => patch(database.selected, value);
    const minutes = Math.round(profile.hour * 60);
    const time = `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
@@ -18,6 +23,21 @@ export default function ScenarioControlTools() {
             <option value="general">General</option>{story.scenarios.map(scenario => <option key={scenario.id} value={scenario.id}>{scenario.name}</option>)}
          </select></label>
          <p className="scenario-tools-hint">Cada perfil conserva su última configuración.</p>
+         <div className="scenario-tools-group"><h4><MessageCircle size={16} />Personaje del chat</h4>
+            <p className="scenario-tools-hint">Se aplica al perfil seleccionado y se guarda automáticamente para este escenario.</p>
+            <label>Personaje<select aria-label="Personaje" value={portrait.character.id} onChange={event => update({ portraitCharacter: event.target.value, portraitAnimation: "cycle" })}>{portraitDatabase.characters.map(character => <option key={character.id} value={character.id}>{character.name}</option>)}</select></label>
+            <label>Animación del chat<select aria-label="Animación del chat" value={portrait.animation} onChange={event => update({ portraitAnimation: event.target.value })}>
+               <option value="cycle">Ciclo completo</option><option value="none">Sin animación</option>
+               {portrait.character.clips.map(clip => <option key={clip.id} value={clip.id}>{clip.name}</option>)}
+            </select></label>
+            <label>Evento del chat<select aria-label="Evento del chat" value={profile.portraitEvent} onChange={event => update({ portraitEvent: event.target.value as ControlProfile["portraitEvent"] })}>{Object.entries(PORTRAIT_WEATHER).map(([id, label]) => <option key={id} value={id}>{label}</option>)}</select></label>
+            <label>Filtro del personaje<select aria-label="Filtro del personaje" value={profile.portraitTint} onChange={event => update({ portraitTint: event.target.value as ControlProfile["portraitTint"] })}>{Object.entries(PORTRAIT_TINTS).map(([id, label]) => <option key={id} value={id}>{label}</option>)}</select></label>
+            <label>Intensidad del filtro <output>{Math.round(profile.portraitTintIntensity * 100)}%</output><input aria-label="Intensidad del filtro" type="range" min="0" max="1" step="0.05" value={profile.portraitTintIntensity} disabled={profile.portraitTint === "day"} onChange={event => update({ portraitTintIntensity: +event.target.value })} /></label>
+            <p className="scenario-tools-hint">Automático sigue la hora y el clima simulados. El tono nublado también se usa con lluvia o granizo; 0% desactiva el filtro.</p>
+            <div className="scenario-tint-colors" role="group" aria-label="Colores del filtro">
+               {([ ["morning", "Mañana"], ["evening", "Tarde"], ["night", "Noche"], ["cloudy", "Nublado, lluvia y granizo"] ] as [PortraitTintColor, string][]).map(([phase, label]) => <label key={phase}>{label}<input aria-label={`Color del filtro: ${label}`} type="color" value={tintColors[phase]} onChange={event => update({ portraitTintColors: { ...tintColors, [phase]: event.target.value } })} /></label>)}
+            </div>
+         </div>
          <div className="scenario-tools-group"><h4><CloudSun size={16} />Factores de clima</h4>
             <label>Clima<select value={profile.weather} onChange={event => update({ weather: event.target.value as ControlProfile["weather"] })}>{WEATHER_MODES.map(mode => <option key={mode} value={mode}>{WEATHER_SETTINGS[mode].label}</option>)}</select></label>
             <label>Viento<select value={profile.windMode} onChange={event => update({ windMode: event.target.value as ControlProfile["windMode"] })}><option value="off">Sin viento</option><option value="windy">Ventoso</option><option value="gale">Muy ventoso</option></select></label>

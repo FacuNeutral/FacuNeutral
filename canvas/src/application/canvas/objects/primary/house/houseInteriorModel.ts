@@ -56,6 +56,8 @@ export function getHouseInteriorModel(): InteriorBatch[] {
       metal: new MeshStandardMaterial({ roughness: 0.35, metalness: 0.55, vertexColors: true }),
       ceramic: new MeshStandardMaterial({ roughness: 0.23, vertexColors: true }),
       leaf: new MeshStandardMaterial({ roughness: 0.62, vertexColors: true }),
+      outdoorLeaf: new MeshStandardMaterial({ roughness: 0.62, vertexColors: true }),
+      grass: new MeshStandardMaterial({ roughness: 0.82, vertexColors: true }),
       screen: new MeshStandardMaterial({ color: "#111922", roughness: 0.24, metalness: 0.3 }),
       window: new MeshStandardMaterial({ color: "#dce9e8", transparent: true, opacity: 0.12, depthWrite: false, roughness: 0.12, metalness: 0.05 }),
    };
@@ -90,12 +92,12 @@ export function getHouseInteriorModel(): InteriorBatch[] {
    const sphere = (s: V, p: V, color: string, m: Mat = "leaf", r: V = [0, 0, 0]) => { const g = primitive("sphere", () => new SphereGeometry(1, 8, 6)); g.scale(...s); add(g, p, color, m, r); };
    const cylinder = (top: number, bottom: number, h: number, p: V, color: string, m: Mat = "wood", r: V = [0, 0, 0]) => add(primitive(`cylinder:${top}:${bottom}:${h}`, () => new CylinderGeometry(top, bottom, h, 12)), p, color, m, r);
    // Preserve the existing botanical silhouettes and facet colors in the room batches.
-   const foliage = (source: BufferGeometry, p: V, scale: V, rotation: V = [0, 0, 0]) => {
+   const foliage = (source: BufferGeometry, p: V, scale: V, rotation: V = [0, 0, 0], outdoor = false) => {
       const geometry = source.clone();
       geometry.applyMatrix4(new Matrix4().compose(new Vector3(...p), new Quaternion().setFromEuler(new Euler(...rotation)), new Vector3(...scale)));
       geometry.applyMatrix4(frame);
       if (!geometry.hasAttribute("uv")) geometry.setAttribute("uv", new Float32BufferAttribute(new Float32Array(geometry.getAttribute("position").count * 2), 2));
-      parts.leaf.push(geometry);
+      parts[outdoor ? "outdoorLeaf" : "leaf"].push(geometry);
    };
    const book = (x: number, y: number, z: number, h: number, color: string, tilt = 0) => {
       box([0.075, h, 0.20], [x, y + h / 2, z], color, "matte", [0, 0, tilt]);
@@ -109,7 +111,7 @@ export function getHouseInteriorModel(): InteriorBatch[] {
    };
 
    // Cutaway uses the exterior's original footprint and ground pivot.
-   box([4.35, 0.07, 4.05], [0, 0.035, 0], "#91ad22", "matte");
+   box([4.35, 0.07, 4.05], [0, 0.035, 0], "#91ad22", "grass");
    box([3.85, 0.075, 3.65], [0, 0.08, 0], "#74502c");
    for (let row = 0; row < 18; row++) for (let col = 0; col < 4; col++) {
       const start = Math.max(-1.9, -2.8 + col * 1.28 + (row % 3) * 0.4), end = Math.min(1.9, -2.8 + (col + 1) * 1.28 + (row % 3) * 0.4);
@@ -218,10 +220,10 @@ export function getHouseInteriorModel(): InteriorBatch[] {
    plant(1.34, 0.15, -0.57, 0.33);
    for (let i = 0; i < 9; i++) {
       const x = i % 2 ? 2.04 : -2.04, z = -1.5 + Math.floor(i / 2) * 0.80;
-      foliage(CROP_GEOMETRIES["long-leaf"], [x, 0.07, z], [0.20, 0.24, 0.20], [0, i * 2.4, 0]);
+      foliage(CROP_GEOMETRIES["long-leaf"], [x, 0.07, z], [0.20, 0.24, 0.20], [0, i * 2.4, 0], true);
       if (i % 3 === 0) {
          const type = (["daisies", "cosmos", "blue-flowers"] as const)[i / 3];
-         foliage(vegetationModel(type).geometry, [x, 0.07, z + 0.20], [0.65, 0.75, 0.65], [0, i * 0.7, 0]);
+         foliage(vegetationModel(type).geometry, [x, 0.07, z + 0.20], [0.65, 0.75, 0.65], [0, i * 0.7, 0], true);
       }
    }
    cached = (Object.keys(materials) as Mat[]).map(key => {

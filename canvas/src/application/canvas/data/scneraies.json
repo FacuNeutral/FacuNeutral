@@ -10,17 +10,33 @@
       "infrared": "off",
       "scanSpeed": 1,
       "scanDuration": 4,
-      "cameraMotion": true
+      "cameraMotion": true,
+      "portraitCharacter": "farmer",
+      "portraitAnimation": "cycle",
+      "portraitEvent": "none",
+      "portraitTint": "auto",
+      "portraitTintIntensity": 0.35
     },
     "storm": {
-      "hour": 17,
+      "hour": 11.5,
       "weather": "rainy",
       "windMode": "windy",
       "fog": 0.5,
       "infrared": "off",
       "scanSpeed": 1,
       "scanDuration": 4,
-      "cameraMotion": true
+      "cameraMotion": true,
+      "portraitCharacter": "strom-farmer",
+      "portraitAnimation": "cycle",
+      "portraitEvent": "hail",
+      "portraitTint": "cloudy",
+      "portraitTintIntensity": 0.4,
+      "portraitTintColors": {
+        "morning": "#ff7aab",
+        "evening": "#ffa83b",
+        "night": "#915cdb",
+        "cloudy": "#2373b8"
+      }
     },
     "entities": {
       "hour": 21,
@@ -30,7 +46,12 @@
       "infrared": "off",
       "scanSpeed": 1,
       "scanDuration": 4,
-      "cameraMotion": true
+      "cameraMotion": true,
+      "portraitCharacter": "farmer",
+      "portraitAnimation": "cycle",
+      "portraitEvent": "none",
+      "portraitTint": "auto",
+      "portraitTintIntensity": 0.35
     },
     "supplies": {
       "hour": 10,
@@ -40,17 +61,39 @@
       "infrared": "off",
       "scanSpeed": 1,
       "scanDuration": 4,
-      "cameraMotion": true
+      "cameraMotion": true,
+      "portraitCharacter": "chicken-farmer",
+      "portraitAnimation": "cycle",
+      "portraitEvent": "none",
+      "portraitTint": "evening",
+      "portraitTintIntensity": 0.2,
+      "portraitTintColors": {
+        "morning": "#ff7aab",
+        "evening": "#2b52ee",
+        "night": "#915cdb",
+        "cloudy": "#8298ab"
+      }
     },
     "system": {
-      "hour": 12.25,
+      "hour": 7.5,
       "weather": "clear",
       "windMode": "off",
       "fog": 0,
       "infrared": "off",
       "scanSpeed": 1,
       "scanDuration": 4,
-      "cameraMotion": true
+      "cameraMotion": true,
+      "portraitCharacter": "farmer",
+      "portraitAnimation": "cycle",
+      "portraitEvent": "none",
+      "portraitTint": "morning",
+      "portraitTintIntensity": 0.35,
+      "portraitTintColors": {
+        "morning": "#ff7aab",
+        "evening": "#f0d794",
+        "night": "#915cdb",
+        "cloudy": "#8298ab"
+      }
     }
   }
 }

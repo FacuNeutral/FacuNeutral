@@ -3,7 +3,7 @@ import { ChevronLeft, ChevronRight, Minus, Plus, House, Smartphone, Tablet, Pane
 import { PrimaryButton } from "@/components/ui/primary-button";
 import AnimatedPortrait from "@/components/AnimatedPortrait";
 import { resolveReducedPortrait } from "@/assets/images/chat/farmer-v1/resource";
-import { portraitResource } from "../data/portraitAnimations";
+import { portraitResource, scenarioPortrait } from "../data/portraitAnimations";
 import { usePortraitDatabase } from "../state/portraitAnimations";
 import story from "../data/environment-story.json";
 import Canvas from "../Canvas";
@@ -15,7 +15,7 @@ import { CONTROL_IDS, type ControlId } from "../data/scenarioControls";
 import type { CanvasViewControls } from "../core/CanvasViewport";
 import "./environment-designer.css";
 
-const { scenarios, stages, ui, narrator } = story;
+const { scenarios, stages, ui } = story;
 
 /** Small shaded illustrations share the weather card's highlights and depth. */
 function ScenarioIcon({ kind }: { kind: string }) {
@@ -80,8 +80,11 @@ function MenuSkeleton({ layout = "row", count = 4 }: { layout?: "row" | "column"
 /** Story navigation previews saved control profiles without rewriting the authored farm. */
 export default function EnvironmentDesigner({ children }: { children?: ReactNode }) {
    const { database: portraitDatabase } = usePortraitDatabase();
-   const farmerPortrait = useMemo(() => portraitResource(portraitDatabase.characters.find(c => c.id === "farmer") ?? portraitDatabase.characters[0], resolveReducedPortrait), [portraitDatabase]);
    const controlProfile = useScenarioControls(state => state.database.selected);
+   const portraitSettings = useScenarioControls(state => state.database.profiles[state.database.selected]);
+   const controlsLoaded = useScenarioControls(state => state.loaded);
+   const portrait = useMemo(() => scenarioPortrait(portraitDatabase, portraitSettings.portraitCharacter, portraitSettings.portraitAnimation), [portraitDatabase, portraitSettings.portraitCharacter, portraitSettings.portraitAnimation]);
+   const farmerPortrait = useMemo(() => portraitResource(portrait.playback, resolveReducedPortrait), [portrait]);
    const viewControls = useRef<CanvasViewControls>(null);
    const hostRef = useRef<HTMLDivElement>(null);
    const appPanelRef = useRef<HTMLElement>(null);
@@ -155,6 +158,11 @@ export default function EnvironmentDesigner({ children }: { children?: ReactNode
       };
    }, [overlayOpen]);
    const [scenarioId, setScenarioId] = useState(story.initialScenarioId);
+   useEffect(() => {
+      if (controlsLoaded && CONTROL_IDS.includes(scenarioId as ControlId) && useScenarioControls.getState().database.selected !== scenarioId) {
+         useScenarioControls.getState().select(scenarioId as ControlId);
+      }
+   }, [scenarioId, controlsLoaded]);
    const scenario = scenarios.find(entry => entry.id === scenarioId)!;
    const [stepId, setStepId] = useState(scenario.initialStepId);
    const step = scenario.steps.find(entry => entry.id === stepId)!;
@@ -205,9 +213,9 @@ export default function EnvironmentDesigner({ children }: { children?: ReactNode
 
       <section ref={dialogueRef} className="story-narrator story-glass" aria-label={ui.dialogueLabel}>
          {loading && <MenuSkeleton layout="dialogue" />}
-         <div className="story-portrait"><span className="story-portrait-trail" aria-hidden="true" /><div className="story-portrait-mask"><AnimatedPortrait resource={farmerPortrait} alt={narrator.portraitAlt} paused={loading} /></div></div>
+         <div className="story-portrait" data-character={portrait.character.id}><span className="story-portrait-trail" aria-hidden="true" /><div className="story-portrait-mask"><AnimatedPortrait key={controlProfile} resource={farmerPortrait} alt={portrait.character.name} paused={loading} weather={portraitSettings.portraitEvent} hour={portraitSettings.hour} tint={portraitSettings.portraitTint} tintIntensity={portraitSettings.portraitTintIntensity} skyWeather={portraitSettings.weather} tintColors={portraitSettings.portraitTintColors} /></div></div>
          <div className="story-narration" aria-live="polite" aria-atomic="true">
-            <div className="story-speaker"><span>{narrator.name}</span><span className="story-dialogue-stage">{stages[stageIndex].label}</span></div>
+            <div className="story-speaker"><span>{portrait.character.name}</span><span className="story-dialogue-stage">{stages[stageIndex].label}</span></div>
             <div key={`${scenarioId}-${stepId}`} className="story-dialogue">{step.dialogue.map((paragraph, index) => <p key={index}>{paragraph}</p>)}</div>
          </div>
          <div className="story-actions"><div><PrimaryButton variant="subtle" size="icon" aria-label={ui.backLabel} title={ui.backLabel} disabled={stepIndex === 0} onClick={() => setStepId(scenario.steps[stepIndex - 1].id)}><ChevronLeft /></PrimaryButton><PrimaryButton className="story-next" onClick={advance} aria-label={nextDescription === ui.nextLabel ? ui.nextLabel : `${ui.nextLabel}: ${nextDescription}`} title={nextDescription}><span className="story-next-label">{ui.nextLabel}</span><ChevronRight aria-hidden="true" /></PrimaryButton></div></div>
@@ -226,7 +234,7 @@ export default function EnvironmentDesigner({ children }: { children?: ReactNode
                <button aria-pressed={appSize === "mobile"} onClick={() => setAppSize("mobile")}><Smartphone size={16} />{ui.appPreview.mobile}<span>390</span></button>
                <button aria-pressed={appSize === "tablet"} onClick={() => setAppSize("tablet")}><Tablet size={16} />{ui.appPreview.tablet}<span>768</span></button>
             </div>
-            <ScenarioControlTools />
+            <ScenarioControlTools portraitDatabase={portraitDatabase} />
             <footer className="story-app-credit"><DeveloperCredit /></footer>
          </div>
       </aside>

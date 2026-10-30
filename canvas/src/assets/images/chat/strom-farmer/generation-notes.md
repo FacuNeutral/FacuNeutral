@@ -1,6 +1,16 @@
 # strom-farmer
 
-## Active standalone frames
+## Active compact-curl revision (v13, 2026-10-30)
+
+The eight active frames are `originals/wind-v13-01.png` through `wind-v13-04.png` and `originals/blink-v13-01.png` through `blink-v13-04.png`, with matching 300 × 300 runtime derivatives in this folder. Created with the built-in image-generation tool, using the former standalone wind-01/wind-04 portraits as identity and successful clothing/left-hair references, and blink-02 for closed eyelids. Viewer-right cheek curls are compact and move gently instead of extending outward. Both elbows are complete with transparent margins. The original left-side hair and fabric flutter informed the regenerated poses; their pixels are not unchanged.
+
+The untouched source is `sheets/wind-v12.png` (1774 × 887 RGBA); prompt history is in `sheets/wind-v10-prompt.txt`, `wind-v11-prompt.txt` and `wind-v12-prompt.txt`. Attempts v10 and v11 are rejected because their grid cells clip or overlap the character. The successful v12 sheet contains four open-eye poses followed by matching half-closed, closed, closed and reopening poses. Raw crops remain as v12 originals. The extractor uniformly normalizes the entire sheet onto a 1776 × 888 lattice (444px square cells), without independent silhouette fitting. The whole blink row receives +28px vertical translation, matching bun/hand/body landmarks with the open-eye row. The v13 extraction manifest records this shared correction and all eight non-touching alpha bounds. Full-resolution originals remain 444 × 444 with alpha range 0–255.
+
+The breeze now plays 01 → 02 → 03 → 04 → 03 → 02, removing the previous jump from 04 directly to 01. Existing 170ms breeze timing, three repeats, zero pauses and 100ms moving-blink timing are preserved. Full cycle: 3860ms. The base is the exact new wind-01 source/derivative, with no old/new portrait mixing or crossfades.
+
+All eight originals passed the live Portrait Animation Editor checks in `canvas/.canvas-test/portraits/strom-v13/` before compression. Native originals, matching blink poses, base return and avatar playback were visually reviewed. Eight warnings remain for broad changes and centroid shifts in poses 3–4: maximum 6.368 source pixels. Minor generative paint/registration variation remains; this is recorded, not suppressed. Review hashes indicate agent review only; user approval is pending. Runtime derivatives total 764106 bytes from 1564131 bytes of accepted originals. Prior standalone assets remain available for recovery. The seven focused portrait schema/timeline tests and production Vite build passed. Existing build warnings concern the missing duck vertex-color model, outdated Browserslist data and large bundles.
+
+## Historical standalone activation
 
 The standalone full-portrait originals and runtime copies ("wind-01.png" through "wind-04.png" and "blink-01.png" through "blink-04.png") are active again at the user's request. Sheet-extracted v5 frames are inactive. Playback order and timing are unchanged.
 

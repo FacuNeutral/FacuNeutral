@@ -1,0 +1,46 @@
+{
+  "source": "canvas/src/assets/images/chat/chicken-farmer/sheets/blink-v1.png",
+  "width": 1254,
+  "height": 1254,
+  "cellSize": 627,
+  "columns": 2,
+  "rows": 2,
+  "rowOffsets": [
+    0,
+    0
+  ],
+  "frames": [
+    {
+      "name": "blink-v1-01",
+      "left": 95,
+      "top": 7,
+      "right": 604,
+      "bottom": 626,
+      "touchesEdge": true
+    },
+    {
+      "name": "blink-v1-02",
+      "left": 95,
+      "top": 7,
+      "right": 604,
+      "bottom": 626,
+      "touchesEdge": true
+    },
+    {
+      "name": "blink-v1-03",
+      "left": 95,
+      "top": 0,
+      "right": 604,
+      "bottom": 626,
+      "touchesEdge": true
+    },
+    {
+      "name": "blink-v1-04",
+      "left": 95,
+      "top": 0,
+      "right": 604,
+      "bottom": 626,
+      "touchesEdge": true
+    }
+  ]
+}

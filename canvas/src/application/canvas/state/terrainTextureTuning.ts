@@ -47,6 +47,9 @@ export interface TextureTuning {
    textureStrength?: number;
    /** Strength of the tree atlas's dark-green brightness lift, from 0 to 3. */
    darkGreenLift?: number;
+   nightHue?: number;
+   nightBrightness?: number;
+   nightDarkGreenLift?: number;
 }
 
 export const HUE_RANGE = 180;
@@ -82,6 +85,9 @@ function initial(): Record<TextureGroup, TextureTuning> {
          if (group === "tree" && Number.isFinite(stored[group]?.darkGreenLift)) {
             result.tree.darkGreenLift = Math.max(0, Math.min(3, stored[group].darkGreenLift));
          }
+         if (group === "tree") for (const [key, min, max] of [["nightHue", -HUE_RANGE, HUE_RANGE], ["nightBrightness", BRIGHTNESS_RANGE[0], BRIGHTNESS_RANGE[1]], ["nightDarkGreenLift", 0, 3]] as const) {
+            if (Number.isFinite(stored[group]?.[key])) result.tree[key] = Math.max(min, Math.min(max, stored[group][key]));
+         }
          if (group === "supply-metal") for (const key of ["metalness", "roughness", "reflection", "textureStrength"] as const) {
             const value = stored[group]?.[key];
             if (Number.isFinite(value)) result[group][key] = Math.max(0, Math.min(key === "reflection" ? 4 : 1, value));
@@ -94,10 +100,12 @@ function initial(): Record<TextureGroup, TextureTuning> {
 const uniforms = Object.fromEntries(TUNING_GROUPS.map((group) => [group, { hue: { value: 0 }, brightness: { value: 1 } }])) as
    Record<TextureGroup, { hue: { value: number }; brightness: { value: number } }>;
 const profileGrassHue = { value: 0 };
+const profileGrassHueIntensity = { value: 1 };
 
 /** Adds the active day profile's hue without changing the saved texture adjustments. */
-export function setProfileGrassHue(degrees: number) {
+export function setProfileGrassHue(degrees: number, intensity = 1) {
    profileGrassHue.value = degrees * Math.PI / 180;
+   profileGrassHueIntensity.value = intensity;
 }
 
 /** Recolor grass and green details while preserving flowers, stone and dry stalks. */
@@ -107,14 +115,15 @@ export function tintGrassDecoration<T extends Material>(material: T, greenOnly =
    material.onBeforeCompile = (shader, renderer) => {
       previous.call(material, shader, renderer);
       shader.uniforms.decorationGrassHue = profileGrassHue;
-      shader.fragmentShader = "uniform float decorationGrassHue;\n" + shader.fragmentShader.replace("#include <roughnessmap_fragment>", `
+      shader.uniforms.decorationGrassIntensity = profileGrassHueIntensity;
+      shader.fragmentShader = "uniform float decorationGrassHue;\nuniform float decorationGrassIntensity;\n" + shader.fragmentShader.replace("#include <roughnessmap_fragment>", `
          {
             vec3 grassOriginal = diffuseColor.rgb;
             float grassMask = ${greenOnly ? "smoothstep(0.95, 1.10, grassOriginal.g / max(grassOriginal.r, 0.001)) * smoothstep(1.10, 1.40, grassOriginal.g / max(grassOriginal.b, 0.001))" : "1.0"};
             float grassCos = cos(decorationGrassHue), grassSin = sin(decorationGrassHue);
             vec3 grassAxis = vec3(0.57735);
             vec3 grassRotated = grassOriginal * grassCos + cross(grassAxis, grassOriginal) * grassSin + grassAxis * dot(grassAxis, grassOriginal) * (1.0 - grassCos);
-            diffuseColor.rgb = mix(grassOriginal, clamp(grassRotated, 0.0, 1.0), grassMask);
+            diffuseColor.rgb = mix(grassOriginal, clamp(grassRotated, 0.0, 1.0), grassMask * decorationGrassIntensity);
          }
          #include <roughnessmap_fragment>`);
    };
@@ -123,12 +132,21 @@ export function tintGrassDecoration<T extends Material>(material: T, greenOnly =
 }
 const metalUniforms = { metalness: { value: 0.95 }, roughness: { value: 0.19 }, reflection: { value: 1.8 }, textureStrength: { value: 0.28 } };
 export const treeFoliageUniforms = { darkGreenLift: { value: 1 } };
+let nightWeight = 0;
+
+/** Blend the tree's day and night appearance with the sky's night transition. */
+export function setTreeNightWeight(weight: number) {
+   nightWeight = Math.max(0, Math.min(1, weight));
+   sync(useTerrainTextureTuning.getState().tunings);
+}
 
 function sync(tunings: Record<TextureGroup, TextureTuning>) {
-   treeFoliageUniforms.darkGreenLift.value = tunings.tree.darkGreenLift ?? DEFAULT_TREE_TUNING.darkGreenLift!;
+   const tree = tunings.tree;
+   const mix = (day: number, night: number | undefined) => day + ((night ?? day) - day) * nightWeight;
+   treeFoliageUniforms.darkGreenLift.value = mix(tree.darkGreenLift ?? 1, tree.nightDarkGreenLift);
    for (const group of TUNING_GROUPS) {
-      uniforms[group].hue.value = tunings[group].hue * Math.PI / 180;
-      uniforms[group].brightness.value = tunings[group].brightness;
+      uniforms[group].hue.value = (group === "tree" ? mix(tree.hue, tree.nightHue) : tunings[group].hue) * Math.PI / 180;
+      uniforms[group].brightness.value = group === "tree" ? mix(tree.brightness, tree.nightBrightness) : tunings[group].brightness;
    }
    for (const key of ["metalness", "roughness", "reflection", "textureStrength"] as const) metalUniforms[key].value = tunings["supply-metal"][key] ?? DEFAULT_METAL_TUNING[key]!;
 }
@@ -163,10 +181,13 @@ export const useTerrainTextureTuning = create<TextureTuningState>((set, get) => 
 
 const FRAGMENT = `
    {
-      float tuneCos = cos(textureHue + profileGrassHue), tuneSin = sin(textureHue + profileGrassHue);
+      float tuneCos = cos(textureHue), tuneSin = sin(textureHue);
       vec3 tuneAxis = vec3(0.57735);
       diffuseColor.rgb = diffuseColor.rgb * tuneCos + cross(tuneAxis, diffuseColor.rgb) * tuneSin + tuneAxis * dot(tuneAxis, diffuseColor.rgb) * (1.0 - tuneCos);
-      diffuseColor.rgb = clamp(diffuseColor.rgb, 0.0, 1.0) * textureBrightness;
+      vec3 tuned = diffuseColor.rgb;
+      float profileCos = cos(profileGrassHue), profileSin = sin(profileGrassHue);
+      vec3 shifted = tuned * profileCos + cross(tuneAxis, tuned) * profileSin + tuneAxis * dot(tuneAxis, tuned) * (1.0 - profileCos);
+      diffuseColor.rgb = clamp(mix(tuned, shifted, profileGrassIntensity), 0.0, 1.0) * textureBrightness;
    }
 `;
 
@@ -207,6 +228,7 @@ export function tuneTerrainMaterial<T extends Material>(material: T, group: Text
       }
       shader.uniforms.textureHue = uniforms[group].hue;
       shader.uniforms.profileGrassHue = group === "grass" ? profileGrassHue : { value: 0 };
+      shader.uniforms.profileGrassIntensity = group === "grass" ? profileGrassHueIntensity : { value: 0 };
       shader.uniforms.textureBrightness = uniforms[group].brightness;
       if (group === "supply-metal") {
          shader.uniforms.metalFinish = metalUniforms.metalness;
@@ -219,7 +241,7 @@ export function tuneTerrainMaterial<T extends Material>(material: T, group: Text
             .replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\nroughnessFactor = metalRoughness;")
             .replace("#include <lights_fragment_maps>", "#include <lights_fragment_maps>\nradiance *= metalReflection;\niblIrradiance *= metalReflection;\n#ifdef USE_CLEARCOAT\nclearcoatRadiance *= metalReflection;\n#endif");
       }
-      shader.fragmentShader = "uniform float textureHue;\nuniform float profileGrassHue;\nuniform float textureBrightness;\n" + shader.fragmentShader.replace("#include <roughnessmap_fragment>", `${FRAGMENT}#include <roughnessmap_fragment>`);
+      shader.fragmentShader = "uniform float textureHue;\nuniform float profileGrassHue;\nuniform float profileGrassIntensity;\nuniform float textureBrightness;\n" + shader.fragmentShader.replace("#include <roughnessmap_fragment>", `${FRAGMENT}#include <roughnessmap_fragment>`);
    };
    material.customProgramCacheKey = () => `${previousKey.call(material)}|texture-tuning-profile-hue|${group}|wood:${material.userData.woodSurface ?? "atlas"}|paint:${material.userData.corralPaint ?? "none"}`;
    return material;

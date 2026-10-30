@@ -1,15 +1,32 @@
 import { describe, expect, it } from "vitest";
 import database from "./portrait-animations.json";
-import { portraitDatabaseSchema, portraitResource } from "./portraitAnimations";
+import { portraitDatabaseSchema, portraitResource, scenarioPortrait } from "./portraitAnimations";
 import { createPortraitTimeline } from "@/components/portraitTimeline";
 
 describe("authored portrait animations", () => {
+  it("plays each scenario's chosen character and clip without changing the authored cycle", () => {
+    const parsed = portraitDatabaseSchema.parse(database);
+    const character = parsed.characters[1];
+    const originalSequence = [...character.sequence];
+    const clip = character.clips[0];
+    const selected = scenarioPortrait(parsed, character.id, clip.id);
+    expect(selected.character.id).toBe(character.id);
+    expect(selected.playback.sequence).toEqual([clip.id]);
+    expect(portraitResource(selected.playback, p => p).clips).toHaveLength(1);
+    expect(character.sequence).toEqual(originalSequence);
+    expect(scenarioPortrait(parsed, character.id, "cycle").playback.sequence).toEqual(originalSequence);
+    expect(portraitResource(scenarioPortrait(parsed, character.id, "none").playback, p => p).clips).toEqual([]);
+    expect(scenarioPortrait(parsed, "deleted-character", "deleted-clip").character.id).toBe("farmer");
+    expect(scenarioPortrait(parsed, character.id, "deleted-clip").animation).toBe("cycle");
+  });
   it("keeps weather previews per character and defaults legacy entries to no event", () => {
     const legacy = structuredClone(database);
     const parsed = portraitDatabaseSchema.parse(legacy);
     expect(parsed.characters[0].previewWeather).toBe("none");
     parsed.characters[0].previewWeather = "wind";
     expect(portraitDatabaseSchema.parse(parsed).characters[0].previewWeather).toBe("wind");
+    parsed.characters[0].previewWeather = "straw";
+    expect(portraitDatabaseSchema.parse(parsed).characters[0].previewWeather).toBe("straw");
     expect(portraitDatabaseSchema.safeParse({ ...parsed, characters: [{ ...parsed.characters[0], previewWeather: "storm" }] }).success).toBe(false);
   });
   it("preserves the chat cycle and resolves originals independently of reduced assets", () => {

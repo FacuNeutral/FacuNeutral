@@ -1,17 +1,26 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useId, useRef } from "react";
+import { portraitTintMatrix, type PortraitSkyWeather, type PortraitTint, type PortraitTintColors } from "./portraitTint";
 import { createPortraitTimeline, type PortraitResource } from "./portraitTimeline";
 import PortraitWeather from "./PortraitWeather";
 import type { PortraitWeatherEvent } from "./portraitWeatherEvents";
 export type { PortraitClip, PortraitResource } from "./portraitTimeline";
 
 /** Plays character-independent image sequences without rendering React every frame. */
-export default function AnimatedPortrait({ resource, alt, paused = false, weather = "none" }: {
+export default function AnimatedPortrait({ resource, alt, paused = false, weather = "none", hour = 12, tint = "auto", tintIntensity = 0.35, skyWeather = "clear", tintColors }: {
   resource: PortraitResource;
   alt: string;
   paused?: boolean;
   weather?: PortraitWeatherEvent;
+  hour?: number;
+  tint?: PortraitTint;
+  tintIntensity?: number;
+  skyWeather?: PortraitSkyWeather;
+  tintColors?: PortraitTintColors;
 }) {
   const host = useRef<HTMLSpanElement>(null);
+  const filterId = `portrait-tint-${useId().replace(/:/g, "")}`;
+  const effectiveWeather = skyWeather === "clear" && (weather === "rain" || weather === "hail") ? "overcast" : skyWeather;
+  const matrix = portraitTintMatrix(hour, tint, tintIntensity, effectiveWeather, tintColors);
   const sources = [...new Set([resource.base, ...resource.clips.flatMap(clip => clip.frames.map(frame => frame.src))])];
 
   useEffect(() => {
@@ -54,7 +63,12 @@ export default function AnimatedPortrait({ resource, alt, paused = false, weathe
   }, [resource, paused]);
 
   return <span ref={host} role="img" aria-label={alt} style={{ position: "absolute", inset: 0 }}>
-    {sources.map(src => <img key={src} src={src} alt="" aria-hidden="true" draggable={false} style={{ visibility: src === resource.base ? "visible" : "hidden" }} />)}
+    <svg width="0" height="0" aria-hidden="true" style={{ position: "absolute", pointerEvents: "none" }}><defs>
+      <filter id={filterId} colorInterpolationFilters="sRGB"><feColorMatrix type="matrix" values={matrix ?? "1 0 0 0 0 0 1 0 0 0 0 0 1 0 0 0 0 0 1 0"} /></filter>
+    </defs></svg>
+    <span className="animated-portrait-artwork" style={{ position: "absolute", inset: "calc(-1 * var(--portrait-artwork-overflow, 0px)) calc(-1 * var(--portrait-artwork-overflow, 0px)) 0" }}>
+      {sources.map(src => <img key={src} src={src} alt="" aria-hidden="true" draggable={false} style={{ visibility: src === resource.base ? "visible" : "hidden", ...(matrix ? { filter: `url(#${filterId}) drop-shadow(0 5px 3px #080d2530)` } : {}) }} />)}
+    </span>
     <PortraitWeather event={weather} paused={paused} />
   </span>;
 }

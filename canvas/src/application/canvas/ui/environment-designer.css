@@ -66,7 +66,7 @@
 .story-hud { position: absolute; inset: 0 var(--hud-clearance) 0 0; container: story-viewport / inline-size; pointer-events: none; }
 .story-hud > * { pointer-events: auto; }
 .story-workspace .story-narrator { width: calc(100% - 48px); max-width: 1100px; }
-.story-portrait-mask { --mask-bottom: 144px; --mask-inset: 38px; position: absolute; inset: -24px -12px 7px; mask-image: linear-gradient(#000 0 0), radial-gradient(ellipse closest-side, #000 98%, transparent 100%); mask-size: 100% calc(100% - var(--mask-bottom) * .5), calc(100% - var(--mask-inset)) var(--mask-bottom); mask-position: top center, bottom center; mask-repeat: no-repeat; }
+.story-portrait-mask { position: absolute; inset: -24px -12px 7px; }
 .story-portrait .story-portrait-mask img { top: 0; left: 0; width: 100%; height: 100%; object-fit: contain; }
 .story-camera-tools { position: absolute; z-index: 35; left: auto; top: var(--overlay-gap); right: calc(var(--app-offset) + var(--app-width) + var(--overlay-gap)); bottom: auto; display: flex; flex-direction: column; gap: 9px; padding: 11px; border-radius: 38px; }
 .story-camera-tools button { display: grid; place-items: center; width: 43px; height: 43px; border: 1px solid #666e79; border-radius: 50%; color: #d0d5de; cursor: pointer; background: linear-gradient(145deg, #20252a60, #070a0d60); transition: background .15s; }
@@ -102,7 +102,7 @@
  .story-workspace .story-narrator { width: calc(100% - 92px); }
  .story-camera-tools { padding: 8px; gap: 7px; }
  .story-camera-tools button { width: 35px; height: 35px; }
- .story-portrait-mask { --mask-bottom: 82px; --mask-inset: 32px; inset: -24px -12px 4px; }
+ .story-portrait-mask { inset: -24px -12px 4px; }
  .story-workspace .story-narration { padding-left: 92px; }
  .story-workspace .story-narrator { padding: 14px; }
 }
@@ -342,11 +342,31 @@
 }
 
 /* Desktop guide geometry; compact viewports override it below. */
-.story-workspace .story-portrait { width: 150px; height: 158px; }
+.story-workspace .story-portrait { width: 150px; height: 158px; --portrait-cutout-x: 38px; --portrait-cutout-y: 43px; --portrait-artwork-overflow: 80px; }
 .story-workspace .story-portrait::before { inset: 12px 0 0; border-width: 7px; }
 .story-workspace .story-portrait::after { inset: 19px 7px 7px; }
 .story-workspace .story-portrait-trail { inset: 12px 0 0; padding: 7px; }
-.story-workspace .story-portrait-mask { --mask-bottom: 144px; --mask-inset: 38px; inset: -24px -12px 7px; }
+.story-workspace .story-portrait-mask { inset: -24px -12px 7px; }
+/* Keep the upper silhouette free and trim only the bust along the backing circle. */
+.story-workspace .story-portrait-mask .animated-portrait-artwork {
+ mask-image: radial-gradient(ellipse closest-side, #000 calc(100% - .5px), transparent 100%), linear-gradient(#000 0 0);
+ mask-size: calc(100% - var(--portrait-cutout-x) - 2 * var(--portrait-artwork-overflow)) calc(100% - var(--portrait-cutout-y) - var(--portrait-artwork-overflow)), 100% calc(75% + (var(--portrait-cutout-y) + var(--portrait-artwork-overflow)) / 4);
+ mask-position: center bottom, center top;
+ mask-repeat: no-repeat;
+}
+.story-workspace .story-portrait .story-portrait-mask img {
+ top: var(--portrait-artwork-overflow);
+ left: var(--portrait-artwork-overflow);
+ width: calc(100% - 2 * var(--portrait-artwork-overflow));
+ height: calc(100% - var(--portrait-artwork-overflow));
+}
+/* Compensate for the shared transparent padding in all eight storm sprites. */
+.story-workspace .story-portrait[data-character="strom-farmer"] .animated-portrait-artwork {
+ mask-image: radial-gradient(ellipse closest-side, #000 calc(100% - .5px), transparent 100%), linear-gradient(#000 0 0), linear-gradient(#000 0 0);
+ mask-size: calc(100% - var(--portrait-cutout-x) - 2 * var(--portrait-artwork-overflow)) calc(100% - var(--portrait-cutout-y) - var(--portrait-artwork-overflow)), 100% calc(75% + (var(--portrait-cutout-y) + var(--portrait-artwork-overflow)) / 4), 50% calc(90% + (var(--portrait-cutout-y) + var(--portrait-artwork-overflow)) / 10);
+ mask-position: center bottom, center top, right top;
+}
+.story-workspace .story-portrait[data-character="strom-farmer"] .story-portrait-mask img { transform: translate(-5%, 10%) scale(1.425); transform-origin: 50% 100%; }
 
 /* Compact dialogue actions share the panel's quieter violet accents. */
 .story-actions > div { gap: 10px; }
@@ -365,11 +385,11 @@
 }
 @container story-viewport (max-width: 760px) {
  .story-workspace .story-narrator { gap: 10px; min-height: 0; border-radius: 22px; }
- .story-workspace .story-portrait { width: 100px; height: 106px; top: -22px; }
+ .story-workspace .story-portrait { width: 100px; height: 106px; top: -22px; --portrait-cutout-x: 26px; --portrait-cutout-y: 29px; }
  .story-workspace .story-portrait::before { inset: 8px 0 0; border-width: 5px; }
  .story-workspace .story-portrait::after { inset: 13px 5px 5px; }
  .story-workspace .story-portrait-trail { inset: 8px 0 0; padding: 5px; }
- .story-workspace .story-portrait-mask { --mask-bottom: 96px; --mask-inset: 26px; inset: -16px -8px 5px; }
+ .story-workspace .story-portrait-mask { inset: -16px -8px 5px; }
  .story-workspace .story-narration { padding-left: 108px; min-height: 64px; }
  .story-actions { width: auto; justify-self: end; padding-top: 0; border-top: 0; }
  .story-actions > div { flex-wrap: nowrap; }
@@ -383,7 +403,6 @@
 }
 @container story-viewport (max-width: 480px) {
  .story-workspace .story-portrait { top: -48px; width: 88px; height: 94px; }
- .story-workspace .story-portrait-mask { --mask-bottom: 84px; --mask-inset: 24px; }
  .story-workspace .story-narration { padding: 40px 0 0; min-height: 0; }
 }
 
@@ -428,6 +447,11 @@
  top: auto; right: auto; left: calc((100% - var(--story-workspace-inset)) / 2); transform: translateX(-50%);
  bottom: calc(var(--overlay-gap) * 2 + var(--story-dialogue-height, 194px));
  transition: none;
+}
+@media (max-width: 600px) {
+ .environment-designer[data-hud-layout="compact"] .story-weather {
+  bottom: calc(var(--overlay-gap) * 2 + var(--story-dialogue-height, 194px) + 70px);
+ }
 }
 /* Center navigation in the visible scene rather than the narrower dialogue HUD. */
 .environment-designer .story-top { left: calc((100% + var(--story-hud-inset) - var(--story-workspace-inset)) / 2); }

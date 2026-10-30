@@ -13,6 +13,15 @@ export const controlProfileSchema = z.object({
    scanSpeed: z.number().min(0.25).max(4),
    scanDuration: z.number().min(0.5).max(20),
    cameraMotion: z.boolean(),
+   portraitCharacter: z.string().regex(/^[a-z0-9-]+$/).max(80).default("farmer"),
+   portraitAnimation: z.string().regex(/^[a-z0-9-]+$/).max(80).default("cycle"),
+   portraitEvent: z.enum(["none", "rain", "hail", "wind", "straw"]).default("none"),
+   portraitTint: z.enum(["auto", "day", "morning", "evening", "night", "cloudy"]).default("auto"),
+   portraitTintIntensity: z.number().min(0).max(1).default(0.35),
+   portraitTintColors: z.object({
+      morning: z.string().regex(/^#[0-9a-fA-F]{6}$/), evening: z.string().regex(/^#[0-9a-fA-F]{6}$/),
+      night: z.string().regex(/^#[0-9a-fA-F]{6}$/), cloudy: z.string().regex(/^#[0-9a-fA-F]{6}$/),
+   }).optional(),
 });
 export const controlsDatabaseSchema = z.object({
    version: z.literal(1),

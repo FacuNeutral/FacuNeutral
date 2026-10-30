@@ -1,0 +1,78 @@
+{
+  "source": "canvas/src/assets/images/chat/strom-farmer/sheets/wind-v12.png",
+  "width": 1774,
+  "height": 887,
+  "cellSize": 444,
+  "columns": 4,
+  "rows": 2,
+  "rowOffsets": [
+    0,
+    28
+  ],
+  "frames": [
+    {
+      "name": "wind-v13-01",
+      "left": 72,
+      "top": 100,
+      "right": 407,
+      "bottom": 416,
+      "touchesEdge": false
+    },
+    {
+      "name": "wind-v13-02",
+      "left": 71,
+      "top": 100,
+      "right": 405,
+      "bottom": 416,
+      "touchesEdge": false
+    },
+    {
+      "name": "wind-v13-03",
+      "left": 66,
+      "top": 100,
+      "right": 403,
+      "bottom": 416,
+      "touchesEdge": false
+    },
+    {
+      "name": "wind-v13-04",
+      "left": 66,
+      "top": 100,
+      "right": 400,
+      "bottom": 416,
+      "touchesEdge": false
+    },
+    {
+      "name": "blink-v13-01",
+      "left": 72,
+      "top": 100,
+      "right": 407,
+      "bottom": 415,
+      "touchesEdge": false
+    },
+    {
+      "name": "blink-v13-02",
+      "left": 71,
+      "top": 100,
+      "right": 405,
+      "bottom": 415,
+      "touchesEdge": false
+    },
+    {
+      "name": "blink-v13-03",
+      "left": 67,
+      "top": 100,
+      "right": 402,
+      "bottom": 415,
+      "touchesEdge": false
+    },
+    {
+      "name": "blink-v13-04",
+      "left": 66,
+      "top": 100,
+      "right": 400,
+      "bottom": 415,
+      "touchesEdge": false
+    }
+  ]
+}

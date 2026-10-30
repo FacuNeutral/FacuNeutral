@@ -35,9 +35,20 @@ describe("hourly lighting profiles", () => {
       expect(resolveLighting(3, settings).ambient).toBe(1);
    });
 
+   it("interpolates and preserves the grass filter intensity in profiles", () => {
+      const settings = fixture();
+      settings.profiles.day.grassHueIntensity = 0;
+      settings.profiles.sunset.grassHueIntensity = 0.8;
+      const scene = { ...createScenarioDatabase().scenarios[0], lighting: settings };
+      const saved = scenarioSchema.parse(JSON.parse(JSON.stringify(scene)));
+      expect(resolveLighting(12, saved.lighting).grassHueIntensity).toBe(0);
+      expect(resolveLighting(15, saved.lighting).grassHueIntensity).toBeCloseTo(0.4);
+      expect(resolveLighting(18, saved.lighting).grassHueIntensity).toBe(0.8);
+   });
+
    it("retains legacy settings at noon and supplies independent defaults", () => {
       const settings = { ambient: 0, sun: 2, color: "#123456", shadows: false, lanternIntensity: 0 };
-      expect(resolveLighting(12, settings)).toEqual({ ...settings, grassHue: 0 });
+      expect(resolveLighting(12, settings)).toEqual({ ...settings, grassHue: 0, grassHueIntensity: 1 });
       expect(resolveLighting(22, settings).color).toBe("#7b3aff");
       expect(resolveLighting(22, settings).lanternIntensity).toBe(0);
       expect(Number.isFinite(resolveLighting(0).ambient)).toBe(true);

@@ -61,6 +61,9 @@ export function LightingControls({ scene }: { scene: Scenario }) {
       <label className="block text-sm">Tono del pasto: {(profile.grassHue ?? 0).toFixed(0)}°
          <input aria-label="Tono del pasto del perfil" className={input} type="range" min="-180" max="180" step="1" value={profile.grassHue ?? 0} onChange={event => updateProfile({ grassHue: +event.target.value })} />
       </label>
+      <label className="block text-sm">Intensidad del tono del pasto: {Math.round((profile.grassHueIntensity ?? 1) * 100)}%
+         <input aria-label="Intensidad del tono del pasto del perfil" className={input} type="range" min="0" max="1" step="0.01" value={profile.grassHueIntensity ?? 1} onChange={event => updateProfile({ grassHueIntensity: +event.target.value })} />
+      </label>
       <div className="editor-summary-row"><span>Faroles colocados</span><strong>{count}</strong></div>
       <button className="editor-button" onClick={() => { useEditorStore.getState().clearSelection(); set({ mode: "placement", layer: "structures", catalogType: "path-lantern", navigationTool: "edit" }); }}>Ver farolas en Estructuras</button>
       <button className="editor-button" aria-pressed={editing} onClick={() => set({ lanternEdit: !editing, navigationTool: "edit", puddleEdit: false, hailPaint: "off", litterPaint: "off" })}>{editing ? "Terminar edición de faroles" : "Colocar / quitar faroles"}</button>

@@ -12,7 +12,7 @@ import { HOUSE_MODELS, type HouseVariant } from "./houseModel";
 import { getHouseInteriorModel } from "./houseInteriorModel";
 import HouseFire from "./HouseFire";
 import { animateSensorLed, createSensorLedMaterial, SENSOR_LED_GEOMETRY } from "../sensor/sensorModel";
-import { tuneTerrainMaterial } from "../../../state/terrainTextureTuning";
+import { tintGrassDecoration, tuneTerrainMaterial } from "../../../state/terrainTextureTuning";
 
 export default function HouseInterior({ placement, variant, preview = false }: { placement: EnvironmentPlacement; variant: HouseVariant; preview?: boolean }) {
    const resultMode = useContext(InfraredResultContext);
@@ -48,8 +48,13 @@ export default function HouseInterior({ placement, variant, preview = false }: {
    const materials = useMemo(() => {
       const copies = [...batches.map(batch => batch.material.clone()), source.material.clone()];
       copies.forEach(material => { material.userData.labPreview = true; tuneTerrainMaterial(material, "house"); });
+      batches.forEach((batch, index) => {
+         if (batch.geometry.name === "house-room-grass") tintGrassDecoration(copies[index], false);
+         if (batch.geometry.name === "house-room-outdoorLeaf") tintGrassDecoration(copies[index]);
+      });
       // Coverage fading keeps the merged exterior depth-tested against its own hidden faces.
       const exteriorMaterial = copies[copies.length - 1];
+      tintGrassDecoration(exteriorMaterial);
       exteriorMaterial.alphaHash = true;
       exteriorMaterial.transparent = false;
       exteriorMaterial.depthWrite = true;

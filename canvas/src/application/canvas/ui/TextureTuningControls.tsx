@@ -27,13 +27,13 @@ export default function TextureTuningControls({ group, className = "", labelClas
    const changed = Object.entries(defaults).some(([key, value]) => tuning[key as keyof typeof tuning] !== value);
    return <div className="space-y-2">
       {group === "enclosure" && <WoodPaletteControls />}
-      <label className={labelClassName}>Tono · {TEXTURE_GROUP_LABELS[group]}: {Math.round(tuning.hue)}°
+      <label className={labelClassName}>Tono{group === "tree" ? " diurno" : ""} · {TEXTURE_GROUP_LABELS[group]}: {Math.round(tuning.hue)}°
          <input aria-label={`Tono de ${TEXTURE_GROUP_LABELS[group]}`} className={className} style={track(HUE_GRADIENT)} type="range" min={-HUE_RANGE} max={HUE_RANGE} step={1} value={tuning.hue} onChange={(e) => setTuning(group, { hue: +e.target.value })} />
       </label>
-      <label className={labelClassName}>Brillo · {TEXTURE_GROUP_LABELS[group]}: {Math.round(tuning.brightness * 100)}%
+      <label className={labelClassName}>Brillo{group === "tree" ? " diurno" : ""} · {TEXTURE_GROUP_LABELS[group]}: {Math.round(tuning.brightness * 100)}%
          <input aria-label={`Brillo de ${TEXTURE_GROUP_LABELS[group]}`} className={className} style={track(BRIGHTNESS_GRADIENT)} type="range" min={BRIGHTNESS_RANGE[0]} max={BRIGHTNESS_RANGE[1]} step={0.01} value={tuning.brightness} onChange={(e) => setTuning(group, { brightness: +e.target.value })} />
       </label>
-      {group === "tree" && <label className={labelClassName}>Aclarar verdes oscuros: {Math.round((tuning.darkGreenLift ?? 1) * 100)}%
+      {group === "tree" && <label className={labelClassName}>Aclarar verdes oscuros de día: {Math.round((tuning.darkGreenLift ?? 1) * 100)}%
          <input aria-label="Aclarar verdes oscuros del árbol" className={className} style={track("linear-gradient(90deg, #293516, #a5b957)")} type="range" min={0} max={3} step={0.01} value={tuning.darkGreenLift ?? 1} onChange={(event) => setTuning(group, { darkGreenLift: +event.target.value })} />
          <span className="block text-xs opacity-70">0% conserva las sombras originales; 100% es el ajuste actual.</span>
       </label>}
@@ -51,6 +51,20 @@ export default function TextureTuningControls({ group, className = "", labelClas
          </label>;
       })}
       <button type="button" className="editor-button" disabled={!changed} onClick={() => setTuning(group, defaults)}>{group === "supply-metal" ? "Restablecer metal" : "Restablecer color"}</button>
+      {group === "tree" && <fieldset className="space-y-2">
+         <legend>Ajuste nocturno · Árboles</legend>
+         <p className="text-xs opacity-70">Se aplica gradualmente al anochecer y vuelve al ajuste diurno al amanecer.</p>
+         <label className={labelClassName}>Tono nocturno: {Math.round(tuning.nightHue ?? tuning.hue)}°
+            <input aria-label="Tono nocturno de árboles" className={className} style={track(HUE_GRADIENT)} type="range" min={-HUE_RANGE} max={HUE_RANGE} step={1} value={tuning.nightHue ?? tuning.hue} onChange={event => setTuning(group, { nightHue: +event.target.value })} />
+         </label>
+         <label className={labelClassName}>Brillo nocturno: {Math.round((tuning.nightBrightness ?? tuning.brightness) * 100)}%
+            <input aria-label="Brillo nocturno de árboles" className={className} style={track(BRIGHTNESS_GRADIENT)} type="range" min={BRIGHTNESS_RANGE[0]} max={BRIGHTNESS_RANGE[1]} step={0.01} value={tuning.nightBrightness ?? tuning.brightness} onChange={event => setTuning(group, { nightBrightness: +event.target.value })} />
+         </label>
+         <label className={labelClassName}>Aclarar verdes oscuros de noche: {Math.round((tuning.nightDarkGreenLift ?? tuning.darkGreenLift ?? 1) * 100)}%
+            <input aria-label="Aclarar verdes oscuros de árboles de noche" className={className} style={track("linear-gradient(90deg, #293516, #a5b957)")} type="range" min={0} max={3} step={0.01} value={tuning.nightDarkGreenLift ?? tuning.darkGreenLift ?? 1} onChange={event => setTuning(group, { nightDarkGreenLift: +event.target.value })} />
+         </label>
+         <button type="button" className="editor-button" onClick={() => setTuning(group, { nightHue: undefined, nightBrightness: undefined, nightDarkGreenLift: undefined })}>Igualar al ajuste diurno</button>
+      </fieldset>}
       {group === "supply-system" && <details open><summary className={labelClassName}>Metal independiente</summary>
          <TextureTuningControls group="supply-metal" className={className} labelClassName={labelClassName} />
       </details>}

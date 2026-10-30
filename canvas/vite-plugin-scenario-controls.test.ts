@@ -29,15 +29,30 @@ afterAll(async () => {
 
 describe("scenario control profiles", () => {
    it("persists independent profiles and the last selection in the physical JSON", async () => {
-      const database = structuredClone(defaults);
+      const database = controlsDatabaseSchema.parse(defaults);
       database.selected = "storm";
       database.profiles.storm.hour = 3.25;
+      database.profiles.storm.portraitCharacter = "farmer-rain";
+      database.profiles.storm.portraitAnimation = "none";
+      database.profiles.storm.portraitEvent = "hail";
       database.profiles.entities.infrared = "result";
       const response = await fetch(base, { method: "PUT", body: JSON.stringify(database) });
       expect(response.ok).toBe(true);
       expect(await (await fetch(base)).json()).toEqual(database);
       expect(JSON.parse(await readFile(file, "utf8"))).toEqual(database);
       expect(database.profiles.general).toEqual(defaults.profiles.general);
+   });
+   it("migrates older profiles and validates portrait events before saving", () => {
+      const legacy = JSON.parse(JSON.stringify(defaults));
+      for (const profile of Object.values(legacy.profiles) as Record<string, unknown>[]) {
+         delete profile.portraitCharacter;
+         delete profile.portraitAnimation;
+         delete profile.portraitEvent;
+      }
+      const parsed = controlsDatabaseSchema.parse(legacy);
+      expect(parsed.profiles.storm).toMatchObject({ portraitCharacter: "farmer", portraitAnimation: "cycle", portraitEvent: "none" });
+      expect(controlsDatabaseSchema.safeParse({ ...parsed, profiles: { ...parsed.profiles,
+         storm: { ...parsed.profiles.storm, portraitEvent: "invalid" } } }).success).toBe(false);
    });
    it("rejects malformed, incomplete and foreign-origin writes without losing saved data", async () => {
       const saved = await readFile(file, "utf8");

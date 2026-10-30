@@ -8,7 +8,7 @@ export const portraitDatabaseSchema = z.object({
   schemaVersion: z.literal(1),
   characters: z.array(z.object({
     id, name: z.string().min(1).max(100), base: id,
-    previewWeather: z.enum(["none", "rain", "hail", "wind"]).default("none"),
+    previewWeather: z.enum(["none", "rain", "hail", "wind", "straw"]).default("none"),
     frames: z.array(z.object({ id, original: asset, reduced: asset, review })).min(1).max(100),
     clips: z.array(z.object({ id, name: z.string().min(1).max(100), durationMs: z.number().int().min(16).max(10000).default(65), pauseMs: z.number().int().min(0).max(60000), repeat: z.number().int().min(1).max(10), frames: z.array(z.object({ frameId: id, durationMs: z.number().int().min(16).max(10000).optional() })).min(1).max(100) })).min(1).max(30),
     sequence: z.array(id).min(1).max(30),
@@ -28,6 +28,16 @@ export const portraitDatabaseSchema = z.object({
 });
 export type PortraitDatabase = z.infer<typeof portraitDatabaseSchema>;
 export type PortraitCharacter = PortraitDatabase["characters"][number];
+/** Resolve removed character/clip references without breaking saved scenarios. */
+export function scenarioPortrait(database: PortraitDatabase, characterId: string, animationId: string) {
+  const character = database.characters.find(c => c.id === characterId)
+    ?? database.characters.find(c => c.id === "farmer") ?? database.characters[0];
+  const animation = animationId === "none" || character.clips.some(c => c.id === animationId)
+    ? animationId : "cycle";
+  return { character, animation, playback: { ...character,
+    sequence: animation === "none" ? [] : animation === "cycle" ? character.sequence : [animation],
+  } };
+}
 export function portraitResource(character: PortraitCharacter, resolve: (file: string) => string, original = false): PortraitResource {
   const src = (id: string) => { const f = character.frames.find(f => f.id === id)!; return resolve(original ? f.original : f.reduced); };
   return { base: src(character.base), clips: character.sequence.map(id => {

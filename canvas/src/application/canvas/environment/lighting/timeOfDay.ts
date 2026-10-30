@@ -108,6 +108,7 @@ export function resolveLighting(hour: number, settings?: LightingSettings) {
       ambient: mix(a.ambient, b.ambient), sun: mix(a.sun, b.sun),
       lanternIntensity: mix(a.lanternIntensity, b.lanternIntensity),
       grassHue: mix(a.grassHue ?? 0, b.grassHue ?? 0),
+      grassHueIntensity: mix(a.grassHueIntensity ?? 1, b.grassHueIntensity ?? 1),
       color: `#${new Color(a.color).lerp(new Color(b.color), k).getHexString()}`,
       shadows: settings?.shadows ?? true,
    };

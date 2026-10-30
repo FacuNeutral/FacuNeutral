@@ -47,7 +47,7 @@ export default function PortraitWeather({ event, paused = false }: { event: Port
   });
   return <span className="portrait-weather" data-event={event} data-paused={paused} aria-hidden="true">
     <svg viewBox="0 0 180 210" fill="none" preserveAspectRatio="none">
-      {event !== "wind" && Array.from({ length: 24 }, (_, i) =>
+      {(event === "rain" || event === "hail") && Array.from({ length: 24 }, (_, i) =>
         <path className="portrait-weather-rain" key={`rain-${i}`} d={`M${(i * 47) % 194 - 5} -25l-5 17`} style={timing(i, .78 + i % 4 * .12)} />)}
       {event === "hail" && Array.from({ length: 10 }, (_, i) =>
         <g className="portrait-weather-hail" key={`hail-${i}`} style={timing(i, 1.25 + i % 3 * .18)}><circle cx={12 + i * 17} cy="-12" r={1.6 + i % 3 * .35} /><path d={`m${10 + i * 17} -13 2-1`} /></g>)}
@@ -58,6 +58,14 @@ export default function PortraitWeather({ event, paused = false }: { event: Port
         </g>)}
         {Array.from({ length: 5 }, (_, i) => <WindLeaf key={i} index={i} />)}
       </>}
+      {event === "straw" && Array.from({ length: 5 }, (_, i) => <g key={i} className="portrait-weather-straw" style={{
+        "--straw-y": `${26 + i * 35}px`, "--straw-sway": `${i % 2 ? -14 : 13}px`,
+        animationDuration: `${12 + i * 2}s`, animationDelay: `${-i * 3.1}s`,
+      } as CSSProperties}>
+        {i % 3 === 0 ? <path d="M-5 0 Q0-5 6-3 Q3 2-5 0Z" fill="#b7c78a" stroke="#879861" strokeWidth=".4" />
+          : i % 3 === 1 ? <path d="M-5 3 Q-2-5 6-5 Q3 0-5 3Z M-4 2 L4-4" fill="#fff9ed" stroke="#d6cbbb" strokeWidth=".55" />
+          : <path d="M-6 2 Q0-1 7-3 M-1 0 l-2-2 M2-1 l2 2" stroke="#d7b477" strokeWidth="1" strokeLinecap="round" />}
+      </g>)}
     </svg>
   </span>;
 }

@@ -7,7 +7,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import { CanvasTexture, DirectionalLight, HemisphereLight, Object3D, ShaderChunk, SRGBColorSpace } from "three";
 import { resolveLighting, resolveTimeOfDay } from "./timeOfDay";
-import { setProfileGrassHue } from "../../state/terrainTextureTuning";
+import { setProfileGrassHue, setTreeNightWeight } from "../../state/terrainTextureTuning";
 import { type WeatherMode, type WeatherSettings, tintForWeather, weatherSettings } from "../weather/weatherMode";
 
 // Preserve Three's five-tap Vogel PCF pattern exactly, rotating a constant disk
@@ -51,7 +51,7 @@ function drawSky(canvas: HTMLCanvasElement, sky: string[], stars: number) {
 
 interface LightingProps {
    hour: number;
-   settings?: { ambient: number; sun: number; color: string; shadows: boolean; grassHue?: number };
+   settings?: { ambient: number; sun: number; color: string; shadows: boolean; grassHue?: number; grassHueIntensity?: number };
    weather?: WeatherMode | WeatherSettings;
    shadowExtent?: number;
    shadowCenter?: [number, number];
@@ -60,10 +60,16 @@ interface LightingProps {
 export default function TimeOfDayLighting(props: LightingProps) {
    const debug = useCanvasDebug();
    const grassHue = props.settings?.grassHue ?? resolveLighting(props.hour).grassHue;
+   const grassHueIntensity = props.settings?.grassHueIntensity ?? resolveLighting(props.hour).grassHueIntensity;
+   const nightWeight = resolveTimeOfDay(props.hour).stars;
    useLayoutEffect(() => {
-      setProfileGrassHue(grassHue);
+      setProfileGrassHue(grassHue, grassHueIntensity);
       return () => setProfileGrassHue(0);
-   }, [grassHue]);
+   }, [grassHue, grassHueIntensity]);
+   useLayoutEffect(() => {
+      setTreeNightWeight(nightWeight);
+      return () => setTreeNightWeight(0);
+   }, [nightWeight]);
    // Disabled lighting never constructs a sky texture or subscribes to frames.
    return debugEffectEnabled(debug, "lighting") ? <ActiveLighting {...props} />
       : <><color attach="background" args={["#7d8b96"]} /><ambientLight intensity={2} /></>;

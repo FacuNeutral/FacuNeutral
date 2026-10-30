@@ -17,7 +17,7 @@ describe("automatic control persistence", () => {
       const { useScenarioControls } = await import("./scenarioControlsStore");
       await useScenarioControls.getState().load();
       useScenarioControls.getState().patch("storm", { hour: 2 });
-      useScenarioControls.getState().patch("storm", { hour: 3, infrared: "result" });
+      useScenarioControls.getState().patch("storm", { hour: 3, infrared: "result", portraitCharacter: "farmer-rain", portraitAnimation: "none", portraitEvent: "straw" });
       useScenarioControls.getState().select("storm");
       release();
       await useScenarioControls.getState().save();
@@ -25,6 +25,7 @@ describe("automatic control persistence", () => {
       expect(writes[1].selected).toBe("storm");
       expect(writes[1].profiles.storm.hour).toBe(3);
       expect(writes[1].profiles.storm.infrared).toBe("result");
+      expect(writes[1].profiles.storm).toMatchObject({ portraitCharacter: "farmer-rain", portraitAnimation: "none", portraitEvent: "straw" });
       expect(writes[1].profiles.general).toEqual(defaults.profiles.general);
       expect(useScenarioControls.getState().status).toBe("saved");
    });
