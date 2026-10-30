@@ -25,3 +25,9 @@ Preserve the farmer's identity and reference pose, allowing the arms to support 
 Request: a forest guide with a few fireflies and drifting leaves.
 
 Keep the guide in the reference bust pose and rounded avatar silhouette. Place a small number of painted leaves and subtle firefly glows around the shoulders, away from the eyes and smile. Leave most surrounding pixels transparent and keep the face dominant at thumbnail size. Do not add an opaque forest background or a full-screen haze.
+
+## Light rain, protective hands and a blink
+
+Request: preserve the supplied farmer's details, add restrained wet droplets and mild concern, raise both hands above the head to shelter from rain, and suggest walking through a slight forward inclination. Generate open, half-blink and closed-blink sources with consistent warm illumination. Preserve the exact neutral file for the loop return; do not brighten or darken the full portrait during eyelid changes.
+
+Generated example, pending user review: `canvas/src/assets/images/chat/farmer-rain-v1/`, with full-resolution sources under `originals/` and prompt/integration notes in `generation-notes.md`. The canvas animation editor lists it as **Guía de la granja · lluvia**. Its test weather is independent of scenario weather. Render rain, rain with hail, and leaves with white curled wind trails in a transparent foreground layer that extends beyond the circular backing; do not bake changing particles into blink frames.

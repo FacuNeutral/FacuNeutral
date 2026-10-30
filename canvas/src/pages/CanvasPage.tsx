@@ -2,7 +2,7 @@
 //* @context Canvas
 //* @utility Root canvas sections; VITE_PRODUCTION opens the presentation-only environment simulator.
 
-import { useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { Canvas, CanvasSandBox } from "@/application/canvas";
 import CanvasDebugSettingsProvider from "@/application/canvas/development/debug/CanvasDebugSettingsProvider";
 import CanvasDebugMode from "@/application/canvas/development/debug/CanvasDebugMode";
@@ -13,14 +13,16 @@ import ScenarioEditor from "@/application/canvas/ui/ScenarioEditor";
 import { useEditorStore } from "@/zustand/editor/editor.store";
 
 const IS_PRODUCTION = import.meta.env.VITE_PRODUCTION?.toLowerCase() === "true";
+const PortraitAnimationLab = lazy(() => import("@/application/canvas/development/PortraitAnimationLab"));
 
 export default function CanvasPage() {
    const [section, setSection] = useState<CanvasSection>(() => {
       if (IS_PRODUCTION) return "designer";
+      if (new URLSearchParams(window.location.search).has("portraitLab")) return "portraits";
       if (new URLSearchParams(window.location.search).has("labModel")) return "lab";
       try {
          const saved = localStorage.getItem("poultry-track:canvas-section");
-         if (saved === "editor" || saved === "sandbox" || saved === "lab" || saved === "debug") return saved;
+         if (saved === "editor" || saved === "sandbox" || saved === "lab" || saved === "debug" || saved === "portraits") return saved;
       } catch { /* Storage may be unavailable. */ }
       return "designer";
    });
@@ -41,9 +43,10 @@ export default function CanvasPage() {
                {section === "designer" && <EnvironmentDesigner>{sectionMenu}</EnvironmentDesigner>}
                {section === "editor" && (editing ? <ScenarioEditor /> : <EnvironmentDesigner>{sectionMenu}</EnvironmentDesigner>)}
                {section === "sandbox" && <CanvasSandBox standalone />}
+               {section === "portraits" && <Suspense fallback={<p>Cargando editor de animaciones…</p>}><PortraitAnimationLab /></Suspense>}
                {section === "debug" && <CanvasDebugMode source={scene} onExit={() => setSection(previousSection.current)} />}
                {section === "lab" && <ModelTestLab sectionNavigation={false} onSandbox={() => setSection("sandbox")} onEditor={() => setSection("editor")} />}
-               {(section === "sandbox" || section === "lab" || (section === "editor" && editing)) && sectionMenu}
+               {(section === "sandbox" || section === "lab" || section === "portraits" || (section === "editor" && editing)) && sectionMenu}
             </>}
          </CanvasDebugSettingsProvider>
       </main>

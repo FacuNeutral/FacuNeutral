@@ -1,7 +1,10 @@
-import { useCallback, useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { ChevronLeft, ChevronRight, Minus, Plus, House, Smartphone, Tablet, PanelRightOpen } from "lucide-react";
 import { PrimaryButton } from "@/components/ui/primary-button";
-import farmerPhoto from "@/assets/images/farmer-photo.png";
+import AnimatedPortrait from "@/components/AnimatedPortrait";
+import { resolveReducedPortrait } from "@/assets/images/chat/farmer-v1/resource";
+import { portraitResource } from "../data/portraitAnimations";
+import { usePortraitDatabase } from "../state/portraitAnimations";
 import story from "../data/environment-story.json";
 import Canvas from "../Canvas";
 import DeveloperCredit from "./DeveloperCredit";
@@ -76,6 +79,8 @@ function MenuSkeleton({ layout = "row", count = 4 }: { layout?: "row" | "column"
 
 /** Story navigation previews saved control profiles without rewriting the authored farm. */
 export default function EnvironmentDesigner({ children }: { children?: ReactNode }) {
+   const { database: portraitDatabase } = usePortraitDatabase();
+   const farmerPortrait = useMemo(() => portraitResource(portraitDatabase.characters.find(c => c.id === "farmer") ?? portraitDatabase.characters[0], resolveReducedPortrait), [portraitDatabase]);
    const controlProfile = useScenarioControls(state => state.database.selected);
    const viewControls = useRef<CanvasViewControls>(null);
    const hostRef = useRef<HTMLDivElement>(null);
@@ -200,7 +205,7 @@ export default function EnvironmentDesigner({ children }: { children?: ReactNode
 
       <section ref={dialogueRef} className="story-narrator story-glass" aria-label={ui.dialogueLabel}>
          {loading && <MenuSkeleton layout="dialogue" />}
-         <div className="story-portrait"><span className="story-portrait-trail" aria-hidden="true" /><div className="story-portrait-mask"><img src={farmerPhoto} alt={narrator.portraitAlt} /></div></div>
+         <div className="story-portrait"><span className="story-portrait-trail" aria-hidden="true" /><div className="story-portrait-mask"><AnimatedPortrait resource={farmerPortrait} alt={narrator.portraitAlt} paused={loading} /></div></div>
          <div className="story-narration" aria-live="polite" aria-atomic="true">
             <div className="story-speaker"><span>{narrator.name}</span><span className="story-dialogue-stage">{stages[stageIndex].label}</span></div>
             <div key={`${scenarioId}-${stepId}`} className="story-dialogue">{step.dialogue.map((paragraph, index) => <p key={index}>{paragraph}</p>)}</div>

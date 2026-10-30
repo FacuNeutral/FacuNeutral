@@ -1,0 +1,35 @@
+import type { CSSProperties } from "react";
+import type { PortraitWeatherEvent } from "./portraitWeatherEvents";
+import "./portrait-weather.css";
+
+// Distinct open sweeps and curls, authored in the shared foreground coordinates.
+const windPaths = [
+  "M-18 40 C18 20 37 66 66 47 C89 31 64 15 59 32 C54 49 94 51 129 26 S178 14 202 23",
+  "M-20 116 C15 93 35 101 47 115 C61 132 86 123 83 109 C79 91 58 103 72 115 C93 134 143 81 201 97",
+  "M-22 172 C16 151 43 178 69 163 S104 142 139 152 S176 181 202 157",
+  "M-18 79 C18 85 27 57 46 64 C67 72 39 94 35 77 C31 61 69 53 108 70 S164 91 201 62",
+  "M-15 201 C18 172 43 193 77 180 C115 165 102 144 90 157 C78 172 131 183 161 166 L201 146",
+];
+
+/** Transparent foreground; the caller owns the event independently of portrait frames. */
+export default function PortraitWeather({ event, paused = false }: { event: PortraitWeatherEvent; paused?: boolean }) {
+  if (event === "none") return null;
+  const timing = (index: number, duration: number): CSSProperties => ({
+    animationDuration: `${duration}s`, animationDelay: `${-index * .317}s`,
+  });
+  return <span className="portrait-weather" data-event={event} data-paused={paused} aria-hidden="true">
+    <svg viewBox="0 0 180 210" fill="none" preserveAspectRatio="none">
+      {event !== "wind" && Array.from({ length: 24 }, (_, i) =>
+        <path className="portrait-weather-rain" key={`rain-${i}`} d={`M${(i * 47) % 194 - 5} -25l-5 17`} style={timing(i, .78 + i % 4 * .12)} />)}
+      {event === "hail" && Array.from({ length: 10 }, (_, i) =>
+        <g className="portrait-weather-hail" key={`hail-${i}`} style={timing(i, 1.25 + i % 3 * .18)}><circle cx={12 + i * 17} cy="-12" r={1.6 + i % 3 * .35} /><path d={`m${10 + i * 17} -13 2-1`} /></g>)}
+      {event === "wind" && <>
+        {windPaths.map((d, i) => <g key={d} style={{ "--gust-duration": `${4.6 + i * .43}s`, "--gust-delay": `${-i * 1.37}s` } as CSSProperties}>
+          <path className="portrait-weather-gust portrait-weather-gust-trail" d={d} pathLength="1" />
+          <path className="portrait-weather-gust portrait-weather-gust-head" d={d} pathLength="1" />
+        </g>)}
+        {Array.from({ length: 5 }, (_, i) => <g className="portrait-weather-leaf" key={i} style={timing(i, 4 + i * .35)}><g transform={`translate(-25 ${25 + i * 35}) rotate(${i * 47})`}><path d="M-5 0Q0-9 8-4Q8 4-5 0Z" fill={i % 2 ? "#d5a356" : "#97b65f"} /><path d="m-6 1 11-4" stroke="#5e6e39" strokeWidth=".65" /></g></g>)}
+      </>}
+    </svg>
+  </span>;
+}

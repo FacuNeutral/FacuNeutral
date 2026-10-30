@@ -1,9 +1,10 @@
 import type { CSSProperties } from "react";
-import { Bug, Box, FlaskConical, House, Presentation } from "lucide-react";
+import { Bug, Box, FlaskConical, House, Presentation, Clapperboard } from "lucide-react";
 import "./environment-designer.css";
 
-export type CanvasSection = "designer" | "editor" | "sandbox" | "lab" | "debug";
+export type CanvasSection = "designer" | "editor" | "sandbox" | "lab" | "debug" | "portraits";
 const sections = [
+   { id: "portraits", label: "Editor de animaciones", icon: Clapperboard, color: "#83dccc" },
    { id: "debug", label: "Debugging", icon: Bug, color: "#fb923c" },
    { id: "designer", label: "Diseñador de entorno", icon: Presentation, color: "#bf60ff" },
    { id: "editor", label: "Editor de la granja", icon: House, color: "#00e0ad" },
