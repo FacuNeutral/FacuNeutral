@@ -6,6 +6,7 @@ import { Color } from "three";
 import type { Scenario } from "../../data/scenarioSchema";
 
 export type TimeOfDay = "morning" | "day" | "sunset" | "night";
+export const DEFAULT_CROP_GRASS_TINT_INFLUENCE = 0.1;
 
 export interface TimeOfDayPreset {
    label: string;
@@ -109,6 +110,7 @@ export function resolveLighting(hour: number, settings?: LightingSettings) {
       lanternIntensity: mix(a.lanternIntensity, b.lanternIntensity),
       grassHue: mix(a.grassHue ?? 0, b.grassHue ?? 0),
       grassHueIntensity: mix(a.grassHueIntensity ?? 1, b.grassHueIntensity ?? 1),
+      cropGrassTintInfluence: mix(a.cropGrassTintInfluence ?? DEFAULT_CROP_GRASS_TINT_INFLUENCE, b.cropGrassTintInfluence ?? DEFAULT_CROP_GRASS_TINT_INFLUENCE),
       color: `#${new Color(a.color).lerp(new Color(b.color), k).getHexString()}`,
       shadows: settings?.shadows ?? true,
    };

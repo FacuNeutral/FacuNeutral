@@ -1,4 +1,4 @@
-import { memo, useEffect, useMemo, useRef, useState } from "react";
+import { useContext, useEffect, useMemo, useRef, useState } from "react";
 import type { Scenario } from "../../data/scenarioSchema";
 import CanvasViewport from "../../core/CanvasViewport";
 import EditorScene from "../../scene/EditorScene";
@@ -14,7 +14,8 @@ import { WEATHER_MODES, WEATHER_SETTINGS } from "../../environment/weather/weath
 import { publishDebugSnapshot } from "./debugTelemetry";
 import "./canvas-debug.css";
 
-const DebugScene = memo(EditorScene);
+import { PersistentViewportContext } from "../../core/persistentViewportContext";
+import { clearSceneCache } from "../../core/persistentSceneCache";
 
 const labels: Record<string, string> = {
    duck: "Patos", chicken: "Gallinas y gallos", farmer: "Farmer", tree: "Árboles", rock: "Piedras", flowers: "Flores",
@@ -39,6 +40,7 @@ function SessionClock({ started }: { started: number }) {
 }
 
 export default function CanvasDebugMode({ source, onExit }: { source: Scenario; onExit: () => void }) {
+   const persistent = useContext(PersistentViewportContext);
    const { options, ready, busy, status, update, load, action, exit } = useDebugSettings();
    const [metrics, setMetrics] = useState<DebugMetrics | null>(null);
    const [peaks, setPeaks] = useState<MetricPeaks>({});
@@ -79,7 +81,9 @@ export default function CanvasDebugMode({ source, onExit }: { source: Scenario; 
       return [...entries.entries()];
    }, [source]);
    const patch = (value: Partial<DebugOptions>) => update(value);
-   const recreateRenderer = () => {
+   const recreateRenderer = async () => {
+      await clearSceneCache();
+      persistent?.recreate();
       // A new WebGL context also releases Three's cached lighting variants.
       // Keep the current controls; reset the camera, simulation and measurement.
       setMetrics(null);
@@ -101,7 +105,7 @@ export default function CanvasDebugMode({ source, onExit }: { source: Scenario; 
             {ready && <DebugContext.Provider value={options}>
                <CanvasViewport key={rendererGeneration} loadingScene={scene} debugDpr={options.dpr}>
                   <DebugMetricsBridge onSample={recordMetrics} />
-                  <DebugScene scene={scene} />
+                  <EditorScene key="farm-scene" scene={scene} />
                </CanvasViewport>
             </DebugContext.Provider>}
             <section className="canvas-debug-metrics" aria-label="Monitoreo en vivo">

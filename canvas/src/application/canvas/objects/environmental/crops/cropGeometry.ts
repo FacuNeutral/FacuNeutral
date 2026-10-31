@@ -83,8 +83,8 @@ export function buildCropGeometry(variant: CropPlantVariant): BufferGeometry {
    const vertices = geometry.getAttribute("position");
    const colors: number[] = [];
    const deep = new Color("#315d22");
-   const green = new Color("#71a52c");
-   const lime = new Color("#c6df41");
+   const green = new Color("#3f772a");
+   const lime = new Color("#719736");
    for (let face = 0; face < vertices.count; face += 3) {
       const y = (vertices.getY(face) + vertices.getY(face + 1) + vertices.getY(face + 2)) / 3;
       const t = Math.min(1, y / (round ? 1.12 : 1.58));

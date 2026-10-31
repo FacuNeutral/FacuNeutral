@@ -6,6 +6,7 @@ import { PreparationContext, useLoadingSession } from "./loadingContext";
 import { DEFAULT_LOADING, LOADING_LABELS, LOADING_STAGES, loadingProgress, type LoadingStage } from "./loadingPolicy";
 import LoadingPoints from "./LoadingPoints";
 import { surfacePoints } from "./loadingSurface";
+import { prepareRestoredScene } from "./prepareEffects";
 
 export interface LoadingPart { id: string; stage: LoadingStage; node: ReactNode; preview: Float32Array }
 const frame = () => new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
@@ -23,10 +24,11 @@ class PartBoundary extends Component<{ children: ReactNode; onError: (error: str
    render() { return this.state.failed ? null : this.props.children; }
 }
 
-function PreparePart({ group, onPrepared, onProgress, onPoints, onError, pointLimit, warmMaterials }: {
+function PreparePart({ group, onPrepared, onProgress, onPoints, onError, pointLimit, warmMaterials, restoring }: {
    group: React.RefObject<Group | null>; onPrepared: () => void; onProgress: (value: number) => void;
    onPoints: (points: Float32Array) => void; onError: (error: string) => void; pointLimit: number;
    warmMaterials: React.RefObject<Material[]>;
+   restoring: boolean;
 }) {
    const { gl, scene, camera } = useThree();
    useEffect(() => {
@@ -52,7 +54,7 @@ function PreparePart({ group, onPrepared, onProgress, onPoints, onError, pointLi
          // Apply the existing appearance wrappers before compiling either output variant.
          // Their periodic late-asset sweep would otherwise replace freshly warmed materials.
          root.traverse(object => { object.userData.prepareLoadingAppearance?.(); });
-         const sampled = surfacePoints(root, pointLimit);
+         const sampled = pointLimit > 0 ? surfacePoints(root, pointLimit) : new Float32Array();
          if (sampled.length) onPoints(sampled);
          const meshes: Mesh[] = [], textures = new Set<Texture>(), preparations: Array<() => Promise<void>> = [];
          let prepareScene = false;
@@ -66,41 +68,47 @@ function PreparePart({ group, onPrepared, onProgress, onPoints, onError, pointLi
             }
          });
          if (prepareScene) scene.traverseVisible(object => { if (object instanceof Mesh && !meshes.includes(object)) meshes.push(object); });
-         const target = new WebGLRenderTarget(1, 1), programs: Promise<unknown>[] = [];
-         try {
-            let submitted = performance.now();
-            for (let i = 0; i < meshes.length; i++) {
-               if (cancelled) return;
-               const previous = gl.getRenderTarget();
-               // Rendering another part changes Material.currentProgram. Use private material
-               // handles so compileAsync keeps polling the intended linear-output program.
-               const proxy = meshes[i].clone(false);
-               const cloneMaterial = (material: Material) => {
-                  const copy = material.clone(); copy.onBeforeCompile = material.onBeforeCompile;
-                  copy.customProgramCacheKey = material.customProgramCacheKey;
-                  warmMaterials.current.push(copy); return copy;
-               };
-               proxy.material = Array.isArray(meshes[i].material) ? (meshes[i].material as Material[]).map(cloneMaterial) : cloneMaterial(meshes[i].material as Material);
-               try {
-                  programs.push(gl.compileAsync(proxy, camera, scene));
-                  gl.setRenderTarget(target);
-                  programs.push(gl.compileAsync(proxy, camera, scene));
-               } finally { gl.setRenderTarget(previous); }
-               onProgress(.1 + .4 * (i + 1) / Math.max(1, meshes.length));
-               if (performance.now() - submitted > 4 || i === meshes.length - 1) { await frame(); submitted = performance.now(); }
-            }
-            await Promise.all(programs);
-            // Retain warmed variants on the real materials, including idle weather meshes
-            // that deliberately do not draw. Releasing the temporary handles is then safe.
-            for (const mesh of meshes) {
-               if (cancelled) return;
-               const previous = gl.getRenderTarget();
-               try {
-                  void gl.compileAsync(mesh, camera, scene);
-                  gl.setRenderTarget(target); void gl.compileAsync(mesh, camera, scene);
-               } finally { gl.setRenderTarget(previous); }
-            }
-         } finally { target.dispose(); }
+         if (restoring) {
+            await prepareRestoredScene(gl, scene, camera, root);
+            if (cancelled) return;
+            onProgress(.5);
+         } else {
+            const target = new WebGLRenderTarget(1, 1), programs: Promise<unknown>[] = [];
+            try {
+               let submitted = performance.now();
+               for (let i = 0; i < meshes.length; i++) {
+                  if (cancelled) return;
+                  const previous = gl.getRenderTarget();
+                  // Rendering another part changes Material.currentProgram. Use private material
+                  // handles so compileAsync keeps polling the intended linear-output program.
+                  const proxy = meshes[i].clone(false);
+                  const cloneMaterial = (material: Material) => {
+                     const copy = material.clone(); copy.onBeforeCompile = material.onBeforeCompile;
+                     copy.customProgramCacheKey = material.customProgramCacheKey;
+                     warmMaterials.current.push(copy); return copy;
+                  };
+                  proxy.material = Array.isArray(meshes[i].material) ? (meshes[i].material as Material[]).map(cloneMaterial) : cloneMaterial(meshes[i].material as Material);
+                  try {
+                     programs.push(gl.compileAsync(proxy, camera, scene));
+                     gl.setRenderTarget(target);
+                     programs.push(gl.compileAsync(proxy, camera, scene));
+                  } finally { gl.setRenderTarget(previous); }
+                  onProgress(.1 + .4 * (i + 1) / Math.max(1, meshes.length));
+                  if (performance.now() - submitted > 4 || i === meshes.length - 1) { await frame(); submitted = performance.now(); }
+               }
+               await Promise.all(programs);
+               // Retain warmed variants on the real materials, including idle weather meshes
+               // that deliberately do not draw. Releasing the temporary handles is then safe.
+               for (const mesh of meshes) {
+                  if (cancelled) return;
+                  const previous = gl.getRenderTarget();
+                  try {
+                     void gl.compileAsync(mesh, camera, scene);
+                     gl.setRenderTarget(target); void gl.compileAsync(mesh, camera, scene);
+                  } finally { gl.setRenderTarget(previous); }
+               }
+            } finally { target.dispose(); }
+         }
          let uploaded = 0;
          for (const texture of textures) {
             if (cancelled) return;
@@ -114,13 +122,14 @@ function PreparePart({ group, onPrepared, onProgress, onPoints, onError, pointLi
       };
       void prepare().catch(error => { if (!cancelled) onError(error instanceof Error ? error.message : String(error)); });
       return () => { cancelled = true; };
-   }, [gl, scene, camera, group, onPrepared, onProgress, onPoints, onError, pointLimit, warmMaterials]);
+   }, [gl, scene, camera, group, onPrepared, onProgress, onPoints, onError, pointLimit, warmMaterials, restoring]);
    return null;
 }
 
-function ScenePart({ part, active, preload = false, complete, onDone, onProgress, onError, pointLimit, color, pointSize, revealSeconds, earliestReveal }: {
+function ScenePart({ part, active, preload = false, complete, onDone, onProgress, onError, pointLimit, color, pointSize, revealSeconds, earliestReveal, restoring }: {
    part: LoadingPart; active: boolean; preload?: boolean; complete: boolean; onDone: () => void; onProgress: (value: number) => void;
    onError: (error: string) => void; pointLimit: number; color: string; pointSize: number; revealSeconds: number; earliestReveal: number;
+   restoring: boolean;
 }) {
    const group = useRef<Group>(null), rendered = useRef(0);
    const warmMaterials = useRef<Material[]>([]);
@@ -154,7 +163,7 @@ function ScenePart({ part, active, preload = false, complete, onDone, onProgress
       {active && !revealed && showPreview && <LoadingPoints positions={previewPoints} color={color} size={pointSize} revealSeconds={revealSeconds} onRevealComplete={markAnimationFinished} />}
       <group ref={group} name={`loading-part:${part.id}`} visible={complete}>
          <PreparationContext.Provider value={!complete && (!active || !prepared)}><PartBoundary onError={reportError}><Suspense fallback={null}>{part.node}
-            {(active || preload) && !prepared && <PreparePart group={group} onPrepared={markPrepared} onProgress={reportProgress} onPoints={updatePoints} onError={reportError} pointLimit={pointLimit} warmMaterials={warmMaterials} />}
+            {(active || preload) && !prepared && <PreparePart group={group} onPrepared={markPrepared} onProgress={reportProgress} onPoints={updatePoints} onError={reportError} pointLimit={pointLimit} warmMaterials={warmMaterials} restoring={restoring} />}
          </Suspense></PartBoundary></PreparationContext.Provider>
       </group>
    </>;
@@ -166,8 +175,10 @@ export default function ProgressiveScene({ parts, postprocessing = false }: { pa
    const { gl } = useThree();
    const [completed, setCompleted] = useState(0), [started] = useState(() => performance.now());
    const settings = session?.settings;
+   const cached = session?.cached;
    const [initialParts] = useState(parts);
-   const [progressive] = useState(settings?.enabled !== false);
+   // A restored scene mounts as one unit instead of replaying every construction stage.
+   const [progressive] = useState(!cached && settings?.enabled !== false);
    const loadingParts = useMemo(() => !progressive
       ? [{ id: "all", stage: "terrain" as const, preview: new Float32Array(), node: <>{initialParts.map(part => <group key={part.id}>{part.node}</group>)}</> }]
       : initialParts, [progressive, initialParts]);
@@ -198,8 +209,8 @@ export default function ProgressiveScene({ parts, postprocessing = false }: { pa
    // Keep part instances stable when editing after loading; never remount the finished scene.
    const nodes = done ? (progressive ? parts : [{ ...loadingParts[0], node: <>{parts.map(part => <group key={part.id}>{part.node}</group>)}</> }]) : loadingParts;
    return <>{nodes.map((part, index) => (done || index <= completed + 1) && <ScenePart key={part.id} part={part} active={!done && index === completed} preload={!done && index === completed + 1} complete={done || index < completed}
-      onDone={advance} onProgress={progress} onError={error}
-      pointLimit={settings?.enabled && settings.points && part.stage !== "atmosphere" && settings.stages[part.stage] ? settings.maxPoints : 0}
+      onDone={advance} onProgress={progress} onError={error} restoring={Boolean(cached)}
+      pointLimit={!cached && settings?.enabled && settings.points && part.stage !== "atmosphere" && settings.stages[part.stage] ? settings.maxPoints : 0}
       color={settings?.color ?? DEFAULT_LOADING.color} pointSize={settings?.pointSize ?? 2} revealSeconds={settings?.revealSeconds ?? 2}
-      earliestReveal={started + (settings?.enabled && settings.stages[part.stage] ? settings.targetSeconds * 1000 * (index + 1) / loadingParts.length : 0)} />)}</>;
+      earliestReveal={started + (!cached && settings?.enabled && settings.stages[part.stage] ? settings.targetSeconds * 1000 * (index + 1) / loadingParts.length : 0)} />)}</>;
 }

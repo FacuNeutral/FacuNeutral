@@ -17,7 +17,7 @@ import { aquaticPlacements } from "./aquaticPlacements";
 import { CLIFF_ROCK_GEOMETRIES } from "./cliffRockGeometry";
 import { getDirtTopTexture, getDirtWallTexture, getStoneTopTexture, stoneGrassMask, STONE_TEXTURE_VARIANTS, getGrassTopTexture, getGrassWallTexture, GRASS_SIDE_VARIANTS, GRASS_TOP_VARIANTS, GRASS_WALL_HEIGHT, TILE_VARIANTS } from "./groundTextures";
 import { useTerrainTextureQuality } from "../../state/terrainTextureQuality";
-import { tintGrassDecoration, tuneTerrainMaterial } from "../../state/terrainTextureTuning";
+import { tuneTerrainMaterial } from "../../state/terrainTextureTuning";
 import { getPropsGeometry, terrainRimInset } from "./groundGeometry";
 import { terrainGrassVariant, terrainStrawVariant, terrainVariant, terrainSideVariant, terrainStoneRank } from "./terrainVariation";
 
@@ -321,7 +321,6 @@ function ModularTerrainContent(props: TerrainProps) {
       const rim = new MeshStandardMaterial({ vertexColors: true, roughness: 1, flatShading: true });
       const water = createWaterMaterial();
       const pebbles = new MeshStandardMaterial({ vertexColors: true, roughness: 0.9 });
-      [path, rock, rim, pebbles].forEach(material => tintGrassDecoration(material));
       return [grasses[0], path, rock, soil, water, soil, rim, ...grasses.slice(1), pebbles, ...walls, ...dirt, ...stone, dirtWall, ...straw];
    }, [quality, debug?.plainGround]);
    const { tiles, cellAt, heightAt, tileType, stones, gap } = props;

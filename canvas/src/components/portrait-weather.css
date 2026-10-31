@@ -5,6 +5,8 @@
 .portrait-weather-gust{stroke:#fff;stroke-linecap:round;opacity:0;stroke-dasharray:0 1;animation:portrait-gust var(--gust-duration) linear var(--gust-delay) infinite}
 .portrait-weather-gust-trail{stroke-width:.75;--gust-opacity:.28;--gust-tail:.42}
 .portrait-weather-gust-head{stroke-width:1.1;--gust-opacity:.72;--gust-tail:.16}
+.portrait-weather[data-event=wind-soft] .portrait-weather-gust-trail{--gust-opacity:.2;--gust-tail:.3}
+.portrait-weather[data-event=wind-soft] .portrait-weather-gust-head{--gust-opacity:.55;--gust-tail:.12}
 .portrait-weather-leaf{animation:portrait-leaf linear infinite}
 .portrait-weather-straw{animation:portrait-straw ease-in-out infinite;opacity:0}
 @keyframes portrait-rain{to{transform:translate(-32px,270px)}}

@@ -2,7 +2,7 @@
 //* @context Canvas
 //* @utility Viewport compartido: canvas de React Three Fiber con camara ortografica isometrica y controles de orbita.
 
-import { Suspense, useCallback, useEffect, useImperativeHandle, useRef, useState, type ReactNode, type Ref } from "react";
+import { Suspense, useCallback, useContext, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type ReactNode, type Ref } from "react";
 import type { OrbitControls as OrbitControlsImpl } from "three-stdlib";
 import { WebGLRenderer, WebGLRenderTarget, type OrthographicCamera, type WebGLRendererParameters } from "three";
 import type { Scenario } from "../data/scenarioSchema";
@@ -17,6 +17,9 @@ import { LoadingHologramRenderer } from "./LoadingHologram";
 import CanvasResolutionBoundary from "./CanvasResolutionBoundary";
 import { DEFAULT_OPTIMIZATION, optimizationPolicy } from "../scene/optimization";
 import { limitCanvasRenderer } from "./canvasResolution";
+import { PersistentViewportContext } from "./persistentViewportContext";
+import { useTerrainTextureQuality } from "../state/terrainTextureQuality";
+import { useTerrainTextureTuning } from "../state/terrainTextureTuning";
 
 const INITIAL_ZOOM = 80;
 // Keep preview framing intact when loading state rerenders the viewport.
@@ -66,7 +69,33 @@ export interface CanvasViewControls {
    reset: () => void;
 }
 
-export default function CanvasViewport({ children, controlsEnabled = true, onPointerMissed, loadingScene, debugDpr, showDiagnostics = true, viewControlsRef, onLoadingComplete, onLoadingFinishing }: { children?: ReactNode; controlsEnabled?: boolean; onPointerMissed?: () => void; loadingScene?: Scenario; debugDpr?: number; showDiagnostics?: boolean; viewControlsRef?: Ref<CanvasViewControls>; onLoadingComplete?: () => void; onLoadingFinishing?: () => void }) {
+export interface CanvasViewportProps {
+   children?: ReactNode;
+   controlsEnabled?: boolean;
+   onPointerMissed?: () => void;
+   loadingScene?: Scenario;
+   debugDpr?: number;
+   showDiagnostics?: boolean;
+   viewControlsRef?: Ref<CanvasViewControls>;
+   onLoadingComplete?: () => void;
+   onLoadingFinishing?: () => void;
+}
+
+export default function CanvasViewport(props: CanvasViewportProps) {
+   const persistent = useContext(PersistentViewportContext);
+   const debug = useCanvasDebug();
+   const host = useRef<HTMLDivElement>(null);
+   useLayoutEffect(() => {
+      if (persistent && host.current) persistent.update({ host: host.current, props, debug });
+   });
+   useLayoutEffect(() => {
+      const element = host.current;
+      return () => { if (persistent && element) persistent.release(element); };
+   }, [persistent]);
+   return persistent ? <div ref={host} className="relative h-full w-full" /> : <CanvasViewportRenderer {...props} />;
+}
+
+export function CanvasViewportRenderer({ children, controlsEnabled = true, onPointerMissed, loadingScene, debugDpr, showDiagnostics = true, viewControlsRef, onLoadingComplete, onLoadingFinishing, active = true }: CanvasViewportProps & { active?: boolean }) {
    const [preparedId, setPreparedId] = useState<string | null>(null);
    const sessionId = loadingScene?.id ?? "preview";
    const prepared = preparedId === sessionId;
@@ -75,8 +104,13 @@ export default function CanvasViewport({ children, controlsEnabled = true, onPoi
    const handleLoadingComplete = useCallback(() => {
       setRetiredLoadingId(sessionId);
       onPrepared();
-      onLoadingComplete?.();
-   }, [sessionId, onPrepared, onLoadingComplete]);
+   }, [sessionId, onPrepared]);
+   useEffect(() => {
+      if (retiredLoadingId === sessionId) {
+         onLoadingFinishing?.();
+         onLoadingComplete?.();
+      }
+   }, [retiredLoadingId, sessionId, onLoadingComplete, onLoadingFinishing]);
    const cameraRef = useRef<OrthographicCamera | null>(null);
    const orbitRef = useRef<OrbitControlsImpl | null>(null);
    useEffect(() => {
@@ -96,12 +130,12 @@ export default function CanvasViewport({ children, controlsEnabled = true, onPoi
    const fullScene = loadingScene;
    return (
       <CanvasResolutionBoundary requestedDpr={debugDpr ?? debug?.dpr ?? (loadingScene ? optimizationPolicy(loadingScene.optimization?.mode ?? DEFAULT_OPTIMIZATION.mode).dpr : undefined)}>{dpr => <>
-         <LoadingSession key={fullScene?.id ?? "preview"} settings={fullScene?.loading} atmosphere={fullScene?.atmosphere} onComplete={handleLoadingComplete} onFinishing={onLoadingFinishing}>
+         <LoadingSession key={fullScene?.id ?? "preview"} cacheInput={fullScene ? [fullScene, debug, useTerrainTextureQuality.getState().quality, useTerrainTextureTuning.getState()] : undefined} settings={fullScene?.loading} atmosphere={fullScene?.atmosphere} onComplete={handleLoadingComplete} onFinishing={onLoadingFinishing}>
          {import.meta.env.VITE_PRODUCTION?.toLowerCase() !== "true" && showDiagnostics && prepared && debugDpr === undefined && <FpsCounter cameraRef={cameraRef} initialZoom={INITIAL_ZOOM} />}
-         <R3FCanvas frameloop="always" onCreated={({ camera }) => { cameraRef.current = camera as OrthographicCamera; }} onPointerMissed={onPointerMissed} orthographic shadows="percentage" dpr={dpr} gl={createRenderer} camera={INITIAL_CAMERA}>
-            <CanvasCaptureBridge />
+         <R3FCanvas frameloop={active ? "always" : "never"} onCreated={({ camera }) => { cameraRef.current = camera as OrthographicCamera; }} onPointerMissed={active ? onPointerMissed : undefined} orthographic shadows="percentage" dpr={dpr} gl={createRenderer} camera={INITIAL_CAMERA}>
+            {active && <CanvasCaptureBridge />}
             {retiredLoadingId !== sessionId && <LoadingHologramRenderer />}
-            <OrbitControls ref={orbitRef} makeDefault enabled={controlsEnabled} />
+            <OrbitControls ref={orbitRef} makeDefault enabled={active && controlsEnabled} />
             <Suspense fallback={null}>{children}{!fullScene && !prepared && <PrepareInitialShaders onReady={onPrepared} />}</Suspense>
          </R3FCanvas>
          </LoadingSession>

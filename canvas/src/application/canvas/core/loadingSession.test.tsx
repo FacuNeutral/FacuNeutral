@@ -5,8 +5,10 @@ import { LoadingHologramContext } from "./LoadingHologram";
 import { afterEach, expect, it, vi } from "vitest";
 import { LoadingSession } from "./loadingSession";
 import { useLoadingSession } from "./loadingContext";
+import * as sceneCache from "./persistentSceneCache";
 
 afterEach(cleanup);
+afterEach(() => vi.restoreAllMocks());
 function Reporter() {
    const session = useLoadingSession()!;
    return <button onClick={() => {
@@ -31,6 +33,40 @@ it("renders the loading screen outside the scene and application layout", () => 
    expect(overlay.parentElement).toBe(document.body);
    expect(container.contains(overlay)).toBe(false);
    expect(container.textContent).toBe("Scene");
+});
+
+it("restores a prepared scene without waiting for hologram departure and preserves live edits", async () => {
+   vi.spyOn(sceneCache, "sceneCacheKey").mockResolvedValue("saved-scene");
+   vi.spyOn(sceneCache, "isScenePrepared").mockReturnValue(true);
+   const remember = vi.spyOn(sceneCache, "rememberPreparedScene").mockImplementation(() => undefined);
+   const complete = vi.fn();
+   function CachedReporter() {
+      const session = useLoadingSession()!;
+      return <button onClick={() => session.report({ progress: 100, label: "Listo", complete: true })}>{session.cached ? "Cached" : "Cold"}</button>;
+   }
+   const view = render(<LoadingSession cacheInput={{ id: "farm", tiles: 8 }} onComplete={complete}><CachedReporter /></LoadingSession>);
+   await screen.findByText("Cached");
+   expect(screen.queryByLabelText("Carga del escenario")).toBeNull();
+   fireEvent.click(screen.getByText("Cached"));
+   await waitFor(() => expect(complete).toHaveBeenCalledOnce());
+   expect(remember).toHaveBeenCalledWith("saved-scene");
+   view.rerender(<LoadingSession cacheInput={{ id: "farm", tiles: 10 }} onComplete={complete}><CachedReporter /></LoadingSession>);
+   expect(complete).toHaveBeenCalledOnce();
+   expect(sceneCache.sceneCacheKey).toHaveBeenCalledOnce();
+});
+
+it("waits for persistent records before choosing the reload path", async () => {
+   let hydrate: () => void;
+   vi.spyOn(sceneCache, "initializeSceneCache").mockReturnValue(new Promise<void>(resolve => { hydrate = resolve; }));
+   const key = vi.spyOn(sceneCache, "sceneCacheKey").mockResolvedValue("delayed-scene");
+   vi.spyOn(sceneCache, "isScenePrepared").mockReturnValue(true);
+   render(<LoadingSession cacheInput={{ id: "farm" }} onComplete={vi.fn()}><div>Restored scene</div></LoadingSession>);
+   expect(key).not.toHaveBeenCalled();
+   expect(screen.queryByText("Restored scene")).toBeNull();
+   hydrate!();
+   await screen.findByText("Restored scene");
+   expect(key).toHaveBeenCalledOnce();
+   expect(screen.queryByLabelText("Carga del escenario")).toBeNull();
 });
 
 it("keeps the loader until the departure animation finishes and dismisses only once", async () => {

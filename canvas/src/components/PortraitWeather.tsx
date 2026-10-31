@@ -11,6 +11,19 @@ const windPaths = [
   "M-15 201 C18 172 43 193 77 180 C115 165 102 144 90 157 C78 172 131 183 161 166 L201 146",
 ];
 
+const softWindPaths = [
+  "M8 55 C25 43 42 63 57 53 C70 44 58 35 54 44 C50 54 73 57 91 48",
+  "M76 151 C94 139 110 157 124 147 C136 138 125 130 121 139 C117 149 140 152 158 141",
+];
+
+const softLeafColors = [
+  { fill: "#97b65f", vein: "#5e6e39" },
+  { fill: "#d5a356", vein: "#8a6335" },
+  { fill: "#99633e", vein: "#63422e" },
+  { fill: "#e5c34e", vein: "#9b7c2e" },
+  { fill: "#bd5345", vein: "#7b352e" },
+];
+
 const randomBetween = (min: number, max: number) => min + Math.random() * (max - min);
 function leafTrajectory(): CSSProperties {
   const height = randomBetween(15, 195);
@@ -24,17 +37,19 @@ function leafTrajectory(): CSSProperties {
   } as CSSProperties;
 }
 
-function WindLeaf({ index }: { index: number }) {
+function WindLeaf({ index, gentle = false }: { index: number; gentle?: boolean }) {
+  const color = gentle ? softLeafColors[index % softLeafColors.length]
+    : { fill: index % 2 ? "#d5a356" : "#97b65f", vein: "#5e6e39" };
   const [timing] = useState(() => ({
-    animationDuration: `${randomBetween(7, 12)}s`,
-    animationDelay: `${-randomBetween(0, 12)}s`,
+    animationDuration: `${randomBetween(7, 12) * (gentle ? 2 : 1)}s`,
+    animationDelay: `${-randomBetween(0, gentle ? 24 : 12)}s`,
   }));
   const [trajectory, setTrajectory] = useState(leafTrajectory);
   return <g className="portrait-weather-leaf" style={{ ...timing, ...trajectory }}
     onAnimationIteration={() => setTrajectory(leafTrajectory())}>
     <g style={{ transform: "rotate(var(--leaf-turn)) scale(var(--leaf-size))" }}>
-      <path d="M-5 0Q0-9 8-4Q8 4-5 0Z" fill={index % 2 ? "#d5a356" : "#97b65f"} />
-      <path d="m-6 1 11-4" stroke="#5e6e39" strokeWidth=".65" />
+      <path d="M-5 0Q0-9 8-4Q8 4-5 0Z" fill={color.fill} />
+      <path d="m-6 1 11-4" stroke={color.vein} strokeWidth=".65" />
     </g>
   </g>;
 }
@@ -42,6 +57,7 @@ function WindLeaf({ index }: { index: number }) {
 /** Transparent foreground; the caller owns the event independently of portrait frames. */
 export default function PortraitWeather({ event, paused = false }: { event: PortraitWeatherEvent; paused?: boolean }) {
   if (event === "none") return null;
+  const gentle = event === "wind-soft";
   const timing = (index: number, duration: number): CSSProperties => ({
     animationDuration: `${duration}s`, animationDelay: `${-index * .317}s`,
   });
@@ -51,12 +67,12 @@ export default function PortraitWeather({ event, paused = false }: { event: Port
         <path className="portrait-weather-rain" key={`rain-${i}`} d={`M${(i * 47) % 194 - 5} -25l-5 17`} style={timing(i, .78 + i % 4 * .12)} />)}
       {event === "hail" && Array.from({ length: 10 }, (_, i) =>
         <g className="portrait-weather-hail" key={`hail-${i}`} style={timing(i, 1.25 + i % 3 * .18)}><circle cx={12 + i * 17} cy="-12" r={1.6 + i % 3 * .35} /><path d={`m${10 + i * 17} -13 2-1`} /></g>)}
-      {event === "wind" && <>
-        {windPaths.map((d, i) => <g key={d} style={{ "--gust-duration": `${4.6 + i * .43}s`, "--gust-delay": `${-i * 1.37}s` } as CSSProperties}>
+      {(event === "wind" || gentle) && <>
+        {(gentle ? softWindPaths : windPaths).map((d, i) => <g key={d} style={{ "--gust-duration": `${gentle ? 10 + i * 1.4 : 4.6 + i * .43}s`, "--gust-delay": `${-i * (gentle ? 5.2 : 1.37)}s` } as CSSProperties}>
           <path className="portrait-weather-gust portrait-weather-gust-trail" d={d} pathLength="1" />
           <path className="portrait-weather-gust portrait-weather-gust-head" d={d} pathLength="1" />
         </g>)}
-        {Array.from({ length: 5 }, (_, i) => <WindLeaf key={i} index={i} />)}
+        {Array.from({ length: 5 }, (_, i) => <WindLeaf key={`${event}-${i}`} index={i} gentle={gentle} />)}
       </>}
       {event === "straw" && Array.from({ length: 5 }, (_, i) => <g key={i} className="portrait-weather-straw" style={{
         "--straw-y": `${26 + i * 35}px`, "--straw-sway": `${i % 2 ? -14 : 13}px`,

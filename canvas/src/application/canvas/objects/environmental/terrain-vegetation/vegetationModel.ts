@@ -127,7 +127,7 @@ function flower(parts: BufferGeometry[], type: TerrainVegetation) {
       const y = type === "seed-heads" || type === "dandelions" ? 0.015 : i * height * 0.095;
       if (type === "clover") {
          for (let k = 0; k < 3; k++) bulb(parts, [Math.sin(i * 2.4) * 0.1 + Math.sin(k * TAU / 3) * 0.035, y, Math.cos(i * 2.4) * 0.1 + Math.cos(k * TAU / 3) * 0.035], [0.045, 0.018, 0.05], "#57913a");
-      } else leaf(parts, [0, y, 0], type === "sunflowers" ? 0.19 : 0.14, type === "sunflowers" ? 0.069 : 0.037, i * 2.4, 0.5);
+      } else leaf(parts, [0, y, 0], type === "sunflowers" ? 0.19 : 0.14, type === "sunflowers" ? 0.069 : 0.037, i * 2.4, 0.5, type === "sunflowers" ? "#3f772a" : undefined);
    }
    const top: Point = [0.025, height, 0];
    if (type === "seed-heads") bulb(parts, top, [0.087, 0.087, 0.087], "#f4edd2", 1);
@@ -163,7 +163,7 @@ export function vegetationModel(type: TerrainVegetation, stage: VegetationStage 
       else if (type === "wheat") wheat(parts, stage);
       else flower(parts, type);
       model = assembleEnvironmentModel(key, parts);
-      tintGrassDecoration(model.material, type !== "tall-grass");
+      tintGrassDecoration(model.material, type !== "tall-grass", true, type === "tomatoes" || type === "sunflowers");
       if (type === "tall-grass") model.material.side = DoubleSide;
       model.source = "assets/reference-render/objetcs/terrain-vegetation/";
       cache.set(key, model);

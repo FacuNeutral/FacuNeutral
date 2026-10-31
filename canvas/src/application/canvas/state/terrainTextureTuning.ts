@@ -4,6 +4,7 @@
 
 import type { Material, WebGLProgramParametersWithUniforms } from "three";
 import { create } from "zustand";
+import { DEFAULT_CROP_GRASS_TINT_INFLUENCE } from "../environment/lighting/timeOfDay";
 
 export const TEXTURE_GROUPS = ["grass", "dirt", "stone", "straw", "water"] as const;
 export const OBJECT_TEXTURE_GROUPS = ["duck", "chicken", "farmer", "round-leaf", "long-leaf", "rock", "tree", "flowers", "house", "nesting-box", "supply-system", "crop-cover", "enclosure", "cube", "bags-chest", "chicken-cage", "feathers-bag", "rack", "straw-stack", "tools", "fan", "path-lantern", "sensor-01", "sensor-02", "sensor-camera"] as const;
@@ -101,22 +102,26 @@ const uniforms = Object.fromEntries(TUNING_GROUPS.map((group) => [group, { hue: 
    Record<TextureGroup, { hue: { value: number }; brightness: { value: number } }>;
 const profileGrassHue = { value: 0 };
 const profileGrassHueIntensity = { value: 1 };
+const cropGrassTintInfluence = { value: DEFAULT_CROP_GRASS_TINT_INFLUENCE };
+const vegetationNightWeight = { value: 0 };
 
 /** Adds the active day profile's hue without changing the saved texture adjustments. */
-export function setProfileGrassHue(degrees: number, intensity = 1) {
+export function setProfileGrassHue(degrees: number, intensity = 1, cropInfluence = DEFAULT_CROP_GRASS_TINT_INFLUENCE) {
    profileGrassHue.value = degrees * Math.PI / 180;
    profileGrassHueIntensity.value = intensity;
+   cropGrassTintInfluence.value = cropInfluence;
 }
 
-/** Recolor grass and green details while preserving flowers, stone and dry stalks. */
-export function tintGrassDecoration<T extends Material>(material: T, greenOnly = true): T {
+/** Recolor green details, with independent intensity for vegetation and terrain. */
+export function tintGrassDecoration<T extends Material>(material: T, greenOnly = true, vegetation = false, darkenAtNight = false): T {
    const previous = material.onBeforeCompile;
    const previousKey = material.customProgramCacheKey;
    material.onBeforeCompile = (shader, renderer) => {
       previous.call(material, shader, renderer);
       shader.uniforms.decorationGrassHue = profileGrassHue;
-      shader.uniforms.decorationGrassIntensity = profileGrassHueIntensity;
-      shader.fragmentShader = "uniform float decorationGrassHue;\nuniform float decorationGrassIntensity;\n" + shader.fragmentShader.replace("#include <roughnessmap_fragment>", `
+      shader.uniforms.decorationGrassIntensity = vegetation ? cropGrassTintInfluence : profileGrassHueIntensity;
+      shader.uniforms.vegetationNightWeight = vegetationNightWeight;
+      shader.fragmentShader = "uniform float decorationGrassHue;\nuniform float decorationGrassIntensity;\nuniform float vegetationNightWeight;\n" + shader.fragmentShader.replace("#include <roughnessmap_fragment>", `
          {
             vec3 grassOriginal = diffuseColor.rgb;
             float grassMask = ${greenOnly ? "smoothstep(0.95, 1.10, grassOriginal.g / max(grassOriginal.r, 0.001)) * smoothstep(1.10, 1.40, grassOriginal.g / max(grassOriginal.b, 0.001))" : "1.0"};
@@ -124,10 +129,11 @@ export function tintGrassDecoration<T extends Material>(material: T, greenOnly =
             vec3 grassAxis = vec3(0.57735);
             vec3 grassRotated = grassOriginal * grassCos + cross(grassAxis, grassOriginal) * grassSin + grassAxis * dot(grassAxis, grassOriginal) * (1.0 - grassCos);
             diffuseColor.rgb = mix(grassOriginal, clamp(grassRotated, 0.0, 1.0), grassMask * decorationGrassIntensity);
+            ${darkenAtNight ? "diffuseColor.rgb *= 1.0 - grassMask * vegetationNightWeight * 0.5;" : ""}
          }
          #include <roughnessmap_fragment>`);
    };
-   material.customProgramCacheKey = () => `${previousKey.call(material)}|grass-decoration:${greenOnly}`;
+   material.customProgramCacheKey = () => `${previousKey.call(material)}|grass-decoration:${greenOnly}:${darkenAtNight}`;
    return material;
 }
 const metalUniforms = { metalness: { value: 0.95 }, roughness: { value: 0.19 }, reflection: { value: 1.8 }, textureStrength: { value: 0.28 } };
@@ -137,6 +143,7 @@ let nightWeight = 0;
 /** Blend the tree's day and night appearance with the sky's night transition. */
 export function setTreeNightWeight(weight: number) {
    nightWeight = Math.max(0, Math.min(1, weight));
+   vegetationNightWeight.value = nightWeight;
    sync(useTerrainTextureTuning.getState().tunings);
 }
 
@@ -193,7 +200,9 @@ const FRAGMENT = `
 
 /** Makes a textured material follow the hue and brightness of its texture group; keeps any shader patch it already had. */
 export function tuneTerrainMaterial<T extends Material>(material: T, group: TextureGroup) {
-   if (["rock-moss", "flowers", "round-leaf", "long-leaf", "stone"].includes(group)) tintGrassDecoration(material);
+   if (["flowers", "round-leaf", "long-leaf"].includes(group) || (group === "house" && !material.userData.labPreview)) {
+      tintGrassDecoration(material, true, true);
+   }
    const previous = material.onBeforeCompile;
    const previousKey = material.customProgramCacheKey;
    material.onBeforeCompile = (shader: WebGLProgramParametersWithUniforms, renderer) => {

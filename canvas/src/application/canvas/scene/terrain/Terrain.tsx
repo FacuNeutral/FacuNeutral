@@ -9,7 +9,7 @@ import { MeshStandardMaterial, Object3D, type InstancedMesh, type Material } fro
 import { getCapGeometry, getColumnGeometry, getPropsGeometry } from "./groundGeometry";
 import { getDirtTopTexture, getDirtWallTexture, getStoneTopTexture, stoneGrassMask, STONE_TEXTURE_VARIANTS, getGrassColumnTexture, getGrassSideTexture, getGrassTopTexture, GRASS_SIDE_VARIANTS, GRASS_TOP_VARIANTS, TILE_VARIANTS } from "./groundTextures";
 import { useTerrainTextureQuality, type TextureQuality } from "../../state/terrainTextureQuality";
-import { tintGrassDecoration, tuneTerrainMaterial } from "../../state/terrainTextureTuning";
+import { tuneTerrainMaterial } from "../../state/terrainTextureTuning";
 import { CAP_HEIGHT, DEFAULT_TILE_GAP, MAX_TILE_GAP, MAX_TILES, TILE_DEPTH, TILE_SIZE, type GroundTileType, type TerrainRelief } from "./terrain.types";
 import { tileHeight } from "./terrainHeight";
 import type { PathStoneSettings, TerrainCell } from "../../data/scenarioSchema";
@@ -105,7 +105,7 @@ function getColumnMaterial(type: GroundTileType, quality: TextureQuality) {
 }
 
 function getPropsMaterial() {
-   propsMaterial ??= tintGrassDecoration(new MeshStandardMaterial({ vertexColors: true, roughness: 0.9 }));
+   propsMaterial ??= new MeshStandardMaterial({ vertexColors: true, roughness: 0.9 });
    return propsMaterial;
 }
 

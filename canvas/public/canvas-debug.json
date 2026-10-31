@@ -17,7 +17,7 @@
     "dpr": 1.25,
     "textureQuality": "low",
     "weather": "original",
-    "multisampling": 0,
+    "multisampling": 2,
     "shadowSize": 2048,
     "hiddenLayers": [],
     "hiddenGroups": [],

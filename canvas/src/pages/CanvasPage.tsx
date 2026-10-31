@@ -11,6 +11,8 @@ import EnvironmentDesigner from "@/application/canvas/ui/EnvironmentDesigner";
 import CanvasSectionMenu, { type CanvasSection } from "@/application/canvas/ui/CanvasSectionMenu";
 import ScenarioEditor from "@/application/canvas/ui/ScenarioEditor";
 import { useEditorStore } from "@/zustand/editor/editor.store";
+import PersistentCanvasProvider from "@/application/canvas/core/PersistentCanvasProvider";
+import { PersistentViewportContext } from "@/application/canvas/core/persistentViewportContext";
 
 const IS_PRODUCTION = import.meta.env.VITE_PRODUCTION?.toLowerCase() === "true";
 const PortraitAnimationLab = lazy(() => import("@/application/canvas/development/PortraitAnimationLab"));
@@ -39,15 +41,15 @@ export default function CanvasPage() {
    return (
       <main className="relative h-dvh w-full overflow-hidden bg-canvas" aria-label={IS_PRODUCTION ? "Simulador de entorno" : undefined}>
          <CanvasDebugSettingsProvider>
-            {IS_PRODUCTION ? <Canvas presentation /> : <>
+            {IS_PRODUCTION ? <Canvas presentation /> : <PersistentCanvasProvider>
                {section === "designer" && <EnvironmentDesigner>{sectionMenu}</EnvironmentDesigner>}
                {section === "editor" && (editing ? <ScenarioEditor /> : <EnvironmentDesigner>{sectionMenu}</EnvironmentDesigner>)}
-               {section === "sandbox" && <CanvasSandBox standalone />}
+               {section === "sandbox" && <PersistentViewportContext.Provider value={null}><CanvasSandBox standalone /></PersistentViewportContext.Provider>}
                {section === "portraits" && <Suspense fallback={<p>Cargando editor de animaciones…</p>}><PortraitAnimationLab /></Suspense>}
                {section === "debug" && <CanvasDebugMode source={scene} onExit={() => setSection(previousSection.current)} />}
-               {section === "lab" && <ModelTestLab sectionNavigation={false} onSandbox={() => setSection("sandbox")} onEditor={() => setSection("editor")} />}
+               {section === "lab" && <PersistentViewportContext.Provider value={null}><ModelTestLab sectionNavigation={false} onSandbox={() => setSection("sandbox")} onEditor={() => setSection("editor")} /></PersistentViewportContext.Provider>}
                {(section === "sandbox" || section === "lab" || section === "portraits" || (section === "editor" && editing)) && sectionMenu}
-            </>}
+            </PersistentCanvasProvider>}
          </CanvasDebugSettingsProvider>
       </main>
    );

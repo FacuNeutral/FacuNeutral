@@ -1,14 +1,15 @@
 import { z } from "zod";
+import { resolvePortraitAsset } from "../../../components/portraitSheet";
 import type { PortraitResource } from "@/components/portraitTimeline";
 
 const id = z.string().regex(/^[a-z0-9-]+$/).max(80);
-const asset = z.string().regex(/^[a-z0-9-]+\/(?:originals\/)?[a-z0-9-]+\.png$/);
+const asset = z.string().regex(/^[a-z0-9-]+\/(?:originals\/)?[a-z0-9-]+\.png(?:#xywh=\d+,\d+,[1-9]\d{0,3},[1-9]\d{0,3})?$/);
 const review = z.object({ status: z.enum(["pending", "approved", "rejected"]), note: z.string().max(2000), sha256: z.string().regex(/^(?:[a-f0-9]{64})?$/) }).refine(r => r.status === "pending" || r.sha256.length === 64, "Review requires the original hash");
 export const portraitDatabaseSchema = z.object({
   schemaVersion: z.literal(1),
   characters: z.array(z.object({
     id, name: z.string().min(1).max(100), base: id,
-    previewWeather: z.enum(["none", "rain", "hail", "wind", "straw"]).default("none"),
+    previewWeather: z.enum(["none", "rain", "hail", "wind", "wind-soft", "straw"]).default("none"),
     frames: z.array(z.object({ id, original: asset, reduced: asset, review })).min(1).max(100),
     clips: z.array(z.object({ id, name: z.string().min(1).max(100), durationMs: z.number().int().min(16).max(10000).default(65), pauseMs: z.number().int().min(0).max(60000), repeat: z.number().int().min(1).max(10), frames: z.array(z.object({ frameId: id, durationMs: z.number().int().min(16).max(10000).optional() })).min(1).max(100) })).min(1).max(30),
     sequence: z.array(id).min(1).max(30),
@@ -39,7 +40,7 @@ export function scenarioPortrait(database: PortraitDatabase, characterId: string
   } };
 }
 export function portraitResource(character: PortraitCharacter, resolve: (file: string) => string, original = false): PortraitResource {
-  const src = (id: string) => { const f = character.frames.find(f => f.id === id)!; return resolve(original ? f.original : f.reduced); };
+  const src = (id: string) => { const f = character.frames.find(f => f.id === id)!; return resolvePortraitAsset(original ? f.original : f.reduced, resolve); };
   return { base: src(character.base), clips: character.sequence.map(id => {
     const clip = character.clips.find(c => c.id === id)!;
     return { pauseMs: clip.pauseMs, repeat: clip.repeat, frames: clip.frames.map(f => ({ src: src(f.frameId), durationMs: f.durationMs ?? clip.durationMs })) };

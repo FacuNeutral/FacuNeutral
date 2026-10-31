@@ -254,9 +254,9 @@ function HologramPass({ state }: { state: LoadingHologramState }) {
       const noise = new NoiseEffect({ blendFunction: BlendFunction.SOFT_LIGHT });
       noise.blendMode.opacity.value = (effects.grain ?? 0.18) * 0.16;
       composer.addPass(new RenderPass(scene, camera));
-      if (effects.enabled) {
+      if (effects.enabled && (effects.aoIntensity ?? levels.ao.intensity) > 0) {
          const ao = new N8AOPostPass(scene, camera);
-         Object.assign(ao.configuration, { halfRes: true, aoRadius: levels.ao.radius, distanceFalloff: 1, intensity: levels.ao.intensity,
+         Object.assign(ao.configuration, { halfRes: true, aoRadius: levels.ao.radius, distanceFalloff: 1, intensity: effects.aoIntensity ?? levels.ao.intensity,
             color: new Color("#1b1309"), denoiseIterations: 1, transparencyAware: false });
          ao.autoDetectTransparency = false;
          ao.setQualityMode("Performance");

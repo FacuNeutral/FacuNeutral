@@ -20,5 +20,5 @@ export default function Canvas({ presentation = false, showDiagnostics = !presen
    useEffect(() => { if (presentation) void useScenarioControls.getState().load(); }, [presentation]);
    if (!loaded) return <div role="status" className="flex h-full items-center justify-center text-sm text-slate-300">Cargando escenario…</div>;
    if (editing && !presentation) return <ScenarioEditor />;
-   return <CanvasViewport loadingScene={scene} showDiagnostics={showDiagnostics} viewControlsRef={viewControlsRef} onLoadingComplete={onLoadingComplete} onLoadingFinishing={onLoadingFinishing}><EditorScene scene={scene} /></CanvasViewport>;
+   return <CanvasViewport loadingScene={scene} showDiagnostics={showDiagnostics} viewControlsRef={viewControlsRef} onLoadingComplete={onLoadingComplete} onLoadingFinishing={onLoadingFinishing}><EditorScene key="farm-scene" scene={scene} /></CanvasViewport>;
 }

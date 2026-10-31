@@ -1,4 +1,26 @@
-import { BufferGeometry, Float32BufferAttribute, Material, Mesh, Object3D, OrthographicCamera, Texture, WebGLRenderTarget, type Scene, type WebGLRenderer } from "three";
+import { BufferGeometry, Float32BufferAttribute, Material, Mesh, Object3D, OrthographicCamera, Texture, WebGLRenderTarget, type Camera, type Scene, type WebGLRenderer } from "three";
+
+/** Restore the whole scene with two compilations instead of cloning and compiling every mesh. */
+export async function prepareRestoredScene(gl: WebGLRenderer, scene: Scene, camera: Camera, root: Object3D) {
+   const compile = (target: WebGLRenderTarget | null) => {
+      const previousTarget = gl.getRenderTarget(), visible = root.visible;
+      try {
+         // Include the restored lights while Three synchronously collects shader variants.
+         root.visible = true;
+         gl.setRenderTarget(target);
+         return gl.compileAsync(scene, camera);
+      } finally {
+         root.visible = visible;
+         gl.setRenderTarget(previousTarget);
+      }
+   };
+   const target = new WebGLRenderTarget(1, 1);
+   try {
+      // Await each output variant before another compilation can change currentProgram.
+      await compile(null);
+      await compile(target);
+   } finally { target.dispose(); }
+}
 
 /** Warm fullscreen materials owned by postprocessing passes without rendering the scene or touching their uniforms. */
 export async function prepareEffectPrograms(gl: WebGLRenderer, _scene: Scene, passes: unknown[]) {

@@ -204,6 +204,7 @@ export interface SceneEffectsProps {
    /** 0–1: scales every effect together. */
    weather?: SmoothedWeather;
    intensity: number;
+   aoIntensity?: number;
    hour: number;
    /** Wind slider value; drives cloud and dapple drift. */
    wind: number;
@@ -221,7 +222,7 @@ export interface SceneEffectsProps {
    infraredCorrals?: readonly CorralLayout[];
 }
 
-export default function SceneEffects({ intensity, hour, wind, seed = 1, sunColor, sunlight = 1, grain = 0.18, smoothing = 0.75, enabled = true, children, weather, infraredSources, infraredSettings, infraredLabels, infraredCorrals }: SceneEffectsProps) {
+export default function SceneEffects({ intensity, aoIntensity, hour, wind, seed = 1, sunColor, sunlight = 1, grain = 0.18, smoothing = 0.75, enabled = true, children, weather, infraredSources, infraredSettings, infraredLabels, infraredCorrals }: SceneEffectsProps) {
    const debug = useCanvasDebug();
    const effect = (name: Parameters<typeof debugEffectEnabled>[1]) => debugEffectEnabled(debug, name);
    const camera = useThree((state) => state.camera);
@@ -236,13 +237,14 @@ export default function SceneEffects({ intensity, hour, wind, seed = 1, sunColor
    useEffect(() => { infrared?.setCorrals(infraredCorrals ?? []); }, [infrared, infraredCorrals]);
    useEffect(() => () => infrared?.dispose(), [infrared]);
    const levels = sceneEffectLevels(intensity);
+   const ao = aoIntensity ?? levels.ao.intensity;
 
    const hasEffects = (enabled && ["ao", "grade", "bloom", "vignette"].some(name => effect(name as Parameters<typeof effect>[0])))
       || effect("toneMapping") || (enabled && smoothing > 0 && effect("smoothing")) || (enabled && grain > 0 && effect("grain")) || !!children || !!infrared;
    if (!hasEffects) return null;
    // Evaluate AO and denoising at half size, then reconstruct edges at full size.
    return <group userData={preparation}><EffectComposer ref={composer} enabled={!preparing} multisampling={debug?.multisampling ?? 4}>
-      {enabled && effect("ao") && <N8AO ref={configureAo} halfRes quality="performance" aoRadius={levels.ao.radius} distanceFalloff={1} intensity={levels.ao.intensity} color="#1b1309" />}
+      {enabled && effect("ao") && ao > 0 && <N8AO ref={configureAo} halfRes quality="performance" aoRadius={levels.ao.radius} distanceFalloff={1} intensity={ao} color="#1b1309" />}
       {enabled && effect("grade") && levels.grade > 0 && <SunlightGrade intensity={intensity} hour={hour} wind={wind} seed={seed} sunColor={sunColor} sunlight={sunlight} weather={weather} />}
       {children}
       {enabled && effect("bloom") && <SceneBloom intensity={levels.bloom.intensity} threshold={levels.bloom.threshold} />}

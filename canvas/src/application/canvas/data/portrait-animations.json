@@ -3,7 +3,7 @@
   "characters": [
     {
       "id": "farmer",
-      "name": "GuÃ­a de la granja",
+      "name": "farmer",
       "base": "neutral",
       "previewWeather": "none",
       "frames": [
@@ -245,73 +245,8 @@
       ]
     },
     {
-      "id": "farmer-rain",
-      "name": "Guía de la granja · lluvia",
-      "base": "neutral",
-      "previewWeather": "rain",
-      "frames": [
-        {
-          "id": "neutral",
-          "original": "farmer-rain-v1/originals/neutral.png",
-          "reduced": "farmer-rain-v1/neutral.png",
-          "review": {
-            "status": "pending",
-            "note": "",
-            "sha256": ""
-          }
-        },
-        {
-          "id": "blink-half",
-          "original": "farmer-rain-v1/originals/blink-half.png",
-          "reduced": "farmer-rain-v1/blink-half.png",
-          "review": {
-            "status": "pending",
-            "note": "Generated with lighting locked to neutral; pending user review.",
-            "sha256": ""
-          }
-        },
-        {
-          "id": "blink-closed",
-          "original": "farmer-rain-v1/originals/blink-closed.png",
-          "reduced": "farmer-rain-v1/blink-closed.png",
-          "review": {
-            "status": "pending",
-            "note": "Generated with lighting locked to neutral; pending user review.",
-            "sha256": ""
-          }
-        }
-      ],
-      "clips": [
-        {
-          "id": "blink",
-          "name": "Pestañeo bajo la lluvia",
-          "durationMs": 65,
-          "pauseMs": 3200,
-          "repeat": 1,
-          "frames": [
-            {
-              "frameId": "blink-half"
-            },
-            {
-              "frameId": "blink-closed",
-              "durationMs": 85
-            },
-            {
-              "frameId": "blink-half"
-            },
-            {
-              "frameId": "neutral"
-            }
-          ]
-        }
-      ],
-      "sequence": [
-        "blink"
-      ]
-    },
-    {
-      "id": "strom-farmer",
-      "name": "strom-farmer",
+      "id": "storm-farmer",
+      "name": "storm-farmer",
       "base": "wind-01",
       "previewWeather": "wind",
       "frames": [
@@ -464,6 +399,154 @@
       ]
     },
     {
+      "id": "corn-farmer",
+      "name": "corn-farmer",
+      "base": "corn-01",
+      "previewWeather": "none",
+      "frames": [
+        {
+          "id": "corn-01",
+          "original": "corn-farmer/originals/holding-corn-v2-01.png",
+          "reduced": "corn-farmer/holding-corn-v2-01.png",
+          "review": {
+            "status": "pending",
+            "note": "Reduced grain motion revision; pending user review.",
+            "sha256": ""
+          }
+        },
+        {
+          "id": "corn-02",
+          "original": "corn-farmer/originals/holding-corn-v2-02.png",
+          "reduced": "corn-farmer/holding-corn-v2-02.png",
+          "review": {
+            "status": "pending",
+            "note": "Reduced grain motion revision; pending user review.",
+            "sha256": ""
+          }
+        },
+        {
+          "id": "corn-03",
+          "original": "corn-farmer/originals/holding-corn-v2-03.png",
+          "reduced": "corn-farmer/holding-corn-v2-03.png",
+          "review": {
+            "status": "pending",
+            "note": "Reduced grain motion revision; pending user review.",
+            "sha256": ""
+          }
+        },
+        {
+          "id": "corn-04",
+          "original": "corn-farmer/originals/holding-corn-v2-04.png",
+          "reduced": "corn-farmer/holding-corn-v2-04.png",
+          "review": {
+            "status": "pending",
+            "note": "Reduced grain motion revision; pending user review.",
+            "sha256": ""
+          }
+        }
+      ],
+      "clips": [
+        {
+          "id": "holding-corn",
+          "name": "Sosteniendo una bolsa de maíz",
+          "durationMs": 240,
+          "pauseMs": 0,
+          "repeat": 1,
+          "frames": [
+            {
+              "frameId": "corn-01"
+            },
+            {
+              "frameId": "corn-02"
+            },
+            {
+              "frameId": "corn-03"
+            },
+            {
+              "frameId": "corn-04"
+            }
+          ]
+        }
+      ],
+      "sequence": [
+        "holding-corn"
+      ]
+    },
+    {
+      "id": "tablet-farmer",
+      "name": "tablet-farmer",
+      "base": "tablet-01",
+      "previewWeather": "none",
+      "frames": [
+        {
+          "id": "tablet-01",
+          "original": "tablet-farmer/originals/reading-tablet-v4-01.png",
+          "reduced": "tablet-farmer/reading-tablet-v4-01.png",
+          "review": {
+            "status": "pending",
+            "note": "Generated sheet; pending user review.",
+            "sha256": ""
+          }
+        },
+        {
+          "id": "tablet-02",
+          "original": "tablet-farmer/originals/reading-tablet-v4-02.png",
+          "reduced": "tablet-farmer/reading-tablet-v4-02.png",
+          "review": {
+            "status": "pending",
+            "note": "Generated sheet; pending user review.",
+            "sha256": ""
+          }
+        },
+        {
+          "id": "tablet-03",
+          "original": "tablet-farmer/originals/reading-tablet-v4-03.png",
+          "reduced": "tablet-farmer/reading-tablet-v4-03.png",
+          "review": {
+            "status": "pending",
+            "note": "Generated sheet; pending user review.",
+            "sha256": ""
+          }
+        },
+        {
+          "id": "tablet-04",
+          "original": "tablet-farmer/originals/reading-tablet-v4-04.png",
+          "reduced": "tablet-farmer/reading-tablet-v4-04.png",
+          "review": {
+            "status": "pending",
+            "note": "Generated sheet; pending user review.",
+            "sha256": ""
+          }
+        }
+      ],
+      "clips": [
+        {
+          "id": "reading-tablet",
+          "name": "Mirando una tablet",
+          "durationMs": 240,
+          "pauseMs": 0,
+          "repeat": 1,
+          "frames": [
+            {
+              "frameId": "tablet-01"
+            },
+            {
+              "frameId": "tablet-02"
+            },
+            {
+              "frameId": "tablet-03"
+            },
+            {
+              "frameId": "tablet-04"
+            }
+          ]
+        }
+      ],
+      "sequence": [
+        "reading-tablet"
+      ]
+    },
+    {
       "id": "chicken-farmer",
       "name": "chicken-farmer",
       "base": "hen-01",
@@ -535,6 +618,143 @@
       ],
       "sequence": [
         "holding-hen"
+      ]
+    },
+    {
+      "id": "sensor-man",
+      "name": "dev",
+      "base": "sensor-01",
+      "previewWeather": "none",
+      "frames": [
+        {
+          "id": "sensor-01",
+          "original": "sensor-man/originals/idle-v3-01.png",
+          "reduced": "sensor-man/idle-v3-01.png",
+          "review": {
+            "status": "pending",
+            "note": "Revision 3: standalone 1254px AI frame; centered hand/sensor. Identity remains subject to user visual review.",
+            "sha256": ""
+          }
+        },
+        {
+          "id": "sensor-02",
+          "original": "sensor-man/originals/idle-v3-02.png",
+          "reduced": "sensor-man/idle-v3-02.png",
+          "review": {
+            "status": "pending",
+            "note": "Revision 3: standalone 1254px AI frame; centered hand/sensor. Identity remains subject to user visual review.",
+            "sha256": ""
+          }
+        },
+        {
+          "id": "sensor-03",
+          "original": "sensor-man/originals/idle-v3-03.png",
+          "reduced": "sensor-man/idle-v3-03.png",
+          "review": {
+            "status": "pending",
+            "note": "Revision 3: standalone 1254px AI frame; centered hand/sensor. Identity remains subject to user visual review.",
+            "sha256": ""
+          }
+        },
+        {
+          "id": "sensor-04",
+          "original": "sensor-man/originals/idle-v3-04.png",
+          "reduced": "sensor-man/idle-v3-04.png",
+          "review": {
+            "status": "pending",
+            "note": "Revision 3: standalone 1254px AI frame; centered hand/sensor. Identity remains subject to user visual review.",
+            "sha256": ""
+          }
+        },
+        {
+          "id": "sensor-05",
+          "original": "sensor-man/originals/idle-v3-05.png",
+          "reduced": "sensor-man/idle-v3-05.png",
+          "review": {
+            "status": "pending",
+            "note": "Additional AI breeze frame, 1254px original. User visual review pending.",
+            "sha256": ""
+          }
+        },
+        {
+          "id": "sensor-07",
+          "original": "sensor-man/originals/idle-v3-07.png",
+          "reduced": "sensor-man/idle-v3-07.png",
+          "review": {
+            "status": "pending",
+            "note": "Additional AI breeze frame, 1254px original. User visual review pending.",
+            "sha256": ""
+          }
+        }
+      ],
+      "clips": [
+        {
+          "id": "sensor-idle",
+          "name": "Brisa suave y luz del sensor",
+          "durationMs": 200,
+          "pauseMs": 0,
+          "repeat": 2,
+          "frames": [
+            {
+              "frameId": "sensor-01"
+            },
+            {
+              "frameId": "sensor-02"
+            },
+            {
+              "frameId": "sensor-07"
+            },
+            {
+              "frameId": "sensor-05"
+            },
+            {
+              "frameId": "sensor-05"
+            },
+            {
+              "frameId": "sensor-05"
+            },
+            {
+              "frameId": "sensor-07"
+            },
+            {
+              "frameId": "sensor-02"
+            },
+            {
+              "frameId": "sensor-01"
+            }
+          ]
+        },
+        {
+          "id": "sensor-blink",
+          "name": "Pestañeo ocasional",
+          "durationMs": 50,
+          "pauseMs": 0,
+          "repeat": 1,
+          "frames": [
+            {
+              "frameId": "sensor-01"
+            },
+            {
+              "frameId": "sensor-03"
+            },
+            {
+              "frameId": "sensor-04"
+            },
+            {
+              "frameId": "sensor-03"
+            },
+            {
+              "frameId": "sensor-01"
+            },
+            {
+              "frameId": "sensor-01"
+            }
+          ]
+        }
+      ],
+      "sequence": [
+        "sensor-idle",
+        "sensor-blink"
       ]
     }
   ]

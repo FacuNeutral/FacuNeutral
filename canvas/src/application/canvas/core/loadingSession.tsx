@@ -7,8 +7,24 @@ import { DEFAULT_LOADING, type LoadingSettings } from "./loadingPolicy";
 import { INITIAL, LoadingContext, type LoadingSnapshot, type LoadingTask } from "./loadingContext";
 import DeveloperCredit from "../ui/DeveloperCredit";
 import "./loadingSession.css";
+import { initializeSceneCache, isScenePrepared, rememberPreparedScene, sceneCacheKey } from "./persistentSceneCache";
 
-export function LoadingSession({ settings = DEFAULT_LOADING, atmosphere, children, onComplete, onFinishing }: { settings?: LoadingSettings; atmosphere?: AtmosphereSettings; children: ReactNode; onComplete: () => void; onFinishing?: () => void }) {
+export function LoadingSession({ cacheInput, ...props }: { cacheInput?: unknown; settings?: LoadingSettings; atmosphere?: AtmosphereSettings; children: ReactNode; onComplete: () => void; onFinishing?: () => void }) {
+   // Capture the initial scenario only. Live edits must never remount a running scene.
+   const [initialInput] = useState(() => cacheInput);
+   const [cache, setCache] = useState<{ key?: string; cached: boolean } | null>(() => initialInput ? null : { cached: false });
+   useEffect(() => {
+      if (!initialInput) return;
+      let cancelled = false;
+      // The startup timeout or Vite HMR may reach this module before hydration finishes.
+      void initializeSceneCache().then(() => sceneCacheKey(initialInput, null)).then(key => { if (!cancelled) setCache({ key, cached: isScenePrepared(key) }); });
+      return () => { cancelled = true; };
+   }, [initialInput]);
+   return cache ? <ResolvedLoadingSession {...props} cacheKey={cache.key} cached={cache.cached} /> : <div role="status">Preparando escenario…</div>;
+}
+
+function ResolvedLoadingSession({ settings = DEFAULT_LOADING, atmosphere, children, onComplete, onFinishing, cacheKey, cached }: { settings?: LoadingSettings; atmosphere?: AtmosphereSettings; children: ReactNode; onComplete: () => void; onFinishing?: () => void; cacheKey?: string; cached: boolean }) {
+   useEffect(() => { performance.mark?.("canvas-loading-start", { detail: { cached } }); }, [cached]);
    const showScreen = settings.showScreen;
    const [snapshot, setSnapshot] = useState(INITIAL);
    const [dismissed, setDismissed] = useState(false);
@@ -30,20 +46,27 @@ export function LoadingSession({ settings = DEFAULT_LOADING, atmosphere, childre
       finishExit();
    }, [finishExit]);
    useEffect(() => {
-      if (!showScreen && snapshot.complete) finishFade();
-   }, [showScreen, snapshot.complete, finishFade]);
+      if ((!showScreen || cached) && snapshot.complete) {
+         const timer = window.setTimeout(finishFade, 0);
+         return () => window.clearTimeout(timer);
+      }
+   }, [showScreen, cached, snapshot.complete, finishFade]);
    const hologram = useMemo(() => ({ target: hologramCanvas, progress: snapshot.progress, color: settings.color, secondaryColor: settings.secondaryColor, finishing: snapshot.complete, complete: dismissed, settings, atmosphere, onFinished: finishExit }), [snapshot.progress, snapshot.complete, dismissed, settings, atmosphere, finishExit]);
    const report = useCallback((value: LoadingSnapshot) => {
-      if (value.error) failed.current = true;
+      if (value.error) { failed.current = true; rememberPreparedScene(cacheKey, false); }
       if (finished.current || (failed.current && !value.error)) return;
-      if (value.complete) finished.current = true;
+      if (value.complete) {
+         finished.current = true;
+         rememberPreparedScene(cacheKey);
+         performance.mark?.("canvas-loading-complete", { detail: { cached } });
+      }
       setSnapshot(value);
-   }, []);
-   const value = useMemo(() => ({ settings, report }), [settings, report]);
+   }, [cacheKey, cached]);
+   const value = useMemo(() => ({ settings, cached, report }), [settings, cached, report]);
    // Keep the scene's providers stable so retiring the loader never remounts the farm.
-   return <LoadingContext.Provider value={value}><LoadingHologramContext.Provider value={dismissed || (!showScreen && !snapshot.error) ? null : hologram}>
+   return <LoadingContext.Provider value={value}><LoadingHologramContext.Provider value={cached || dismissed || (!showScreen && !snapshot.error) ? null : hologram}>
       {children}
-      {createPortal(<AnimatePresence>{!dismissed && (showScreen || snapshot.error) && <LoadingOverlay key="loader" settings={settings} snapshot={snapshot} hologramCanvas={hologramCanvas} onFadeComplete={finishFade} />}</AnimatePresence>, document.fullscreenElement ?? document.body)}
+      {createPortal(<AnimatePresence>{!dismissed && ((!cached && showScreen) || snapshot.error) && <LoadingOverlay key="loader" settings={settings} snapshot={snapshot} hologramCanvas={hologramCanvas} onFadeComplete={finishFade} />}</AnimatePresence>, document.fullscreenElement ?? document.body)}
    </LoadingHologramContext.Provider></LoadingContext.Provider>;
 }
 

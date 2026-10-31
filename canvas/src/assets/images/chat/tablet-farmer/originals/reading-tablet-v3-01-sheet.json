@@ -1,0 +1,46 @@
+{
+  "source": "canvas/src/assets/images/chat/tablet-farmer/sheets/reading-tablet-v3-rejected-eyes.png",
+  "width": 1254,
+  "height": 1254,
+  "cellSize": 627,
+  "columns": 2,
+  "rows": 2,
+  "rowOffsets": [
+    0,
+    0
+  ],
+  "frames": [
+    {
+      "name": "reading-tablet-v3-01",
+      "left": 65,
+      "top": 10,
+      "right": 582,
+      "bottom": 625,
+      "touchesEdge": false
+    },
+    {
+      "name": "reading-tablet-v3-02",
+      "left": 66,
+      "top": 10,
+      "right": 582,
+      "bottom": 625,
+      "touchesEdge": false
+    },
+    {
+      "name": "reading-tablet-v3-03",
+      "left": 65,
+      "top": 8,
+      "right": 582,
+      "bottom": 626,
+      "touchesEdge": true
+    },
+    {
+      "name": "reading-tablet-v3-04",
+      "left": 65,
+      "top": 9,
+      "right": 582,
+      "bottom": 626,
+      "touchesEdge": true
+    }
+  ]
+}

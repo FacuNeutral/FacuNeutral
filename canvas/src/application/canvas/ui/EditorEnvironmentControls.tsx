@@ -1,9 +1,10 @@
 import { useEditorStore } from "@/zustand/editor/editor.store";
 import { DEFAULT_PATH_STONES, type Scenario } from "../data/scenarioSchema";
 import { resolveAtmosphere } from "../environment/atmosphere";
+import { sceneEffectLevels } from "../environment/effects/sceneEffectLevels";
 import { resolveInfrared, type InfraredSettings } from "../environment/effects/infraredVision";
 import { useState } from "react";
-import { DAY_PROFILE_IDS, lightingProfiles, resolveLighting, type LightingProfiles, type TimeOfDay, TIME_OF_DAY_PRESETS } from "../environment/lighting/timeOfDay";
+import { DAY_PROFILE_IDS, DEFAULT_CROP_GRASS_TINT_INFLUENCE, lightingProfiles, resolveLighting, type LightingProfiles, type TimeOfDay, TIME_OF_DAY_PRESETS } from "../environment/lighting/timeOfDay";
 import { WIND_MODE_SETTINGS, type WindMode } from "../environment/weather/windMode";
 import { WEATHER_MODES, WEATHER_SETTINGS, type WeatherMode } from "../environment/weather/weatherMode";
 import { resolvePuddles } from "../scene/terrain/puddles";
@@ -58,11 +59,14 @@ export function LightingControls({ scene }: { scene: Scenario }) {
       <label className="block text-sm">Luz de faroles: {profile.lanternIntensity.toFixed(2)}×
          <input aria-label="Luz de todos los faroles" className={input} type="range" min="0" max="4" step="0.05" value={profile.lanternIntensity} onChange={(e) => updateProfile({ lanternIntensity: +e.target.value })} />
       </label>
-      <label className="block text-sm">Tono del pasto: {(profile.grassHue ?? 0).toFixed(0)}°
-         <input aria-label="Tono del pasto del perfil" className={input} type="range" min="-180" max="180" step="1" value={profile.grassHue ?? 0} onChange={event => updateProfile({ grassHue: +event.target.value })} />
+      <label className="block text-sm">Tono del terreno y la vegetación: {(profile.grassHue ?? 0).toFixed(0)}°
+         <input aria-label="Tono del terreno y la vegetación" className={input} type="range" min="-180" max="180" step="1" value={profile.grassHue ?? 0} onChange={event => updateProfile({ grassHue: +event.target.value })} />
       </label>
-      <label className="block text-sm">Intensidad del tono del pasto: {Math.round((profile.grassHueIntensity ?? 1) * 100)}%
-         <input aria-label="Intensidad del tono del pasto del perfil" className={input} type="range" min="0" max="1" step="0.01" value={profile.grassHueIntensity ?? 1} onChange={event => updateProfile({ grassHueIntensity: +event.target.value })} />
+      <label className="block text-sm">Intensidad del tono en texturas del terreno: {Math.round((profile.grassHueIntensity ?? 1) * 100)}%
+         <input aria-label="Intensidad del tono en texturas del terreno" className={input} type="range" min="0" max="1" step="0.01" value={profile.grassHueIntensity ?? 1} onChange={event => updateProfile({ grassHueIntensity: +event.target.value })} />
+      </label>
+      <label className="block text-sm">Intensidad del tono en pastos, arbustos y cultivos: {Math.round((profile.cropGrassTintInfluence ?? DEFAULT_CROP_GRASS_TINT_INFLUENCE) * 100)}%
+         <input aria-label="Intensidad del tono en pastos, arbustos y cultivos" className={input} type="range" min="0" max="1" step="0.01" value={profile.cropGrassTintInfluence ?? DEFAULT_CROP_GRASS_TINT_INFLUENCE} onChange={event => updateProfile({ cropGrassTintInfluence: +event.target.value })} />
       </label>
       <div className="editor-summary-row"><span>Faroles colocados</span><strong>{count}</strong></div>
       <button className="editor-button" onClick={() => { useEditorStore.getState().clearSelection(); set({ mode: "placement", layer: "structures", catalogType: "path-lantern", navigationTool: "edit" }); }}>Ver farolas en Estructuras</button>
@@ -138,7 +142,11 @@ export function AtmosphereControls({ scene }: { scene: Scenario }) {
          <label className="block text-sm">Intensidad: {percent(effects.intensity)}
             <input className={input} type="range" min="0" max="1" step="0.05" disabled={!effects.enabled} value={effects.intensity} onChange={(e) => setEffects({ intensity: +e.target.value })} />
          </label>
-         <p className="editor-info">Oclusión ambiental, luz solar moteada, brillo, viñeta y gradación cálida ajustados en conjunto.</p>
+         <p className="editor-info">Luz solar moteada, brillo, viñeta y gradación cálida ajustados en conjunto.</p>
+         <label className="block text-sm">Oclusión ambiental (AO): {(effects.aoIntensity ?? sceneEffectLevels(effects.intensity).ao.intensity).toFixed(2)}×
+            <input className={input} aria-label="Intensidad de oclusión ambiental" type="range" min="0" max="3.2" step="0.01" disabled={!effects.enabled} value={effects.aoIntensity ?? sceneEffectLevels(effects.intensity).ao.intensity} onChange={e => setEffects({ aoIntensity: +e.target.value })} />
+         </label>
+         <p className="editor-info">0 desactiva la oclusión ambiental. Hasta ajustarla manualmente, sigue la intensidad general.</p>
          {(["grain", "smoothing"] as const).map(key => <label key={key} className="block text-sm">{key === "grain" ? "Grano fino de película" : "Suavizado de bordes"}: {percent(effects[key])}
             <input className={input} aria-label={key === "grain" ? "Grano fino de película" : "Suavizado de bordes"} type="range" min="0" max="1" step="0.01" disabled={!effects.enabled} value={effects[key]} onChange={e => setEffects({ [key]: +e.target.value })} />
          </label>)}

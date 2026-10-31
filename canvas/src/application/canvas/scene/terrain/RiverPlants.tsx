@@ -79,7 +79,7 @@ function ornament(flower: boolean) {
 const flowerGeometry = ornament(true), pistilGeometry = ornament(false);
 const ornamentMaterial = new MeshStandardMaterial({ vertexColors: true, roughness: 0.85 });
 const reedMaterial = new MeshStandardMaterial({ vertexColors: true, roughness: 1, side: DoubleSide });
-[weedMaterial, padMaterial, reedMaterial].forEach(material => tintGrassDecoration(material));
+[weedMaterial, padMaterial, reedMaterial].forEach(material => tintGrassDecoration(material, true, true));
 const reed = new BufferGeometry();
 const positions: number[] = [], colors: number[] = [];
 function triangle(points: number[][], hex: string) {

@@ -274,7 +274,7 @@ function SceneWeather({ scene, terrainScene, lightingOnly = false, effectsOnly =
       {effect("puddles") && !debug?.dryWater && <Puddles weather={sky} scene={terrainScene} puddles={visiblePuddles} amount={sky.rainAmount} />}
       {effect("mist") && <Mist weather={sky} hour={scene.hour} tiles={scene.tiles} color={rainFogColor} opacity={fogOpacity} seed={scene.seed} />}
 
-      {(atmosphere.effects.enabled || showGroundDust || infraredSources) && <SceneEffects infraredCorrals={infraredCorrals} infraredSources={infraredSources} infraredSettings={infraredSettings} infraredLabels={infraredLabels} weather={sky} enabled={atmosphere.effects.enabled && !infraredSources} intensity={atmosphere.effects.intensity} grain={atmosphere.effects.grain} smoothing={atmosphere.effects.smoothing} hour={scene.hour} wind={particleWind} seed={scene.seed} sunColor={scene.lighting?.color} sunlight={sky.sunlight}>
+      {(atmosphere.effects.enabled || showGroundDust || infraredSources) && <SceneEffects infraredCorrals={infraredCorrals} infraredSources={infraredSources} infraredSettings={infraredSettings} infraredLabels={infraredLabels} weather={sky} enabled={atmosphere.effects.enabled && !infraredSources} intensity={atmosphere.effects.intensity} aoIntensity={atmosphere.effects.aoIntensity} grain={atmosphere.effects.grain} smoothing={atmosphere.effects.smoothing} hour={scene.hour} wind={particleWind} seed={scene.seed} sunColor={scene.lighting?.color} sunlight={sky.sunlight}>
          {showGroundDust && !infraredSources && <GroundDust weather={sky} scene={terrainScene} amount={groundDustAmount} wind={particleWind} daylight={1 - resolveTimeOfDay(scene.hour).stars} />}
       </SceneEffects>}
       </>}

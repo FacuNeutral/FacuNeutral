@@ -2,6 +2,8 @@ import { useEffect, useId, useRef } from "react";
 import { portraitTintMatrix, type PortraitSkyWeather, type PortraitTint, type PortraitTintColors } from "./portraitTint";
 import { createPortraitTimeline, type PortraitResource } from "./portraitTimeline";
 import PortraitWeather from "./PortraitWeather";
+import PortraitImage from "./PortraitImage";
+import { decodePortrait } from "./portraitSheet";
 import type { PortraitWeatherEvent } from "./portraitWeatherEvents";
 export type { PortraitClip, PortraitResource } from "./portraitTimeline";
 
@@ -24,7 +26,7 @@ export default function AnimatedPortrait({ resource, alt, paused = false, weathe
   const sources = [...new Set([resource.base, ...resource.clips.flatMap(clip => clip.frames.map(frame => frame.src))])];
 
   useEffect(() => {
-    const images = Array.from(host.current!.querySelectorAll("img"));
+    const images = Array.from(host.current!.querySelectorAll<HTMLElement>("[data-portrait-src]"));
     const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
     let disposed = false;
     let ready = false;
@@ -43,15 +45,15 @@ export default function AnimatedPortrait({ resource, alt, paused = false, weathe
         let time = 0;
         const keys: Keyframe[] = [];
         timeline.forEach(frame => {
-          keys.push({ offset: time / duration, visibility: image.getAttribute("src") === frame.src ? "visible" : "hidden", easing: "steps(1, end)" });
+          keys.push({ offset: time / duration, visibility: image.dataset.portraitSrc === frame.src ? "visible" : "hidden", easing: "steps(1, end)" });
           time += frame.durationMs;
         });
-        keys.push({ offset: 1, visibility: image.getAttribute("src") === timeline[0].src ? "visible" : "hidden" });
+        keys.push({ offset: 1, visibility: image.dataset.portraitSrc === timeline[0].src ? "visible" : "hidden" });
         animations.push(image.animate(keys, { duration, iterations: Infinity }));
       }
     };
     // Decode every frame before starting; a missing asset leaves the base portrait visible.
-    Promise.all(images.map(image => image.decode())).then(() => { ready = true; play(); }).catch(() => {});
+    Promise.all(sources.map(decodePortrait)).then(() => { ready = true; play(); }).catch(() => {});
     motion.addEventListener("change", play);
     document.addEventListener("visibilitychange", play);
     return () => {
@@ -67,7 +69,7 @@ export default function AnimatedPortrait({ resource, alt, paused = false, weathe
       <filter id={filterId} colorInterpolationFilters="sRGB"><feColorMatrix type="matrix" values={matrix ?? "1 0 0 0 0 0 1 0 0 0 0 0 1 0 0 0 0 0 1 0"} /></filter>
     </defs></svg>
     <span className="animated-portrait-artwork" style={{ position: "absolute", inset: "calc(-1 * var(--portrait-artwork-overflow, 0px)) calc(-1 * var(--portrait-artwork-overflow, 0px)) 0" }}>
-      {sources.map(src => <img key={src} src={src} alt="" aria-hidden="true" draggable={false} style={{ visibility: src === resource.base ? "visible" : "hidden", ...(matrix ? { filter: `url(#${filterId}) drop-shadow(0 5px 3px #080d2530)` } : {}) }} />)}
+      {sources.map(src => <PortraitImage key={src} src={src} alt="" style={{ visibility: src === resource.base ? "visible" : "hidden", ...(matrix ? { filter: `url(#${filterId}) drop-shadow(0 5px 3px #080d2530)` } : {}) }} />)}
     </span>
     <PortraitWeather event={weather} paused={paused} />
   </span>;

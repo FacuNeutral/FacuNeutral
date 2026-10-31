@@ -50,11 +50,11 @@ export default function HouseInterior({ placement, variant, preview = false }: {
       copies.forEach(material => { material.userData.labPreview = true; tuneTerrainMaterial(material, "house"); });
       batches.forEach((batch, index) => {
          if (batch.geometry.name === "house-room-grass") tintGrassDecoration(copies[index], false);
-         if (batch.geometry.name === "house-room-outdoorLeaf") tintGrassDecoration(copies[index]);
+         if (batch.geometry.name === "house-room-outdoorLeaf") tintGrassDecoration(copies[index], true, true);
       });
       // Coverage fading keeps the merged exterior depth-tested against its own hidden faces.
       const exteriorMaterial = copies[copies.length - 1];
-      tintGrassDecoration(exteriorMaterial);
+      tintGrassDecoration(exteriorMaterial, true, true);
       exteriorMaterial.alphaHash = true;
       exteriorMaterial.transparent = false;
       exteriorMaterial.depthWrite = true;

@@ -1015,7 +1015,7 @@
           "atmosphere": true
         }
       },
-      "hour": 7,
+      "hour": 21,
       "ground": "grass",
       "relief": "flat",
       "gap": 0.01,
@@ -11303,11 +11303,11 @@
         }
       },
       "lighting": {
-        "ambient": 1.6,
-        "sun": 0.7,
-        "color": "#f2b1cd",
+        "ambient": 3,
+        "sun": 3.5,
+        "color": "#4d08d9",
         "shadows": true,
-        "lanternIntensity": 0.55,
+        "lanternIntensity": 0.5,
         "profiles": {
           "morning": {
             "grassHue": -54,
@@ -11319,7 +11319,8 @@
             "lanternIntensity": 0.55
           },
           "day": {
-            "grassHue": 0,
+            "grassHue": 24,
+            "cropGrassTintInfluence": 1,
             "hour": 12,
             "ambient": 1.95,
             "sun": 1.05,
@@ -11335,12 +11336,13 @@
             "lanternIntensity": 0.55
           },
           "night": {
-            "grassHue": -123,
-            "grassHueIntensity": 0.75,
-            "hour": 22,
+            "grassHue": -132,
+            "grassHueIntensity": 0.96,
+            "cropGrassTintInfluence": 0.35,
+            "hour": 21,
             "ambient": 3,
-            "sun": 1.7,
-            "color": "#8d60e6",
+            "sun": 3.5,
+            "color": "#4d08d9",
             "lanternIntensity": 0.5
           }
         }
@@ -11361,6 +11363,7 @@
         "effects": {
           "enabled": true,
           "intensity": 0.95,
+          "aoIntensity": 2.37,
           "grain": 0.59,
           "smoothing": 0
         },

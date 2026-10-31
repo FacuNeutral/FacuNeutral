@@ -1,16 +1,26 @@
 import type { PortraitCharacter } from "../data/portraitAnimations";
+import { portraitSheet } from "@/components/portraitSheet";
 
 async function originalPixels(src: string) {
   if (!src) throw new Error("Missing original asset");
-  const response = await fetch(src, { cache: "no-store" });
+  const { url, crop } = portraitSheet(src);
+  const response = await fetch(url, { cache: "no-store" });
   if (!response.ok) throw new Error("Original could not be loaded");
   const bytes = await response.arrayBuffer();
-  const sha256 = Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)), b => b.toString(16).padStart(2, "0")).join("");
+  // Changing a crop invalidates its review even when sheet bytes stay identical.
+  const cropBytes = crop ? new TextEncoder().encode(`#xywh=${crop.join(",")}`) : new Uint8Array();
+  const hashBytes = new Uint8Array(bytes.byteLength + cropBytes.length);
+  hashBytes.set(new Uint8Array(bytes)); hashBytes.set(cropBytes, bytes.byteLength);
+  const sha256 = Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", hashBytes)), b => b.toString(16).padStart(2, "0")).join("");
   // Hash and inspect the same bytes, even when an existing URL was overwritten.
   const image = await createImageBitmap(new Blob([bytes], { type: "image/png" }));
-  const canvas = document.createElement("canvas"); canvas.width = image.width; canvas.height = image.height;
+  const canvas = document.createElement("canvas"); canvas.width = crop?.[2] ?? image.width; canvas.height = crop?.[3] ?? image.height;
   const ctx = canvas.getContext("2d", { willReadFrequently: true })!;
-  ctx.drawImage(image, 0, 0);
+  if (crop) {
+    const [x, y, w, h] = crop;
+    if (x + w > image.width || y + h > image.height) { image.close(); throw new Error("Sprite cell exceeds sheet bounds"); }
+    ctx.drawImage(image, x, y, w, h, 0, 0, w, h);
+  } else ctx.drawImage(image, 0, 0);
   image.close();
   const data = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
   let mass = 0, x = 0, y = 0, minAlpha = 255, maxAlpha = 0;

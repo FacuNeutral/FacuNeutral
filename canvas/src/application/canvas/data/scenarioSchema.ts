@@ -63,6 +63,7 @@ export const atmosphereSchema = z.object({
    /** Legacy switch; explicit infrared.mode always takes precedence. */
    infraredVision: z.boolean().optional(),
    effects: z.object({ enabled: z.boolean(), intensity: z.number().min(0).max(1),
+      aoIntensity: z.number().min(0).max(3.2).optional(),
       grain: z.number().min(0).max(1).optional(),
       smoothing: z.number().min(0).max(1).optional(),
    }),
@@ -96,6 +97,7 @@ export type OptimizationSettings = z.infer<typeof optimizationSchema>;
 const lightingProfileSchema = z.object({
    grassHue: z.number().min(-180).max(180).optional(),
    grassHueIntensity: z.number().min(0).max(1).optional(),
+   cropGrassTintInfluence: z.number().min(0).max(1).optional(),
    hour: z.number().min(0).max(23.75), ambient: z.number().min(0).max(4), sun: z.number().min(0).max(4),
    color: z.string().regex(/^#[0-9a-fA-F]{6}$/), lanternIntensity: z.number().min(0).max(4),
 });

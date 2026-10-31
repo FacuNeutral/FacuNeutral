@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "selected": "entities",
+  "selected": "system",
   "profiles": {
     "general": {
       "hour": 6.75,
@@ -11,7 +11,7 @@
       "scanSpeed": 1,
       "scanDuration": 4,
       "cameraMotion": true,
-      "portraitCharacter": "farmer",
+      "portraitCharacter": "sensor-man",
       "portraitAnimation": "cycle",
       "portraitEvent": "none",
       "portraitTint": "auto",
@@ -19,14 +19,14 @@
     },
     "storm": {
       "hour": 11.5,
-      "weather": "rainy",
+      "weather": "clear",
       "windMode": "windy",
       "fog": 0.5,
       "infrared": "off",
       "scanSpeed": 1,
       "scanDuration": 4,
       "cameraMotion": true,
-      "portraitCharacter": "strom-farmer",
+      "portraitCharacter": "storm-farmer",
       "portraitAnimation": "cycle",
       "portraitEvent": "hail",
       "portraitTint": "cloudy",
@@ -49,7 +49,7 @@
       "cameraMotion": true,
       "portraitCharacter": "chicken-farmer",
       "portraitAnimation": "cycle",
-      "portraitEvent": "none",
+      "portraitEvent": "straw",
       "portraitTint": "auto",
       "portraitTintIntensity": 0.35
     },
@@ -62,7 +62,7 @@
       "scanSpeed": 1,
       "scanDuration": 4,
       "cameraMotion": true,
-      "portraitCharacter": "chicken-farmer",
+      "portraitCharacter": "farmer",
       "portraitAnimation": "cycle",
       "portraitEvent": "straw",
       "portraitTint": "evening",
@@ -83,9 +83,9 @@
       "scanSpeed": 1,
       "scanDuration": 4,
       "cameraMotion": true,
-      "portraitCharacter": "farmer",
+      "portraitCharacter": "sensor-man",
       "portraitAnimation": "cycle",
-      "portraitEvent": "none",
+      "portraitEvent": "wind",
       "portraitTint": "morning",
       "portraitTintIntensity": 0.35,
       "portraitTintColors": {

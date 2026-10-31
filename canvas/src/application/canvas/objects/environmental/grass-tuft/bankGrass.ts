@@ -22,7 +22,7 @@ for (let blade = 0; blade < 11; blade++) {
 bankGrassGeometry.setAttribute("position", new Float32BufferAttribute(positions, 3));
 bankGrassGeometry.setAttribute("color", new Float32BufferAttribute(colors, 3));
 bankGrassGeometry.computeVertexNormals();
-export const bankGrassMaterial = tintGrassDecoration(new MeshStandardMaterial({ vertexColors: true, roughness: 1, side: DoubleSide }), false);
+export const bankGrassMaterial = tintGrassDecoration(new MeshStandardMaterial({ vertexColors: true, roughness: 1, side: DoubleSide }), false, true);
 
 /** Broader leaves for perimeter seams; river grass keeps its original thin silhouette. */
 export const perimeterGrassGeometry = new BufferGeometry();
