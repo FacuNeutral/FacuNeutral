@@ -1,0 +1,16 @@
+# Smaller sack and restrained face-curl animation
+
+Generated with the built-in image generation tool. The user explicitly chose regeneration of every frame with AI and declined deterministic local deformation. No deformation, recoloring, brightness adjustment or opacity crossfade was applied after generation.
+
+## Final prompt
+
+Edit target: reference 1 is the exact original farmer: preserve its EXACT color, brightness, framing and face. Reference 2 is ONLY a guide for a slightly smaller corn bag, ignore its changed lighting. Generate ONE coherent registered animation sprite sheet 2 columns by 2 rows, exactly 1254x1254, four 627px square cells, true alpha transparency. Use reference1 identity and SAME original framing/placement. Make sack about 8% smaller and hold it with same compact naturally bent arm. Absolutely NO changes between frames to face, head, facial features, eyes, expression, bun, bandana, torso, shoulders, clothes, arms, hands, sack, rim, grains, individual grain highlights or any texture. TREAT THESE STATIC AREAS AS EXACT REPEATED COPIES, SAME SCALE/COORDINATES/PIXELS EACH CELL. Only animation: tiny 0.5 PIXEL wiggle at the distal tips of the two loose curls nearest the cheeks (NOT entire curls). No outward swinging, no curl stretch, no head motion, no body breathing, no blinking. All four frames should appear IDENTICAL at first glance. Frame1 neutral, frame2 half a pixel curl-tip displacement, frame3 one pixel curl-tip displacement, frame4 half a pixel returning. CRITICAL: match reference1 exposure, skin tone, saturation and matte painted finish, no extra brightness, specular shine or color grading. Lock lighting EXACTLY across all cells, including the return to first frame. Transparent padding around complete silhouette including all hair and elbows. No text labels, no grid or gutters.
+
+## Review
+
+- Active source sheet: `sheets/holding-corn-v4.png`, 1254 × 1254 RGBA; four unshifted row-major 627 × 627 cells. Runtime derivatives: 300 × 300. Earlier v3 files remain available.
+- Smaller sack and a request for tiny movement limited to face-side curl tips. All four originals passed the Portrait Animation Editor with no errors or warnings, alpha range 0–255, and no cell-edge contact.
+- Native original/base comparison and avatar preview inspected. Generated frames retain incidental paint and feature differences outside the requested hair motion. Exact stationary pixels and exact reference color are not guaranteed; pending user review.
+- In fixed registered crops, mean adjacent RGB differences on the 0–255 scale were: sack 4.566 (v3: 6.609), face 2.758 (v3: 2.590), shirt 1.472 (v3: 1.398). These appearance differences do not certify physical motion or lighting stability. They show remaining variation outside hair.
+- Same continuous four-frame order, zero pause and 240 ms cadence. Review artifacts: `canvas/output/portrait-review/corn-farmer-v4/`. Report persistence is redirected to this writable output folder by the existing review runner; pixel checks and playback assertions are unchanged.
+- `sheets/holding-corn-v4-source.png` and its base/unused crops preserve the initial generation, which was superseded by the final sheet after reinforcing reference lighting and registration.

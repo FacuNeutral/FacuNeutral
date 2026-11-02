@@ -1,0 +1,46 @@
+{
+  "source": "canvas/src/assets/images/chat/corn-farmer/sheets/holding-corn-v4-source.png",
+  "width": 1254,
+  "height": 1254,
+  "cellSize": 627,
+  "columns": 2,
+  "rows": 2,
+  "rowOffsets": [
+    0,
+    0
+  ],
+  "frames": [
+    {
+      "name": "holding-corn-v4-base",
+      "left": 104,
+      "top": 6,
+      "right": 572,
+      "bottom": 603,
+      "touchesEdge": false
+    },
+    {
+      "name": "holding-corn-v4-unused-02",
+      "left": 99,
+      "top": 6,
+      "right": 566,
+      "bottom": 603,
+      "touchesEdge": false
+    },
+    {
+      "name": "holding-corn-v4-unused-03",
+      "left": 103,
+      "top": 5,
+      "right": 573,
+      "bottom": 604,
+      "touchesEdge": false
+    },
+    {
+      "name": "holding-corn-v4-unused-04",
+      "left": 97,
+      "top": 4,
+      "right": 567,
+      "bottom": 605,
+      "touchesEdge": false
+    }
+  ]
+}

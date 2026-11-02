@@ -406,41 +406,41 @@
       "frames": [
         {
           "id": "corn-01",
-          "original": "corn-farmer/originals/holding-corn-v2-01.png",
-          "reduced": "corn-farmer/holding-corn-v2-01.png",
+          "original": "corn-farmer/originals/holding-corn-v4-01.png",
+          "reduced": "corn-farmer/holding-corn-v4-01.png",
           "review": {
             "status": "pending",
-            "note": "Reduced grain motion revision; pending user review.",
+            "note": "Smaller sack and restrained AI-generated curl motion; incidental paint differences remain; pending user review.",
             "sha256": ""
           }
         },
         {
           "id": "corn-02",
-          "original": "corn-farmer/originals/holding-corn-v2-02.png",
-          "reduced": "corn-farmer/holding-corn-v2-02.png",
+          "original": "corn-farmer/originals/holding-corn-v4-02.png",
+          "reduced": "corn-farmer/holding-corn-v4-02.png",
           "review": {
             "status": "pending",
-            "note": "Reduced grain motion revision; pending user review.",
+            "note": "Smaller sack and restrained AI-generated curl motion; incidental paint differences remain; pending user review.",
             "sha256": ""
           }
         },
         {
           "id": "corn-03",
-          "original": "corn-farmer/originals/holding-corn-v2-03.png",
-          "reduced": "corn-farmer/holding-corn-v2-03.png",
+          "original": "corn-farmer/originals/holding-corn-v4-03.png",
+          "reduced": "corn-farmer/holding-corn-v4-03.png",
           "review": {
             "status": "pending",
-            "note": "Reduced grain motion revision; pending user review.",
+            "note": "Smaller sack and restrained AI-generated curl motion; incidental paint differences remain; pending user review.",
             "sha256": ""
           }
         },
         {
           "id": "corn-04",
-          "original": "corn-farmer/originals/holding-corn-v2-04.png",
-          "reduced": "corn-farmer/holding-corn-v2-04.png",
+          "original": "corn-farmer/originals/holding-corn-v4-04.png",
+          "reduced": "corn-farmer/holding-corn-v4-04.png",
           "review": {
             "status": "pending",
-            "note": "Reduced grain motion revision; pending user review.",
+            "note": "Smaller sack and restrained AI-generated curl motion; incidental paint differences remain; pending user review.",
             "sha256": ""
           }
         }

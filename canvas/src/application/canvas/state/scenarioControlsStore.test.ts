@@ -1,5 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import defaults from "../data/scneraies.json";
+import savedDefaults from "../data/scneraies.json";
+import { controlsDatabaseSchema } from "../data/scenarioControls";
+
+const defaults = controlsDatabaseSchema.parse(savedDefaults);
 
 afterEach(() => { vi.unstubAllGlobals(); vi.resetModules(); });
 
@@ -16,7 +19,7 @@ describe("automatic control persistence", () => {
       }));
       const { useScenarioControls } = await import("./scenarioControlsStore");
       await useScenarioControls.getState().load();
-      useScenarioControls.getState().patch("storm", { hour: 2 });
+      useScenarioControls.getState().patch("storm", { hour: 2, hourTransitionSeconds: 2.5, celestialBodies: false, celestialOpacity: 1 });
       useScenarioControls.getState().patch("storm", { hour: 3, infrared: "result", portraitCharacter: "farmer-rain", portraitAnimation: "none", portraitEvent: "straw" });
       useScenarioControls.getState().select("storm");
       release();
@@ -24,6 +27,7 @@ describe("automatic control persistence", () => {
       expect(writes).toHaveLength(2);
       expect(writes[1].selected).toBe("storm");
       expect(writes[1].profiles.storm.hour).toBe(3);
+      expect(writes[1].profiles.storm).toMatchObject({ hourTransitionSeconds: 2.5, celestialBodies: false, celestialOpacity: 1 });
       expect(writes[1].profiles.storm.infrared).toBe("result");
       expect(writes[1].profiles.storm).toMatchObject({ portraitCharacter: "farmer-rain", portraitAnimation: "none", portraitEvent: "straw" });
       expect(writes[1].profiles.general).toEqual(defaults.profiles.general);

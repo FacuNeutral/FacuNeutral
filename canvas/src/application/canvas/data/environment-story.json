@@ -75,7 +75,7 @@
       "id": "system",
       "name": "Sensores",
       "icon": "system",
-      "color": "#70e89b",
+      "color": "#3de0c5",
       "subtitle": "Una granja conectada",
       "sensor": {
         "name": "Red de monitoreo",
@@ -205,7 +205,7 @@
       "id": "supplies",
       "name": "Suministros",
       "icon": "supplies",
-      "color": "#ffc34c",
+      "color": "#ffc34d",
       "subtitle": "Todo lo que necesitan",
       "sensor": {
         "name": "Sensor de nivel",

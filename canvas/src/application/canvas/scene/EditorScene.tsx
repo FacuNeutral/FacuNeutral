@@ -18,6 +18,8 @@ import { mountLanternOnNearbyPost } from "./config/lanternPlacement";
 import { sandboxScale, sandboxDimensions } from "./config/sandboxSizing";
 import { mainGroundType } from "./config/mainScene";
 import TimeOfDayLighting from "../environment/lighting/TimeOfDayLighting";
+import CelestialBodies from "../environment/lighting/CelestialBodies";
+import { useTransitionHour } from "@/components/useTransitionHour";
 import SceneEffects from "../environment/effects/SceneEffects";
 import { InfraredResultContext, InfraredVisionContext, resolveInfrared } from "../environment/effects/infraredVision";
 import GroundDust from "../environment/effects/GroundDust";
@@ -240,8 +242,10 @@ function SelectedModelOutline({ id, color }: { id: string; color: string }) {
 }
 
 /** Keep weather animation renders local: terrain and model placement must not rebuild every frame. */
-function SceneWeather({ scene, terrainScene, lightingOnly = false, effectsOnly = false }: { scene: Scenario; terrainScene: Scenario; lightingOnly?: boolean; effectsOnly?: boolean }) {
-   const infraredCorrals = useMemo(() => corralLayouts(scene, scene.objects), [scene]);
+function SceneWeather({ scene: source, terrainScene, lightingOnly = false, effectsOnly = false, hourTransitionSeconds = 0, celestialBodies = false, celestialOpacity = .8, lightingSource }: { scene: Scenario; terrainScene: Scenario; lightingOnly?: boolean; effectsOnly?: boolean; hourTransitionSeconds?: number; celestialBodies?: boolean; celestialOpacity?: number; lightingSource?: Scenario["lighting"] }) {
+   const hour = useTransitionHour(source.hour, hourTransitionSeconds);
+   const scene = useMemo(() => ({ ...source, hour, lighting: resolveLighting(hour, lightingSource) }), [source, hour, lightingSource]);
+   const infraredCorrals = useMemo(() => corralLayouts(source, source.objects), [source]);
    const infraredSettings = useMemo(() => resolveInfrared(scene.atmosphere), [scene.atmosphere]);
    const infraredSources = useMemo(() => infraredSettings.mode !== "off"
       ? new Set(scene.objects.filter(object => ["chicken", "duck", "farmer"].includes(object.object)).map(object => object.id))
@@ -268,6 +272,7 @@ function SceneWeather({ scene, terrainScene, lightingOnly = false, effectsOnly =
    return <>
       {!effectsOnly && (effect("lighting") ? <TimeOfDayLighting hour={scene.hour} settings={effect("shadows") ? scene.lighting : { ...scene.lighting, ambient: scene.lighting?.ambient ?? 1, sun: scene.lighting?.sun ?? 1, color: scene.lighting?.color ?? "#ffffff", shadows: false }} weather={sky} shadowExtent={shadowExtent}
          shadowCenter={[(lightBounds.minX + lightBounds.maxX) * TILE_SIZE / 2, (lightBounds.minZ + lightBounds.maxZ) * TILE_SIZE / 2]} /> : <><color attach="background" args={["#7d8b96"]} /><ambientLight intensity={2} /></>)}
+      {!effectsOnly && celestialBodies && effect("lighting") && <CelestialBodies hour={hour} opacity={celestialOpacity} bounds={[lightBounds.minX * TILE_SIZE, lightBounds.maxX * TILE_SIZE, lightBounds.minZ * TILE_SIZE, lightBounds.maxZ * TILE_SIZE]} extent={shadowExtent} center={[(lightBounds.minX + lightBounds.maxX) * TILE_SIZE / 2, (lightBounds.minZ + lightBounds.maxZ) * TILE_SIZE / 2]} />}
       {!lightingOnly && <>
       {effect("rain") && <Rain weather={sky} tiles={scene.tiles} seed={scene.seed} wind={particleWind} amount={sky.rainAmount} density={sky.rainDensity} />}
       {effect("hail") && <Hail weather={sky} scene={terrainScene} amount={sky.hailAmount} />}
@@ -282,7 +287,7 @@ function SceneWeather({ scene, terrainScene, lightingOnly = false, effectsOnly =
    </>;
 }
 
-export default function EditorScene({ scene: authoredScene, interactive = false }: { scene: Scenario; interactive?: boolean }) {
+export default function EditorScene({ scene: authoredScene, interactive = false, hourTransitionSeconds = 0, celestialBodies = false, celestialOpacity = .8 }: { scene: Scenario; interactive?: boolean; hourTransitionSeconds?: number; celestialBodies?: boolean; celestialOpacity?: number }) {
    const scene = useMemo(() => ({ ...authoredScene, lighting: resolveLighting(authoredScene.hour, authoredScene.lighting) }), [authoredScene]);
    const debug = useCanvasDebug();
    const loading = useLoadingSession();
@@ -523,12 +528,12 @@ export default function EditorScene({ scene: authoredScene, interactive = false 
          <PathLantern placements={lanterns} intensity={scene.lighting?.lanternIntensity} />
    </> });
    parts.push({ id: "atmosphere", stage: "atmosphere", preview: terrainPreview, node: <>
-      <SceneWeather scene={scene} terrainScene={terrainScene} effectsOnly />
+      <SceneWeather scene={scene} terrainScene={terrainScene} effectsOnly hourTransitionSeconds={hourTransitionSeconds} lightingSource={authoredScene.lighting} />
       {effect("particles") && atmosphere.particles.enabled && atmosphere.particles.amount > 0 && <WindParticles tiles={scene.tiles} hour={scene.hour} amount={Math.min(1, atmosphere.particles.amount * (windy?.amount ?? 1))} wind={particleWind} seed={scene.seed} lighting={scene.lighting} />}
    </> });
    parts.sort((a, b) => LOADING_STAGES.indexOf(a.stage) - LOADING_STAGES.indexOf(b.stage));
    return <InfraredResultContext.Provider value={resolveInfrared(atmosphere).mode === "result"}><InfraredVisionContext.Provider value={resolveInfrared(atmosphere).mode === "scanning"}><WindModeContext.Provider value={windy}>
-      <SceneWeather scene={scene} terrainScene={terrainScene} lightingOnly />
+      <SceneWeather scene={scene} terrainScene={terrainScene} lightingOnly hourTransitionSeconds={hourTransitionSeconds} lightingSource={authoredScene.lighting} celestialBodies={celestialBodies} celestialOpacity={celestialOpacity} />
       <Bounds key={scene.id} fit={!interactive} clip={!interactive} margin={1.15}>
          <ProgressiveScene key={scene.id} parts={parts} postprocessing={effect("toneMapping") || atmosphere.effects.enabled || atmosphere.groundDust > 0} />
          {effect("lanternLights") && <PathLanternLights scene={terrainScene} placements={[...lanterns, ...objectLanternPlacements(optimizedObjects.solid)]} hour={scene.hour} intensity={scene.lighting?.lanternIntensity} />}

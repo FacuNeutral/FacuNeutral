@@ -45,6 +45,9 @@ export default function ScenarioControlTools({ portraitDatabase }: { portraitDat
             <label>Niebla <output>{Math.round(profile.fog * 100)}%</output><input aria-label="Niebla" type="range" min="0" max="1" step="0.05" value={profile.fog} onChange={event => update({ fog: +event.target.value })} /></label>
          </div>
          <div className="scenario-tools-group"><h4><Clock3 size={16} />Hora del día</h4>
+            <label>Transición de hora <output>{profile.hourTransitionSeconds.toFixed(1)} s</output><input aria-label="Transición de hora" type="range" min="0" max="10" step="0.1" value={profile.hourTransitionSeconds} onChange={event => update({ hourTransitionSeconds: +event.target.value })} /></label>
+            <label className="scenario-tools-check"><input type="checkbox" checked={profile.celestialBodies} onChange={event => update({ celestialBodies: event.target.checked })} />Mostrar sol y luna</label>
+            <label>Opacidad de los astros <output>{profile.celestialOpacity.toFixed(2)}</output><input aria-label="Opacidad de los astros" type="range" min="0" max="1" step="0.05" value={profile.celestialOpacity} disabled={!profile.celestialBodies} onChange={event => update({ celestialOpacity: +event.target.value })} /></label>
             <label>Hora simulada <output>{time}</output><input aria-label="Hora simulada" type="range" min="0" max="23.75" step="0.25" value={profile.hour} onChange={event => update({ hour: +event.target.value })} /></label>
          </div>
          <div className="scenario-tools-group"><h4><ScanEye size={16} />Cámaras infrarrojas</h4>

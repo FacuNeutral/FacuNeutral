@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { ChevronLeft, ChevronRight, Minus, Plus, House, Smartphone, Tablet, PanelRightOpen } from "lucide-react";
 import { PrimaryButton } from "@/components/ui/primary-button";
-import AnimatedPortrait from "@/components/AnimatedPortrait";
+import ScenarioPortrait from "./ScenarioPortrait";
 import { resolveReducedPortrait } from "@/assets/images/chat/farmer-v1/resource";
 import { portraitResource, scenarioPortrait } from "../data/portraitAnimations";
 import { usePortraitDatabase } from "../state/portraitAnimations";
@@ -16,6 +16,19 @@ import type { CanvasViewControls } from "../core/CanvasViewport";
 import "./environment-designer.css";
 
 const { scenarios, stages, ui } = story;
+
+/** Reveal the complete message in reading order while preserving its layout. */
+function DialogueText({ paragraphs }: { paragraphs: string[] }) {
+   const characters = paragraphs.map(paragraph => Array.from(paragraph));
+   const total = characters.reduce((count, paragraph) => count + paragraph.length, 0);
+   return <>{characters.map((paragraph, paragraphIndex) => {
+      const offset = characters.slice(0, paragraphIndex).reduce((count, previous) => count + previous.length, 0);
+      return <p key={paragraphIndex}>
+         <span className="sr-only">{paragraphs[paragraphIndex]}</span>
+         <span aria-hidden="true">{paragraph.map((character, index) => <span key={index} className="story-dialogue-character" style={{ animationDelay: `${(offset + index + 1) / total * 499}ms` }}>{character}</span>)}</span>
+      </p>;
+   })}</>;
+}
 
 /** Small shaded illustrations share the weather card's highlights and depth. */
 function ScenarioIcon({ kind }: { kind: string }) {
@@ -158,6 +171,20 @@ export default function EnvironmentDesigner({ children }: { children?: ReactNode
       };
    }, [overlayOpen]);
    const [scenarioId, setScenarioId] = useState(story.initialScenarioId);
+   const previousHudProfile = useRef(controlProfile);
+   useEffect(() => {
+      if (previousHudProfile.current === controlProfile) return;
+      previousHudProfile.current = controlProfile;
+      if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+      const panels = [dialogueRef.current, hostRef.current?.querySelector<HTMLElement>(".story-weather")];
+      const animations = panels.map(panel => panel?.animate([
+         { opacity: 1, offset: 0 },
+         { opacity: .5, offset: .25 },
+         { opacity: .5, offset: .55 },
+         { opacity: 1, offset: 1 },
+      ], { duration: 500, easing: "ease-in-out" }));
+      return () => animations.forEach(animation => animation?.cancel());
+   }, [controlProfile]);
    useEffect(() => {
       if (controlsLoaded && CONTROL_IDS.includes(scenarioId as ControlId) && useScenarioControls.getState().database.selected !== scenarioId) {
          useScenarioControls.getState().select(scenarioId as ControlId);
@@ -180,7 +207,7 @@ export default function EnvironmentDesigner({ children }: { children?: ReactNode
    };
    const nextDescription = step.nextStepId ? ui.nextLabel : scenario.nextScenarioId ? ui.nextScenarioLabel : ui.restartLabel;
 
-   return <div ref={hostRef} className="environment-designer" data-hud-layout={compactHud ? "compact" : "regular"} data-loading={loading} data-loading-finishing={loadingFinishing} aria-busy={loading} data-app-size={appSize} data-app-layout={appOverlay ? "overlay" : "docked"} data-app-minimized={appMinimized} style={{ "--story-accent": scenario.color, "--app-preview-width": `${appWidth}px`, "--story-hud-inset": `${hudInset}px` } as CSSProperties}>
+   return <div ref={hostRef} className="environment-designer" data-scenario={scenario.id} data-hud-layout={compactHud ? "compact" : "regular"} data-loading={loading} data-loading-finishing={loadingFinishing} aria-busy={loading} data-app-size={appSize} data-app-layout={appOverlay ? "overlay" : "docked"} data-app-minimized={appMinimized} style={{ "--app-preview-width": `${appWidth}px`, "--story-hud-inset": `${hudInset}px` } as CSSProperties}>
       <div className="story-workspace" inert={loading || overlayOpen}>
       <div className="story-scene"><Canvas presentation showDiagnostics controlProfile={controlProfile} viewControlsRef={viewControls} onLoadingComplete={onLoadingComplete} onLoadingFinishing={onLoadingFinishing} /></div>
       <EnvironmentWeatherCard loading={loading} controlProfile={controlProfile} />
@@ -213,10 +240,10 @@ export default function EnvironmentDesigner({ children }: { children?: ReactNode
 
       <section ref={dialogueRef} className="story-narrator story-glass" aria-label={ui.dialogueLabel}>
          {loading && <MenuSkeleton layout="dialogue" />}
-         <div className="story-portrait" data-character={portrait.character.id}><span className="story-portrait-trail" aria-hidden="true" /><div className="story-portrait-mask"><AnimatedPortrait key={controlProfile} resource={farmerPortrait} alt={portrait.character.name} paused={loading} weather={portraitSettings.portraitEvent} hour={portraitSettings.hour} tint={portraitSettings.portraitTint} tintIntensity={portraitSettings.portraitTintIntensity} skyWeather={portraitSettings.weather} tintColors={portraitSettings.portraitTintColors} /></div></div>
+         <ScenarioPortrait transitionKey={controlProfile} characterId={portrait.character.id} resource={farmerPortrait} alt={portrait.character.name} paused={loading} weather={portraitSettings.portraitEvent} hour={portraitSettings.hour} hourTransitionSeconds={portraitSettings.hourTransitionSeconds} tint={portraitSettings.portraitTint} tintIntensity={portraitSettings.portraitTintIntensity} skyWeather={portraitSettings.weather} tintColors={portraitSettings.portraitTintColors} />
          <div className="story-narration" aria-live="polite" aria-atomic="true">
             <div className="story-speaker"><span>{portrait.character.name}</span><span className="story-dialogue-stage">{stages[stageIndex].label}</span></div>
-            <div key={`${scenarioId}-${stepId}`} className="story-dialogue">{step.dialogue.map((paragraph, index) => <p key={index}>{paragraph}</p>)}</div>
+            <div key={`${scenarioId}-${stepId}`} className="story-dialogue"><DialogueText paragraphs={step.dialogue} /></div>
          </div>
          <div className="story-actions"><div><PrimaryButton variant="subtle" size="icon" aria-label={ui.backLabel} title={ui.backLabel} disabled={stepIndex === 0} onClick={() => setStepId(scenario.steps[stepIndex - 1].id)}><ChevronLeft /></PrimaryButton><PrimaryButton className="story-next" onClick={advance} aria-label={nextDescription === ui.nextLabel ? ui.nextLabel : `${ui.nextLabel}: ${nextDescription}`} title={nextDescription}><span className="story-next-label">{ui.nextLabel}</span><ChevronRight aria-hidden="true" /></PrimaryButton></div></div>
       </section>

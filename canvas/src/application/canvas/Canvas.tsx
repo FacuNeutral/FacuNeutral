@@ -14,11 +14,12 @@ export default function Canvas({ presentation = false, showDiagnostics = !presen
    const editing = useEditorStore(s => s.editing);
    const source = useEditorStore(s => s.db.scenarios.find(p => p.id === "main-3")!);
    const database = useScenarioControls(s => s.database);
+   const profile = database.profiles[controlProfile];
    const scene = useMemo(() => presentation ? applyScenarioControls(source, database, controlProfile) : source, [source, database, controlProfile, presentation]);
    const [loaded, setLoaded] = useState(false);
    useEffect(() => { void useEditorStore.getState().load().finally(() => setLoaded(true)); }, []);
    useEffect(() => { if (presentation) void useScenarioControls.getState().load(); }, [presentation]);
    if (!loaded) return <div role="status" className="flex h-full items-center justify-center text-sm text-slate-300">Cargando escenario…</div>;
    if (editing && !presentation) return <ScenarioEditor />;
-   return <CanvasViewport loadingScene={scene} showDiagnostics={showDiagnostics} viewControlsRef={viewControlsRef} onLoadingComplete={onLoadingComplete} onLoadingFinishing={onLoadingFinishing}><EditorScene key="farm-scene" scene={scene} /></CanvasViewport>;
+   return <CanvasViewport loadingScene={scene} showDiagnostics={showDiagnostics} viewControlsRef={viewControlsRef} onLoadingComplete={onLoadingComplete} onLoadingFinishing={onLoadingFinishing}><EditorScene key="farm-scene" scene={scene} hourTransitionSeconds={presentation ? profile.hourTransitionSeconds : 0} celestialBodies={presentation && profile.celestialBodies} celestialOpacity={profile.celestialOpacity} /></CanvasViewport>;
 }

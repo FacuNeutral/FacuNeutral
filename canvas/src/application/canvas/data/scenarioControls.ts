@@ -6,6 +6,9 @@ export const CONTROL_IDS = ["general", "storm", "entities", "supplies", "system"
 export type ControlId = typeof CONTROL_IDS[number];
 export const controlProfileSchema = z.object({
    hour: z.number().min(0).max(23.75),
+   hourTransitionSeconds: z.number().min(0).max(10).default(1),
+   celestialBodies: z.boolean().default(true),
+   celestialOpacity: z.number().min(0).max(1).default(0.8),
    weather: z.enum(["clear", "overcast", "drizzle", "rainy", "hail", "hailstorm"]),
    windMode: z.enum(["off", "windy", "gale"]),
    fog: z.number().min(0).max(1),

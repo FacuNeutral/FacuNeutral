@@ -5,6 +5,7 @@ import type { Scenario } from "../../data/scenarioSchema";
 import type { SceneObject } from "../../data/scenarioSchema";
 import LoadingPoints from "../../core/LoadingPoints";
 import { LoadingHologramModel } from "../../core/LoadingHologram";
+import { CelestialBody } from "../../environment/lighting/CelestialBodies";
 import { surfacePoints } from "../../core/loadingSurface";
 import { HOUSE_MODELS } from "../../objects/primary/house/houseModel";
 import { Color, Group as LoadingGroup, Mesh as LoadingMesh } from "three";
@@ -151,6 +152,8 @@ const LabModel = forwardRef<Group, { slot: SandboxSlot; terrain?: LabModelDefini
 
    return (
       <group ref={ref}>
+         {terrain === "sky-sun" && <group position={[0, 1.7, 0]}><CelestialBody kind="sun" /></group>}
+         {terrain === "sky-moon" && <group position={[0, 1.7, 0]}><CelestialBody kind="moon" /></group>}
          {terrain === "corral-ground" && <CorralGroundLab />}
          {(terrain === "corral-roof" || terrain === "corral-inside" || terrain === "corral-rain") && <ObjectAppearance group="enclosure">
             <CorralShelter layout={{ id: "lab-corral", x: 0, z: 0, width: 9, depth: 6, eave: 2.65, members: [], control: [0, .6, 0] }} previewInside={terrain !== "corral-roof"} />

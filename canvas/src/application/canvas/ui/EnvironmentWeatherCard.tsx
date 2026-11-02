@@ -1,4 +1,5 @@
 import { useId } from "react";
+import { useTransitionHour } from "@/components/useTransitionHour";
 import { useEditorStore } from "@/zustand/editor/editor.store";
 import { WEATHER_SETTINGS } from "../environment/weather/weatherMode";
 import { useScenarioControls } from "../state/scenarioControlsStore";
@@ -10,7 +11,7 @@ export default function EnvironmentWeatherCard({ loading, controlProfile = "gene
    const scene = useEditorStore(state => state.db.scenarios.find(entry => entry.id === "main-3"));
    const profile = useScenarioControls(state => state.database.profiles[controlProfile]);
    const id = useId().replace(/:/g, "");
-   const hour = ((profile.hour ?? scene?.hour ?? 12) % 24 + 24) % 24;
+   const hour = useTransitionHour(profile.hour ?? scene?.hour ?? 12, profile.hourTransitionSeconds);
    const minutes = Math.floor(hour * 60);
    const time = `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
    const weather = profile.weather;

@@ -4,6 +4,9 @@
   "profiles": {
     "general": {
       "hour": 6.75,
+      "hourTransitionSeconds": 1,
+      "celestialBodies": true,
+      "celestialOpacity": 0.8,
       "weather": "clear",
       "windMode": "windy",
       "fog": 0,
@@ -19,7 +22,10 @@
     },
     "storm": {
       "hour": 11.5,
-      "weather": "clear",
+      "hourTransitionSeconds": 1,
+      "celestialBodies": true,
+      "celestialOpacity": 0.8,
+      "weather": "hailstorm",
       "windMode": "windy",
       "fog": 0.5,
       "infrared": "off",
@@ -40,6 +46,9 @@
     },
     "entities": {
       "hour": 21,
+      "hourTransitionSeconds": 1,
+      "celestialBodies": true,
+      "celestialOpacity": 0.8,
       "weather": "clear",
       "windMode": "off",
       "fog": 0,
@@ -55,6 +64,9 @@
     },
     "supplies": {
       "hour": 17.75,
+      "hourTransitionSeconds": 1,
+      "celestialBodies": true,
+      "celestialOpacity": 0.8,
       "weather": "clear",
       "windMode": "off",
       "fog": 0,
@@ -62,11 +74,11 @@
       "scanSpeed": 1,
       "scanDuration": 4,
       "cameraMotion": true,
-      "portraitCharacter": "farmer",
+      "portraitCharacter": "corn-farmer",
       "portraitAnimation": "cycle",
       "portraitEvent": "straw",
       "portraitTint": "evening",
-      "portraitTintIntensity": 0.15,
+      "portraitTintIntensity": 0.05,
       "portraitTintColors": {
         "morning": "#ff7aab",
         "evening": "#ee792b",
@@ -75,7 +87,10 @@
       }
     },
     "system": {
-      "hour": 7.5,
+      "hour": 10.75,
+      "hourTransitionSeconds": 1,
+      "celestialBodies": true,
+      "celestialOpacity": 0.8,
       "weather": "clear",
       "windMode": "off",
       "fog": 0,
@@ -86,8 +101,8 @@
       "portraitCharacter": "sensor-man",
       "portraitAnimation": "cycle",
       "portraitEvent": "wind",
-      "portraitTint": "morning",
-      "portraitTintIntensity": 0.35,
+      "portraitTint": "day",
+      "portraitTintIntensity": 0.1,
       "portraitTintColors": {
         "morning": "#ff7aab",
         "evening": "#f0d794",
