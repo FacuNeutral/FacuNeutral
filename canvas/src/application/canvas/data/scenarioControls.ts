@@ -2,7 +2,7 @@ import { z } from "zod";
 import type { Scenario } from "./scenarioSchema";
 import { resolveAtmosphere } from "../environment/atmosphere";
 
-export const CONTROL_IDS = ["general", "storm", "entities", "supplies", "system"] as const;
+export const CONTROL_IDS = ["general", "storm", "entities", "supplies", "system", "air-quality"] as const;
 export type ControlId = typeof CONTROL_IDS[number];
 export const controlProfileSchema = z.object({
    hour: z.number().min(0).max(23.75),
@@ -30,7 +30,13 @@ export const controlsDatabaseSchema = z.object({
    version: z.literal(1),
    selected: z.enum(CONTROL_IDS),
    profiles: z.object({ general: controlProfileSchema, storm: controlProfileSchema,
-      entities: controlProfileSchema, supplies: controlProfileSchema, system: controlProfileSchema }),
+      entities: controlProfileSchema, supplies: controlProfileSchema, system: controlProfileSchema,
+      // This schema is also loaded by Vite config; never import the writable database here.
+      "air-quality": controlProfileSchema.default(() => controlProfileSchema.parse({
+         hour: 12, weather: "clear", windMode: "off", fog: 0, infrared: "off",
+         scanSpeed: 1, scanDuration: 4, cameraMotion: true,
+         portraitCharacter: "sensor-man", portraitTint: "day", portraitTintIntensity: 0.1,
+      })) }),
 });
 export type ControlProfile = z.infer<typeof controlProfileSchema>;
 export type ControlsDatabase = z.infer<typeof controlsDatabaseSchema>;

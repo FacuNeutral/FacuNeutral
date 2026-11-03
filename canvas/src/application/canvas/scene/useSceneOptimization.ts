@@ -3,14 +3,17 @@ import { useFrame, useThree } from "@react-three/fiber";
 import { BufferGeometry, Material, Mesh, Texture } from "three";
 import type { Scenario, SceneObject } from "../data/scenarioSchema";
 import { sceneBounds } from "./terrain/sceneBounds";
-import { containsCell, DEFAULT_OPTIMIZATION, isProtectedObject, optimizationPolicy, protectedBounds } from "./optimization";
+import { containsCell, DEFAULT_OPTIMIZATION, functionalBounds, isFunctionalObjectSupported, isProtectedObject, optimizationPolicy, protectedBounds } from "./optimization";
+import { useQuickRenderSettings } from "../state/quickRenderSettings";
 
 /** Runs only in complete scenarios, never in isolated model previews. */
 export function useSceneOptimization(scene: Scenario) {
    const settings = scene.optimization ?? DEFAULT_OPTIMIZATION;
-   const policy = optimizationPolicy(settings.mode);
+   const sceneMode = useQuickRenderSettings(state => state.sceneMode);
+   const sceneOverride = useQuickRenderSettings(state => state.sceneOverride);
+   const policy = optimizationPolicy(sceneMode === "functional" ? "full-zoom" : sceneOverride ? "full-view" : settings.mode);
    const full = useMemo(() => sceneBounds({ tiles: scene.tiles, bounds: scene.bounds }), [scene.tiles, scene.bounds]);
-   const keep = useMemo(() => protectedBounds(scene), [scene]);
+   const keep = useMemo(() => sceneMode === "functional" ? functionalBounds(scene) : protectedBounds(scene), [scene, sceneMode]);
    const reduced = policy.reduced;
    const terrainBounds = reduced ? keep : full;
    const renderedScene = useMemo(() => reduced ? { ...scene, bounds: terrainBounds } : scene, [scene, terrainBounds, reduced]);
@@ -22,7 +25,7 @@ export function useSceneOptimization(scene: Scenario) {
       }
       return { ...scene, terrainCells };
    }, [scene, full, terrainBounds, reduced]);
-   return { renderedScene, borderScene, reduced, keep, terrainBounds, showOutlines: policy.outlines, color: settings.lineColor, lineWidth: settings.lineWidth };
+   return { renderedScene, borderScene, reduced, functional: sceneMode === "functional", keep, terrainBounds, showOutlines: policy.outlines, color: settings.lineColor, lineWidth: settings.lineWidth };
 }
 
 /** Dispose only resources no longer referenced by any mounted mesh. CPU asset caches stay intact. */
@@ -62,6 +65,7 @@ export function useOptimizationResidency(revision: unknown) {
 export function partitionOptimizedObjects(objects: SceneObject[], optimization: ReturnType<typeof useSceneOptimization>) {
    const solid: SceneObject[] = [], outlined: SceneObject[] = [];
    for (const object of objects) {
+      if (optimization.functional && !isFunctionalObjectSupported(object, optimization.renderedScene)) continue;
       if (!optimization.reduced || isProtectedObject(object, optimization.keep)) solid.push(object);
       else if (optimization.showOutlines) outlined.push(object);
    }

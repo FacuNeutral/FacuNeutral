@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { createServer, type Server } from "node:http";
 import type { Connect } from "vite";
+import { loadConfigFromFile } from "vite";
 import scenarioControlsPlugin from "./vite-plugin-scenario-controls";
 import defaults from "./src/application/canvas/data/scneraies.json";
 import { applyScenarioControls, controlsDatabaseSchema } from "./src/application/canvas/data/scenarioControls";
@@ -28,6 +29,20 @@ afterAll(async () => {
 });
 
 describe("scenario control profiles", () => {
+   it("keeps saved controls outside Vite config dependencies so selections do not restart the server", async () => {
+      const config = await loadConfigFromFile({ command: "serve", mode: "development" }, path.resolve(import.meta.dirname, "vite.config.ts"));
+      expect(config).not.toBeNull();
+      expect(config!.dependencies.map(file => path.resolve(file))).not.toContain(
+         path.resolve(import.meta.dirname, "src/application/canvas/data/scneraies.json"),
+      );
+   });
+   it("adds a daytime air-quality profile to older databases without changing saved profiles", () => {
+      const legacy = structuredClone(defaults);
+      delete legacy.profiles["air-quality"];
+      const parsed = controlsDatabaseSchema.parse(legacy);
+      expect(parsed.profiles["air-quality"]).toMatchObject({ hour: 12, weather: "clear", portraitTint: "day" });
+      expect(parsed.profiles.supplies).toEqual(defaults.profiles.supplies);
+   });
    it("persists independent profiles and the last selection in the physical JSON", async () => {
       const database = controlsDatabaseSchema.parse(defaults);
       database.selected = "storm";

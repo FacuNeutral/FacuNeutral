@@ -9,6 +9,35 @@ import * as sceneCache from "./persistentSceneCache";
 
 afterEach(cleanup);
 afterEach(() => vi.restoreAllMocks());
+it("reports inline loading without covering the introduction or waiting for hologram departure", async () => {
+   const complete = vi.fn(), progress = vi.fn();
+   function InlineReporter() {
+      const session = useLoadingSession()!;
+      const hologram = useContext(LoadingHologramContext);
+      expect(hologram).toBeNull();
+      return <>
+         <button onClick={() => session.report({ progress: 45, label: "Entorno", complete: false })}>Progress</button>
+         <button onClick={() => session.report({ progress: 100, label: "Listo", complete: true })}>Finish</button>
+      </>;
+   }
+   render(<LoadingSession inline onComplete={complete} onProgress={progress}><InlineReporter /></LoadingSession>);
+   expect(document.querySelector(".scenario-loading-container")).toBeNull();
+   fireEvent.click(screen.getByText("Progress"));
+   expect(progress).toHaveBeenLastCalledWith({ progress: 45, label: "Entorno", complete: false });
+   expect(complete).not.toHaveBeenCalled();
+   fireEvent.click(screen.getByText("Finish"));
+   await waitFor(() => expect(complete).toHaveBeenCalledTimes(1));
+});
+
+it("keeps inline loading blocked and reports errors instead of opening a global overlay", () => {
+   const complete = vi.fn(), progress = vi.fn();
+   render(<LoadingSession inline onComplete={complete} onProgress={progress}><Reporter /></LoadingSession>);
+   fireEvent.click(screen.getByText("Simulate failure"));
+   expect(progress).toHaveBeenLastCalledWith(expect.objectContaining({ error: "Missing model", progress: 35 }));
+   expect(document.querySelector(".scenario-loading-container")).toBeNull();
+   expect(complete).not.toHaveBeenCalled();
+});
+
 function Reporter() {
    const session = useLoadingSession()!;
    return <button onClick={() => {

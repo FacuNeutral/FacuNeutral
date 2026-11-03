@@ -1,0 +1,228 @@
+.sensor-introduction {
+ --sensor-accent: #3de0c5;
+ position: absolute; z-index: 3; top: 175px; bottom: calc(var(--story-dialogue-height, 146px) + 114px);
+ left: calc((100% + var(--story-hud-inset) - var(--story-workspace-inset)) / 2); width: calc(100% + var(--story-hud-inset) - var(--story-workspace-inset) - 176px); transform: translateX(-50%);
+ display: grid; place-items: center; pointer-events: none;
+}
+.sensor-grid { position: relative; width: min(580px, 100%); height: min(410px, 100%); display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 86px 1fr; gap: 10px 14px; isolation: isolate; }
+.sensor-card:nth-of-type(-n+2) { grid-row: 1; }
+.sensor-card:nth-of-type(n+4) { grid-row: 3; }
+.sensor-card:nth-of-type(odd) { grid-column: 1; }
+.sensor-card:nth-of-type(even) { grid-column: 2; }
+.sensor-card:nth-of-type(4) { grid-column: 1; }
+.sensor-card:nth-of-type(5) { grid-column: 2; }
+.sensor-card.sensor-card-network { grid-column: 1 / -1; grid-row: 2; width: min(100%, 280px); justify-self: center; }
+.sensor-card-network .sensor-card-content { grid-template-columns: 1fr 1fr; grid-template-rows: 1fr; }
+.sensor-card {
+ position: relative; margin: 0; min-width: 0; min-height: 0; display: grid; place-items: center;
+ border: 1px solid #ffffff26; border-radius: 4px; pointer-events: auto; outline: none;
+ background: linear-gradient(90deg, #ffffff08 1px, transparent 1px), linear-gradient(#ffffff08 1px, transparent 1px), radial-gradient(ellipse at 50% 100%, #2c2c2cf2, #141414f5 85%);
+ background-size: 48px 48px, 48px 48px, 100% 100%; background-position: center;
+ box-shadow: inset 0 1px 1px #ffffff12, 0 12px 30px #0004;
+ transition: border-color 180ms ease, box-shadow 180ms ease;
+}
+.sensor-card::before, .sensor-card::after { content: ""; position: absolute; inset: -1px; border-radius: inherit; opacity: 0; pointer-events: none; transition: opacity 200ms ease; }
+.sensor-card::before { background: radial-gradient(180px circle at var(--sensor-mouse-x, 50%) var(--sensor-mouse-y, 50%), #3de0c51c, transparent 80%); }
+.sensor-card::after {
+ padding: 1px; background: radial-gradient(120px circle at var(--sensor-mouse-x, 50%) var(--sensor-mouse-y, 50%), #b3fff2, transparent 85%), conic-gradient(from var(--sensor-mouse-angle, 0deg), transparent 0deg 230deg, #3de0c515 275deg, #3de0c5b3 345deg, #c6fff7 359deg, transparent 360deg);
+ mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0); mask-composite: exclude;
+}
+.sensor-card:is(:hover, :focus-visible) { border-color: #3de0c566; box-shadow: inset 0 1px 1px #ffffff12, 0 0 26px #3de0c50c; }
+.sensor-card:is(:hover, :focus-visible)::before, .sensor-card:is(:hover, :focus-visible)::after { opacity: 1; }
+.sensor-card-content { display: grid; width: 100%; height: 100%; min-height: 0; grid-template-rows: minmax(0, 1fr) auto; align-items: center; justify-items: center; gap: 5px; padding: 12px; animation: sensor-content-reveal 400ms ease-out both; }
+.sensor-illustration { width: clamp(90px, 13vw, 160px); height: 100%; max-width: 100%; max-height: 112px; color: var(--sensor-accent); filter: drop-shadow(0 8px 8px #0005); }
+.sensor-visual { position: relative; width: 100%; height: 100%; min-height: 0; max-height: 142px; isolation: isolate; transition: max-height 240ms ease; }
+.sensor-visual[data-revealed="true"]:has(.sensor-measurements li:nth-child(6)) { max-height: 208px; }
+.sensor-art-fragments { position: absolute; inset: 0; pointer-events: none; }
+.sensor-build-piece { display: grid; place-items: center; width: 100%; height: 100%; animation: sensor-piece-build 820ms cubic-bezier(.16, 1, .3, 1) both; animation-delay: var(--build-delay, 0ms); }
+@keyframes sensor-piece-build { from { opacity: 0; transform: translate(var(--fragment-x, 0px), var(--fragment-y, 14px)) rotate(var(--fragment-turn, 0deg)) scale(.8); filter: blur(3px); } to { opacity: 1; transform: none; filter: none; } }
+.sensor-art-fragment {
+ position: absolute; inset: 0; display: grid; place-items: center; opacity: 1; transform: translate(0, 0) rotate(0) scale(1); filter: blur(0);
+ transition: transform 340ms cubic-bezier(.2, .7, .3, 1), opacity 260ms ease, filter 300ms ease;
+ transition-delay: calc(150ms + var(--fragment-delay));
+}
+.sensor-visual[data-revealed="true"] .sensor-art-fragment {
+ opacity: 0; transform: translate(var(--fragment-x), var(--fragment-y)) rotate(var(--fragment-turn)) scale(.65); filter: blur(3px);
+ transition-delay: var(--fragment-delay);
+}
+.sensor-measurements {
+ --measurement-green: #48b8a3;
+ position: absolute; inset: 0; display: grid; padding: 0 3px;
+ pointer-events: none; color: var(--measurement-green);
+}
+.sensor-measurements ul { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(var(--measurement-rows, 2), minmax(0, 60px)); align-content: center; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.sensor-measurements ul:has(li:nth-child(6)) { --measurement-rows: 3; }
+.sensor-measurements li { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 10px; line-height: 1.1; text-align: center; }
+.sensor-measurements li svg { width: 24px; height: 24px; flex-shrink: 0; stroke: currentColor; stroke-width: 1.5; fill: color-mix(in srgb, var(--measurement-green) 14%, transparent); }
+.sensor-measurement-swap { display: grid; place-items: center; width: 100%; height: 26px; }
+.sensor-measurement-swap > * { grid-area: 1 / 1; }
+.sensor-measurement-value { font-size: 14px; font-weight: 500; font-variant-numeric: tabular-nums; white-space: nowrap; opacity: 0; }
+.sensor-visual[data-revealed="true"] .sensor-measurement-swap > svg { animation: sensor-metric-icon 4s ease-in-out infinite both; animation-delay: calc(var(--measurement-index) * 35ms + 420ms); }
+.sensor-visual[data-revealed="true"] .sensor-measurement-value { animation: sensor-metric-value 4s ease-in-out infinite both; animation-delay: calc(var(--measurement-index) * 35ms + 420ms); }
+.sensor-measurements li {
+ opacity: 0; filter: blur(3px); transform: translate(var(--measurement-x, 0px), 7px) scale(.7);
+ transition: opacity 180ms ease, transform 300ms ease, filter 200ms ease;
+}
+.sensor-visual[data-revealed="true"] .sensor-measurements li {
+ opacity: 1; filter: blur(0); transform: translate(0, 0) scale(1); transition-delay: calc(170ms + var(--measurement-index, 0) * 35ms);
+}
+.sensor-card figcaption { color: #d1d5d4; font-size: 12px; font-weight: 500; text-align: center; }
+.sensor-card figcaption strong { font-weight: 500; }
+.sensor-card figcaption p { margin: 5px 0 0; max-width: 190px; color: #949e99; font-size: 11px; font-weight: 400; line-height: 1.4; }
+.sensor-card figcaption p { min-height: 2.8em; max-height: 4em; overflow: hidden; transition: opacity 140ms ease, max-height 240ms ease, min-height 240ms ease, margin 240ms ease, transform 200ms ease; }
+.sensor-card:has(.sensor-visual[data-revealed="true"]) figcaption p { opacity: 0; max-height: 0; min-height: 0; margin-top: 0; transform: translateY(5px); }
+@keyframes sensor-metric-icon { 0%, 32%, 94%, 100% { opacity: 1; transform: translateY(0) scale(1); filter: blur(0); } 42%, 84% { opacity: 0; transform: translateY(-6px) scale(.65); filter: blur(3px); } }
+@keyframes sensor-metric-value { 0%, 32%, 94%, 100% { opacity: 0; transform: translateY(6px) scale(.75); filter: blur(3px); } 44%, 82% { opacity: 1; transform: translateY(0) scale(1); filter: blur(0); } }
+.sensor-diamonds {
+ position: absolute; z-index: -1; left: var(--sensor-center-x, 50%); top: var(--sensor-center-y, 50%); width: var(--sensor-card-size, 280px); aspect-ratio: 1;
+ pointer-events: none; opacity: 0; transform: translate(-50%, -50%) scale(.92);
+ transition: left 160ms ease-out, top 160ms ease-out, width 160ms ease-out, opacity 220ms ease, transform 320ms ease-out;
+}
+.sensor-grid[data-active="true"] .sensor-diamonds { opacity: .65; transform: translate(-50%, -50%) scale(1); }
+.sensor-diamonds i { position: absolute; inset: -12%; border: 1px solid color-mix(in srgb, var(--story-accent) 24%, transparent); transform: rotate(45deg); animation: sensor-diamond-turn 22s linear infinite; animation-play-state: paused; }
+.sensor-diamonds i::after { content: ""; position: absolute; inset: -1px; padding: 1px; background: conic-gradient(from var(--diamond-trail-angle), transparent 0deg 205deg, color-mix(in srgb, var(--story-accent) 10%, transparent) 250deg, var(--story-accent) 345deg, transparent 360deg); mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0); mask-composite: exclude; filter: drop-shadow(0 0 4px var(--story-accent)); animation: sensor-diamond-trail 3s linear infinite; animation-play-state: paused; }
+.sensor-grid[data-active="true"] .sensor-diamonds i, .sensor-grid[data-active="true"] .sensor-diamonds i::after { animation-play-state: running; }
+.sensor-diamonds i:nth-child(2) { animation-duration: 28s; animation-direction: reverse; }
+.sensor-diamonds i:nth-child(2)::after { animation-duration: 4s; animation-delay: -1s; }
+.sensor-diamonds i:nth-child(3) { animation-duration: 34s; }
+.sensor-diamonds i:nth-child(3)::after { animation-duration: 5s; animation-delay: -2s; }
+@property --diamond-trail-angle { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
+@keyframes sensor-diamond-turn { to { rotate: 360deg; } }
+@keyframes sensor-diamond-trail { to { --diamond-trail-angle: 360deg; } }
+.sensor-diamonds i:nth-child(2) { inset: -30%; opacity: .65; }
+.sensor-diamonds i:nth-child(3) { inset: -48%; opacity: .35; }
+.introduction-loading-status { position: absolute; left: 50%; bottom: calc(100% + 24px); transform: translateX(-50%); display: grid; gap: 6px; color: #e2e4e3; font-size: 13px; white-space: nowrap; pointer-events: none; text-shadow: 0 2px 8px #000; }
+.introduction-loading-status > div { display: flex; align-items: center; gap: 9px; }
+.introduction-loading-status [data-state="complete"] { opacity: .5; }
+.introduction-loading-status span { width: 14px; color: #3de0c5; }
+.introduction-loading-status i { display: block; width: 12px; height: 12px; border: 1.5px solid #3de0c533; border-top-color: #3de0c5; border-radius: 50%; animation: introduction-loading-spin 1s linear infinite; }
+.environment-designer[data-introduction="true"] .story-scene::after { content: ""; position: absolute; z-index: 10; inset: 0; background: radial-gradient(ellipse at 50% 45%, #080a0bc4, #080a0b80 70%); pointer-events: none; }
+.environment-designer[data-introduction="true"] .story-scene { isolation: isolate; }
+.environment-designer[data-introduction="true"] .story-camera-tools button:disabled { opacity: .25; cursor: default; }
+.environment-designer[data-introduction="true"][data-hud-layout="compact"] .story-weather { top: 138px; bottom: auto; height: 60px; }
+.environment-designer[data-introduction="true"] .story-hud { pointer-events: none; }
+.environment-designer[data-introduction="true"] .story-hud :is(.story-top, .story-narrator) { pointer-events: auto; }
+@keyframes introduction-loading-spin { to { transform: rotate(360deg); } }
+@keyframes sensor-content-reveal { from { opacity: 0; } to { opacity: 1; } }
+@container story-viewport (min-width: 1000px) {
+ .sensor-grid { width: min(1100px, 100%); height: min(240px, 100%); grid-template-columns: repeat(5, minmax(0, 1fr)); grid-template-rows: 1fr; }
+ .sensor-card:nth-of-type(n) { grid-row: 1; }
+ .sensor-card:nth-of-type(1) { grid-column: 1; }
+ .sensor-card:nth-of-type(2) { grid-column: 2; }
+ .sensor-card:nth-of-type(3) { grid-column: 3; grid-row: 1; width: 100%; }
+ .sensor-card:nth-of-type(4) { grid-column: 4; }
+ .sensor-card:nth-of-type(5) { grid-column: 5; }
+ .sensor-card-network .sensor-card-content { grid-template-columns: 1fr; grid-template-rows: minmax(0, 1fr) auto; }
+}
+@container story-viewport (max-width: 999px) {
+ .sensor-card:has(.sensor-visual[data-revealed="true"]) figcaption p { opacity: 0; max-height: 0; min-height: 0; margin-top: 0; transform: translateY(5px); }
+ .sensor-measurements ul:has(li:nth-child(6)) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+ .sensor-measurements li { font-size: 9px; gap: 1px; }
+ .sensor-measurements li svg { width: 18px; height: 18px; }
+ .sensor-measurement-swap { height: 20px; }
+ .sensor-measurement-value { font-size: 11px; }
+}
+@container story-viewport (max-width: 760px) {
+ .sensor-introduction { top: 220px; bottom: calc(var(--story-dialogue-height, 190px) + 100px); width: calc(100% + var(--story-hud-inset) - var(--story-workspace-inset) - 110px); }
+ .sensor-grid { gap: 5px 10px; height: min(340px, 100%); grid-template-rows: 1fr 64px 1fr; }
+ .sensor-card-content { padding: 6px; gap: 2px; }
+ .sensor-card figcaption { font-size: 10px; }
+ .sensor-card figcaption p { font-size: 9px; line-height: 1.3; margin-top: 3px; }
+ .sensor-illustration { width: 85px; max-height: 58px; }
+ .sensor-measurements { padding: 0; }
+ .sensor-measurements ul { gap: 1px; }
+ .sensor-measurements ul:has(li:nth-child(6)) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+ .sensor-measurements li { font-size: 8px; gap: 1px; }
+ .sensor-measurements li svg { width: 15px; height: 15px; }
+ .sensor-measurement-swap { height: 18px; }
+ .sensor-measurement-value { font-size: 10px; }
+ .sensor-card:has(.sensor-visual[data-revealed="true"]) figcaption p { opacity: 0; max-height: 0; min-height: 0; margin-top: 0; transform: translateY(5px); }
+ .sensor-card figcaption p { min-height: 2.6em; }
+ .introduction-loading-status { bottom: calc(100% + 18px); font-size: 11px; }
+}
+@media (max-height: 660px) and (min-width: 761px) { .sensor-introduction { top: 150px; bottom: calc(var(--story-dialogue-height, 136px) + 76px); } .sensor-illustration { max-height: 65px; } }
+@media (max-height: 740px) and (max-width: 760px) {
+ .sensor-introduction { top: 190px; bottom: calc(var(--story-dialogue-height, 190px) + 60px); }
+ .sensor-card-content { width: 100%; height: 100%; min-height: 0; grid-template-rows: minmax(0, 1fr) auto; padding: 6px; gap: 2px; }
+ .sensor-illustration { height: 100%; max-height: 35px; }
+ .sensor-measurements li svg { width: 11px; height: 11px; }
+ .sensor-measurements li { font-size: 7px; }
+ .sensor-measurement-swap { height: 12px; }
+ .sensor-measurement-value { font-size: 8px; }
+ .environment-designer[data-introduction="true"][data-hud-layout="compact"] .story-weather { top: 132px; height: 54px; }
+}
+.sensor-weather-cups { transform-origin: 80px 29px; animation: sensor-weather-breeze 2.4s ease-in-out infinite; }
+.sensor-illustration-supplies > path:first-of-type { animation: sensor-silo-weigh 3s ease-in-out infinite; }
+.sensor-illustration-supplies > ellipse:not(:first-child) { animation: sensor-status-pulse 2.4s ease-in-out infinite; }
+.sensor-illustration-internet > path:last-of-type { animation: sensor-status-pulse 1.8s ease-in-out infinite; }
+.sensor-illustration-internet > circle { animation: sensor-status-pulse 1.8s ease-in-out infinite; }
+.sensor-air-streams path { stroke-dasharray: .24 .76; stroke-dashoffset: 1; opacity: 0; animation: sensor-air-intake var(--air-duration) linear infinite; animation-delay: var(--air-delay); }
+@keyframes sensor-air-intake { 0%, 12% { stroke-dashoffset: 1; opacity: 0; } 30%, 65% { opacity: .65; } 82%, 100% { stroke-dashoffset: 0; opacity: 0; } }
+.sensor-camera-lens { transform-box: view-box; transform-origin: 94px 66px; animation: sensor-lens-focus 4.8s ease-in-out infinite; }
+.sensor-camera-scan { transform-box: view-box; transform-origin: 94px 66px; opacity: 0; animation: sensor-camera-sweep 4.8s ease-in-out infinite; }
+.sensor-camera-scan-front { stroke-dasharray: 3 3; }
+@keyframes sensor-camera-sweep { 0%, 30%, 88%, 100% { opacity: 0; transform: rotate(-7deg) scale(.65); } 42% { opacity: .65; transform: rotate(-7deg) scale(.9); } 70% { opacity: .5; transform: rotate(7deg) scale(1.08); } }
+.sensor-illustration-camera > circle { animation: sensor-status-pulse 1.6s ease-in-out infinite; }
+@keyframes sensor-silo-weigh { 50% { translate: 0 2px; } }
+@keyframes sensor-status-pulse { 50% { opacity: .3; } }
+@keyframes sensor-lens-focus { 0%, 10%, 95%, 100% { transform: rotate(0deg) scale(1); } 28%, 76% { transform: rotate(7deg) scale(1.06); } }
+.sensor-network-router { position: absolute; inset: 0; display: grid; place-items: center; transition: transform 300ms cubic-bezier(.2, .7, .3, 1); }
+.sensor-network-visual[data-revealed="true"] .sensor-network-router { transform: scale(.48); }
+.sensor-network-links { position: absolute; width: 100%; height: 100%; inset: 0; overflow: visible; opacity: 0; transform: scale(.9); transition: opacity 220ms ease 80ms, transform 300ms ease; color: #48b8a3; pointer-events: none; }
+.sensor-network-visual[data-revealed="true"] .sensor-network-links { opacity: 1; transform: scale(1); }
+.sensor-network-links > g > path { fill: none; stroke: currentColor; stroke-width: 1; stroke-opacity: .5; stroke-dasharray: 180; stroke-dashoffset: 180; transition: stroke-dashoffset 450ms ease; }
+.sensor-network-visual[data-revealed="true"] .sensor-network-links > g > path { stroke-dashoffset: 0; }
+.sensor-network-packet { fill: #9fffe9; filter: drop-shadow(0 0 3px #3de0c5); animation: sensor-data-transfer 1.8s linear infinite; animation-delay: var(--link-delay); animation-play-state: paused; }
+.sensor-network-visual[data-revealed="true"] .sensor-network-packet { animation-play-state: running; }
+@keyframes sensor-data-transfer { from { offset-distance: 100%; opacity: 0; } 15%, 85% { opacity: 1; } to { offset-distance: 0%; opacity: 0; } }
+.sensor-network-node .sensor-illustration { width: 100%; height: 100%; filter: none; }
+.sensor-network-node .sensor-illustration :is(path, rect, ellipse, circle) { fill: #48b8a312; stroke: #48b8a3; stroke-width: 2; }
+.sensor-network-node .sensor-illustration > ellipse:first-child { display: none; }
+@property --orbit-angle { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
+.sensor-weather-rain { animation: sensor-weather-drizzle 1.4s ease-in-out infinite; }
+.sensor-weather-wind { animation: sensor-weather-flow 2s ease-in-out infinite; }
+@keyframes sensor-weather-breeze { 50% { transform: rotate(8deg); } }
+@keyframes sensor-weather-drizzle { 0%, 100% { opacity: .3; translate: 0 -2px; } 60% { opacity: 1; translate: -2px 4px; } }
+@keyframes sensor-weather-flow { 50% { opacity: .4; translate: 4px 0; } }
+.sensor-grid[data-carousel="true"] { display: block; width: min(620px, 100%); height: min(310px, 100%); overflow: clip; perspective: 850px; --orbit-radius: clamp(105px, 22vw, 230px); pointer-events: auto; touch-action: none; outline: none; }
+.sensor-grid[data-carousel="true"] .sensor-card:nth-of-type(n) {
+ position: absolute; top: 0; bottom: 28px; left: 50%; width: 72%; max-width: 330px; height: auto;
+ grid-column: auto; grid-row: auto; opacity: .4;
+ transform: translateX(calc(-50% + sin(var(--orbit-angle)) * var(--orbit-radius))) translateZ(calc((cos(var(--orbit-angle)) - 1) * 180px)) rotateY(calc(sin(var(--orbit-angle)) * -12deg));
+ transition: --orbit-angle 360ms cubic-bezier(.22, 1, .36, 1), opacity 200ms ease, border-color 180ms ease;
+}
+.sensor-grid[data-carousel="true"] .sensor-card[data-current="true"] { opacity: 1; }
+.sensor-grid[data-carousel="true"] .sensor-card[data-near="false"] { opacity: .4; }
+.sensor-grid[data-carousel="true"] .sensor-card-content { grid-template-columns: 1fr; grid-template-rows: minmax(0, 1fr) auto; padding: 12px; gap: 5px; }
+.sensor-grid[data-carousel="true"] .sensor-illustration { width: 160px; max-height: 112px; }
+.sensor-grid[data-carousel="true"] figcaption { font-size: 12px; }
+.sensor-grid[data-carousel="true"] figcaption p { font-size: 11px; line-height: 1.4; }
+.sensor-grid[data-carousel="true"] .sensor-measurements li { font-size: 10px; gap: 3px; }
+.sensor-grid[data-carousel="true"] .sensor-measurements ul:has(li:nth-child(6)) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.sensor-grid[data-carousel="true"] .sensor-measurement-swap { height: 24px; }
+.sensor-grid[data-carousel="true"] .sensor-measurements li svg { width: 22px; height: 22px; }
+.sensor-grid[data-carousel="true"] .sensor-measurement-value { font-size: 12px; }
+.sensor-carousel-pagination { position: absolute; bottom: 0; left: 0; right: 0; display: flex; justify-content: center; align-items: center; gap: 8px; height: 22px; }
+.sensor-carousel-arrow { position: absolute; z-index: 8; top: calc(50% - 30px); display: grid; place-items: center; width: 34px; height: 40px; padding: 0; color: #b9f6e9; background: #0c1816eb; border: 1px solid #48b8a366; border-radius: 20px; cursor: pointer; box-shadow: 0 3px 16px #0006; transition: background 160ms ease, border-color 160ms ease; }
+.sensor-carousel-arrow:hover { background: #203c34; border-color: #3de0c5; }
+.sensor-carousel-arrow:focus-visible { outline: 2px solid #3de0c5; outline-offset: 3px; }
+.sensor-carousel-arrow svg { width: 20px; height: 20px; }
+.sensor-carousel-previous { left: 8px; }
+.sensor-carousel-next { right: 8px; }
+.sensor-carousel-pagination button { display: grid; place-items: center; width: 24px; height: 22px; padding: 0; cursor: pointer; background: transparent; border: 0; border-radius: 6px; }
+.sensor-carousel-pagination button::after { content: ""; width: 5px; height: 5px; border-radius: 50%; background: #7a9188; transition: background 150ms ease, transform 150ms ease; }
+.sensor-carousel-pagination button[aria-current]::after { background: #3de0c5; transform: scale(1.4); }
+.sensor-carousel-pagination button:focus-visible { outline: 1px solid #3de0c5; }
+@media (prefers-reduced-motion: reduce) { .sensor-card, .sensor-card::before, .sensor-card::after, .sensor-diamonds { transition: none; } .sensor-card-content, .introduction-loading-status i, .sensor-diamonds i, .sensor-diamonds i::after { animation: none; } }
+@media (prefers-reduced-motion: reduce) {
+ .sensor-build-piece, .sensor-network-router, .sensor-network-packet, .sensor-camera-lens, .sensor-camera-scan, .sensor-illustration :is(path, circle, ellipse) { animation: none !important; }
+ .sensor-network-router, .sensor-network-links, .sensor-network-links > g > path, .sensor-card figcaption p { transition: none; }
+ .sensor-art-fragment, .sensor-measurements li { transition: none; filter: none; }
+ .sensor-visual[data-revealed="true"] .sensor-art-fragment { transform: none; filter: none; }
+ .sensor-visual[data-revealed="true"] .sensor-measurement-swap > svg { display: none; animation: none; }
+ .sensor-visual[data-revealed="true"] .sensor-measurement-value { animation: none; opacity: 1; }
+ .sensor-weather-cups, .sensor-weather-rain, .sensor-weather-wind { animation: none; }
+ .sensor-grid[data-carousel="true"] .sensor-card:nth-of-type(n), .sensor-carousel-pagination button::after { transition: none; }
+}
+
+.sensor-network-router-piece { position: absolute; inset: 0; display: grid; place-items: center; }

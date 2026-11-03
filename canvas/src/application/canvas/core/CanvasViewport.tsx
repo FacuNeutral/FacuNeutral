@@ -11,8 +11,9 @@ import { Canvas as R3FCanvas, useThree } from "@react-three/fiber";
 import { OrbitControls, useProgress } from "@react-three/drei";
 import CanvasCaptureBridge from "./CanvasCaptureBridge";
 import FpsCounter from "./FpsCounter";
+import ViewportMetrics, { type ViewportSample } from "./ViewportMetrics";
 import { LoadingSession } from "./loadingSession";
-import { useLoadingSession } from "./loadingContext";
+import { type LoadingSnapshot, useLoadingSession } from "./loadingContext";
 import { LoadingHologramRenderer } from "./LoadingHologram";
 import CanvasResolutionBoundary from "./CanvasResolutionBoundary";
 import { DEFAULT_OPTIMIZATION, optimizationPolicy } from "../scene/optimization";
@@ -25,6 +26,35 @@ const INITIAL_ZOOM = 80;
 // Keep preview framing intact when loading state rerenders the viewport.
 const INITIAL_CAMERA = { position: [10, 10, 10] as [number, number, number], zoom: INITIAL_ZOOM, near: 0.1, far: 200 };
 const createRenderer = (defaults: WebGLRendererParameters) => limitCanvasRenderer(new WebGLRenderer({ ...defaults, preserveDrawingBuffer: true }));
+
+/** Drive the entire R3F frame (animations, controls and effects) at at most 60 Hz. */
+export function CappedFrameLoop({ active }: { active: boolean }) {
+   const advance = useThree(state => state.advance);
+   const clock = useThree(state => state.clock);
+   useEffect(() => {
+      if (!active) return;
+      const interval = 1000 / 60;
+      let request = 0;
+      let previous = performance.now();
+      let elapsed = clock.elapsedTime;
+      let budget = 0;
+      const frame = (now: number) => {
+         request = requestAnimationFrame(frame);
+         const delta = now - previous;
+         previous = now;
+         if (document.hidden) { budget = 0; return; }
+         elapsed += delta / 1000;
+         budget += delta;
+         if (budget + 0.000001 < interval) return;
+         // Retain fractional cadence on high-refresh displays without catch-up renders.
+         budget = (budget + 0.000001) % interval;
+         advance(elapsed, true);
+      };
+      request = requestAnimationFrame(frame);
+      return () => cancelAnimationFrame(request);
+   }, [active, advance, clock]);
+   return null;
+}
 
 /** Submit the initial material programs together before their first synchronous use. */
 function PrepareInitialShaders({ onReady }: { onReady: () => void }) {
@@ -77,6 +107,8 @@ export interface CanvasViewportProps {
    debugDpr?: number;
    showDiagnostics?: boolean;
    viewControlsRef?: Ref<CanvasViewControls>;
+   inlineLoading?: boolean;
+   onLoadingProgress?: (snapshot: LoadingSnapshot) => void;
    onLoadingComplete?: () => void;
    onLoadingFinishing?: () => void;
 }
@@ -95,7 +127,7 @@ export default function CanvasViewport(props: CanvasViewportProps) {
    return persistent ? <div ref={host} className="relative h-full w-full" /> : <CanvasViewportRenderer {...props} />;
 }
 
-export function CanvasViewportRenderer({ children, controlsEnabled = true, onPointerMissed, loadingScene, debugDpr, showDiagnostics = true, viewControlsRef, onLoadingComplete, onLoadingFinishing, active = true }: CanvasViewportProps & { active?: boolean }) {
+export function CanvasViewportRenderer({ children, controlsEnabled = true, onPointerMissed, loadingScene, debugDpr, showDiagnostics = true, viewControlsRef, inlineLoading, onLoadingProgress, onLoadingComplete, onLoadingFinishing, active = true }: CanvasViewportProps & { active?: boolean }) {
    const [preparedId, setPreparedId] = useState<string | null>(null);
    const sessionId = loadingScene?.id ?? "preview";
    const prepared = preparedId === sessionId;
@@ -112,6 +144,9 @@ export function CanvasViewportRenderer({ children, controlsEnabled = true, onPoi
       }
    }, [retiredLoadingId, sessionId, onLoadingComplete, onLoadingFinishing]);
    const cameraRef = useRef<OrthographicCamera | null>(null);
+   const metricsRef = useRef<ViewportSample | null>(null);
+   const [metricsVisible, setMetricsVisible] = useState(true);
+   const captureMetrics = useCallback((metrics: ViewportSample) => { metricsRef.current = metrics; }, []);
    const orbitRef = useRef<OrbitControlsImpl | null>(null);
    useEffect(() => {
       if (prepared) orbitRef.current?.saveState();
@@ -128,11 +163,14 @@ export function CanvasViewportRenderer({ children, controlsEnabled = true, onPoi
    }), [controlsEnabled]);
    const debug = useCanvasDebug();
    const fullScene = loadingScene;
+   const showCounter = import.meta.env.VITE_PRODUCTION?.toLowerCase() !== "true" && active && showDiagnostics && prepared && debugDpr === undefined;
    return (
       <CanvasResolutionBoundary requestedDpr={debugDpr ?? debug?.dpr ?? (loadingScene ? optimizationPolicy(loadingScene.optimization?.mode ?? DEFAULT_OPTIMIZATION.mode).dpr : undefined)}>{dpr => <>
-         <LoadingSession key={fullScene?.id ?? "preview"} cacheInput={fullScene ? [fullScene, debug, useTerrainTextureQuality.getState().quality, useTerrainTextureTuning.getState()] : undefined} settings={fullScene?.loading} atmosphere={fullScene?.atmosphere} onComplete={handleLoadingComplete} onFinishing={onLoadingFinishing}>
-         {import.meta.env.VITE_PRODUCTION?.toLowerCase() !== "true" && showDiagnostics && prepared && debugDpr === undefined && <FpsCounter cameraRef={cameraRef} initialZoom={INITIAL_ZOOM} />}
-         <R3FCanvas frameloop={active ? "always" : "never"} onCreated={({ camera }) => { cameraRef.current = camera as OrthographicCamera; }} onPointerMissed={active ? onPointerMissed : undefined} orthographic shadows="percentage" dpr={dpr} gl={createRenderer} camera={INITIAL_CAMERA}>
+         <LoadingSession inline={inlineLoading} onProgress={onLoadingProgress} key={fullScene?.id ?? "preview"} cacheInput={fullScene ? [fullScene, debug, useTerrainTextureQuality.getState().quality, useTerrainTextureTuning.getState()] : undefined} settings={fullScene?.loading} atmosphere={fullScene?.atmosphere} onComplete={handleLoadingComplete} onFinishing={onLoadingFinishing}>
+         {showCounter && <FpsCounter cameraRef={cameraRef} initialZoom={INITIAL_ZOOM} metricsRef={metricsRef} onVisibilityChange={setMetricsVisible} />}
+         <R3FCanvas frameloop="never" onCreated={({ camera }) => { cameraRef.current = camera as OrthographicCamera; }} onPointerMissed={active ? onPointerMissed : undefined} orthographic shadows="percentage" dpr={dpr} gl={createRenderer} camera={INITIAL_CAMERA}>
+            <CappedFrameLoop active={active} />
+            {showCounter && metricsVisible && <ViewportMetrics onSample={captureMetrics} />}
             {active && <CanvasCaptureBridge />}
             {retiredLoadingId !== sessionId && <LoadingHologramRenderer />}
             <OrbitControls ref={orbitRef} makeDefault enabled={active && controlsEnabled} />

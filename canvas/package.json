@@ -15,6 +15,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:performance": "node scripts/canvas-performance.mjs",
+    "canvas:control": "node scripts/canvas-controls.mjs",
     "test:portraits": "node scripts/portrait-animation-test.mjs",
     "test:portraits:watch": "node scripts/portrait-animation-watch.mjs"
   },

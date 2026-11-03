@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
 import { useContext, useLayoutEffect, useRef, type ReactNode } from "react";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import PersistentCanvasProvider from "./PersistentCanvasProvider";
 import { PersistentViewportContext } from "./persistentViewportContext";
 import type { CanvasViewportProps } from "./CanvasViewport";
+import { useQuickRenderSettings } from "../state/quickRenderSettings";
 
 const lifecycle = vi.hoisted(() => ({ mount: vi.fn(), dispose: vi.fn() }));
 vi.mock("./CanvasViewport", () => ({ CanvasViewportRenderer: ({ children, active }: CanvasViewportProps & { active: boolean }) => {
@@ -38,11 +39,11 @@ function App({ section }: { section: "designer" | "editor" | "debug" | "lab" | "
    return <PersistentCanvasProvider>{content}</PersistentCanvasProvider>;
 }
 
-afterEach(() => { cleanup(); vi.clearAllMocks(); });
+afterEach(() => { cleanup(); useQuickRenderSettings.setState({ sceneMode: "full", effectsMode: "full" }); vi.clearAllMocks(); });
 
-it("moves the same renderer and farm between designer, editor and debugging", () => {
+it("moves the same renderer and farm between designer, editor and debugging", async () => {
    const view = render(<App section="designer" />);
-   const renderer = screen.getByTestId("renderer"), farm = screen.getByTestId("farm");
+   const renderer = await screen.findByTestId("renderer"), farm = screen.getByTestId("farm");
    for (const section of ["editor", "debug", "designer"] as const) {
       view.rerender(<App section={section} />);
       expect(screen.getByTestId(section).contains(renderer)).toBe(true);
@@ -52,9 +53,9 @@ it("moves the same renderer and farm between designer, editor and debugging", ()
    expect(lifecycle.dispose).not.toHaveBeenCalled();
 });
 
-it("parks and pauses the farm during testing and portraits, then resumes it", () => {
+it("parks and pauses the farm during testing and portraits, then resumes it", async () => {
    const view = render(<App section="designer" />);
-   const renderer = screen.getByTestId("renderer");
+   const renderer = await screen.findByTestId("renderer");
    for (const section of ["lab", "portraits"] as const) {
       view.rerender(<App section={section} />);
       expect(renderer.getAttribute("data-active")).toBe("false");
@@ -66,13 +67,25 @@ it("parks and pauses the farm during testing and portraits, then resumes it", ()
    expect(lifecycle.mount).toHaveBeenCalledTimes(1);
 });
 
-it("replaces the renderer only on an explicit recreation and disposes it on page exit", () => {
+it("replaces the renderer only on an explicit recreation and disposes it on page exit", async () => {
    const view = render(<App section="debug" />);
-   const renderer = screen.getByTestId("renderer");
+   const renderer = await screen.findByTestId("renderer");
    fireEvent.click(screen.getByRole("button", { name: "Recreate" }));
    expect(screen.getByTestId("renderer")).not.toBe(renderer);
    expect(lifecycle.mount).toHaveBeenCalledTimes(2);
    expect(lifecycle.dispose).toHaveBeenCalledTimes(1);
    view.unmount();
    expect(lifecycle.dispose).toHaveBeenCalledTimes(2);
+});
+
+it("does not mount a renderer in UI-only mode and disposes an existing renderer", async () => {
+   useQuickRenderSettings.setState({ sceneMode: "off" });
+   render(<App section="designer" />);
+   expect(screen.queryByTestId("renderer")).toBeNull();
+   expect(lifecycle.mount).not.toHaveBeenCalled();
+   act(() => useQuickRenderSettings.setState({ sceneMode: "full" }));
+   await screen.findByTestId("renderer");
+   act(() => useQuickRenderSettings.setState({ sceneMode: "off" }));
+   expect(screen.queryByTestId("renderer")).toBeNull();
+   expect(lifecycle.dispose).toHaveBeenCalledTimes(1);
 });

@@ -1,11 +1,14 @@
-import { useCallback, useMemo, useRef, useState, type ReactNode } from "react";
+import { lazy, Suspense, useCallback, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { CanvasViewportRenderer } from "./CanvasViewport";
+import { useQuickRenderSettings } from "../state/quickRenderSettings";
 import { PersistentViewportContext, type PersistentViewportRegistration } from "./persistentViewportContext";
 import { DebugContext } from "../development/debug/debugOptions";
 
+const CanvasViewportRenderer = lazy(() => import("./CanvasViewport").then(module => ({ default: module.CanvasViewportRenderer })));
+
 /** Move a stable renderer host between section layouts without replacing its React root. */
 export default function PersistentCanvasProvider({ children }: { children: ReactNode }) {
+   const disabled = useQuickRenderSettings(state => state.sceneMode === "off");
    const [host] = useState(() => {
       const element = document.createElement("div");
       element.style.cssText = "position:relative;width:100%;height:100%";
@@ -34,8 +37,8 @@ export default function PersistentCanvasProvider({ children }: { children: React
    return <PersistentViewportContext.Provider value={value}>
       <div ref={parking} aria-hidden="true" inert style={{ position: "absolute", inset: 0, visibility: "hidden", pointerEvents: "none" }} />
       {children}
-      {registration && createPortal(<DebugContext.Provider value={registration.debug}>
+      {!disabled && registration && createPortal(<Suspense fallback={null}><DebugContext.Provider value={registration.debug}>
          <CanvasViewportRenderer key={generation} {...registration.props} active={active} />
-      </DebugContext.Provider>, host)}
+      </DebugContext.Provider></Suspense>, host)}
    </PersistentViewportContext.Provider>;
 }

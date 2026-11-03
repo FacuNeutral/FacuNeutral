@@ -7,8 +7,6 @@ import { canvasResolution, limitCanvasRenderer } from "./canvasResolution";
 
 afterEach(() => {
    cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); vi.useRealTimers();
-   Reflect.deleteProperty(HTMLDialogElement.prototype, "showModal");
-   Reflect.deleteProperty(HTMLDialogElement.prototype, "close");
 });
 
 it.each([[1280, 0.5], [1920, 2], [3840, 2], [7680, 1.25], [960, 2]])(
@@ -52,13 +50,10 @@ it("never allocates an oversized buffer, even between DPR and size changes", () 
    expect(allocations.every(value => value <= 1920)).toBe(true);
 });
 
-it("recalculates on resize and browser zoom, closes the modal and preserves the saved quality ceiling", () => {
-   vi.useFakeTimers();
+it("recalculates on resize and browser zoom without a modal and preserves the saved quality ceiling", () => {
    let width = 3840;
    let observeResize = () => {};
    vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockImplementation(() => width);
-   Object.defineProperty(HTMLDialogElement.prototype, "showModal", { configurable: true, value: function (this: HTMLDialogElement) { this.setAttribute("open", ""); } });
-   Object.defineProperty(HTMLDialogElement.prototype, "close", { configurable: true, value: function (this: HTMLDialogElement) { this.removeAttribute("open"); } });
    vi.stubGlobal("ResizeObserver", class {
       constructor(callback: () => void) { observeResize = callback; }
       observe() {}
@@ -67,8 +62,6 @@ it("recalculates on resize and browser zoom, closes the modal and preserves the 
    const content = (dpr: number) => <output aria-label="Applied DPR">{dpr}</output>;
    const { rerender } = render(<CanvasResolutionBoundary requestedDpr={2}>{content}</CanvasResolutionBoundary>);
    expect(screen.getByLabelText("Applied DPR").textContent).toBe("1");
-   expect(screen.getByRole("alertdialog").textContent).toContain("Haciendo zoom automático…");
-   act(() => vi.advanceTimersByTime(750));
    expect(screen.queryByRole("alertdialog")).toBeNull();
    width = 960;
    act(() => observeResize());
@@ -77,7 +70,7 @@ it("recalculates on resize and browser zoom, closes the modal and preserves the 
    width = 1600;
    act(() => window.dispatchEvent(new Event("resize")));
    expect(screen.getByLabelText("Applied DPR").textContent).toBe("1.2");
-   expect(screen.getByRole("alertdialog")).toBeTruthy();
+   expect(screen.queryByRole("alertdialog")).toBeNull();
    rerender(<CanvasResolutionBoundary requestedDpr={0.5}>{content}</CanvasResolutionBoundary>);
    expect(screen.getByLabelText("Applied DPR").textContent).toBe("0.5");
    expect(screen.queryByRole("alertdialog")).toBeNull();

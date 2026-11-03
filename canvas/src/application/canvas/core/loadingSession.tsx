@@ -9,7 +9,7 @@ import DeveloperCredit from "../ui/DeveloperCredit";
 import "./loadingSession.css";
 import { initializeSceneCache, isScenePrepared, rememberPreparedScene, sceneCacheKey } from "./persistentSceneCache";
 
-export function LoadingSession({ cacheInput, ...props }: { cacheInput?: unknown; settings?: LoadingSettings; atmosphere?: AtmosphereSettings; children: ReactNode; onComplete: () => void; onFinishing?: () => void }) {
+export function LoadingSession({ cacheInput, ...props }: { cacheInput?: unknown; settings?: LoadingSettings; atmosphere?: AtmosphereSettings; children: ReactNode; onComplete: () => void; onFinishing?: () => void; inline?: boolean; onProgress?: (snapshot: LoadingSnapshot) => void }) {
    // Capture the initial scenario only. Live edits must never remount a running scene.
    const [initialInput] = useState(() => cacheInput);
    const [cache, setCache] = useState<{ key?: string; cached: boolean } | null>(() => initialInput ? null : { cached: false });
@@ -23,10 +23,11 @@ export function LoadingSession({ cacheInput, ...props }: { cacheInput?: unknown;
    return cache ? <ResolvedLoadingSession {...props} cacheKey={cache.key} cached={cache.cached} /> : <div role="status">Preparando escenario…</div>;
 }
 
-function ResolvedLoadingSession({ settings = DEFAULT_LOADING, atmosphere, children, onComplete, onFinishing, cacheKey, cached }: { settings?: LoadingSettings; atmosphere?: AtmosphereSettings; children: ReactNode; onComplete: () => void; onFinishing?: () => void; cacheKey?: string; cached: boolean }) {
+function ResolvedLoadingSession({ settings = DEFAULT_LOADING, atmosphere, children, onComplete, onFinishing, inline = false, onProgress, cacheKey, cached }: { settings?: LoadingSettings; atmosphere?: AtmosphereSettings; children: ReactNode; onComplete: () => void; onFinishing?: () => void; inline?: boolean; onProgress?: (snapshot: LoadingSnapshot) => void; cacheKey?: string; cached: boolean }) {
    useEffect(() => { performance.mark?.("canvas-loading-start", { detail: { cached } }); }, [cached]);
-   const showScreen = settings.showScreen;
+   const showScreen = settings.showScreen && !inline;
    const [snapshot, setSnapshot] = useState(INITIAL);
+   useEffect(() => { onProgress?.(snapshot); }, [snapshot, onProgress]);
    const [dismissed, setDismissed] = useState(false);
    const failed = useRef(false), finished = useRef(false);
    const exitFinished = useRef(false);
@@ -64,9 +65,9 @@ function ResolvedLoadingSession({ settings = DEFAULT_LOADING, atmosphere, childr
    }, [cacheKey, cached]);
    const value = useMemo(() => ({ settings, cached, report }), [settings, cached, report]);
    // Keep the scene's providers stable so retiring the loader never remounts the farm.
-   return <LoadingContext.Provider value={value}><LoadingHologramContext.Provider value={cached || dismissed || (!showScreen && !snapshot.error) ? null : hologram}>
+   return <LoadingContext.Provider value={value}><LoadingHologramContext.Provider value={inline || cached || dismissed || (!showScreen && !snapshot.error) ? null : hologram}>
       {children}
-      {createPortal(<AnimatePresence>{!dismissed && ((!cached && showScreen) || snapshot.error) && <LoadingOverlay key="loader" settings={settings} snapshot={snapshot} hologramCanvas={hologramCanvas} onFadeComplete={finishFade} />}</AnimatePresence>, document.fullscreenElement ?? document.body)}
+      {createPortal(<AnimatePresence>{!inline && !dismissed && ((!cached && showScreen) || snapshot.error) && <LoadingOverlay key="loader" settings={settings} snapshot={snapshot} hologramCanvas={hologramCanvas} onFadeComplete={finishFade} />}</AnimatePresence>, document.fullscreenElement ?? document.body)}
    </LoadingHologramContext.Provider></LoadingContext.Provider>;
 }
 

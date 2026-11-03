@@ -243,7 +243,9 @@ export default function SceneEffects({ intensity, aoIntensity, hour, wind, seed 
       || effect("toneMapping") || (enabled && smoothing > 0 && effect("smoothing")) || (enabled && grain > 0 && effect("grain")) || !!children || !!infrared;
    if (!hasEffects) return null;
    // Evaluate AO and denoising at half size, then reconstruct edges at full size.
-   return <group userData={preparation}><EffectComposer ref={composer} enabled={!preparing} multisampling={debug?.multisampling ?? 4}>
+   // Switching the pass graph must also replace its RenderPass and camera binding.
+   // Reusing the normal compositor can retain a different projection until an effects-mode toggle.
+   return <group userData={preparation}><EffectComposer key={infrared ? infraredSettings?.mode ?? "infrared" : "normal"} camera={camera} scene={scene} ref={composer} enabled={!preparing} multisampling={debug?.multisampling ?? 4}>
       {enabled && effect("ao") && ao > 0 && <N8AO ref={configureAo} halfRes quality="performance" aoRadius={levels.ao.radius} distanceFalloff={1} intensity={ao} color="#1b1309" />}
       {enabled && effect("grade") && levels.grade > 0 && <SunlightGrade intensity={intensity} hour={hour} wind={wind} seed={seed} sunColor={sunColor} sunlight={sunlight} weather={weather} />}
       {children}

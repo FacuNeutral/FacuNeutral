@@ -1,7 +1,7 @@
 import { BlendFunction, Effect } from "postprocessing";
 import {
-   Box3, BufferGeometry, Camera, CanvasTexture, Color, DoubleSide, Float32BufferAttribute, InstancedMesh,
-   Material, Matrix4, Mesh, MeshBasicMaterial, Object3D, Scene, SkinnedMesh, Uniform,
+   Box3, BufferGeometry, Camera, CanvasTexture, Color, DoubleSide, Float32BufferAttribute, Group, InstancedMesh,
+   Material, Matrix4, Mesh, MeshBasicMaterial, Object3D, Scene, Uniform,
    DirectionalLight, HalfFloatType, HemisphereLight, Sprite, SpriteMaterial, Vector2, Vector3, WebGLRenderer, WebGLRenderTarget,
 } from "three";
 import { DEFAULT_INFRARED, infraredAcquisition, type InfraredSettings } from "./infraredVision";
@@ -10,6 +10,7 @@ import { insideCorral, type CorralLayout } from "../../scene/assemblies/corralLa
 
 const fragment = /* glsl */ `
 uniform sampler2D heatMask;
+uniform sampler2D heatAnnotations;
 uniform sampler2D resultModels;
 uniform float resultExposure;
 uniform vec2 heatPixel;
@@ -34,21 +35,22 @@ void mainImage(const in vec4 inputColor, const in vec2 uv, out vec4 outputColor)
    float luma = clamp(dot(inputColor.rgb, vec3(0.2126, 0.7152, 0.0722)), 0.0, 1.0);
    vec3 cold = mix(sepiaColor * 0.07, sepiaColor, pow(luma, 0.85));
    vec3 mask = texture2D(heatMask, uv).rgb;
-   float indicator = min(mask.g, mask.b);
+   vec3 annotation = texture2D(heatAnnotations, uv).rgb;
+   float indicator = min(annotation.g, annotation.b);
    if (resultMode > 0.5) {
       // Keep the scene's actual lit and textured entity colors, without recoloring scenery.
       cold = mix(cold, morningToneMap(texture2D(resultModels, uv).rgb), mask.r * (1.0 - mask.b));
       // CSS composites slate-950/45 in sRGB; match that blend before returning to linear.
       vec3 displayColor = mix(cold * 12.92, 1.055 * pow(max(cold, vec3(0.0)), vec3(1.0 / 2.4)) - 0.055, step(vec3(0.0031308), cold));
-      displayColor = mix(displayColor, vec3(2.0, 6.0, 23.0) / 255.0, mask.b);
+      displayColor = mix(displayColor, vec3(2.0, 6.0, 23.0) / 255.0, annotation.b);
       cold = mix(displayColor / 12.92, pow((displayColor + 0.055) / 1.055, vec3(2.4)), step(vec3(0.04045), displayColor));
-      float outside = min(min(mask.r * 2.0, mask.g), mask.b);
+      float outside = min(min(annotation.r * 2.0, annotation.g), annotation.b);
       vec3 statusColor = mix(vec3(0.007499, 0.485150, 0.219526), vec3(1.0, 0.651406, 0.014444), outside / max(indicator, 0.0001));
-      float human = min(min(max(mask.r * 2.0 - mask.g, 0.0), mask.g), mask.b);
+      float human = min(min(max(annotation.r * 2.0 - annotation.g, 0.0), annotation.g), annotation.b);
       // Match the editor's active-tool violet (#c084fc), expressed in linear color space.
       statusColor = mix(statusColor, vec3(0.527115, 0.230740, 0.973445), human / max(indicator, 0.0001));
       cold = mix(cold, statusColor, indicator);
-      cold = mix(cold, vec3(1.0), min(max(mask.r - mask.g, 0.0), mask.b));
+      cold = mix(cold, vec3(1.0), min(max(annotation.r - annotation.g, 0.0), annotation.b));
       outputColor = vec4(cold, inputColor.a);
       return;
    }
@@ -63,26 +65,31 @@ void mainImage(const in vec4 inputColor, const in vec2 uv, out vec4 outputColor)
    vec3 body = mix(bodyColor * 1.2, bandColor * 1.45, mask.g) + glowColor * 0.12;
    cold = mix(cold, body, mask.r);
    // Lasers have their own channel: they remain visible without becoming heat sources.
-   cold = mix(cold, laserColor * 1.3, mask.b * (1.0 - indicator));
+   cold = mix(cold, laserColor * 1.3, mask.b);
    outputColor = vec4(mix(cold, markerColor * 1.25, indicator), inputColor.a);
 }
 `;
 
 interface Source {
    mesh: Mesh;
-   proxy: Mesh;
+   material: Material;
+   renderVisible: boolean;
    root?: Object3D;
    laser: boolean;
    originalVisible: boolean;
 }
 interface Anchor { root: Object3D; local: Box3; source: Source }
 
-/** A small isolated pass shares source geometry/skeletons, never rendering cold scenery.
- * Discovery and exact animated bounds run at 2 Hz; only source transforms update per frame. */
+const INFRARED_LAYER = 31;
+
+/** Render the original animated entities in place; never create detached model copies.
+ * Discovery and exact animated bounds run at 2 Hz. */
 export class InfraredVisionEffect extends Effect {
    private target = new WebGLRenderTarget(1, 1);
+   private annotationTarget = new WebGLRenderTarget(1, 1);
    private resultTarget = new WebGLRenderTarget(1, 1, { type: HalfFloatType });
-   private maskScene = new Scene();
+   private entityLights = new Group();
+   private annotationScene = new Scene();
    private thermal = new MeshBasicMaterial({ color: "red", toneMapped: false });
    private markerMaterial = new MeshBasicMaterial({ vertexColors: true, side: DoubleSide, depthTest: false, toneMapped: false });
    private markerGeometry = new BufferGeometry();
@@ -110,29 +117,37 @@ export class InfraredVisionEffect extends Effect {
 
    setCorrals(corrals: readonly CorralLayout[]) { this.corrals = corrals; }
 
+   /** EffectPass updates this when the full compositor changes its active camera. */
+   override set mainCamera(camera: Camera) { this.camera = camera; }
+
    constructor(private scene: Scene, private camera: Camera, private sourceIds: ReadonlySet<string>, private classifications?: ReadonlyMap<string, "ave" | "humano">) {
       super("InfraredVisionEffect", fragment, {
          blendFunction: BlendFunction.NORMAL,
          uniforms: new Map<string, Uniform>([
-            ["heatMask", new Uniform(null)], ["resultModels", new Uniform(null)], ["heatPixel", new Uniform(new Vector2(1, 1))],
+            ["heatMask", new Uniform(null)], ["heatAnnotations", new Uniform(null)], ["resultModels", new Uniform(null)], ["heatPixel", new Uniform(new Vector2(1, 1))],
             ["heatTime", new Uniform(0)], ["resultExposure", new Uniform(1)],
             ["resultMode", new Uniform(0)],
             ...(["sepiaColor", "bodyColor", "bandColor", "glowColor", "markerColor", "laserColor"] as const)
                .map(key => [key, new Uniform(new Color(DEFAULT_INFRARED[key]))] as [string, Uniform]),
          ]),
       });
-      this.maskScene.background = this.black;
-      this.maskScene.add(this.markers);
+      // Keep annotation channels independent of body/laser channels, even where
+      // translucent labels overlap moving entities in the full compositor.
+      this.annotationScene.background = this.black;
+      this.annotationScene.add(this.markers);
       this.markers.frustumCulled = false;
       this.markers.renderOrder = 10;
       this.uniforms.get("heatMask")!.value = this.target.texture;
+      this.uniforms.get("heatAnnotations")!.value = this.annotationTarget.texture;
       this.uniforms.get("resultModels")!.value = this.resultTarget.texture;
-      // These lights belong only to the isolated entity pass, never to the authored scene.
+      // These lights are invisible to the normal camera and active only during capture.
       const morning = resolveTimeOfDay(TIME_OF_DAY_HOURS.morning);
       const fill = new HemisphereLight(morning.hemisphere.sky, morning.hemisphere.ground, morning.hemisphere.intensity);
       const sun = new DirectionalLight(morning.sun.color, morning.sun.intensity);
       sun.position.set(...morning.sun.position);
-      this.maskScene.add(fill, sun);
+      fill.layers.set(INFRARED_LAYER); sun.layers.set(INFRARED_LAYER);
+      this.entityLights.add(fill, sun);
+      this.entityLights.visible = false;
       // Sparse contour bands are evaluated on the animated surface, not in screen space.
       this.thermal.onBeforeCompile = shader => {
          shader.uniforms.infraredTime = this.uniforms.get("heatTime")!;
@@ -174,6 +189,7 @@ export class InfraredVisionEffect extends Effect {
       const scale = this.settings.mode === "result" ? 1 : 0.75;
       const w = Math.max(1, Math.ceil(width * scale)), h = Math.max(1, Math.ceil(height * scale));
       this.target.setSize(w, h);
+      this.annotationTarget.setSize(w, h);
       this.resultTarget.setSize(this.settings.mode === "result" ? w : 1, this.settings.mode === "result" ? h : 1);
       this.uniforms.get("heatPixel")!.value.set(1 / w, 1 / h);
    }
@@ -193,12 +209,7 @@ export class InfraredVisionEffect extends Effect {
          present.add(node);
          if (root) roots.add(root);
          if (this.sources.has(node)) return;
-         const proxy = node.clone(false);
-         proxy.matrixAutoUpdate = false;
-         proxy.castShadow = proxy.receiveShadow = false;
-         proxy.frustumCulled = false;
-         proxy.onBeforeRender = () => {};
-         proxy.onAfterRender = () => {};
+         let maskMaterial: Material = this.thermal;
          if (laser) {
             // Preserve the camera's existing vertex animation and shared animation clock.
             const original = node.material as MeshBasicMaterial;
@@ -212,20 +223,15 @@ export class InfraredVisionEffect extends Effect {
                   #include <project_vertex>`);
             };
             material.customProgramCacheKey = () => `${original.customProgramCacheKey()}-infrared-beam-v3`;
-            proxy.material = material;
-         } else {
-            proxy.material = this.thermal;
+            maskMaterial = material;
          }
-         this.sources.set(node, { mesh: node, proxy, root, laser, originalVisible: node.visible });
-         this.maskScene.add(proxy);
+         this.sources.set(node, { mesh: node, material: maskMaterial, renderVisible: false, root, laser, originalVisible: node.visible });
       });
       for (const [mesh, entry] of this.sources) if (!present.has(mesh)) {
-         this.maskScene.remove(entry.proxy);
          if (entry.laser) {
             mesh.visible = entry.originalVisible;
-            (entry.proxy.material as Material).dispose();
+            entry.material.dispose();
          }
-         if (entry.proxy instanceof InstancedMesh) entry.proxy.dispose();
          this.sources.delete(mesh);
       }
       this.anchors = [...roots].map(root => {
@@ -235,7 +241,7 @@ export class InfraredVisionEffect extends Effect {
          return { root, local: local.applyMatrix4(this.inverse), source: [...this.sources.values()].find(entry => entry.root === root)! };
       });
       for (const [root, label] of this.labels) if (!roots.has(root)) {
-         this.maskScene.remove(label);
+         this.annotationScene.remove(label);
          this.labels.delete(root);
       }
    }
@@ -248,6 +254,10 @@ export class InfraredVisionEffect extends Effect {
    }
 
    update(renderer: WebGLRenderer, _input: WebGLRenderTarget, delta = 0) {
+      // Animation and movement change local transforms before rendering. Resolve the
+      // complete hierarchy before capture, independently of pass ordering.
+      this.scene.updateMatrixWorld(true);
+      this.camera.updateWorldMatrix(true, false);
       this.time += delta;
       this.scanPhase += delta * this.settings.scanSpeed;
       this.uniforms.get("heatTime")!.value = this.time;
@@ -257,25 +267,15 @@ export class InfraredVisionEffect extends Effect {
       if (this.settings.mode === "scanning" && this.sources.size > 0) this.scanElapsed += delta;
       const scanActive = this.settings.mode === "scanning" && this.scanElapsed < this.settings.scanDuration;
       for (const entry of this.sources.values()) {
-         const { mesh, proxy } = entry;
+         const { mesh } = entry;
          // Use the acquisition timer for both the original beams and the infrared pass.
          // The camera's parent group keeps flashing until this shared deadline.
          if (entry.laser) mesh.visible = entry.originalVisible && scanActive;
-         proxy.visible = this.visible(entry) && (!entry.laser || scanActive);
+         entry.renderVisible = this.visible(entry) && (!entry.laser || scanActive);
          if (this.settings.mode === "scanning" && entry.root && !entry.laser) {
-            proxy.visible &&= infraredAcquisition(this.scanElapsed,
+            entry.renderVisible &&= infraredAcquisition(this.scanElapsed,
                this.detectionRanks.get(entry.root.userData.sceneObjectId) ?? 0,
                this.detectionRanks.size, this.settings.scanDuration);
-         }
-         proxy.geometry = mesh.geometry;
-         proxy.matrix.copy(mesh.matrixWorld);
-         proxy.matrixWorldNeedsUpdate = true;
-         proxy.morphTargetInfluences = mesh.morphTargetInfluences;
-         if (proxy instanceof SkinnedMesh && mesh instanceof SkinnedMesh) proxy.skeleton = mesh.skeleton;
-         if (proxy instanceof InstancedMesh && mesh instanceof InstancedMesh) {
-            proxy.count = mesh.count;
-            proxy.instanceMatrix.copy(mesh.instanceMatrix);
-            proxy.instanceMatrix.needsUpdate = true;
          }
       }
       renderer.getSize(this.viewport);
@@ -288,26 +288,50 @@ export class InfraredVisionEffect extends Effect {
          renderer.setRenderTarget(this.target);
          renderer.setClearColor(this.black, 1);
          renderer.autoClear = true;
-         renderer.render(this.maskScene, this.camera);
+         this.renderSources(renderer, this.target, false);
          if (this.settings.mode === "result") {
-            // Reuse animated proxies with their original materials under a fixed morning rig.
-            // The source scene, its materials and the scenario hour remain untouched.
-            this.markers.visible = false;
-            this.labels.forEach(label => { label.visible = false; });
-            for (const entry of this.sources.values()) if (!entry.laser) entry.proxy.material = entry.mesh.material;
-            try {
-               renderer.setRenderTarget(this.resultTarget);
-               renderer.render(this.maskScene, this.camera);
-            } finally {
-               for (const entry of this.sources.values()) if (!entry.laser) entry.proxy.material = this.thermal;
-               this.markers.visible = true;
-            }
+            this.renderSources(renderer, this.resultTarget, true);
          }
+         renderer.setRenderTarget(this.annotationTarget);
+         renderer.render(this.annotationScene, this.camera);
       } finally {
          renderer.autoClear = autoClear;
          renderer.shadowMap.autoUpdate = shadowUpdate;
          renderer.setClearColor(clear, alpha);
          renderer.setRenderTarget(previousTarget);
+      }
+   }
+
+   private renderSources(renderer: WebGLRenderer, target: WebGLRenderTarget, result: boolean) {
+      const scene = this.scene, camera = this.camera;
+      const background = scene.background, environment = scene.environment, fog = scene.fog, override = scene.overrideMaterial;
+      const cameraLayers = camera.layers.mask;
+      const originals = [...this.sources.values()].map(entry => ({
+         entry, material: entry.mesh.material, layers: entry.mesh.layers.mask,
+         visible: entry.mesh.visible, frustumCulled: entry.mesh.frustumCulled,
+      }));
+      try {
+         scene.add(this.entityLights);
+         scene.background = this.black; scene.environment = null; scene.fog = null; scene.overrideMaterial = null;
+         camera.layers.set(INFRARED_LAYER);
+         this.entityLights.visible = result;
+         for (const { entry } of originals) {
+            entry.mesh.layers.set(INFRARED_LAYER);
+            entry.mesh.visible = entry.renderVisible && (!result || !entry.laser);
+            entry.mesh.frustumCulled = false;
+            if (!result) entry.mesh.material = entry.material;
+         }
+         renderer.setRenderTarget(target);
+         renderer.render(scene, camera);
+      } finally {
+         for (const { entry, material, layers, visible, frustumCulled } of originals) {
+            entry.mesh.material = material; entry.mesh.layers.mask = layers;
+            entry.mesh.visible = visible; entry.mesh.frustumCulled = frustumCulled;
+         }
+         this.entityLights.visible = false;
+         this.entityLights.removeFromParent();
+         camera.layers.mask = cameraLayers;
+         scene.background = background; scene.environment = environment; scene.fog = fog; scene.overrideMaterial = override;
       }
    }
 
@@ -368,7 +392,7 @@ export class InfraredVisionEffect extends Effect {
       if (sprite) { sprite.material = material; return sprite; }
       sprite = new Sprite(material);
       sprite.renderOrder = 11;
-      this.maskScene.add(sprite);
+      this.annotationScene.add(sprite);
       this.labels.set(root, sprite);
       return sprite;
    }
@@ -390,7 +414,7 @@ export class InfraredVisionEffect extends Effect {
       for (const anchor of this.anchors) {
          const existingLabel = this.labels.get(anchor.root);
          if (existingLabel) existingLabel.visible = false;
-         if (!anchor.source.proxy.visible) continue;
+         if (!anchor.source.renderVisible) continue;
          const box = anchor.local.clone().applyMatrix4(anchor.root.matrixWorld);
          if (box.isEmpty()) continue;
          const center = box.getCenter(this.point);
@@ -446,16 +470,15 @@ export class InfraredVisionEffect extends Effect {
    }
 
    dispose() {
-      this.target.dispose(); this.resultTarget.dispose(); this.thermal.dispose();
+      this.target.dispose(); this.annotationTarget.dispose(); this.resultTarget.dispose(); this.thermal.dispose();
       this.markerGeometry.dispose(); this.markerMaterial.dispose();
       for (const entry of this.sources.values()) {
          if (entry.laser) {
             entry.mesh.visible = entry.originalVisible;
-            (entry.proxy.material as Material).dispose();
+            entry.material.dispose();
          }
-         if (entry.proxy instanceof InstancedMesh) entry.proxy.dispose();
       }
-      this.sources.clear(); this.maskScene.clear();
+      this.sources.clear(); this.entityLights.removeFromParent(); this.annotationScene.clear();
       this.labelMaterials.forEach(material => { material.map?.dispose(); material.dispose(); });
       this.labels.clear(); this.labelMaterials.clear();
       super.dispose();

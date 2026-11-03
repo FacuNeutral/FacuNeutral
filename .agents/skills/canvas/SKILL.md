@@ -26,6 +26,10 @@ When the user requests canvas performance analysis or optimization, read [resour
 
 For recurring GPU utilization spikes after entering debugging, read [resources/gpu-utilization-cycles.md](resources/gpu-utilization-cycles.md) for the observed case, power-state hypothesis and follow-up checks.
 
+## Effect Validation
+
+When changing visual effects (including infrared scanning/result, lighting, weather or post-processing), validate them in the running application with `effectsMode=full` and the relevant effect active. Use `npm run canvas:control -- --scene full --effects full` as the starting configuration, and verify `window.__canvasControls.getState().effectsMode === "full"` before capturing evidence. Exercise the reported scenario, animation and camera movement; inspect screenshots or video for alignment and rendering defects. Performance mode and isolated WebGL/unit tests may supplement this check, but cannot replace it or establish that the application defect is fixed. If application loading prevents validation, report that limitation and do not claim visual success. UI-only changes still use `renderMode=off`; this requirement applies only when changing effects.
+
 ## Procedure
 
 1. **Read the whole README** ([resources/README.md](resources/README.md)) with the available file-reading tool before creating or editing anything. Do this on every canvas task, even if it was already read earlier in the conversation: it may have changed.

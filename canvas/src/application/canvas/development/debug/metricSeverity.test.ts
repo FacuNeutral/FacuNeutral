@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { capacitySeverity, fpsSeverity, FRAME_BUDGET_MS } from "./metricSeverity";
+import { capacitySeverity, fpsSeverity, ramSeverity, FRAME_BUDGET_MS } from "./metricSeverity";
 
 describe("live measurement alert colors", () => {
    it("uses four capacity bands and treats saturation as critical", () => {
@@ -23,9 +23,18 @@ describe("live measurement alert colors", () => {
       expect(capacitySeverity(5, FRAME_BUDGET_MS)).toBe("normal");
       expect(capacitySeverity(18, FRAME_BUDGET_MS)).toBe("critical");
       expect(fpsSeverity(60)).toBe("normal");
-      expect(fpsSeverity(50)).toBe("warning");
-      expect(fpsSeverity(40)).toBe("high");
+      expect(fpsSeverity(50)).toBe("normal");
+      expect(fpsSeverity(40.01)).toBe("normal");
+      expect(fpsSeverity(40)).toBe("warning");
+      expect(fpsSeverity(25.01)).toBe("warning");
       expect(fpsSeverity(25)).toBe("critical");
       expect(fpsSeverity(undefined)).toBe("unknown");
+   });
+   it("uses fixed decimal MB thresholds for page RAM", () => {
+      expect(ramSeverity(349_999_999)).toBe("normal");
+      expect(ramSeverity(350_000_000)).toBe("warning");
+      expect(ramSeverity(499_999_999)).toBe("warning");
+      expect(ramSeverity(500_000_000)).toBe("critical");
+      for (const value of [null, undefined, NaN, Infinity, -1]) expect(ramSeverity(value)).toBe("unknown");
    });
 });

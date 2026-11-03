@@ -73,7 +73,7 @@
   "scenarios": [
     {
       "id": "system",
-      "name": "Sensores",
+      "name": "Funcionamiento del Sistema",
       "icon": "system",
       "color": "#3de0c5",
       "subtitle": "Una granja conectada",
@@ -134,85 +134,24 @@
           ],
           "nextStepId": null
         }
-      ]
-    },
-    {
-      "id": "storm",
-      "name": "Tormenta",
-      "icon": "storm",
-      "color": "#8bcaff",
-      "subtitle": "Anticiparse al clima",
-      "sensor": {
-        "name": "Estación meteorológica",
-        "reading": "Viento · 42 km/h"
-      },
-      "initialStepId": "detect",
-      "nextScenarioId": "supplies",
-      "steps": [
-        {
-          "id": "detect",
-          "stageId": "sensors",
-          "speakerId": "farmer",
-          "dialogue": [
-            "El viento está aumentando y se acerca una tormenta.",
-            "Los sensores meteorológicos nos dan la primera señal."
-          ],
-          "nextStepId": "understand"
-        },
-        {
-          "id": "understand",
-          "stageId": "analyze",
-          "speakerId": "farmer",
-          "dialogue": [
-            "La aplicación reúne las lecturas de viento y lluvia.",
-            "Así identifica qué zonas de la granja necesitan protección."
-          ],
-          "nextStepId": "respond"
-        },
-        {
-          "id": "respond",
-          "stageId": "act",
-          "speakerId": "farmer",
-          "dialogue": [
-            "La granjera recibe una alerta con una propuesta: cerrar las cubiertas.",
-            "Ella revisa la recomendación y confirma cómo actuar."
-          ],
-          "nextStepId": "verify"
-        },
-        {
-          "id": "verify",
-          "stageId": "verify",
-          "speakerId": "farmer",
-          "dialogue": [
-            "Después de confirmar las medidas, la granjera revisa las cubiertas y las zonas expuestas.",
-            "Las nuevas lecturas permiten seguir la evolución del viento y la lluvia."
-          ],
-          "nextStepId": "recap"
-        },
-        {
-          "id": "recap",
-          "stageId": "summary",
-          "speakerId": "farmer",
-          "dialogue": [
-            "Una señal a tiempo permite prepararse antes de que llegue la tormenta.",
-            "La granjera puede revisar la alerta y las medidas propuestas en un mismo lugar."
-          ],
-          "nextStepId": null
-        }
+      ],
+      "menuLines": [
+        "Funcionamiento",
+        "del Sistema"
       ]
     },
     {
       "id": "supplies",
-      "name": "Suministros",
+      "name": "Falta de suministros",
       "icon": "supplies",
       "color": "#ffc34d",
       "subtitle": "Todo lo que necesitan",
       "sensor": {
-        "name": "Sensor de nivel",
+        "name": "Sensor de suministros",
         "reading": "Reserva de agua · 18 %"
       },
       "initialStepId": "detect",
-      "nextScenarioId": "entities",
+      "nextScenarioId": "system",
       "steps": [
         {
           "id": "detect",
@@ -264,11 +203,153 @@
           ],
           "nextStepId": null
         }
+      ],
+      "menuLines": [
+        "Falta de",
+        "suministros"
+      ]
+    },
+    {
+      "id": "storm",
+      "name": "Predicción de Clima",
+      "icon": "storm",
+      "color": "#8bcaff",
+      "subtitle": "Anticiparse al clima",
+      "sensor": {
+        "name": "Sensor de clima exterior",
+        "reading": "Viento · 42 km/h"
+      },
+      "initialStepId": "detect",
+      "nextScenarioId": "air-quality",
+      "steps": [
+        {
+          "id": "detect",
+          "stageId": "sensors",
+          "speakerId": "farmer",
+          "dialogue": [
+            "El viento está aumentando y se acerca una tormenta.",
+            "Los sensores meteorológicos nos dan la primera señal."
+          ],
+          "nextStepId": "understand"
+        },
+        {
+          "id": "understand",
+          "stageId": "analyze",
+          "speakerId": "farmer",
+          "dialogue": [
+            "La aplicación reúne las lecturas de viento y lluvia.",
+            "Así identifica qué zonas de la granja necesitan protección."
+          ],
+          "nextStepId": "respond"
+        },
+        {
+          "id": "respond",
+          "stageId": "act",
+          "speakerId": "farmer",
+          "dialogue": [
+            "La granjera recibe una alerta con una propuesta: cerrar las cubiertas.",
+            "Ella revisa la recomendación y confirma cómo actuar."
+          ],
+          "nextStepId": "verify"
+        },
+        {
+          "id": "verify",
+          "stageId": "verify",
+          "speakerId": "farmer",
+          "dialogue": [
+            "Después de confirmar las medidas, la granjera revisa las cubiertas y las zonas expuestas.",
+            "Las nuevas lecturas permiten seguir la evolución del viento y la lluvia."
+          ],
+          "nextStepId": "recap"
+        },
+        {
+          "id": "recap",
+          "stageId": "summary",
+          "speakerId": "farmer",
+          "dialogue": [
+            "Una señal a tiempo permite prepararse antes de que llegue la tormenta.",
+            "La granjera puede revisar la alerta y las medidas propuestas en un mismo lugar."
+          ],
+          "nextStepId": null
+        }
+      ],
+      "menuLines": [
+        "Predicción",
+        "de Clima"
+      ]
+    },
+    {
+      "id": "air-quality",
+      "name": "Calidad del aire",
+      "menuLines": [
+        "Calidad",
+        "del aire"
+      ],
+      "icon": "air",
+      "color": "#a7e8e4",
+      "subtitle": "Un ambiente saludable para las aves",
+      "sensor": {
+        "name": "Sensor de calidad del aire",
+        "reading": "Ejemplo simulado · ventilación a revisar"
+      },
+      "initialStepId": "detect",
+      "nextScenarioId": "entities",
+      "steps": [
+        {
+          "id": "detect",
+          "stageId": "sensors",
+          "speakerId": "farmer",
+          "dialogue": [
+            "El monitoreo del aire indica que conviene revisar la ventilación del gallinero.",
+            "Esta demostración usa datos simulados de calidad del aire."
+          ],
+          "nextStepId": "understand"
+        },
+        {
+          "id": "understand",
+          "stageId": "analyze",
+          "speakerId": "farmer",
+          "dialogue": [
+            "La aplicación reúne las lecturas de gases, humedad y temperatura.",
+            "La granjera revisa las tendencias para identificar qué zona necesita atención."
+          ],
+          "nextStepId": "respond"
+        },
+        {
+          "id": "respond",
+          "stageId": "act",
+          "speakerId": "farmer",
+          "dialogue": [
+            "Se presenta una recomendación para revisar la ventilación y las condiciones del recinto.",
+            "La granjera evalúa la propuesta y confirma cómo actuar antes de accionar equipos."
+          ],
+          "nextStepId": "verify"
+        },
+        {
+          "id": "verify",
+          "stageId": "verify",
+          "speakerId": "farmer",
+          "dialogue": [
+            "Después de intervenir, la granjera revisa las nuevas lecturas y el estado del recinto.",
+            "El seguimiento permite comprobar si las condiciones del aire mejoran."
+          ],
+          "nextStepId": "recap"
+        },
+        {
+          "id": "recap",
+          "stageId": "summary",
+          "speakerId": "farmer",
+          "dialogue": [
+            "Observar la calidad del aire ayuda a cuidar el ambiente de las aves.",
+            "La granjera puede seguir cada alerta y comprobar el resultado de sus decisiones."
+          ],
+          "nextStepId": null
+        }
       ]
     },
     {
       "id": "entities",
-      "name": "Localización",
+      "name": "Detección de entidades",
       "icon": "camera",
       "color": "#42e6bf",
       "subtitle": "Saber qué ocurre en la granja",
@@ -329,6 +410,10 @@
           ],
           "nextStepId": null
         }
+      ],
+      "menuLines": [
+        "Detección",
+        "de entidades"
       ]
     }
   ]

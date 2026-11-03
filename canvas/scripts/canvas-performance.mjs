@@ -52,7 +52,11 @@ try {
    const errors = [];
    page.on("pageerror", error => errors.push(error.message));
    await page.addInitScript(() => localStorage.setItem("poultry-track:canvas-section", "designer"));
-   await page.goto(values.url, { waitUntil: "networkidle", timeout: 120_000 });
+   const benchmarkUrl = new URL(values.url);
+   benchmarkUrl.searchParams.set("renderMode", "full");
+   benchmarkUrl.searchParams.set("effectsMode", "full");
+   benchmarkUrl.searchParams.set("canvasSection", "designer");
+   await page.goto(benchmarkUrl.href, { waitUntil: "networkidle", timeout: 120_000 });
    await page.getByRole("button", { name: "Debugging", exact: true }).click({ timeout: 120_000 });
    await page.waitForFunction(() => window.__canvasDebug?.metrics, undefined, { timeout: 120_000 });
    console.log(`Warming up for ${warmupMs / 1000}s; measuring for ${durationMs / 1000}s...`);

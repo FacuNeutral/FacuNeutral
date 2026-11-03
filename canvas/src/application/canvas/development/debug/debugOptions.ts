@@ -3,6 +3,8 @@ import type { Scenario, SceneObject } from "../../data/scenarioSchema";
 import { VEGETATION_TYPES } from "../../shared/terrainVegetation";
 import { resolveAtmosphere } from "../../environment/atmosphere";
 import type { WeatherMode } from "../../environment/weather/weatherMode";
+import { useMemo } from "react";
+import { useQuickRenderSettings } from "../../state/quickRenderSettings";
 
 export const DEBUG_LAYERS = {
    entities: "Entidades", equipment: "Construcción y equipamiento", structures: "Estructuras", environment: "Entorno",
@@ -13,6 +15,7 @@ export const DEBUG_EFFECTS = {
    bloom: "Bloom / resplandor", vignette: "Viñeta", toneMapping: "Mapeo de tonos", grain: "Grano de película", smoothing: "Suavizado FXAA",
    wind: "Viento de vegetación", particles: "Partículas de viento", rain: "Lluvia", hail: "Granizo", mist: "Neblina de partículas",
    fog: "Difusión / niebla", groundDust: "Polvo sobre el suelo", puddles: "Charcos", lanternLights: "Luces de farolas", fanEffects: "Luz y polvo de ventiladores",
+   infrared: "Visión infrarroja", sensorEffects: "Luces y escaneo de sensores",
 } as const;
 export type DebugEffect = keyof typeof DEBUG_EFFECTS;
 export interface DebugOptions {
@@ -33,15 +36,24 @@ export const createDebugOptions = (): DebugOptions => ({
    weather: "original", hiddenLayers: [], hiddenGroups: [], disabledEffects: [], plainGround: false, dryWater: false, hideBorders: false,
 });
 export const DebugContext = createContext<DebugOptions | null>(null);
-export const useCanvasDebug = () => useContext(DebugContext);
+export function useCanvasDebug() {
+   const options = useContext(DebugContext);
+   const performance = useQuickRenderSettings(state => state.effectsMode === "performance");
+   return useMemo(() => performance ? {
+      ...(options ?? createDebugOptions()),
+      disabledEffects: (Object.keys(DEBUG_EFFECTS) as DebugEffect[]).filter(effect => !["lighting", "rain", "hail", "infrared"].includes(effect)), multisampling: 0,
+   } : options, [options, performance]);
+}
 export const debugEffectEnabled = (debug: DebugOptions | null, effect: DebugEffect) => !debug?.disabledEffects.includes(effect);
 
 /** Apply a render-only weather preset without carrying over the scenario's custom fog. */
 export function debugAtmosphere(source: Scenario["atmosphere"], debug: DebugOptions | null) {
    const atmosphere = resolveAtmosphere(source);
-   return debug && debug.weather !== "original"
+   const rendered = debug && debug.weather !== "original"
       ? { ...atmosphere, weather: debug.weather, fog: undefined }
       : atmosphere;
+   return debugEffectEnabled(debug, "infrared") ? rendered
+      : { ...rendered, infrared: { ...rendered.infrared, mode: "off" as const } };
 }
 
 /** Disable every checkbox, including groups currently concealed by their parent layer. */
@@ -68,7 +80,10 @@ export function debugObjectEnabled(debug: DebugOptions, type: SceneObject["objec
 export function debugScenario(source: Scenario, debug: DebugOptions): Scenario {
    return {
       ...source,
-      objects: source.objects.filter(object => debugObjectEnabled(debug, object.object, debugGroup(object))).map(object =>
-         !debugEffectEnabled(debug, "fanEffects") ? { ...object, fanLightOpacity: 0, fanDustAmount: 0 } : object),
+      objects: source.objects.filter(object => debugObjectEnabled(debug, object.object, debugGroup(object))).map(object => ({
+         ...object,
+         ...(!debugEffectEnabled(debug, "fanEffects") ? { fanLightOpacity: 0, fanDustAmount: 0 } : {}),
+         ...(!debugEffectEnabled(debug, "sensorEffects") ? { cameraScan: false, sensorWindLines: false, sensorLedMode: "off" as const } : {}),
+      })),
    };
 }

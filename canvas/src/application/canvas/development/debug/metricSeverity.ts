@@ -10,5 +10,17 @@ export function capacitySeverity(value: number | null | undefined, capacity: num
 
 export function fpsSeverity(fps: number | null | undefined): MetricSeverity {
    if (typeof fps !== "number" || !Number.isFinite(fps) || fps < 0) return "unknown";
-   return fps < 30 ? "critical" : fps < 45 ? "high" : fps < 55 ? "warning" : "normal";
+   return fps <= 25 ? "critical" : fps <= 40 ? "warning" : "normal";
+}
+
+/** Page heap thresholds use decimal MB, matching the normal viewport HUD. */
+export function ramSeverity(bytes: number | null | undefined): MetricSeverity {
+   if (typeof bytes !== "number" || !Number.isFinite(bytes) || bytes < 0) return "unknown";
+   return bytes >= 500_000_000 ? "critical" : bytes >= 350_000_000 ? "warning" : "normal";
+}
+
+/** Normal HUD GPU utilization uses three bands without an orange intermediate state. */
+export function gpuSeverity(percent: number | null | undefined): MetricSeverity {
+   if (typeof percent !== "number" || !Number.isFinite(percent) || percent < 0) return "unknown";
+   return percent >= 80 ? "critical" : percent > 60 ? "warning" : "normal";
 }

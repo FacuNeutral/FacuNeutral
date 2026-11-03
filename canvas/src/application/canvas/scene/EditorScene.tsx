@@ -246,13 +246,14 @@ function SceneWeather({ scene: source, terrainScene, lightingOnly = false, effec
    const hour = useTransitionHour(source.hour, hourTransitionSeconds);
    const scene = useMemo(() => ({ ...source, hour, lighting: resolveLighting(hour, lightingSource) }), [source, hour, lightingSource]);
    const infraredCorrals = useMemo(() => corralLayouts(source, source.objects), [source]);
-   const infraredSettings = useMemo(() => resolveInfrared(scene.atmosphere), [scene.atmosphere]);
+   const debug = useCanvasDebug();
+   const infraredEnabled = debugEffectEnabled(debug, "infrared");
+   const infraredSettings = useMemo(() => ({ ...resolveInfrared(scene.atmosphere), ...(!infraredEnabled ? { mode: "off" as const } : {}) }), [scene.atmosphere, infraredEnabled]);
    const infraredSources = useMemo(() => infraredSettings.mode !== "off"
       ? new Set(scene.objects.filter(object => ["chicken", "duck", "farmer"].includes(object.object)).map(object => object.id))
       : undefined, [infraredSettings.mode, scene.objects]);
    const infraredLabels = useMemo(() => new Map(scene.objects.filter(object => ["chicken", "duck", "farmer"].includes(object.object))
       .map(object => [object.id, object.object === "farmer" ? "humano" as const : "ave" as const])), [scene.objects]);
-   const debug = useCanvasDebug();
    const effect = (name: Parameters<typeof debugEffectEnabled>[1]) => debugEffectEnabled(debug, name);
    const atmosphere = debugAtmosphere(scene.atmosphere, debug);
    const windy = windModeSettings(atmosphere.windMode);
@@ -299,9 +300,10 @@ export default function EditorScene({ scene: authoredScene, interactive = false,
    const residencyRevision = useMemo(() => [terrainScene, optimization.showOutlines, scene.objects], [terrainScene, optimization.showOutlines, scene.objects]);
    useOptimizationResidency(residencyRevision);
    const fanEffects = debugEffectEnabled(debug, "fanEffects");
+   const sensorEffects = debugEffectEnabled(debug, "sensorEffects");
    // Weather does not change object visibility or the placement buffers.
    // eslint-disable-next-line react-hooks/exhaustive-deps
-   const displayedObjects = useMemo(() => debug ? debugScenario(scene, debug).objects : scene.objects, [scene.objects, debug?.hiddenLayers, debug?.hiddenGroups, fanEffects]);
+   const displayedObjects = useMemo(() => debug ? debugScenario(scene, debug).objects : scene.objects, [scene.objects, debug?.hiddenLayers, debug?.hiddenGroups, fanEffects, sensorEffects]);
    const effect = (name: Parameters<typeof debugEffectEnabled>[1]) => debugEffectEnabled(debug, name);
    const lampsEnabled = !debug || debugObjectEnabled(debug, "path-lantern");
    const drag = useRef<{ offset: [number, number, number]; origin: SceneObject["position"]; plane: Plane; axis?: DragAxis } | null>(null);
@@ -343,7 +345,7 @@ export default function EditorScene({ scene: authoredScene, interactive = false,
    // Ground support depends on terrain, never on the animated atmosphere.
    const groundedObjects = useMemo(() => objects.map((o) => ({ ...o, position: [o.position[0], o.position[1] + (corralBases.get(o.id) ?? objectTerrainSupport(supportScene, o).height), o.position[2]] as SceneObject["position"] })), [objects, supportScene, corralBases]);
    // eslint-disable-next-line react-hooks/exhaustive-deps
-   const optimizedObjects = useMemo(() => partitionOptimizedObjects(groundedObjects, optimization), [groundedObjects, optimization.reduced, optimization.showOutlines, optimization.keep.minX, optimization.keep.maxX, optimization.keep.minZ, optimization.keep.maxZ]);
+   const optimizedObjects = useMemo(() => partitionOptimizedObjects(groundedObjects, optimization), [groundedObjects, optimization.reduced, optimization.functional, optimization.renderedScene, optimization.showOutlines, optimization.keep.minX, optimization.keep.maxX, optimization.keep.minZ, optimization.keep.maxZ]);
    const corrals = useMemo(() => corralLayouts(scene, groundedObjects), [scene, groundedObjects]);
    const corralSections = useMemo(() => new Map(corrals.flatMap(c => c.sections ?? [])), [corrals]);
    const corralMembers = useMemo(() => new Set(corrals.flatMap(corral => corral.members)), [corrals]);
@@ -521,7 +523,7 @@ export default function EditorScene({ scene: authoredScene, interactive = false,
       </ObjectAppearance> });
    }
    parts.push({ id: "decoration", stage: "environment", preview: terrainPreview, node: <>
-         {scene.stoneBorder && !debug?.hideBorders && !debug?.hiddenLayers.includes("environment") && <TerrainStoneBorder scene={optimization.borderScene} />}
+         {scene.stoneBorder && !optimization.functional && !debug?.hideBorders && !debug?.hiddenLayers.includes("environment") && <TerrainStoneBorder scene={optimization.borderScene} />}
          {!debug?.plainGround && !debug?.hiddenLayers.includes("environment") && !debug?.hiddenGroups.includes("pen-litter") && <PenLitter scene={{ ...litterScene, penLitter: { ...(scene.penLitter ?? DEFAULT_PEN_LITTER), zones: litterZones } }} />}
          <OptimizationOutlines objects={optimizedObjects.outlined} color={scene.loading?.color ?? DEFAULT_LOADING.color} lineWidth={optimization.lineWidth} corralMembers={corralMembers}
             corrals={optimization.showOutlines ? corrals.filter(corral => !corral.members.some(id => mountedIds.has(id))) : []} />

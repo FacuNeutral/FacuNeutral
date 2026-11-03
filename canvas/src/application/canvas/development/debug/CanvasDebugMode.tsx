@@ -9,7 +9,7 @@ import { VEGETATION_LABELS } from "../../shared/terrainVegetation";
 import useDebugSettings from "./useDebugSettings";
 import useHardwareTelemetry from "./useHardwareTelemetry";
 import { recordMetricPeaks, type MetricPeaks } from "./metricPeaks";
-import { capacitySeverity, fpsSeverity, FRAME_BUDGET_MS } from "./metricSeverity";
+import { capacitySeverity, fpsSeverity, ramSeverity, FRAME_BUDGET_MS } from "./metricSeverity";
 import { WEATHER_MODES, WEATHER_SETTINGS } from "../../environment/weather/weatherMode";
 import { publishDebugSnapshot } from "./debugTelemetry";
 import "./canvas-debug.css";
@@ -121,7 +121,7 @@ export default function CanvasDebugMode({ source, onExit }: { source: Scenario; 
                <div className="canvas-debug-hardware">
                   <strong>Carga y memoria</strong>
                   <dl>
-                     <div className="canvas-debug-emphasis" title="Heap JavaScript aproximado de la página. Incluye la interfaz y recursos compartidos; no aísla la RAM del canvas ni incluye la VRAM."><dt>RAM JS página · aprox.</dt><dd data-severity={capacitySeverity(metrics?.heapMiB, metrics?.heapLimitMiB)} title={`Límite del heap JS: ${measured(metrics?.heapLimitMiB, "MiB", 0)}`}>{measured(metrics?.heapMiB, "MiB")}</dd>{peak("heapMiB", "MiB", 1)}</div>
+                     <div className="canvas-debug-emphasis" title="Heap JavaScript aproximado de la página. Incluye la interfaz y recursos compartidos; no aísla la RAM del canvas ni incluye la VRAM."><dt>RAM JS página · aprox.</dt><dd data-severity={ramSeverity(metrics?.heapMiB == null ? null : metrics.heapMiB * 1024 ** 2)} title={`Límite del heap JS: ${measured(metrics?.heapLimitMiB, "MiB", 0)}`}>{measured(metrics?.heapMiB, "MiB")}</dd>{peak("heapMiB", "MiB", 1)}</div>
                   </dl>
                   {hardware?.available && hardware.gpus.length ? hardware.gpus.map(gpu => <div key={gpu.index}>
                      <small className="canvas-debug-gpu-name">GPU {gpu.index} · {gpu.name}</small>
@@ -152,7 +152,7 @@ export default function CanvasDebugMode({ source, onExit }: { source: Scenario; 
                <div className="canvas-debug-alert-legend" aria-label="Escala de alertas">
                   <span data-severity="normal">Verde ≤50%</span><span data-severity="warning">Amarillo &gt;50%</span><span data-severity="high">Naranja ≥70%</span><span data-severity="critical">Rojo ≥85%</span>
                </div>
-               <small>Según capacidad conocida. CPU/GPU y p95: presupuesto de 16,7 ms (60 FPS). Gris: sin límite conocido. FPS: verde ≥55, amarillo ≥45, naranja ≥30 y rojo &lt;30.</small>
+               <small>Según capacidad conocida. CPU/GPU y p95: presupuesto de 16,7 ms (60 FPS). Gris: sin límite conocido. FPS: verde &gt;40, amarillo ≤40 y rojo ≤25. RAM: verde &lt;350 MB, amarillo ≥350 MB y rojo ≥500 MB.</small>
                <small>¹ Total renderizado con pasadas y sombras; puede repetir geometría.<br />² Cantidad de texturas, no MB. Ocultar objetos no libera necesariamente sus recursos compartidos.</small>
             </section>
          </main>

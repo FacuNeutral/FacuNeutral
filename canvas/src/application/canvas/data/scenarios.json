@@ -987,7 +987,7 @@
       },
       "loading": {
         "enabled": true,
-        "showScreen": false,
+        "showScreen": true,
         "points": false,
         "color": "#5a16da",
         "secondaryColor": "#a59ce8",

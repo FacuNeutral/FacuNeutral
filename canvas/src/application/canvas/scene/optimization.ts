@@ -2,6 +2,7 @@ import type { OptimizationSettings, Scenario, SceneObject } from "../data/scenar
 import { footprint } from "./config/editorPlacement";
 import { sceneBounds } from "./terrain/sceneBounds";
 import { TILE_SIZE } from "./terrain/terrain.types";
+import { objectTerrainSupport, scenarioSurface } from "./terrain/terrainSurface";
 
 export const DEFAULT_OPTIMIZATION: OptimizationSettings = {
    mode: "default", lineColor: "#a855f7", lineWidth: 2.5,
@@ -36,6 +37,26 @@ export function objectBounds(object: SceneObject): CellBounds {
       minZ: Math.ceil((z + b.minZ) / TILE_SIZE - 0.5 + 1e-5), maxZ: Math.floor((z + b.maxZ) / TILE_SIZE + 0.5 - 1e-5) };
 }
 export const intersects = (a: CellBounds, b: CellBounds) => a.minX <= b.maxX && a.maxX >= b.minX && a.minZ <= b.maxZ && a.maxZ >= b.minZ;
+
+/** Keep the complete farm/house tile envelope, clamped to the authored map. */
+export function functionalBounds(scene: Scenario): CellBounds {
+   const full = sceneBounds(scene), keep = protectedBounds(scene);
+   const houses = scene.objects.filter(object => object.object === "house").map(objectBounds)
+      .filter(bounds => intersects(bounds, full));
+   return {
+      minX: Math.max(full.minX, Math.min(keep.minX, ...houses.map(bounds => bounds.minX))) + 0,
+      maxX: Math.min(full.maxX, Math.max(keep.maxX, ...houses.map(bounds => bounds.maxX))),
+      minZ: Math.max(full.minZ, Math.min(keep.minZ, ...houses.map(bounds => bounds.minZ))) + 0,
+      maxZ: Math.min(full.maxZ, Math.max(keep.maxZ, ...houses.map(bounds => bounds.maxZ))),
+   };
+}
+
+/** A grazing canopy is not ground support; fence spans must retain both endpoints. */
+export function isFunctionalObjectSupported(object: SceneObject, scene: Scenario) {
+   if (!scenarioSurface(scene, object.position[0], object.position[2]).supportsObjects) return false;
+   return object.object !== "enclosure" || objectTerrainSupport(scene, object).supportsObjects;
+}
+
 /** An exterior house must not stay solid merely because its large footprint grazes the pen. */
 export function isProtectedObject(object: SceneObject, keep: CellBounds) {
    return object.object === "house"

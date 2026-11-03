@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "selected": "system",
+  "selected": "entities",
   "profiles": {
     "general": {
       "hour": 6.75,
@@ -63,7 +63,7 @@
       "portraitTintIntensity": 0.35
     },
     "supplies": {
-      "hour": 17.75,
+      "hour": 9,
       "hourTransitionSeconds": 1,
       "celestialBodies": true,
       "celestialOpacity": 0.8,
@@ -77,7 +77,7 @@
       "portraitCharacter": "corn-farmer",
       "portraitAnimation": "cycle",
       "portraitEvent": "straw",
-      "portraitTint": "evening",
+      "portraitTint": "auto",
       "portraitTintIntensity": 0.05,
       "portraitTintColors": {
         "morning": "#ff7aab",
@@ -87,7 +87,7 @@
       }
     },
     "system": {
-      "hour": 10.75,
+      "hour": 12,
       "hourTransitionSeconds": 1,
       "celestialBodies": true,
       "celestialOpacity": 0.8,
@@ -101,6 +101,30 @@
       "portraitCharacter": "sensor-man",
       "portraitAnimation": "cycle",
       "portraitEvent": "wind",
+      "portraitTint": "day",
+      "portraitTintIntensity": 0.1,
+      "portraitTintColors": {
+        "morning": "#ff7aab",
+        "evening": "#f0d794",
+        "night": "#915cdb",
+        "cloudy": "#8298ab"
+      }
+    },
+    "air-quality": {
+      "hour": 15.5,
+      "hourTransitionSeconds": 1,
+      "celestialBodies": true,
+      "celestialOpacity": 0.8,
+      "weather": "clear",
+      "windMode": "off",
+      "fog": 0,
+      "infrared": "off",
+      "scanSpeed": 1,
+      "scanDuration": 4,
+      "cameraMotion": true,
+      "portraitCharacter": "tablet-farmer",
+      "portraitAnimation": "cycle",
+      "portraitEvent": "none",
       "portraitTint": "day",
       "portraitTintIntensity": 0.1,
       "portraitTintColors": {
