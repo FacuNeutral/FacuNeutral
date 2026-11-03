@@ -4,7 +4,9 @@
 
 import { Suspense, useCallback, useContext, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type ReactNode, type Ref } from "react";
 import type { OrbitControls as OrbitControlsImpl } from "three-stdlib";
-import { WebGLRenderer, WebGLRenderTarget, type OrthographicCamera, type WebGLRendererParameters } from "three";
+import { Box3, InstancedMesh, Matrix4, Mesh, Raycaster, Vector2, Vector3, WebGLRenderer, WebGLRenderTarget, type Object3D, type OrthographicCamera, type WebGLRendererParameters } from "three";
+import { defaultLitterZones } from "../scene/terrain/penLitter";
+import { TILE_SIZE } from "../scene/terrain/terrain.types";
 import type { Scenario } from "../data/scenarioSchema";
 import { useCanvasDebug } from "../development/debug/debugOptions";
 import { Canvas as R3FCanvas, useThree } from "@react-three/fiber";
@@ -26,6 +28,134 @@ const INITIAL_ZOOM = 80;
 // Keep preview framing intact when loading state rerenders the viewport.
 const INITIAL_CAMERA = { position: [10, 10, 10] as [number, number, number], zoom: INITIAL_ZOOM, near: 0.1, far: 200 };
 const createRenderer = (defaults: WebGLRendererParameters) => limitCanvasRenderer(new WebGLRenderer({ ...defaults, preserveDrawingBuffer: true }));
+
+export interface PointerPickRequest {
+   x: number; y: number; sensorsOnly: boolean;
+   objectId?: string;
+   kind: "leaves" | "feathers" | "dots" | "straw" | "water" | "sensor" | null;
+}
+
+/** Resolve decorative pointer feedback on demand without adding a render loop. */
+function ScenarioPointerPicking({ scenario }: { scenario?: Scenario }) {
+   const { gl, scene, camera } = useThree();
+   useEffect(() => {
+      const objects = new Map(scenario?.objects.map(object => [object.id, object]) ?? []);
+      const pen = scenario ? defaultLitterZones(scenario) : {};
+      const raycaster = new Raycaster(), pointer = new Vector2();
+      const personHit = new Vector3();
+      const sensorPoint = new Vector3(), sensorMatrix = new Matrix4(), instanceMatrix = new Matrix4();
+      let peopleFrame = -1;
+      let people: { id: string; bounds: Box3 }[] = [];
+      let meshes: Mesh[] = [], sensors: Mesh[] = [], refreshed = -Infinity;
+      const objectId = (object: Object3D, instanceId?: number) => {
+         if (instanceId !== undefined && object.userData.placementIds?.[instanceId]) return String(object.userData.placementIds[instanceId]);
+         for (let parent: Object3D | null = object; parent; parent = parent.parent) {
+            if (parent.userData.sceneObjectId) return String(parent.userData.sceneObjectId);
+            if (objects.has(parent.name)) return parent.name;
+         }
+         return undefined;
+      };
+      const visible = (object: Object3D) => {
+         for (let parent: Object3D | null = object; parent; parent = parent.parent) if (!parent.visible) return false;
+         return true;
+      };
+      const pick = (event: Event) => {
+         const request = (event as CustomEvent<PointerPickRequest>).detail;
+         if (performance.now() - refreshed > 1000) {
+            meshes = []; sensors = [];
+            scene.traverse(object => {
+               if (!(object instanceof Mesh)) return;
+               meshes.push(object);
+               const id = objectId(object);
+               if ((id && objects.get(id)?.object.startsWith("sensor-")) || /sensor/.test(object.name)) sensors.push(object);
+            });
+            refreshed = performance.now();
+         }
+         const bounds = gl.domElement.getBoundingClientRect();
+         if (!bounds.width || !bounds.height) return;
+         // A small screen-space margin keeps thin poles and cabinets easy to target
+         // at every zoom level, without enlarging the rendered models.
+         let nearbySensor: string | undefined, nearestSensor = Infinity;
+         for (const mesh of sensors) {
+            if (!visible(mesh)) continue;
+            const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+            if (!materials.some(material => material.visible && material.opacity >= .2 && material.depthWrite)) continue;
+            if (!mesh.geometry.boundingBox) mesh.geometry.computeBoundingBox();
+            const box = mesh.geometry.boundingBox;
+            if (!box || box.isEmpty()) continue;
+            const count = mesh instanceof InstancedMesh ? mesh.count : 1;
+            for (let index = 0; index < count; index++) {
+               const id = objectId(mesh, mesh instanceof InstancedMesh ? index : undefined);
+               if (mesh instanceof InstancedMesh && (!id || !objects.get(id)?.object.startsWith("sensor-"))) continue;
+               sensorMatrix.copy(mesh.matrixWorld);
+               if (mesh instanceof InstancedMesh) { mesh.getMatrixAt(index, instanceMatrix); sensorMatrix.multiply(instanceMatrix); }
+               let left = Infinity, right = -Infinity, top = Infinity, bottom = -Infinity;
+               for (let corner = 0; corner < 8; corner++) {
+                  sensorPoint.set(corner & 1 ? box.max.x : box.min.x, corner & 2 ? box.max.y : box.min.y, corner & 4 ? box.max.z : box.min.z).applyMatrix4(sensorMatrix).project(camera);
+                  const x = bounds.left + (sensorPoint.x + 1) * bounds.width / 2, y = bounds.top + (1 - sensorPoint.y) * bounds.height / 2;
+                  left = Math.min(left, x); right = Math.max(right, x); top = Math.min(top, y); bottom = Math.max(bottom, y);
+               }
+               const distance = Math.hypot(Math.max(left - request.x, 0, request.x - right), Math.max(top - request.y, 0, request.y - bottom));
+               if (distance <= 8 && distance < nearestSensor) { nearbySensor = id ?? mesh.uuid; nearestSensor = distance; }
+            }
+         }
+         if (nearbySensor) { request.kind = "sensor"; request.objectId = nearbySensor; return; }
+         if (request.sensorsOnly) return;
+         pointer.set((request.x - bounds.left) / bounds.width * 2 - 1, -(request.y - bounds.top) / bounds.height * 2 + 1);
+         raycaster.setFromCamera(pointer, camera);
+         const hits = raycaster.intersectObjects((request.sensorsOnly ? sensors : meshes).filter(visible), false);
+         if (!request.sensorsOnly) {
+            // Animated skin bounds can lag the pose used by triangle raycasts.
+            // Use the current deformed silhouette bounds for the human's hit area.
+            let personId: string | undefined;
+            let nearest = hits.find(hit => {
+               const mesh = hit.object as Mesh;
+               const material = Array.isArray(mesh.material) ? mesh.material[hit.face?.materialIndex ?? 0] : mesh.material;
+               return material?.visible && material.opacity >= .1;
+            })?.distance ?? Infinity;
+            if (peopleFrame !== gl.info.render.frame) {
+               people = [];
+               scene.traverse(object => {
+                  const id = object.userData.sceneObjectId as string | undefined;
+                  if (id && objects.get(id)?.object === "farmer" && visible(object)) people.push({ id, bounds: new Box3().setFromObject(object, true) });
+               });
+               peopleFrame = gl.info.render.frame;
+            }
+            for (const { id, bounds } of people) {
+               if (!raycaster.ray.intersectBox(bounds, personHit)) continue;
+               const distance = raycaster.ray.origin.distanceTo(personHit);
+               if (distance < nearest) { nearest = distance; personId = id; }
+            }
+            if (personId) { request.kind = "dots"; request.objectId = personId; return; }
+         }
+         for (const hit of hits) {
+            const mesh = hit.object as Mesh;
+            const material = Array.isArray(mesh.material) ? mesh.material[hit.face?.materialIndex ?? 0] : mesh.material;
+            if (!material?.visible || material.opacity < .1 || mesh.userData.labEdge) continue;
+            const id = objectId(mesh, hit.instanceId), object = id ? objects.get(id) : undefined;
+            request.objectId = id;
+            const names: string[] = [];
+            for (let parent: Object3D | null = mesh; parent; parent = parent.parent) names.push(parent.name);
+            const name = names.join(" ").toLowerCase();
+            if (object?.object.startsWith("sensor-") || /sensor/.test(name)) request.kind = "sensor";
+            else if (request.sensorsOnly) continue;
+            else if (object?.object === "chicken" || object?.object === "duck") request.kind = "feathers";
+            else if (object?.object === "farmer") request.kind = "dots";
+            else if (material.userData.textureGroup === "water" || /water|puddle/.test(name)) request.kind = "water";
+            else if (material.userData.corralPaint === "floor" || /corral-board-floor|litter|straw/.test(name)) request.kind = "straw";
+            else if (object && ["rock", "tree", "round-leaf", "long-leaf", "flowers"].includes(object.object)) request.kind = "leaves";
+            else {
+               const key = `${Math.round(hit.point.x / TILE_SIZE)},${Math.round(hit.point.z / TILE_SIZE)}`;
+               request.kind = pen[key] ? "straw" : /terrain|rock|grass|ground/.test(name) ? "leaves" : "dots";
+            }
+            break;
+         }
+      };
+      gl.domElement.addEventListener("canvas:pointer-pick", pick);
+      return () => gl.domElement.removeEventListener("canvas:pointer-pick", pick);
+   }, [gl, scene, camera, scenario]);
+   return null;
+}
 
 /** Drive the entire R3F frame (animations, controls and effects) at at most 60 Hz. */
 export function CappedFrameLoop({ active }: { active: boolean }) {
@@ -170,6 +300,7 @@ export function CanvasViewportRenderer({ children, controlsEnabled = true, onPoi
          {showCounter && <FpsCounter cameraRef={cameraRef} initialZoom={INITIAL_ZOOM} metricsRef={metricsRef} onVisibilityChange={setMetricsVisible} />}
          <R3FCanvas frameloop="never" onCreated={({ camera }) => { cameraRef.current = camera as OrthographicCamera; }} onPointerMissed={active ? onPointerMissed : undefined} orthographic shadows="percentage" dpr={dpr} gl={createRenderer} camera={INITIAL_CAMERA}>
             <CappedFrameLoop active={active} />
+            {active && <ScenarioPointerPicking scenario={loadingScene} />}
             {showCounter && metricsVisible && <ViewportMetrics onSample={captureMetrics} />}
             {active && <CanvasCaptureBridge />}
             {retiredLoadingId !== sessionId && <LoadingHologramRenderer />}

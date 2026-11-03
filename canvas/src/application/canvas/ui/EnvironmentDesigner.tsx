@@ -15,11 +15,15 @@ import SensorIntroduction, { IntroductionLoadingStatus } from "./SensorIntroduct
 import { useScenarioControls } from "../state/scenarioControlsStore";
 import { CONTROL_IDS, type ControlId } from "../data/scenarioControls";
 import { INITIAL } from "../core/loadingContext";
-import type { CanvasViewControls } from "../core/CanvasViewport";
+import type { CanvasViewControls, PointerPickRequest } from "../core/CanvasViewport";
 import "./environment-designer.css";
 
 const { scenarios, stages, ui } = story;
 const Canvas = lazy(() => import("../Canvas"));
+const POINTER_PARTICLE_COLORS: Record<string, string[]> = {
+   leaves: ["#7fa94c", "#a9bd5b", "#537b35"], feathers: ["#fff6df", "#d9c8a7", "#bf9367"],
+   straw: ["#ebc34e", "#f6da78", "#bd9238"], water: ["#71cfff", "#b5eaff", "#419edd"], sensor: ["#ff6975", "#ffb4bb"],
+};
 
 /** Decorative pointer feedback stays outside the application preview. */
 function ScenarioPointer() {
@@ -28,17 +32,48 @@ function ScenarioPointer() {
       const root = effect.current!;
       const host = root.parentElement!;
       const ring = root.querySelector<HTMLElement>(".story-pointer-ring")!;
+      const glow = root.querySelector<HTMLElement>(".story-pointer-glow")!;
       const burst = root.querySelector<HTMLElement>(".story-pointer-burst")!;
-      let pulse: Animation | undefined;
-      const hide = () => { root.dataset.visible = "false"; pulse?.cancel(); };
+      let feathers: Animation[] = [];
+      let glowPulse: Animation | undefined;
+      let ringPulse: Animation | undefined;
+      let lastPick = -Infinity;
+      let sensorHovered = false;
+      const kindAt = (event: PointerEvent, sensorsOnly = false) => {
+         const target = document.elementFromPoint(event.clientX, event.clientY) ?? event.target as Element;
+         if (target.closest(".sensor-card")) return "electric";
+         if (target.closest("button, a, input, select, textarea, [role='button']")) return "electric";
+         const canvas = target.closest(".story-scene")?.querySelector("canvas");
+         if (!canvas) return "electric";
+         const request: PointerPickRequest = { x: event.clientX, y: event.clientY, sensorsOnly, kind: null };
+         canvas.dispatchEvent(new CustomEvent("canvas:pointer-pick", { detail: request }));
+         return request.kind ?? "dots";
+      };
+      const clearFeathers = () => { feathers.forEach(animation => animation.cancel()); feathers = []; };
+      const hide = () => { root.dataset.visible = "false"; root.dataset.pressed = "false"; clearFeathers(); glowPulse?.cancel(); ringPulse?.cancel(); };
+      const release = (event: PointerEvent) => {
+         if (event.button !== 0 || root.dataset.pressed !== "true") return;
+         const scale = getComputedStyle(ring).scale;
+         root.dataset.pressed = "false";
+         ringPulse?.cancel();
+         if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) ringPulse = ring.animate([{ scale }, { scale: "1.45", offset: .25 }, { scale: "1" }], { duration: 160, easing: "ease-out" });
+         glowPulse?.cancel();
+         glowPulse = glow.animate([{ opacity: 1 }, { opacity: .5 }], { duration: 180, easing: "ease-out" });
+      };
       const move = (event: PointerEvent) => {
          const target = event.target;
-         if (event.pointerType !== "mouse" || !(target instanceof Element) || target.closest(".story-app-panel, iframe")) {
+         if (event.pointerType !== "mouse" || !(target instanceof Element) || target.closest(".story-app-panel, iframe") || document.elementFromPoint(event.clientX, event.clientY)?.closest(".story-app-panel, iframe")) {
             hide(); return;
          }
          const bounds = host.getBoundingClientRect();
          ring.style.left = `${event.clientX - bounds.left}px`;
          ring.style.top = `${event.clientY - bounds.top}px`;
+         glow.style.transform = `translate3d(${event.clientX - bounds.left}px, ${event.clientY - bounds.top}px, 0)`;
+         if (!target.closest(".story-scene") || performance.now() - lastPick > 100) {
+            sensorHovered = kindAt(event, true) === "sensor";
+            lastPick = performance.now();
+         }
+         root.dataset.sensor = String(sensorHovered);
          root.dataset.visible = "true";
       };
       const click = (event: PointerEvent) => {
@@ -46,29 +81,64 @@ function ScenarioPointer() {
          if (root.dataset.visible !== "true" || event.button !== 0) return;
          burst.style.left = ring.style.left;
          burst.style.top = ring.style.top;
-         pulse?.cancel();
+         const kind = kindAt(event);
+         burst.dataset.kind = kind;
+         root.dataset.sensor = String(kind === "sensor");
+         clearFeathers();
          const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-         pulse = burst.animate([
-            { opacity: 1, transform: "translate(-50%, -50%) scale(1)", filter: "brightness(2) drop-shadow(0 0 5px currentColor)" },
-            { opacity: 0, transform: `translate(-50%, -50%) scale(${reduced ? 1 : 2.8})`, filter: "brightness(1) drop-shadow(0 0 1px currentColor)" },
-         ], { duration: reduced ? 150 : 380, easing: "cubic-bezier(.16, 1, .3, 1)" });
+         glowPulse?.cancel();
+         root.dataset.pressed = "true";
+         ringPulse?.cancel();
+         if (!reduced) ringPulse = ring.animate([{ scale: "1" }, { scale: "1.55", offset: .4 }, { scale: "1.3" }], { duration: 180, easing: "ease-out" });
+         if (!reduced) {
+            const phase = Math.random() * Math.PI * 2;
+            feathers = Array.from(burst.children, (feather, index) => {
+               const angle = phase + (index + Math.random() * .6) / burst.children.length * Math.PI * 2;
+               const distance = (44 + Math.random() * 34) * 1.5;
+               const x = Math.cos(angle), y = Math.sin(angle);
+               const rotation = angle * 180 / Math.PI + 90;
+               const size = .65 + Math.random() * .45;
+               const palette = POINTER_PARTICLE_COLORS[kind];
+               (feather as SVGElement).style.color = palette ? palette[Math.floor(Math.random() * palette.length)] : "inherit";
+               return feather.animate([
+                  { opacity: 0, transform: `translate(${x * 12}px, ${y * 12}px) rotate(${rotation}deg) scale(.4)`, offset: 0 },
+                  { opacity: 1, transform: `translate(${x * 24}px, ${y * 24}px) rotate(${rotation + 12}deg) scale(${size})`, offset: .15 },
+                  { opacity: 0, transform: `translate(${x * distance}px, ${y * distance + 12}px) rotate(${rotation + 35 + Math.random() * 40}deg) scale(${size * .7})`, offset: 1 },
+               ], { duration: kind === "electric" ? 150 + Math.random() * 90 : 450 + Math.random() * 180, easing: "ease-out" });
+            });
+         }
       };
       host.addEventListener("pointermove", move);
       host.addEventListener("pointerover", move);
       host.addEventListener("pointerdown", click);
       host.addEventListener("pointerleave", hide);
       window.addEventListener("blur", hide);
+      window.addEventListener("pointerup", release);
+      window.addEventListener("pointercancel", hide);
       return () => {
          host.removeEventListener("pointermove", move);
          host.removeEventListener("pointerover", move);
          host.removeEventListener("pointerdown", click);
          host.removeEventListener("pointerleave", hide);
          window.removeEventListener("blur", hide);
-         pulse?.cancel();
+         window.removeEventListener("pointerup", release);
+         window.removeEventListener("pointercancel", hide);
+         clearFeathers();
+         glowPulse?.cancel();
+         ringPulse?.cancel();
       };
    }, []);
    return <div ref={effect} className="story-pointer-effect" data-visible="false" aria-hidden="true">
-      {["ring", "burst"].map(kind => <svg key={kind} className={`story-pointer-${kind}`} width="48" height="48" viewBox="0 0 48 48"><circle cx="24" cy="24" r="18" pathLength="100" /></svg>)}
+      <span className="story-pointer-glow" />
+      <svg className="story-pointer-ring" width="48" height="48" viewBox="0 0 48 48"><circle cx="24" cy="24" r="18" pathLength="100" /><path className="story-pointer-mesh" d="M12 11v26m6-30v34m6-35v36m6-35v34m6-30v26M11 12h26M7 18h34M6 24h36M7 30h34M11 36h26" /></svg>
+      <div className="story-pointer-burst">{Array.from({ length: 8 }, (_, index) => <svg key={index} className="story-pointer-feather" width="14" height="20" viewBox="0 0 24 32">
+         <g data-particle="feathers"><path className="story-pointer-feather-vane" d="M5 25C-1 17 10 1 20 2c3 10-2 23-15 23Z" /><path d="M3 30 18 5M7 23l-2-7m5 2 8-2m-5-3-1-6m-1 13 8-1" /></g>
+         <g data-particle="leaves"><path d="M3 27C-2 12 9 2 21 2c0 15-5 25-18 25Z" fill="currentColor" /><path d="m2 30 15-23M8 21l8-1m-5-5-1-6" stroke="#e5edbb" strokeOpacity=".7" /></g>
+         <path data-particle="straw" d="m6 30 7-28m0 27 7-24" strokeWidth="2.2" />
+         <path data-particle="water" d="M12 2C9 10 3 17 3 22a9 9 0 0 0 18 0c0-5-6-12-9-20Z" fill="currentColor" fillOpacity=".65" />
+         <path data-particle="dots" d="M17 16a5 5 0 1 1-10 0 5 5 0 0 1 10 0Z" fill="currentColor" fillOpacity=".4" />
+         <g data-particle="electric"><path d="M12 32V23l-6-6 12-7-6-10" strokeWidth="4" strokeOpacity=".18" /><path d="M12 32V23l-6-6 12-7-6-10" strokeWidth="1.2" /></g>
+      </svg>)}</div>
    </div>;
 }
 

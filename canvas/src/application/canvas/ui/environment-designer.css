@@ -1,12 +1,23 @@
 .environment-designer { --story-accent: #c16aff; --overlay-gap: 18px; --app-offset: var(--overlay-gap); --app-width: 390px; --hud-clearance: calc(var(--app-width) + var(--app-offset) + 100px); position: relative; width: 100%; height: 100%; overflow: hidden; font-family: "Inter", system-ui, sans-serif; color: #d0d5de; background: #83bdea; }
 .environment-designer { --story-menu-height: 86.26px; }
-.story-pointer-effect { position: absolute; z-index: 100; inset: 0; pointer-events: none; color: var(--story-accent); opacity: 0; }
+.story-pointer-effect { position: absolute; z-index: 100; inset: 0; pointer-events: none; color: color-mix(in srgb, var(--story-accent) 45%, white); opacity: 0; }
 .story-pointer-effect[data-visible="true"] { opacity: 1; }
-.story-pointer-effect > svg { position: absolute; overflow: visible; transform: translate(-50%, -50%); }
-.story-pointer-effect circle { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-dasharray: .1 5.4556; }
-.story-pointer-ring { opacity: .75; filter: drop-shadow(0 0 3px currentColor); }
+.story-pointer-effect > svg { position: absolute; overflow: visible; translate: -50% -50%; transform-box: border-box; transform-origin: center; }
+.story-pointer-effect circle { fill: none; stroke: currentColor; stroke-width: 2.8; stroke-linecap: round; stroke-dasharray: .1 5.4556; }
+.story-pointer-glow { position: absolute; left: -80px; top: -80px; width: 160px; height: 160px; opacity: .5; border-radius: 50%; background: radial-gradient(circle, color-mix(in srgb, currentColor 30%, transparent) 0%, color-mix(in srgb, currentColor 16%, transparent) 28%, color-mix(in srgb, currentColor 6%, transparent) 52%, transparent 72%); will-change: transform; }
+.story-pointer-ring { opacity: 1; filter: drop-shadow(0 0 4px currentColor); }
+.story-pointer-effect[data-pressed="true"] .story-pointer-ring { scale: 1.3; }
+.story-pointer-effect[data-pressed="true"] .story-pointer-glow { opacity: 1; }
+.story-pointer-effect[data-sensor="true"] { color: #ff4559; }
+.story-pointer-effect[data-sensor="true"] .story-pointer-ring circle { stroke-dasharray: none; }
+.story-pointer-mesh { display: none; fill: none; stroke: currentColor; stroke-width: .7; opacity: .45; clip-path: circle(18px at 24px 24px); }
+.story-pointer-effect[data-sensor="true"] .story-pointer-mesh { display: block; }
 .story-pointer-ring circle { transform-origin: 24px 24px; animation: story-pointer-orbit 12s linear infinite; }
-.story-pointer-burst { opacity: 0; }
+.story-pointer-burst { position: absolute; width: 0; height: 0; }
+.story-pointer-feather { position: absolute; left: -7px; top: -10px; overflow: visible; opacity: 0; fill: none; stroke: currentColor; stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; }
+.story-pointer-feather-vane { fill: color-mix(in srgb, currentColor 28%, transparent); }
+.story-pointer-feather [data-particle] { display: none; }
+.story-pointer-burst[data-kind="feathers"] [data-particle="feathers"], .story-pointer-burst[data-kind="leaves"] [data-particle="leaves"], .story-pointer-burst[data-kind="straw"] [data-particle="straw"], .story-pointer-burst[data-kind="water"] [data-particle="water"], .story-pointer-burst:is([data-kind="dots"], [data-kind="sensor"]) [data-particle="dots"], .story-pointer-burst[data-kind="electric"] [data-particle="electric"] { display: initial; }
 @keyframes story-pointer-orbit { to { rotate: 360deg; } }
 @media (prefers-reduced-motion: reduce) { .story-pointer-ring circle { animation: none; } }
 @media (hover: none) { .story-pointer-effect { display: none; } }
