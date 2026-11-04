@@ -68,6 +68,14 @@
     {
       "id": "summary",
       "label": "Resumen"
+    },
+    {
+      "id": "introduction",
+      "label": "Introducción"
+    },
+    {
+      "id": "running",
+      "label": "En funcionamiento"
     }
   ],
   "scenarios": [
@@ -81,56 +89,26 @@
         "name": "Red de monitoreo",
         "reading": "24 sensores · en línea"
       },
-      "initialStepId": "detect",
+      "initialStepId": "introduction",
       "nextScenarioId": "storm",
       "steps": [
         {
-          "id": "detect",
-          "stageId": "sensors",
+          "id": "introduction",
+          "stageId": "introduction",
           "speakerId": "farmer",
           "dialogue": [
-            "Todo comienza en los sensores.",
-            "Veamos cómo los datos se convierten en acciones para cuidar la granja."
+            "Bienvenido a la granja conectada.",
+            "Comienza para observar cómo funciona el entorno."
           ],
-          "nextStepId": "understand"
+          "nextStepId": "running"
         },
         {
-          "id": "understand",
-          "stageId": "analyze",
+          "id": "running",
+          "stageId": "running",
           "speakerId": "farmer",
           "dialogue": [
-            "La aplicación reúne las lecturas y muestra el estado de cada zona.",
-            "La granjera distingue de un vistazo qué está en orden y qué necesita atención."
-          ],
-          "nextStepId": "respond"
-        },
-        {
-          "id": "respond",
-          "stageId": "act",
-          "speakerId": "farmer",
-          "dialogue": [
-            "Ante una situación que requiere atención, se presenta una recomendación.",
-            "La granjera mantiene el control y decide los próximos pasos."
-          ],
-          "nextStepId": "verify"
-        },
-        {
-          "id": "verify",
-          "stageId": "verify",
-          "speakerId": "farmer",
-          "dialogue": [
-            "Después de decidir cómo actuar, la granjera revisa el estado de la zona y las nuevas lecturas.",
-            "Este seguimiento permite comprobar el resultado y decidir si hace falta otra intervención."
-          ],
-          "nextStepId": "recap"
-        },
-        {
-          "id": "recap",
-          "stageId": "summary",
-          "speakerId": "farmer",
-          "dialogue": [
-            "Detectar, comprender y acompañar: ese es el recorrido del monitoreo.",
-            "Ahora puedes volver al inicio y explorar cada situación de la granja."
+            "Las aves exploran, descansan y buscan alimento en el corral y el jardín.",
+            "Las etapas coordinan el clima, las entidades y los equipos de esta simulación."
           ],
           "nextStepId": null
         }

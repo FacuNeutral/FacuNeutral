@@ -4,7 +4,7 @@
 
 import { Suspense, useCallback, useContext, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type ReactNode, type Ref } from "react";
 import type { OrbitControls as OrbitControlsImpl } from "three-stdlib";
-import { Box3, InstancedMesh, Matrix4, Mesh, Raycaster, Vector2, Vector3, WebGLRenderer, WebGLRenderTarget, type Object3D, type OrthographicCamera, type WebGLRendererParameters } from "three";
+import { Box3, InstancedMesh, Matrix4, Mesh, Raycaster, Vector2, Vector3, WebGLRenderer, WebGLRenderTarget, type Intersection, type Object3D, type OrthographicCamera, type WebGLRendererParameters } from "three";
 import { defaultLitterZones } from "../scene/terrain/penLitter";
 import { TILE_SIZE } from "../scene/terrain/terrain.types";
 import type { Scenario } from "../data/scenarioSchema";
@@ -106,7 +106,14 @@ function ScenarioPointerPicking({ scenario }: { scenario?: Scenario }) {
          if (request.sensorsOnly) return;
          pointer.set((request.x - bounds.left) / bounds.width * 2 - 1, -(request.y - bounds.top) / bounds.height * 2 + 1);
          raycaster.setFromCamera(pointer, camera);
-         const hits = raycaster.intersectObjects((request.sensorsOnly ? sensors : meshes).filter(visible), false);
+         const hits: Intersection[] = [];
+         for (const mesh of (request.sensorsOnly ? sensors : meshes).filter(visible)) {
+            // Drei routes instance events through virtual children. Pick the actual
+            // instance matrices here so decorative feedback and gate actions share a hit.
+            if (mesh instanceof InstancedMesh && mesh.userData.placementIds) InstancedMesh.prototype.raycast.call(mesh, raycaster, hits);
+            else mesh.raycast(raycaster, hits);
+         }
+         hits.sort((a, b) => a.distance - b.distance);
          if (!request.sensorsOnly) {
             // Animated skin bounds can lag the pose used by triangle raycasts.
             // Use the current deformed silhouette bounds for the human's hit area.
@@ -152,6 +159,14 @@ function ScenarioPointerPicking({ scenario }: { scenario?: Scenario }) {
                }
             }
             else if (object?.object === "farmer") request.kind = "dots";
+            else if (object?.object === "enclosure" && object.variant?.includes("gate")) {
+               request.kind = "dots";
+               if (request.activate) {
+                  for (let parent: Object3D | null = mesh; parent; parent = parent.parent) {
+                     if (typeof parent.userData.requestGateToggle === "function") { parent.userData.requestGateToggle(id, request.activationStamp); break; }
+                  }
+               }
+            }
             else if (object?.object === "supply-system") request.kind = object.variant === "corn" ? "corn" : "water";
             else if (material.userData.textureGroup === "water" || /water|puddle/.test(name)) request.kind = "water";
             else if (material.userData.corralPaint === "floor" || /corral-board-floor|litter|straw/.test(name)) request.kind = "straw";

@@ -1,12 +1,13 @@
 import { useEffect, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
-import { sampleBirdAnimation } from "../../../shared/birdAnimation";
+import { sampleBirdAnimation, type BirdMotion } from "../../../shared/birdAnimation";
 import type { ChickenAnimation } from "./Chicken.types";
 import { HEN_SPEC, type BirdRigSpec, type HenRig } from "./henRig";
 
 /** Apply the shared bird motion cycles to the hen's +Z-facing skeleton. */
-export default function useHenAnimation(rig: HenRig, animation: ChickenAnimation, spec: BirdRigSpec = HEN_SPEC) {
+export default function useHenAnimation(rig: HenRig, animation: ChickenAnimation, spec: BirdRigSpec = HEN_SPEC, motion?: BirdMotion) {
    const clock = useRef(0);
+   const previous = useRef(animation);
    const sleepBlend = useRef(0);
    useEffect(() => {
       for (const mesh of rig.meshes) {
@@ -20,9 +21,11 @@ export default function useHenAnimation(rig: HenRig, animation: ChickenAnimation
       }
    }, [rig, animation]);
    useFrame((_, delta) => {
-      clock.current += delta;
-      sleepBlend.current = animation === "sleep" ? Math.min(1, sleepBlend.current + delta * 1.2) : 0;
-      applyHenAnimation(rig, animation, clock.current, sleepBlend.current, spec);
+      const active = motion?.animation ?? animation;
+      if (previous.current !== active) { clock.current = 0; previous.current = active; }
+      else clock.current += delta;
+      sleepBlend.current = active === "sleep" ? motion ? 1 : Math.min(1, sleepBlend.current + delta * 1.2) : 0;
+      applyHenAnimation(rig, active, motion?.time ?? clock.current, sleepBlend.current, spec);
    });
 }
 

@@ -113,7 +113,15 @@
 @keyframes sensor-diamond-trail { to { transform: rotate(360deg); } }
 .sensor-diamonds i:nth-child(2) { inset: -30%; opacity: .65; }
 .sensor-diamonds i:nth-child(3) { inset: -48%; opacity: .35; }
-.introduction-loading-status { position: absolute; left: 50%; bottom: calc(100% + 24px); transform: translateX(-50%); display: grid; gap: 6px; color: #e2e4e3; font-size: 13px; white-space: nowrap; pointer-events: none; text-shadow: 0 2px 8px #000; }
+.story-loading { position: absolute; left: 50%; bottom: calc(100% + 24px); transform: translateX(-50%); width: min(340px, calc(85% - 20.4px)); display: grid; gap: 10.2px; pointer-events: none; }
+.story-loading-percent { color: #3de0c5; font-size: 20.4px; line-height: 1; text-align: center; text-shadow: 0 2px 8px #000; }
+.story-loading-track { position: relative; height: 21.25px; margin: 5.1px 10.2px; border-radius: 4px; background: #071c1b; box-shadow: 0 2px 10px #0004; }
+.story-loading-fill { width: var(--story-load-progress); height: 100%; border-radius: inherit; background: linear-gradient(90deg, #167e78, #3de0c5); transition: width 350ms ease; }
+.story-loading-egg { position: absolute; left: clamp(0px, var(--story-load-progress), 100%); top: 50%; width: 17.85px; height: 24.65px; transform: translate(-50%, -50%); border-radius: 50% 50% 47% 47% / 65% 65% 35% 35%; background: radial-gradient(ellipse at 34% 24%, #fffbea 0%, #f2e5c8 43%, #cbb99c 72%, #9d876e 100%); box-shadow: inset -3px -3px 4px #806b5838, 0 2px 4px #0006; transition: left 350ms ease; }
+.story-loading .introduction-loading-status { position: static; transform: none; display: grid; justify-content: center; gap: 6px; color: #e2e4e3; font-size: 13px; white-space: normal; overflow-wrap: anywhere; text-shadow: 0 2px 8px #000; }
+.environment-designer[data-loading="true"] .story-narrator { z-index: 4; }
+.environment-designer[data-loading="true"][data-hud-layout="compact"] .sensor-introduction { bottom: calc(var(--story-dialogue-height, 190px) + 190px); }
+@media (prefers-reduced-motion: reduce) { .story-loading-fill, .story-loading-egg { transition: none; } }
 .introduction-loading-status > div { display: flex; align-items: center; gap: 9px; }
 .introduction-loading-status [data-state="complete"] { opacity: .5; }
 .introduction-loading-status span { width: 14px; color: #3de0c5; }

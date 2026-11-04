@@ -15,6 +15,8 @@ import ScenarioControlTools from "./ScenarioControlTools";
 import SensorIntroduction, { IntroductionLoadingStatus } from "./SensorIntroduction";
 import IntroductionBackdrop from "./IntroductionBackdrop";
 import { useScenarioControls } from "../state/scenarioControlsStore";
+import { useStages } from "../state/stagesStore";
+import { useStageRuntime } from "../state/useStageRuntime";
 import { CONTROL_IDS, type ControlId } from "../data/scenarioControls";
 import { INITIAL } from "../core/loadingContext";
 import type { CanvasViewControls, PointerPickRequest } from "../core/CanvasViewport";
@@ -177,16 +179,49 @@ function ScenarioPointer() {
 }
 
 /** Reveal the complete message in reading order while preserving its layout. */
-function DialogueText({ paragraphs }: { paragraphs: string[] }) {
-   const characters = paragraphs.map(paragraph => Array.from(paragraph));
+function DialogueText({ paragraphs, page, onPageCount }: { paragraphs: string[]; page: number; onPageCount: (count: number) => void }) {
+   const host = useRef<HTMLDivElement>(null);
+   const [pages, setPages] = useState<string[]>([]);
+   const text = paragraphs.join(" ");
+   useEffect(() => {
+      const root = host.current!;
+      const measure = root.querySelector<HTMLElement>(".story-dialogue-measure")!;
+      let cancelled = false;
+      const paginate = () => {
+         if (cancelled) return;
+         const words = text.split(/\s+/);
+         const limit = parseFloat(getComputedStyle(measure).lineHeight) * 2 + .5;
+         const result: string[] = [];
+         let start = 0;
+         while (start < words.length) {
+            let low = start + 1, high = words.length, end = low;
+            while (low <= high) {
+               const middle = Math.floor((low + high) / 2);
+               measure.textContent = words.slice(start, middle).join(" ");
+               if (measure.getBoundingClientRect().height <= limit) { end = middle; low = middle + 1; }
+               else high = middle - 1;
+            }
+            result.push(words.slice(start, end).join(" "));
+            start = end;
+         }
+         measure.textContent = "";
+         setPages(result);
+         onPageCount(result.length);
+      };
+      const observer = new ResizeObserver(paginate);
+      observer.observe(root);
+      void document.fonts.ready.then(paginate);
+      return () => { cancelled = true; observer.disconnect(); };
+   }, [text, onPageCount]);
+   const characters = [Array.from(pages[Math.min(page, pages.length - 1)] ?? "")];
    const total = characters.reduce((count, paragraph) => count + paragraph.length, 0);
-   return <>{characters.map((paragraph, paragraphIndex) => {
+   return <div ref={host} className="story-dialogue-text"><p className="story-dialogue-measure" aria-hidden="true" />{characters.map((paragraph, paragraphIndex) => {
       const offset = characters.slice(0, paragraphIndex).reduce((count, previous) => count + previous.length, 0);
-      return <p key={paragraphIndex}>
-         <span className="sr-only">{paragraphs[paragraphIndex]}</span>
+      return <p key={`${page}-${paragraphIndex}`}>
+         <span className="sr-only">{paragraph.join("")}</span>
          <span aria-hidden="true">{paragraph.map((character, index) => <span key={index} className="story-dialogue-character" style={{ animationDelay: `${(offset + index + 1) / total * 499}ms` }}>{character}</span>)}</span>
       </p>;
-   })}</>;
+   })}</div>;
 }
 
 /** Small shaded illustrations share the weather card's highlights and depth. */
@@ -268,8 +303,10 @@ export default function EnvironmentDesigner({ children }: { children?: ReactNode
       return () => { cancelAnimationFrame(first); cancelAnimationFrame(second); };
    }, []);
    const { database: portraitDatabase } = usePortraitDatabase();
+   useEffect(() => { void useScenarioControls.getState().load(); void useStages.getState().load(); }, []);
    const controlProfile = useScenarioControls(state => state.database.selected);
-   const portraitSettings = useScenarioControls(state => state.database.profiles[state.database.selected]);
+   const basePortraitSettings = useScenarioControls(state => state.database.profiles[state.database.selected]);
+   const { profile: portraitSettings } = useStageRuntime(basePortraitSettings, controlProfile);
    const controlsLoaded = useScenarioControls(state => state.loaded);
    const portrait = useMemo(() => scenarioPortrait(portraitDatabase, portraitSettings.portraitCharacter, portraitSettings.portraitAnimation), [portraitDatabase, portraitSettings.portraitCharacter, portraitSettings.portraitAnimation]);
    const farmerPortrait = useMemo(() => portraitResource(portrait.playback, resolveReducedPortrait), [portrait]);
@@ -292,8 +329,22 @@ export default function EnvironmentDesigner({ children }: { children?: ReactNode
    }, []);
    const [scenarioId, setScenarioId] = useState(story.initialScenarioId);
    const scenario = scenarios.find(entry => entry.id === scenarioId)!;
-   const [stepId, setStepId] = useState(scenario.initialStepId);
+   const [stepId, setCurrentStepId] = useState(scenario.initialStepId);
+   const [dialoguePage, setDialoguePage] = useState(0);
+   const [dialoguePages, setDialoguePages] = useState(1);
+   const onDialoguePageCount = useCallback((count: number) => {
+      setDialoguePages(count);
+      setDialoguePage(page => Math.min(page, Math.max(0, count - 1)));
+   }, [setDialoguePages, setDialoguePage]);
+   const setStepId = (id: string) => {
+      setCurrentStepId(id);
+      setDialoguePage(0);
+      setDialoguePages(1);
+   };
    const introduction = scenarioId === "system" && stepId === scenario.initialStepId;
+   useEffect(() => {
+      if (controlProfile === scenarioId) useStages.getState().activate(scenarioId as ControlId, stepId);
+   }, [scenarioId, stepId, controlProfile]);
    const [appLaunched, setAppLaunched] = useState(false);
    const [appSize, setAppSize] = useState<"mobile" | "tablet">("mobile");
    const [appMinimizedByUser, setAppMinimized] = useState(true);
@@ -389,6 +440,7 @@ export default function EnvironmentDesigner({ children }: { children?: ReactNode
    };
    const advance = () => {
       if (loading) return;
+      if (dialoguePage < dialoguePages - 1) { setDialoguePage(page => page + 1); return; }
       if (introduction || !appLaunched) {
          setAppLaunched(true);
          setAppSize("mobile");
@@ -440,14 +492,14 @@ export default function EnvironmentDesigner({ children }: { children?: ReactNode
 
       {introduction && <SensorIntroduction />}
       <section ref={dialogueRef} className="story-narrator story-glass" aria-label={ui.dialogueLabel}>
-         {loading && <IntroductionLoadingStatus snapshot={loadingSnapshot} />}
+         <IntroductionLoadingStatus snapshot={loadingSnapshot} active={loading} />
          <ScenarioPortrait transitionKey={controlProfile} characterId={portrait.character.id} resource={farmerPortrait} alt={portrait.character.name} paused={false} weather={portraitSettings.portraitEvent} hour={portraitSettings.hour} hourTransitionSeconds={portraitSettings.hourTransitionSeconds} tint={portraitSettings.portraitTint} tintIntensity={portraitSettings.portraitTintIntensity} skyWeather={portraitSettings.weather} tintColors={portraitSettings.portraitTintColors} />
          <div className="story-narration" aria-live="polite" aria-atomic="true">
             <div className="story-speaker"><span>{portrait.character.name === "dev" ? "Desarrollador de Software" : portrait.character.name}</span><span className="story-dialogue-stage">{stages[stageIndex].label}</span></div>
-            <div key={`${scenarioId}-${stepId}`} className="story-dialogue"><DialogueText paragraphs={step.dialogue} /></div>
+            <div key={`${scenarioId}-${stepId}`} className="story-dialogue"><DialogueText paragraphs={step.dialogue} page={dialoguePage} onPageCount={onDialoguePageCount} /></div>
+            {dialoguePages > 1 && <span className="story-dialogue-page" aria-label="Página del diálogo">{Math.min(dialoguePage + 1, dialoguePages)} / {dialoguePages}</span>}
          </div>
-         <div className="story-actions"><div><PrimaryButton variant="subtle" size="icon" aria-label={ui.backLabel} title={ui.backLabel} disabled={loading || stepIndex === 0} onClick={() => setStepId(scenario.steps[stepIndex - 1].id)}><ChevronLeft /></PrimaryButton><PrimaryButton className="story-next" disabled={loading} onClick={advance} aria-label={loading ? `Cargando: ${Math.round(progress)}%` : nextLabel} title={loading ? loadingSnapshot.error ?? loadingSnapshot.label : nextDescription} style={{ "--story-load-progress": `${progress}%` } as CSSProperties}>
-            {loading && <span className="story-next-fill" aria-hidden="true" />}
+         <div className="story-actions"><div><PrimaryButton variant="subtle" size="icon" aria-label={ui.backLabel} title={ui.backLabel} disabled={loading || (stepIndex === 0 && dialoguePage === 0)} onClick={() => dialoguePage > 0 ? setDialoguePage(page => page - 1) : setStepId(scenario.steps[stepIndex - 1].id)}><ChevronLeft /></PrimaryButton><PrimaryButton className="story-next" disabled={loading} onClick={advance} aria-label={loading ? `Cargando: ${Math.round(progress)}%` : nextLabel} title={loading ? loadingSnapshot.error ?? loadingSnapshot.label : nextDescription}>
             <span className="story-next-label">{nextLabel}</span>
             {loading ? <svg className="story-loading-ring" viewBox="0 0 28 28" aria-hidden="true"><circle cx="14" cy="14" r="11" /><circle cx="14" cy="14" r="11" pathLength="100" strokeDasharray="100" strokeDashoffset={100 - progress} /></svg> : <ChevronRight aria-hidden="true" />}
          </PrimaryButton></div></div>

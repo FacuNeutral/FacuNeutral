@@ -1,6 +1,6 @@
 ---
 name: canvas
-description: "Always read the 3D canvas README before creating or editing anything in the canvas, and keep it in sync with what the user asks for. Covers architecture, scenes, folder structure, piece contract, assets and build order. Use when the work touches canvas, 3D scene, Three.js, react-three-fiber, drei, Canvas, CanvasSandBox, CanvasViewport, pieces, objects, entities, assemblies, lighting, weather or src/application/canvas/**."
+description: "Always read the 3D canvas README before creating or editing anything in the canvas, and keep it in sync with what the user asks for. Covers architecture, scenes, folder structure, piece contract, assets and build order. Use when the work touches canvas, 3D scene, Three.js, react-three-fiber, drei, Canvas, CanvasSandBox, CanvasViewport, pieces, objects, entities, assemblies, lighting, weather or src/application/canvas/**. Also use for project Gaussian noise dissolves, including mentions of ruido gaussiano or ruido de gassio."
 ---
 
 # Canvas
@@ -25,6 +25,16 @@ The 3D canvas README lives inside this skill, at [resources/README.md](resources
 When the user requests canvas performance analysis or optimization, read [resources/performance-testing.md](resources/performance-testing.md). Use `canvas/scripts/canvas-performance.mjs` to collect the debugging panel's raw telemetry before and after changes, under matching conditions. Report measured changes and unavailable metrics; do not infer improvements from screenshots or object counts alone. Performance capture does not replace the Model Test Lab when a model is changed.
 
 For recurring GPU utilization spikes after entering debugging, read [resources/gpu-utilization-cycles.md](resources/gpu-utilization-cycles.md) for the observed case, power-state hypothesis and follow-up checks.
+
+## Gaussian Noise Dissolve
+
+When the user mentions "ruido gaussiano", "ruido de gassio", "Gaussian noise", or a noise fade/dissolve, use the project's granular alpha-mask dissolution. This phrase refers to the established transition rather than Gaussian blur or decorative grain.
+
+- References: `canvas/src/application/canvas/ui/ScenarioPortrait.tsx`, `IntroductionBackdrop.tsx`, and `IntroductionLoadingStatus` in `SensorIntroduction.tsx`.
+- For small UI elements, reuse the portrait SVG chain: seeded `feTurbulence` (`fractalNoise`, frequency `.85`, one octave, seed `17`), noise red channel mapped to alpha, `feComponentTransfer` with alpha slope `22`, then `feComposite` with `SourceGraphic` and operator `in`. Animate the alpha intercept from `1` to `-22` to dissolve; reverse it to reveal. Use unique filter IDs.
+- For large surfaces, follow the backdrop's precomputed noise texture to avoid evaluating full-surface turbulence every frame.
+- Keep outgoing content mounted until dissolution completes, cancel animation frames on cleanup, and respect reduced motion. Loading bars first reach 100%, then dissolve; retain actual loading/error semantics.
+- Validate UI dissolves with the renderer off. Enable 3D only when the requested effect belongs to the scene.
 
 ## Effect Validation
 

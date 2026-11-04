@@ -77,8 +77,12 @@ import { EnvironmentalPropInstances } from "../objects/environmental/props/Envir
 import { ENVIRONMENTAL_PROP_TYPES, type EnvironmentalPropType } from "../data/scenarioSchema";
 import CorralShelter from "./assemblies/CorralShelter";
 import { type CorralSection, corralGroundScene, corralLayouts } from "./assemblies/corralLayout";
+import { Simulation, SimulatedBird, SimulatedFarmer } from "./simulation/Simulation";
+import { useSimulationGatePose } from "./simulation/simulationContext";
+import { isBird } from "./simulation/stageRuntime";
 
-export const EditorModels = memo(function EditorModels({ objects, sheltering, lanternIntensity = 1, corralMembers, corralRooms, corralWindows, corralWindowSides, corralSections, raining }: { objects: SceneObject[]; sheltering?: boolean; lanternIntensity?: number; corralMembers?: ReadonlySet<string>; corralRooms?: ReadonlyMap<string, string>; corralWindows?: ReadonlySet<string>; corralWindowSides?: ReadonlyMap<string, number>; corralSections?: ReadonlyMap<string, CorralSection[]>; raining?: boolean }) {
+export const EditorModels = memo(function EditorModels({ objects, simulation = false, sheltering, lanternIntensity = 1, corralMembers, corralRooms, corralWindows, corralWindowSides, corralSections, raining }: { objects: SceneObject[]; simulation?: boolean; sheltering?: boolean; lanternIntensity?: number; corralMembers?: ReadonlySet<string>; corralRooms?: ReadonlyMap<string, string>; corralWindows?: ReadonlySet<string>; corralWindowSides?: ReadonlyMap<string, number>; corralSections?: ReadonlyMap<string, CorralSection[]>; raining?: boolean }) {
+   const gatePose = useSimulationGatePose();
    const lamps = objectLanternPlacements(objects);
    const placements = (type: string, variant?: string, open?: boolean) => objects.filter((o) => o.object === type && (variant === undefined || o.variant === variant) && (open === undefined || !!o.open === open))
       .map((o) => ({ id: o.id, position: [o.position[0], o.position[1] + sandboxDimensions(objectSlot(o)).groundOffset * o.size, o.position[2]] as [number, number, number], rotationY: o.rotation * Math.PI / 180, scale: sandboxScale(objectSlot(o)), fanSpeed: resolvedAnimation(o), sensorWind: resolvedAnimation(o), cameraMotion: o.cameraMotion, cameraScan: o.cameraScan, cameraScanColor: o.cameraScanColor, cameraScanAngle: o.cameraScanAngle, cameraScanThickness: o.cameraScanThickness, sensorLedMode: o.sensorLedMode, sensorWindLines: o.sensorWindLines, fanLightOpacity: o.fanLightOpacity, fanDustAmount: o.fanDustAmount, animation: vegetationAnimation(resolvedAnimation(o)), windIntensity: o.windIntensity })).flatMap(p => {
@@ -116,10 +120,12 @@ export const EditorModels = memo(function EditorModels({ objects, sheltering, la
          )
       ))}
       {SANDBOX_VARIANTS.enclosure!.flatMap(({ id }) => [false, true].map(sheltered => <group key={`${id}-${sheltered}`}>
-         <ObjectAppearance group="enclosure"><EnclosureInstances variant={id as EnclosureVariant} sheltered={sheltered} corralRooms={corralRooms} corralWindows={corralWindows} corralWindowSides={corralWindowSides} raining={raining} placements={placements("enclosure", id, false).filter(p => !!corralMembers?.has(p.id) === sheltered)} /></ObjectAppearance>
-         <ObjectAppearance group="enclosure"><EnclosureInstances variant={id as EnclosureVariant} sheltered={sheltered} corralRooms={corralRooms} corralWindows={corralWindows} corralWindowSides={corralWindowSides} raining={raining} open placements={placements("enclosure", id, true).filter(p => !!corralMembers?.has(p.id) === sheltered)} /></ObjectAppearance>
+         <ObjectAppearance group="enclosure"><EnclosureInstances gatePose={simulation ? gatePose : undefined} variant={id as EnclosureVariant} sheltered={sheltered} corralRooms={corralRooms} corralWindows={corralWindows} corralWindowSides={corralWindowSides} raining={raining} placements={placements("enclosure", id, false).filter(p => !!corralMembers?.has(p.id) === sheltered)} /></ObjectAppearance>
+         <ObjectAppearance group="enclosure"><EnclosureInstances gatePose={simulation ? gatePose : undefined} variant={id as EnclosureVariant} sheltered={sheltered} corralRooms={corralRooms} corralWindows={corralWindows} corralWindowSides={corralWindowSides} raining={raining} open placements={placements("enclosure", id, true).filter(p => !!corralMembers?.has(p.id) === sheltered)} /></ObjectAppearance>
       </group>))}
-      {objects.filter((o) => ["duck", "chicken", "farmer", "cube", "supply-system", "crop-cover"].includes(o.object)).map((o) => <group key={o.id} userData={{ sceneObjectId: o.id }} position={o.position} rotation={[0, o.rotation * Math.PI / 180, 0]} scale={sandboxScale(objectSlot(o))}>
+      {simulation && objects.filter(isBird).map(o => <Suspense key={o.id} fallback={null}><ObjectAppearance group={o.object}><SimulatedBird object={o} /></ObjectAppearance></Suspense>)}
+      {simulation && objects.filter(o => o.object === "farmer").map(o => <Suspense key={o.id} fallback={null}><ObjectAppearance group="farmer"><SimulatedFarmer object={o} /></ObjectAppearance></Suspense>)}
+      {objects.filter((o) => ["duck", "chicken", "farmer", "cube", "supply-system", "crop-cover"].includes(o.object) && !(simulation && (isBird(o) || o.object === "farmer"))).map((o) => <group key={o.id} userData={{ sceneObjectId: o.id }} position={o.position} rotation={[0, o.rotation * Math.PI / 180, 0]} scale={sandboxScale(objectSlot(o))}>
          <Suspense fallback={null}>
             {o.object === "duck" && <ObjectAppearance group="duck"><Duck surface={o.surface} animation={resolvedAnimation(o) as DuckAnimation} /></ObjectAppearance>}
             {o.object === "chicken" && (o.variant === "rooster" ? <ObjectAppearance group="chicken"><Rooster id={o.id} scale={1} animation={resolvedAnimation(o) as ChickenAnimation} /></ObjectAppearance> : <ObjectAppearance group="chicken"><Chicken id={o.id} scale={1} variant={o.variant === "black" ? "black" : o.variant === "brown" ? "brown" : "white"} animation={resolvedAnimation(o) as ChickenAnimation} /></ObjectAppearance>)}
@@ -288,7 +294,7 @@ function SceneWeather({ scene: source, terrainScene, lightingOnly = false, effec
    </>;
 }
 
-export default function EditorScene({ scene: authoredScene, interactive = false, hourTransitionSeconds = 0, celestialBodies = false, celestialOpacity = .8 }: { scene: Scenario; interactive?: boolean; hourTransitionSeconds?: number; celestialBodies?: boolean; celestialOpacity?: number }) {
+export default function EditorScene({ scene: authoredScene, interactive = false, simulation = false, hourTransitionSeconds = 0, celestialBodies = false, celestialOpacity = .8 }: { scene: Scenario; interactive?: boolean; simulation?: boolean; hourTransitionSeconds?: number; celestialBodies?: boolean; celestialOpacity?: number }) {
    const scene = useMemo(() => ({ ...authoredScene, lighting: resolveLighting(authoredScene.hour, authoredScene.lighting) }), [authoredScene]);
    const debug = useCanvasDebug();
    const loading = useLoadingSession();
@@ -516,7 +522,7 @@ export default function EditorScene({ scene: authoredScene, interactive = false,
          <BaseBg scene={terrainScene} offset={scene.baseBgOffset} thickness={scene.baseBgThickness} />
    </> }];
    for (const batch of batches) parts.push({ id: batch.id, stage: batch.stage, preview: previews.get(batch.id)!, node:
-      <EditorModels objects={batch.objects} corralSections={corralSections} corralMembers={corralMembers} corralRooms={corralRooms} corralWindows={corralWindows} corralWindowSides={corralWindowSides} raining={sky.rain} lanternIntensity={scene.lighting?.lanternIntensity} sheltering={atmosphere.weather === "hail" || atmosphere.weather === "hailstorm"} /> });
+      <EditorModels objects={batch.objects} simulation={simulation && !interactive} corralSections={corralSections} corralMembers={corralMembers} corralRooms={corralRooms} corralWindows={corralWindows} corralWindowSides={corralWindowSides} raining={sky.rain} lanternIntensity={scene.lighting?.lanternIntensity} sheltering={atmosphere.weather === "hail" || atmosphere.weather === "hailstorm"} /> });
    if (!debug?.hiddenLayers.includes("structures") && !debug?.hiddenGroups.includes("enclosure")) {
       parts.push({ id: "corral-roofs", stage: "structures", preview: terrainPreview, node: <ObjectAppearance group="enclosure">
          {corrals.filter(corral => corral.members.some(id => mountedIds.has(id))).map(layout => <CorralShelter key={layout.id} layout={layout} />)}
@@ -534,7 +540,7 @@ export default function EditorScene({ scene: authoredScene, interactive = false,
       {effect("particles") && atmosphere.particles.enabled && atmosphere.particles.amount > 0 && <WindParticles tiles={scene.tiles} hour={scene.hour} amount={Math.min(1, atmosphere.particles.amount * (windy?.amount ?? 1))} wind={particleWind} seed={scene.seed} lighting={scene.lighting} />}
    </> });
    parts.sort((a, b) => LOADING_STAGES.indexOf(a.stage) - LOADING_STAGES.indexOf(b.stage));
-   return <InfraredResultContext.Provider value={resolveInfrared(atmosphere).mode === "result"}><InfraredVisionContext.Provider value={resolveInfrared(atmosphere).mode === "scanning"}><WindModeContext.Provider value={windy}>
+   return <Simulation objects={groundedObjects} enabled={simulation && !interactive}><InfraredResultContext.Provider value={resolveInfrared(atmosphere).mode === "result"}><InfraredVisionContext.Provider value={resolveInfrared(atmosphere).mode === "scanning"}><WindModeContext.Provider value={windy}>
       <SceneWeather scene={scene} terrainScene={terrainScene} lightingOnly hourTransitionSeconds={hourTransitionSeconds} lightingSource={authoredScene.lighting} celestialBodies={celestialBodies} celestialOpacity={celestialOpacity} />
       <Bounds key={scene.id} fit={!interactive} clip={!interactive} margin={1.15}>
          <ProgressiveScene key={scene.id} parts={parts} postprocessing={effect("toneMapping") || atmosphere.effects.enabled || atmosphere.groundDust > 0} />
@@ -614,7 +620,7 @@ export default function EditorScene({ scene: authoredScene, interactive = false,
          {active && <SelectedModelOutline color={scene.loading?.color ?? DEFAULT_LOADING.color} key={active.id} id={active.id} />}
          {state.mode === "placement" && active && (!state.draft || state.dragging) && <EditorGizmo object={{ ...active, position: [active.position[0], active.position[1] + groundHeight(active), active.position[2]] }} onDragStart={(event, axis) => beginDrag(active, event, axis)} onDragMove={move} onDragEnd={finish} />}
       </>}
-   </WindModeContext.Provider></InfraredVisionContext.Provider></InfraredResultContext.Provider>;
+   </WindModeContext.Provider></InfraredVisionContext.Provider></InfraredResultContext.Provider></Simulation>;
 }
 
 

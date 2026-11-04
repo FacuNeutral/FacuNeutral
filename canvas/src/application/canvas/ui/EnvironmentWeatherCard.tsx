@@ -3,13 +3,15 @@ import { useTransitionHour } from "@/components/useTransitionHour";
 import { useEditorStore } from "@/zustand/editor/editor.store";
 import { WEATHER_SETTINGS } from "../environment/weather/weatherMode";
 import { useScenarioControls } from "../state/scenarioControlsStore";
+import { useStageRuntime } from "../state/useStageRuntime";
 import type { ControlId } from "../data/scenarioControls";
 import "./environment-weather-card.css";
 
 /** The HUD reads the same saved scenario as the farm, without inventing sensor readings. */
 export default function EnvironmentWeatherCard({ loading, controlProfile = "general" }: { loading: boolean; controlProfile?: ControlId }) {
    const scene = useEditorStore(state => state.db.scenarios.find(entry => entry.id === "main-3"));
-   const profile = useScenarioControls(state => state.database.profiles[controlProfile]);
+   const base = useScenarioControls(state => state.database.profiles[controlProfile]);
+   const { profile } = useStageRuntime(base, controlProfile);
    const id = useId().replace(/:/g, "");
    const hour = useTransitionHour(profile.hour ?? scene?.hour ?? 12, profile.hourTransitionSeconds);
    const minutes = Math.floor(hour * 60);

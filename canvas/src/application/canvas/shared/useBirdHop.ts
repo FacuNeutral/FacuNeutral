@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import { Vector3, type Bone, type Group } from "three";
-import { sampleBirdAnimation } from "./birdAnimation";
+import { sampleBirdAnimation, type BirdMotion } from "./birdAnimation";
 
 const FLIGHT_SECONDS = 0.72;
 const REACTION_SECONDS = 2;
@@ -10,7 +10,7 @@ const AIR_TRAVEL = 0.5;
 /** Turn toward travel, flap through takeoff, then walk to a gradual stop in two seconds. */
 export function useBirdHop({ model, body, head, wingLeft, wingRight, footLeft, footRight }: {
    model: Group; body: Bone; head: Bone; wingLeft: Bone; wingRight: Bone; footLeft: Bone; footRight: Bone;
-}) {
+}, motion?: BirdMotion) {
    const rest = useMemo(() => ({ body: body.position.clone(), feet: [footLeft.position.clone(), footRight.position.clone()] }), [body, footLeft, footRight]);
    const hop = useRef<{ elapsed: number; fromX: number; fromZ: number; toX: number; toZ: number; yaw: number; turn: number } | null>(null);
    const pendingHop = useRef<{ point?: Vector3 } | null>(null);
@@ -19,6 +19,7 @@ export function useBirdHop({ model, body, head, wingLeft, wingRight, footLeft, f
       // The designer picker and R3F can observe the same pointer press.
       if (inputStamp !== undefined && inputStamp === lastInput.current) return;
       lastInput.current = inputStamp;
+      if (motion?.requestHop) { motion.requestHop(); return; }
       if (hop.current && hop.current.elapsed < FLIGHT_SECONDS) {
          // Coalesce clicks into one next takeoff, never a long backlog after input stops.
          pendingHop.current = { point: worldPoint?.clone() };
@@ -41,7 +42,7 @@ export function useBirdHop({ model, body, head, wingLeft, wingRight, footLeft, f
       const turn = Math.atan2(Math.sin(heading - model.rotation.y), Math.cos(heading - model.rotation.y));
       hop.current = { elapsed: 0, fromX: model.position.x, fromZ: model.position.z,
          toX: landing.x, toZ: landing.z, yaw: model.rotation.y, turn };
-   }, [model]);
+   }, [model, motion]);
    useEffect(() => {
       // eslint-disable-next-line react-hooks/immutability -- This instance-owned Three.js group exposes an imperative pointer action.
       model.userData.requestBirdHop = requestHop;

@@ -87,7 +87,7 @@
       }
     },
     "system": {
-      "hour": 12,
+      "hour": 12.25,
       "hourTransitionSeconds": 1,
       "celestialBodies": true,
       "celestialOpacity": 0.8,

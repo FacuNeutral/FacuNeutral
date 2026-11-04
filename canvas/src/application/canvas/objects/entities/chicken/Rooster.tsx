@@ -18,6 +18,7 @@ export const ROOSTER_SCALE = 1.1;
 export default function Rooster({
    id = "rooster",
    animation = "idle",
+   motion,
    position = [0, 0, 0],
    rotationY = 0,
    scale = 0.5 * ENTITY_GROWTH,
@@ -26,8 +27,8 @@ export default function Rooster({
    const { scene } = useGLTF(roosterModelUrl);
    const rig = useMemo(() => createHenRig(scene, ROOSTER_SPEC), [scene]);
    useEffect(() => () => rig.dispose(), [rig]);
-   useHenAnimation(rig, animation, ROOSTER_SPEC);
-   const hop = useBirdHop(rig);
+   useHenAnimation(rig, animation, ROOSTER_SPEC, motion);
+   const hop = useBirdHop(rig, motion);
 
    return (
       <group

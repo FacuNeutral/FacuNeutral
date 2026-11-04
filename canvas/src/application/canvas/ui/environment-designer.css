@@ -70,6 +70,12 @@
 .story-dialogue-stage { border-left: 1px solid #444b55; padding-left: 8px; color: #c084fc; }
 .story-narration p { font-size: clamp(13px, 1.1vw, 16px); line-height: 1.55; margin: 0; text-wrap: pretty; }
 .story-dialogue-character { opacity: 0; animation: story-dialogue-type 1ms linear forwards; }
+.story-dialogue-text { position: relative; font-size: clamp(13px, 1.1vw, 16px); line-height: 1.55; min-height: 2lh; overflow-wrap: anywhere; }
+.story-narration .story-dialogue-text p { font-size: inherit; line-height: inherit; }
+.story-dialogue-text > p:not(.story-dialogue-measure) { max-height: 2lh; overflow: hidden; }
+.story-dialogue-measure { position: absolute; inset: 0 0 auto; visibility: hidden; pointer-events: none; }
+.story-dialogue-page { display: block; margin-top: 4px; color: #aab3bf; font-size: 10px; }
+@container story-viewport (max-width: 760px) { .story-dialogue-text { font-size: 12px; } }
 .story-actions { flex-shrink: 0; text-align: center; }
 .story-actions > div { display: flex; align-items: center; gap: 20px; }
 @keyframes story-dialogue-type { to { opacity: 1; } }
@@ -604,7 +610,7 @@
 }
 .environment-designer .story-actions .story-next:is(:hover, :focus-visible):not(:disabled) { filter: brightness(1.2); }
 .environment-designer[data-loading="true"] .story-next { animation-play-state: paused; }
-.environment-designer[data-loading="true"] .story-next:disabled { opacity: 1; overflow: hidden; background: #242a2f; cursor: wait; }
+.environment-designer[data-loading="true"] .story-next:disabled { opacity: .3; overflow: hidden; background: #242a2f; cursor: wait; }
 .story-next-fill { position: absolute; z-index: -1; inset: 0 auto 0 0; width: var(--story-load-progress); background: var(--story-palette-gradient); transition: width 350ms ease; }
 .story-next .story-next-fill { border-radius: inherit; }
 .story-next .story-loading-ring { fill: none; stroke: currentColor; stroke-width: 2.6; transform: rotate(-90deg); animation: story-ring-turn 1.5s linear infinite; }

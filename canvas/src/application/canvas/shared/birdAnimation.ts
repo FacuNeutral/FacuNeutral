@@ -1,6 +1,15 @@
 import type { ChickenAnimation } from "../objects/entities/chicken/Chicken.types";
 
-export const BIRD_FLAP_RATE = 2.2;
+export interface BirdMotion { animation: ChickenAnimation; time: number; requestHop?: () => void }
+/** Mutable frame clock, like an instance-owned Three.js transform; not React render state. */
+export class BirdMotionClock implements BirdMotion {
+   animation: ChickenAnimation = "idle";
+   time = 0;
+   requestHop?: () => void;
+   setPose(animation: ChickenAnimation, time: number) { this.animation = animation; this.time = time; }
+   setHop(handler?: () => void) { this.requestHop = handler; }
+}
+export const BIRD_FLAP_RATE = 1.6;
 const FLAP_RATE = BIRD_FLAP_RATE;
 
 /** Shared hen motion cycles; each bird applies the pose to its own anatomical pivots. */
@@ -55,11 +64,13 @@ export function sampleBirdAnimation(animation: ChickenAnimation, t: number, slee
       case "flap": {
          // Repeated jumps: parabolic arc with a brief landing between them.
          const phase = (t * FLAP_RATE) % 1;
-         const air = 4 * phase * (1 - phase);
+         // Each jump lands completely and rests briefly before the next takeoff.
+         const flight = Math.min(1, phase / .82);
+         const air = 4 * flight * (1 - flight);
          bodyY = air * 0.75;
          bodyPitch = -0.1;
          headPitch = Math.sin(t * 14) * 0.18 - 0.1 * air;
-         wingFlap = 0.7 + Math.sin(t * 30) * 0.8;
+         wingFlap = (0.7 + Math.sin(t * 30) * 0.8) * Math.sin(flight * Math.PI);
          feetFollowBody = true;
          footKick = air;
          break;

@@ -10,6 +10,8 @@ export type ChickenAnimation = "idle" | "walk" | "peck" | "sleep" | "flap" | "cr
 export type ChickenVariant = "brown" | "white" | "black";
 
 export interface ChickenProps {
+   /** Optional scene-owned pose clock and non-displacing pointer reaction. */
+   motion?: import("../../../shared/birdAnimation").BirdMotion;
    /** Current animation state. Defaults to `idle`. */
    animation?: ChickenAnimation;
    /** Plumage palette. Defaults to the original `white`. */

@@ -1,0 +1,337 @@
+{
+  "version": 1,
+  "scenarios": {
+    "general": [
+      {
+        "id": "default",
+        "name": "Por defecto",
+        "scene": true,
+        "duration": 0,
+        "loop": false,
+        "overrides": {},
+        "events": []
+      }
+    ],
+    "storm": [
+      {
+        "id": "detect",
+        "name": "Sensores",
+        "scene": true,
+        "duration": 0,
+        "loop": false,
+        "overrides": {},
+        "events": []
+      },
+      {
+        "id": "understand",
+        "name": "Analizar",
+        "scene": true,
+        "duration": 0,
+        "loop": false,
+        "overrides": {},
+        "events": []
+      },
+      {
+        "id": "respond",
+        "name": "Actuar",
+        "scene": true,
+        "duration": 0,
+        "loop": false,
+        "overrides": {},
+        "events": []
+      },
+      {
+        "id": "verify",
+        "name": "Verificar",
+        "scene": true,
+        "duration": 0,
+        "loop": false,
+        "overrides": {},
+        "events": []
+      },
+      {
+        "id": "recap",
+        "name": "Resumen",
+        "scene": true,
+        "duration": 0,
+        "loop": false,
+        "overrides": {},
+        "events": []
+      }
+    ],
+    "entities": [
+      {
+        "id": "detect",
+        "name": "Sensores",
+        "scene": true,
+        "duration": 0,
+        "loop": false,
+        "overrides": {},
+        "events": [
+          {
+            "kind": "entity",
+            "at": 0,
+            "target": "chicken",
+            "profile": "bird-sleep"
+          },
+          {
+            "kind": "entity",
+            "at": 0,
+            "target": "duck",
+            "profile": "bird-sleep"
+          }
+        ]
+      },
+      {
+        "id": "understand",
+        "name": "Analizar",
+        "scene": true,
+        "duration": 0,
+        "loop": false,
+        "overrides": {},
+        "events": [
+          {
+            "kind": "entity",
+            "at": 0,
+            "target": "chicken",
+            "profile": "bird-sleep"
+          },
+          {
+            "kind": "entity",
+            "at": 0,
+            "target": "duck",
+            "profile": "bird-sleep"
+          }
+        ]
+      },
+      {
+        "id": "respond",
+        "name": "Actuar",
+        "scene": true,
+        "duration": 0,
+        "loop": false,
+        "overrides": {},
+        "events": [
+          {
+            "kind": "entity",
+            "at": 0,
+            "target": "chicken",
+            "profile": "bird-sleep"
+          },
+          {
+            "kind": "entity",
+            "at": 0,
+            "target": "duck",
+            "profile": "bird-sleep"
+          }
+        ]
+      },
+      {
+        "id": "verify",
+        "name": "Verificar",
+        "scene": true,
+        "duration": 0,
+        "loop": false,
+        "overrides": {},
+        "events": [
+          {
+            "kind": "entity",
+            "at": 0,
+            "target": "chicken",
+            "profile": "bird-sleep"
+          },
+          {
+            "kind": "entity",
+            "at": 0,
+            "target": "duck",
+            "profile": "bird-sleep"
+          }
+        ]
+      },
+      {
+        "id": "recap",
+        "name": "Resumen",
+        "scene": true,
+        "duration": 0,
+        "loop": false,
+        "overrides": {},
+        "events": [
+          {
+            "kind": "entity",
+            "at": 0,
+            "target": "chicken",
+            "profile": "bird-sleep"
+          },
+          {
+            "kind": "entity",
+            "at": 0,
+            "target": "duck",
+            "profile": "bird-sleep"
+          }
+        ]
+      }
+    ],
+    "supplies": [
+      {
+        "id": "detect",
+        "name": "Sensores",
+        "scene": true,
+        "duration": 0,
+        "loop": false,
+        "overrides": {},
+        "events": []
+      },
+      {
+        "id": "understand",
+        "name": "Analizar",
+        "scene": true,
+        "duration": 0,
+        "loop": false,
+        "overrides": {},
+        "events": []
+      },
+      {
+        "id": "respond",
+        "name": "Actuar",
+        "scene": true,
+        "duration": 0,
+        "loop": false,
+        "overrides": {},
+        "events": []
+      },
+      {
+        "id": "verify",
+        "name": "Verificar",
+        "scene": true,
+        "duration": 0,
+        "loop": false,
+        "overrides": {},
+        "events": []
+      },
+      {
+        "id": "recap",
+        "name": "Resumen",
+        "scene": true,
+        "duration": 0,
+        "loop": false,
+        "overrides": {},
+        "events": []
+      }
+    ],
+    "system": [
+      {
+        "id": "introduction",
+        "name": "Introducción",
+        "scene": false,
+        "duration": 0,
+        "loop": false,
+        "overrides": {},
+        "events": []
+      },
+      {
+        "id": "running",
+        "name": "En funcionamiento",
+        "scene": true,
+        "duration": 0,
+        "loop": false,
+        "overrides": {},
+        "events": [],
+        "birdRoutine": {
+          "kind": "wake-and-disperse",
+          "sleepSeconds": 3,
+          "departureSpacing": 0.8,
+          "gardenPoints": {
+            "63ca624e-98da-4d5f-947c-d5e4f27775d9": [
+              -4.5,
+              -3
+            ],
+            "579d75ac-fe6b-4e12-8800-5fe539c461e4": [
+              -1.5,
+              0.5
+            ],
+            "6f0d5f6b-4823-4263-8582-aeef77af8e97": [
+              3,
+              -2
+            ],
+            "cc800f2d-d42a-46d5-ac48-dd6e38e61e5b": [
+              -5,
+              2.8
+            ],
+            "5075bffd-fb38-479e-a2fd-e68ab16dec37": [
+              6,
+              2.5
+            ],
+            "9a233c92-c996-40eb-b379-8a05fe90bbfa": [
+              0,
+              -3.5
+            ],
+            "running-hen-white-2": [
+              -3,
+              3.5
+            ],
+            "running-hen-brown-2": [
+              2,
+              3.5
+            ],
+            "running-duck-2": [
+              6,
+              -3.5
+            ]
+          }
+        },
+        "farmerRoutine": {
+          "kind": "open-corral",
+          "herdingSeconds": 2,
+          "speed": 1.25
+        }
+      }
+    ],
+    "air-quality": [
+      {
+        "id": "detect",
+        "name": "Sensores",
+        "scene": true,
+        "duration": 0,
+        "loop": false,
+        "overrides": {},
+        "events": []
+      },
+      {
+        "id": "understand",
+        "name": "Analizar",
+        "scene": true,
+        "duration": 0,
+        "loop": false,
+        "overrides": {},
+        "events": []
+      },
+      {
+        "id": "respond",
+        "name": "Actuar",
+        "scene": true,
+        "duration": 0,
+        "loop": false,
+        "overrides": {},
+        "events": []
+      },
+      {
+        "id": "verify",
+        "name": "Verificar",
+        "scene": true,
+        "duration": 0,
+        "loop": false,
+        "overrides": {},
+        "events": []
+      },
+      {
+        "id": "recap",
+        "name": "Resumen",
+        "scene": true,
+        "duration": 0,
+        "loop": false,
+        "overrides": {},
+        "events": []
+      }
+    ]
+  }
+}

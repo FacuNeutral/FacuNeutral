@@ -15,6 +15,7 @@ import { useBirdHop } from "../../../shared/useBirdHop";
 export default function Chicken({
    id = "chicken",
    animation = "idle",
+   motion,
    variant = "white",
    position = [0, 0, 0],
    rotationY = 0,
@@ -24,8 +25,8 @@ export default function Chicken({
    const { scene } = useGLTF(henModelUrl);
    const rig = useMemo(() => createHenRig(scene, undefined, variant), [scene, variant]);
    useEffect(() => () => rig.dispose(), [rig]);
-   useHenAnimation(rig, animation);
-   const hop = useBirdHop(rig);
+   useHenAnimation(rig, animation, undefined, motion);
+   const hop = useBirdHop(rig, motion);
 
    return (
       <group

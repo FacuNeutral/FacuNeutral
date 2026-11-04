@@ -14610,6 +14610,36 @@
           "animation": "idle",
           "size": 1.55,
           "free": false
+        },
+        {
+          "id": "running-hen-white-2",
+          "object": "chicken",
+          "variant": "white",
+          "position": [-6, 0, -3],
+          "rotation": 0,
+          "animation": "idle",
+          "size": 1.55,
+          "free": false
+        },
+        {
+          "id": "running-hen-brown-2",
+          "object": "chicken",
+          "variant": "brown",
+          "position": [-4.5, 0, -3],
+          "rotation": 0,
+          "animation": "idle",
+          "size": 1.55,
+          "free": false
+        },
+        {
+          "id": "running-duck-2",
+          "object": "duck",
+          "position": [-3, 0, -3],
+          "rotation": 0,
+          "animation": "idle",
+          "surface": { "roughness": 4.55, "reflection": 1.7 },
+          "size": 1.35,
+          "free": false
         }
       ]
     },

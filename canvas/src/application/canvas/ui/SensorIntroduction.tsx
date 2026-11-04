@@ -1,4 +1,4 @@
-import { memo, useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent, type FocusEvent } from "react";
+import { memo, useEffect, useId, useMemo, useRef, useState, type CSSProperties, type PointerEvent, type FocusEvent } from "react";
 import { Activity, Bird, ChevronLeft, ChevronRight, CircleDot, CloudRain, Droplets, FlaskConical, PersonStanding, Scale, Signal, Thermometer, Timer, Wheat, Wifi, Wind, type LucideIcon } from "lucide-react";
 import type { LoadingSnapshot } from "../core/loadingContext";
 import "./sensor-introduction.css";
@@ -297,12 +297,55 @@ export default function SensorIntroduction() {
 }
 
 /** Place actual preparation tasks immediately above the dialogue without covering it. */
-export function IntroductionLoadingStatus({ snapshot }: { snapshot: LoadingSnapshot }) {
+export function IntroductionLoadingStatus({ snapshot, active }: { snapshot: LoadingSnapshot; active: boolean }) {
+   const filterId = `loading-dissolve-${useId().replace(/:/g, "")}`;
+   const threshold = useRef<SVGFEFuncAElement>(null);
+   const host = useRef<HTMLDivElement>(null);
+   const [visible, setVisible] = useState(active);
+   useEffect(() => {
+      if (active) {
+         threshold.current?.setAttribute("intercept", "1");
+         host.current?.style.removeProperty("filter");
+         const frame = requestAnimationFrame(() => setVisible(true));
+         return () => cancelAnimationFrame(frame);
+      }
+      if (!visible) return;
+      const duration = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 650;
+      const started = performance.now();
+      let frame = 0;
+      const tick = (now: number) => {
+         // Let the final width/egg transition reach 100% before dissolving.
+         const fraction = duration ? Math.max(0, Math.min(1, (now - started - 350) / duration)) : 1;
+         host.current?.style.setProperty("filter", `url(#${filterId})`);
+         threshold.current?.setAttribute("intercept", String(1 - fraction * 23));
+         if (fraction < 1) frame = requestAnimationFrame(tick);
+         else setVisible(false);
+      };
+      frame = requestAnimationFrame(tick);
+      return () => cancelAnimationFrame(frame);
+   }, [active, visible, filterId]);
+   if (!active && !visible) return null;
    const tasks = snapshot.tasks ?? [{ id: "prepare", label: snapshot.label, state: "active" }];
    const completed = tasks.filter(task => task.state === "complete");
    const previous = completed[completed.length - 1];
    const current = tasks.find(task => task.state === "active");
-   return <div className="introduction-loading-status" role="status" aria-label="Carga del escenario">
+   const progress = Math.max(0, Math.min(100, active ? snapshot.progress : 100));
+   return <div ref={host} className="story-loading" data-complete={!active} aria-hidden={!active} style={{ "--story-load-progress": `${progress}%` } as CSSProperties}>
+      <svg width="0" height="0" aria-hidden="true" style={{ position: "absolute", pointerEvents: "none" }}><defs>
+         <filter id={filterId} x="-10%" y="-20%" width="120%" height="140%" colorInterpolationFilters="sRGB">
+            <feTurbulence type="fractalNoise" baseFrequency=".85" numOctaves="1" seed="17" result="noise" />
+            <feColorMatrix in="noise" type="matrix" values="0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 1 0 0 0 0" />
+            <feComponentTransfer result="dissolve"><feFuncA ref={threshold} type="linear" slope="22" intercept="1" /></feComponentTransfer>
+            <feComposite in="SourceGraphic" in2="dissolve" operator="in" />
+         </filter>
+      </defs></svg>
+      <span className="story-loading-percent">{Math.round(progress)}%</span>
+      <div className="story-loading-track" role="progressbar" aria-label="Carga del escenario" aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress}>
+         <div className="story-loading-fill" />
+         <span className="story-loading-egg" aria-hidden="true" />
+      </div>
+      <div className="introduction-loading-status" role="status" aria-label="Tareas de carga">
       {[previous, current].filter(task => task !== undefined).map(task => <div key={task.id} data-state={task.state}><span aria-hidden="true">{task.state === "complete" ? "✓" : <i />}</span>{task.label}</div>)}
+      </div>
    </div>;
 }

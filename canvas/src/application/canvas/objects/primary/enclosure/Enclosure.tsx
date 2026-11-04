@@ -8,13 +8,13 @@ import { CORRAL_FAN_CENTER, ENCLOSURE_MODELS, CORRAL_WINDOW_SASH, CORRAL_WINDOW_
 import { DEFAULT_HOUSE_ROOM, useHouseInterior } from "../../../state/houseInterior";
 
 export interface EnclosureProps extends EnvironmentModelProps { variant?: EnclosureVariant; open?: boolean; fanSpeed?: FanSpeed }
-export function EnclosureInstances({ variant = "fence", placements, open = false, sheltered = false, cutaway = false, corralRooms, corralWindows, corralWindowSides, raining = false, castShadow = true, receiveShadow = true }: {
-   variant?: EnclosureVariant; placements: FanPlacement[]; open?: boolean; sheltered?: boolean; cutaway?: boolean; corralRooms?: ReadonlyMap<string, string>; corralWindows?: ReadonlySet<string>; corralWindowSides?: ReadonlyMap<string, number>; raining?: boolean; castShadow?: boolean; receiveShadow?: boolean;
+export function EnclosureInstances({ variant = "fence", placements, open = false, sheltered = false, cutaway = false, corralRooms, corralWindows, corralWindowSides, gatePose, raining = false, castShadow = true, receiveShadow = true }: {
+   gatePose?: (id: string) => number | undefined; variant?: EnclosureVariant; placements: FanPlacement[]; open?: boolean; sheltered?: boolean; cutaway?: boolean; corralRooms?: ReadonlyMap<string, string>; corralWindows?: ReadonlySet<string>; corralWindowSides?: ReadonlyMap<string, number>; raining?: boolean; castShadow?: boolean; receiveShadow?: boolean;
 }) {
    const rooms = useHouseInterior(state => state.rooms);
    if (!placements.length) return null;
    if (variant === "gate" || variant === "double-gate" || variant === "metal-gate") {
-      return <AnimatedGateInstances key={variant} variant={variant} placements={placements} open={open} sheltered={sheltered} castShadow={castShadow} receiveShadow={receiveShadow} />;
+      return <>{placements.map(p => <AnimatedGateInstances key={p.id} variant={variant} placements={[p]} open={open} pose={gatePose ? () => gatePose(p.id) : undefined} sheltered={sheltered} castShadow={castShadow} receiveShadow={receiveShadow} />)}</>;
    }
    const canCut = sheltered && (variant === "fence" || variant === "fence-corner");
    const reduced = (id: string) => canCut && (cutaway || (corralRooms?.has(id) && (rooms[corralRooms.get(id)!] ?? DEFAULT_HOUSE_ROOM).inside));
@@ -33,22 +33,23 @@ export function EnclosureInstances({ variant = "fence", placements, open = false
 }
 
 /** Each gate batch owns its animated geometry, while all its instances share the pose. */
-function AnimatedGateInstances({ variant, placements, open, sheltered, castShadow, receiveShadow }: {
-   variant: "gate" | "double-gate" | "metal-gate"; placements: EnvironmentPlacement[]; open: boolean; sheltered: boolean; castShadow: boolean; receiveShadow: boolean;
+function AnimatedGateInstances({ variant, placements, open, pose, sheltered, castShadow, receiveShadow }: {
+   variant: "gate" | "double-gate" | "metal-gate"; placements: EnvironmentPlacement[]; pose?: () => number | undefined; open: boolean; sheltered: boolean; castShadow: boolean; receiveShadow: boolean;
 }) {
    const closed = sheltered ? shelteredEnclosureModel(variant) : ENCLOSURE_MODELS[variant];
    const geometry = useMemo(() => closed.geometry.clone(), [closed]);
-   const progress = useRef(open ? 1 : 0);
-   const target = open ? 1 : 0;
+   const progress = useRef(pose ? 0 : open ? 1 : 0);
+
    useLayoutEffect(() => {
       const value = progress.current;
       poseGate(geometry, closed.geometry, variant, value * value * (3 - 2 * value));
    }, [geometry, closed, variant]);
    useEffect(() => () => geometry.dispose(), [geometry]);
    useFrame((state, delta) => {
+      const target = pose?.() ?? (open ? 1 : 0);
       if (progress.current === target) return;
       const step = delta / 0.65;
-      progress.current = target === 1 ? Math.min(1, progress.current + step) : Math.max(0, progress.current - step);
+      progress.current = pose ? target : target === 1 ? Math.min(1, progress.current + step) : Math.max(0, progress.current - step);
       const value = progress.current;
       poseGate(geometry, closed.geometry, variant, value * value * (3 - 2 * value));
       state.invalidate();

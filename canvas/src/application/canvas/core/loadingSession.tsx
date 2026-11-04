@@ -63,7 +63,7 @@ function ResolvedLoadingSession({ settings = DEFAULT_LOADING, atmosphere, childr
       }
       setSnapshot(value);
    }, [cacheKey, cached]);
-   const value = useMemo(() => ({ settings, cached, report }), [settings, cached, report]);
+   const value = useMemo(() => ({ settings, cached, report, ready: dismissed }), [settings, cached, report, dismissed]);
    // Keep the scene's providers stable so retiring the loader never remounts the farm.
    return <LoadingContext.Provider value={value}><LoadingHologramContext.Provider value={inline || cached || dismissed || (!showScreen && !snapshot.error) ? null : hologram}>
       {children}

@@ -1,0 +1,23 @@
+import type { SceneObject, Scenario } from "../../data/scenarioSchema";
+import type { EntityProfiles, Stage } from "../../data/stageSchema";
+export const isBird = (o: SceneObject) => o.object === "chicken" || o.object === "duck";
+
+export function entitySettings(o: SceneObject, profiles: EntityProfiles, stage?: Stage, elapsed = 0) {
+   let id = profiles.assignments[o.id] ?? profiles.assignments[`${o.object}:${o.variant}`] ?? profiles.assignments[o.object];
+   let animation: SceneObject["animation"], position: SceneObject["position"];
+   for (const event of [...(stage?.events ?? [])].sort((a, b) => a.at - b.at)) {
+      if (event.kind !== "entity" || event.at > elapsed || (event.target !== o.id && event.target !== o.object)) continue;
+      if (event.profile && profiles.profiles[event.profile]) id = event.profile;
+      if (event.animation) animation = event.animation;
+      if (event.position) position = event.position as SceneObject["position"];
+   }
+   return { profile: id ? profiles.profiles[id] : undefined, animation, position };
+}
+export function applyStageEntities(scene: Scenario, profiles: EntityProfiles, stage?: Stage, elapsed = 0): Scenario {
+   if (!stage?.scene) return scene;
+   return { ...scene, objects: scene.objects.map(o => {
+      const settings = entitySettings(o, profiles, stage, elapsed);
+      return { ...o, position: settings.position ?? o.position,
+         animation: settings.animation ?? (settings.profile && settings.profile.mode !== "bird" ? settings.profile.animation : o.animation) };
+   }) };
+}

@@ -7,8 +7,11 @@ import { type ControlId, type ControlProfile } from "../data/scenarioControls";
 import { useScenarioControls } from "../state/scenarioControlsStore";
 import { WEATHER_MODES, WEATHER_SETTINGS } from "../environment/weather/weatherMode";
 import "./scenario-control-tools.css";
+import { useState } from "react";
+import StageEditor from "./StageEditor";
 
 export default function ScenarioControlTools({ portraitDatabase }: { portraitDatabase: PortraitDatabase }) {
+   const [section, setSection] = useState("scenario");
    const { database, loaded, status, select, patch, save, load } = useScenarioControls();
    const profile = database.profiles[database.selected];
    const portrait = scenarioPortrait(portraitDatabase, profile.portraitCharacter, profile.portraitAnimation);
@@ -22,7 +25,9 @@ export default function ScenarioControlTools({ portraitDatabase }: { portraitDat
          <label>Perfil de ajustes<select aria-label="Perfil de ajustes" value={database.selected} onChange={event => select(event.target.value as ControlId)}>
             <option value="general">General</option>{story.scenarios.map(scenario => <option key={scenario.id} value={scenario.id}>{scenario.name}</option>)}
          </select></label>
-         <p className="scenario-tools-hint">Cada perfil conserva su última configuración.</p>
+         <div className="stage-tabs" role="tablist" aria-label="Modo de control"><button role="tab" aria-selected={section === "scenario"} onClick={() => setSection("scenario")}>Escenario</button><button role="tab" aria-selected={section === "stage"} onClick={() => setSection("stage")}>Edición de etapa</button></div>
+         <p className="scenario-tools-hint">{section === "scenario" ? "Propiedades generales que heredan las etapas." : "Sucesos y ajustes de la etapa seleccionada."}</p>
+         {section === "scenario" ? <>
          <div className="scenario-tools-group"><h4><MessageCircle size={16} />Personaje del chat</h4>
             <p className="scenario-tools-hint">Se aplica al perfil seleccionado y se guarda automáticamente para este escenario.</p>
             <label>Personaje<select aria-label="Personaje" value={portrait.character.id} onChange={event => update({ portraitCharacter: event.target.value, portraitAnimation: "cycle" })}>{portraitDatabase.characters.map(character => <option key={character.id} value={character.id}>{character.name}</option>)}</select></label>
@@ -56,6 +61,7 @@ export default function ScenarioControlTools({ portraitDatabase }: { portraitDat
             <label>Velocidad de escaneo <output>{profile.scanSpeed.toFixed(2)}×</output><input aria-label="Velocidad de escaneo" type="range" min="0.25" max="4" step="0.25" value={profile.scanSpeed} onChange={event => update({ scanSpeed: +event.target.value })} /></label>
             <label className="scenario-tools-check"><input type="checkbox" checked={profile.cameraMotion} onChange={event => update({ cameraMotion: event.target.checked })} />Movimiento de cámaras</label>
          </div>
+         </> : <StageEditor />}
       </fieldset>
       <div className="scenario-tools-status" role="status">{status === "loading" ? "Cargando ajustes…" : status === "saving" ? "Guardando…" : status === "saved" ? "Configuración guardada en JSON" : status === "readonly" ? "Configuración del proyecto" : "No se pudo cargar o guardar la configuración."}</div>
       {status === "error" && <button className="scenario-tools-retry" onClick={() => void (loaded ? save() : load())}>{loaded ? "Reintentar guardado" : "Reintentar carga"}</button>}

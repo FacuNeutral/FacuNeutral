@@ -10,13 +10,13 @@ import { useSurface } from "../../../shared/surface";
 import { useBirdHop } from "../../../shared/useBirdHop";
 
 /** Independently articulated GLB with its original materials and a grounded, one-meter rest pose. */
-export default function Duck({ animation = "idle", surface, onClick, onPointerDown, ...props }: DuckProps) {
+export default function Duck({ animation = "idle", motion, surface, onClick, onPointerDown, ...props }: DuckProps) {
    const { scene } = useGLTF(duckModelUrl);
    const rig = useMemo(() => createDuckRig(scene), [scene]);
    useEffect(() => () => rig.dispose(), [rig]);
    useSurface(rig.model, surface);
-   useDuckAnimation(rig, animation);
-   const hop = useBirdHop(rig);
+   useDuckAnimation(rig, animation, motion);
+   const hop = useBirdHop(rig, motion);
    return <group name="duck" {...props}
       onPointerDown={event => {
          if (event.button === 0) hop(event.point, event.timeStamp);
