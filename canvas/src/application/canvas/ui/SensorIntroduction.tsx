@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type CSSProperties, type PointerEvent, type FocusEvent } from "react";
+import { memo, useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent, type FocusEvent } from "react";
 import { Activity, Bird, ChevronLeft, ChevronRight, CircleDot, CloudRain, Droplets, FlaskConical, PersonStanding, Scale, Signal, Thermometer, Timer, Wheat, Wifi, Wind, type LucideIcon } from "lucide-react";
 import type { LoadingSnapshot } from "../core/loadingContext";
 import "./sensor-introduction.css";
@@ -27,10 +27,86 @@ const FRAGMENTS = Array.from({ length: 12 }, (_, index) => {
    } as CSSProperties;
 });
 
+type ArtworkPhase = "build" | "disperse" | "assemble" | "settled";
+type ArtworkSnapshot = { sharp: string; blurred: string };
+const artworkSnapshots = new Map<string, Promise<ArtworkSnapshot>>();
+
+/** Capture one static SVG image; every clipped fragment shares its decoded resource. */
+function artworkSnapshot(kind: string, source: SVGSVGElement): Promise<ArtworkSnapshot> {
+   const key = `${kind}:${getComputedStyle(source).color}`;
+   const cached = artworkSnapshots.get(key);
+   if (cached) return cached;
+   const snapshot = source.cloneNode(true) as SVGSVGElement;
+   snapshot.setAttribute("xmlns", "http://www.w3.org/2000/svg");
+   snapshot.setAttribute("width", "160"); snapshot.setAttribute("height", "120");
+   snapshot.style.color = getComputedStyle(source).color;
+   // Standalone SVG images cannot inherit the page's illustration styles.
+   const originals = source.querySelectorAll<SVGElement>("*");
+   snapshot.querySelectorAll<SVGElement>("*").forEach((node, index) => {
+      const style = getComputedStyle(originals[index]);
+      for (const property of ["fill", "stroke", "stroke-width", "stroke-linecap", "stroke-linejoin", "stroke-dasharray", "stroke-dashoffset", "opacity", "transform", "transform-origin", "transform-box", "translate", "rotate", "scale"]) {
+         node.style.setProperty(property, style.getPropertyValue(property));
+      }
+   });
+   const url = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(new XMLSerializer().serializeToString(snapshot))}`;
+   const image = new Image(); image.src = url;
+   const ready = image.decode().then(async () => {
+      // Rasterize once so rotating/scaling fragments reuse pixels rather than re-render SVG.
+      const canvas = document.createElement("canvas");
+      canvas.width = 320; canvas.height = 240;
+      const context = canvas.getContext("2d");
+      if (!context) return { sharp: url, blurred: url };
+      context.shadowColor = "#0005"; context.shadowBlur = 16; context.shadowOffsetY = 16;
+      context.drawImage(image, 0, 0, canvas.width, canvas.height);
+      const sharp = canvas.toDataURL("image/png");
+      const blurredCanvas = document.createElement("canvas");
+      blurredCanvas.width = canvas.width; blurredCanvas.height = canvas.height;
+      const blurredContext = blurredCanvas.getContext("2d");
+      if (blurredContext) { blurredContext.filter = "blur(6px)"; blurredContext.drawImage(canvas, 0, 0); }
+      const blurred = blurredContext ? blurredCanvas.toDataURL("image/png") : sharp;
+      await Promise.all([sharp, blurred].map(async src => { const bitmap = new Image(); bitmap.src = src; await bitmap.decode(); }));
+      return { sharp, blurred };
+   }).catch(error => { artworkSnapshots.delete(key); throw error; });
+   artworkSnapshots.set(key, ready);
+   return ready;
+}
+
+/** Keep clipped copies alive only while they build, disperse or reassemble. */
+function SensorArtwork({ kind, name, revealed }: { kind: string; name: string; revealed: boolean }) {
+   const original = useRef<HTMLSpanElement>(null);
+   const [snapshot, setSnapshot] = useState<ArtworkSnapshot | null>(null);
+   useEffect(() => {
+      const source = original.current?.querySelector("svg");
+      if (!source) return;
+      let cancelled = false;
+      void artworkSnapshot(kind, source).then(url => { if (!cancelled) setSnapshot(url); }).catch(() => { /* Keep the SVG fallback if image decoding is unavailable. */ });
+      return () => { cancelled = true; };
+   }, [kind]);
+   const [motion, setMotion] = useState<{ revealed: boolean; phase: ArtworkPhase }>({ revealed, phase: "build" });
+   if (motion.revealed !== revealed) {
+      setMotion({ revealed, phase: kind === "internet" ? motion.phase : revealed ? "disperse" : "assemble" });
+   }
+   useEffect(() => {
+      if (motion.phase === "settled") return;
+      const media = window.matchMedia("(prefers-reduced-motion: reduce)");
+      const finish = () => setMotion(current => current === motion ? { ...current, phase: "settled" } : current);
+      const timeout = window.setTimeout(finish, media.matches ? 0 : motion.phase === "build" ? 1320 : motion.phase === "disperse" ? 410 : 560);
+      const reduce = () => { if (media.matches) finish(); };
+      media.addEventListener("change", reduce);
+      return () => { window.clearTimeout(timeout); media.removeEventListener("change", reduce); };
+   }, [motion]);
+   const fragmented = motion.phase !== "settled";
+   const fragments = useMemo(() => FRAGMENTS.map((style, index) => <span key={index} className="sensor-art-fragment" style={style} aria-hidden="true"><span className="sensor-build-piece" style={{ "--build-delay": `${index * 42}ms` } as CSSProperties}>{snapshot ? <span className="sensor-fragment-images"><img className="sensor-illustration sensor-fragment-sharp" src={snapshot.sharp} alt="" draggable={false} /><img className="sensor-illustration sensor-fragment-blur" src={snapshot.blurred} alt="" draggable={false} /></span> : <SensorIllustration kind={kind} name={name} />}</span></span>), [snapshot, kind, name]);
+   return <div className={kind === "internet" ? "sensor-network-router" : "sensor-art-fragments"} data-phase={motion.phase} role="img" aria-label={name} aria-hidden={kind !== "internet" && revealed}>
+      <span ref={original} className="sensor-art-single" data-hidden={fragmented || (kind !== "internet" && revealed)} aria-hidden="true"><SensorIllustration kind={kind} name={name} /></span>
+      {fragmented && fragments}
+   </div>;
+}
+
 /** Clipped pieces disperse before the measurement graphics assemble, and reverse on exit. */
-function SensorVisual({ kind, name, revealed }: { kind: string; name: string; revealed: boolean }) {
+const SensorVisual = memo(function SensorVisual({ kind, name, revealed }: { kind: string; name: string; revealed: boolean }) {
    if (kind === "internet") return <div className="sensor-visual sensor-network-visual" data-revealed={revealed}>
-      <div className="sensor-network-router" role="img" aria-label={name}>{FRAGMENTS.map((style, index) => <span className="sensor-network-router-piece" key={index} style={style} aria-hidden="true"><span className="sensor-build-piece" style={{ "--build-delay": `${index * 42}ms` } as CSSProperties}><SensorIllustration kind={kind} name={name} /></span></span>)}</div>
+      <SensorArtwork kind={kind} name={name} revealed={revealed} />
       <svg className="sensor-network-links" viewBox="0 0 240 140" aria-hidden={!revealed} aria-label="Transferencia de datos entre los sensores y el router" role="img">
          {["M120 70H40V28", "M120 70H200V28", "M120 70H40V112", "M120 70H200V112"].map((path, index) => <g key={path} style={{ "--link-delay": `${index * 230}ms` } as CSSProperties}>
             <path d={path} /><circle r="2.5" className="sensor-network-packet" style={{ offsetPath: `path('${path}')` }} />
@@ -39,19 +115,17 @@ function SensorVisual({ kind, name, revealed }: { kind: string; name: string; re
       </svg>
    </div>;
    return <div className="sensor-visual" data-revealed={revealed}>
-      <div className="sensor-art-fragments" role="img" aria-label={name} aria-hidden={revealed}>
-         {FRAGMENTS.map((style, index) => <span key={index} className="sensor-art-fragment" style={style} aria-hidden="true"><span className="sensor-build-piece" style={{ "--build-delay": `${index * 42}ms` } as CSSProperties}><SensorIllustration kind={kind} name={name} /></span></span>)}
-      </div>
+      <SensorArtwork kind={kind} name={name} revealed={revealed} />
       <div className="sensor-measurements" aria-hidden={!revealed} aria-label="Valores de ejemplo" title="Valores ilustrativos, sin conexión a sensores reales">
          <ul>{MEASUREMENTS[kind].map(({ label, icon: Icon, value }, index) => <li key={label} aria-label={`${label}: ${value} (ejemplo)`} style={{ "--measurement-index": index, "--measurement-x": `${index % 2 ? 16 : -16}px` } as CSSProperties}>
             <span className="sensor-measurement-swap" aria-hidden="true"><Icon /><span className="sensor-measurement-value">{value}</span></span><span aria-hidden="true">{label}</span>
          </li>)}</ul>
       </div>
    </div>;
-}
+});
 
 /** Lightweight sensor illustrations keep the introduction independent of the 3D renderer. */
-function SensorIllustration({ kind, name }: { kind: string; name: string }) {
+const SensorIllustration = memo(function SensorIllustration({ kind, name }: { kind: string; name: string }) {
    return <svg className={`sensor-illustration sensor-illustration-${kind}`} viewBox="0 0 160 120" role="img" aria-label={name} fill="none">
       <ellipse cx="80" cy="106" rx="43" ry="5" fill="#000" opacity=".4" />
       {kind === "supplies" ? <>
@@ -119,11 +193,19 @@ function SensorIllustration({ kind, name }: { kind: string; name: string }) {
          <circle cx="110" cy="51" r="2" fill="currentColor" />
       </>}
    </svg>;
-}
+});
 
 /** One shared diamond field follows the hovered card instead of restarting for each sensor. */
 export default function SensorIntroduction() {
    const grid = useRef<HTMLDivElement>(null);
+   const pointerBounds = useRef<{ card: HTMLElement; rect: DOMRect } | null>(null);
+   const pointerFrame = useRef(0);
+   useEffect(() => {
+      const invalidate = () => { pointerBounds.current = null; };
+      window.addEventListener("resize", invalidate);
+      window.addEventListener("scroll", invalidate, true);
+      return () => { cancelAnimationFrame(pointerFrame.current); window.removeEventListener("resize", invalidate); window.removeEventListener("scroll", invalidate, true); };
+   }, []);
    const [hovered, setHovered] = useState<string | null>(null);
    const [focused, setFocused] = useState<string | null>(null);
    const [carousel, setCarousel] = useState(() => window.matchMedia("(max-width: 1071px)").matches);
@@ -164,18 +246,23 @@ export default function SensorIntroduction() {
    const highlight = (card: HTMLElement) => {
       const root = grid.current!;
       const bounds = root.getBoundingClientRect(), rect = card.getBoundingClientRect();
+      pointerBounds.current = { card, rect };
       root.style.setProperty("--sensor-center-x", `${rect.left - bounds.left + rect.width / 2}px`);
       root.style.setProperty("--sensor-center-y", `${rect.top - bounds.top + rect.height / 2}px`);
       root.style.setProperty("--sensor-card-size", `${Math.max(rect.width, rect.height)}px`);
       root.dataset.active = "true";
    };
    const move = (event: PointerEvent<HTMLElement>) => {
-      const card = event.currentTarget, rect = card.getBoundingClientRect();
-      const x = event.clientX - rect.left, y = event.clientY - rect.top;
-      card.style.setProperty("--sensor-mouse-x", `${x}px`);
-      card.style.setProperty("--sensor-mouse-y", `${y}px`);
-      card.style.setProperty("--sensor-mouse-angle", `${Math.atan2(y - rect.height / 2, x - rect.width / 2) * 180 / Math.PI + 90}deg`);
-      highlight(card);
+      const card = event.currentTarget, clientX = event.clientX, clientY = event.clientY;
+      cancelAnimationFrame(pointerFrame.current);
+      pointerFrame.current = requestAnimationFrame(() => {
+         const rect = pointerBounds.current?.card === card ? pointerBounds.current.rect : card.getBoundingClientRect();
+         pointerBounds.current = { card, rect };
+         const x = clientX - rect.left, y = clientY - rect.top;
+         card.style.setProperty("--sensor-mouse-x", `${x}px`);
+         card.style.setProperty("--sensor-mouse-y", `${y}px`);
+         card.style.setProperty("--sensor-mouse-angle", `${Math.atan2(y - rect.height / 2, x - rect.width / 2) * 180 / Math.PI + 90}deg`);
+      });
    };
    const blur = (event: FocusEvent<HTMLElement>) => {
       setFocused(null);
@@ -198,9 +285,9 @@ export default function SensorIntroduction() {
             navigate(event.key === "Home" ? 0 : event.key === "End" ? SENSORS.length - 1 : activeIndex + (["ArrowRight", "ArrowDown"].includes(event.key) ? 1 : -1));
             grid.current?.focus();
          }} tabIndex={carousel ? 0 : undefined}>
-         <div className="sensor-diamonds" aria-hidden="true"><i /><i /><i /></div>
+         <div className="sensor-diamonds" aria-hidden="true"><i><span /></i><i><span /></i><i><span /></i></div>
          {SENSORS.map((sensor, index) => <figure key={sensor.id} data-sensor={sensor.id} data-current={index === activeIndex} data-near={Math.abs(((index - activeIndex + 7) % 5) - 2) <= 1} style={{ "--orbit-angle": `${(index - position) * 72}deg`, zIndex: carousel ? 5 - Math.abs(((index - activeIndex + 7) % 5) - 2) : undefined } as CSSProperties} className={`sensor-card${sensor.id === "internet" ? " sensor-card-network" : ""}`} tabIndex={carousel && index !== activeIndex ? -1 : 0} inert={carousel && index !== activeIndex} aria-hidden={carousel && index !== activeIndex}
-            onPointerEnter={event => { setHovered(sensor.id); move(event); }} onPointerMove={move} onPointerLeave={() => { setHovered(null); grid.current!.dataset.active = "false"; }}
+            onPointerEnter={event => { setHovered(sensor.id); highlight(event.currentTarget); move(event); }} onPointerMove={move} onPointerLeave={() => { setHovered(null); grid.current!.dataset.active = "false"; }}
             onFocus={event => { setFocused(sensor.id); highlight(event.currentTarget); }} onBlur={blur}>
             <div className="sensor-card-content"><SensorVisual kind={sensor.id} name={sensor.name} revealed={(hovered ?? focused) === sensor.id} /><figcaption><strong>{sensor.name}</strong><p>{sensor.id === "air" ? <>Supervisa el ambiente<br />del gallinero.</> : sensor.id === "camera" ? <>Identifica personas<br />y animales.</> : sensor.id === "supplies" ? <>Mide el peso del contenido<br />del silo.</> : sensor.id === "internet" ? <>Conecta los sensores<br />con la aplicación.</> : sensor.description}</p></figcaption></div>
          </figure>)}

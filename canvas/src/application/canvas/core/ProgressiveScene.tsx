@@ -59,6 +59,8 @@ function PreparePart({ group, onPrepared, onProgress, onPoints, onError, pointLi
          const meshes: Mesh[] = [], textures = new Set<Texture>(), preparations: Array<() => Promise<void>> = [];
          let prepareScene = false;
          root.traverse(object => {
+            // Revealing a part's lights changes the program key of existing scene materials too.
+            if ("isLight" in object && object.isLight) prepareScene = true;
             if (object.userData.prepareLoadingScene) prepareScene = true;
             if (typeof object.userData.prepareLoading === "function") preparations.push(object.userData.prepareLoading);
             if (!(object instanceof Mesh)) return;
@@ -81,17 +83,26 @@ function PreparePart({ group, onPrepared, onProgress, onPoints, onError, pointLi
                   const previous = gl.getRenderTarget();
                   // Rendering another part changes Material.currentProgram. Use private material
                   // handles so compileAsync keeps polling the intended linear-output program.
-                  const proxy = meshes[i].clone(false);
                   const cloneMaterial = (material: Material) => {
                      const copy = material.clone(); copy.onBeforeCompile = material.onBeforeCompile;
                      copy.customProgramCacheKey = material.customProgramCacheKey;
                      warmMaterials.current.push(copy); return copy;
                   };
-                  proxy.material = Array.isArray(meshes[i].material) ? (meshes[i].material as Material[]).map(cloneMaterial) : cloneMaterial(meshes[i].material as Material);
+                  const proxy = () => {
+                     const mesh = meshes[i].clone(false);
+                     mesh.material = Array.isArray(meshes[i].material) ? (meshes[i].material as Material[]).map(cloneMaterial) : cloneMaterial(meshes[i].material as Material);
+                     return mesh;
+                  };
                   try {
-                     programs.push(gl.compileAsync(proxy, camera, scene));
-                     gl.setRenderTarget(target);
-                     programs.push(gl.compileAsync(proxy, camera, scene));
+                     const visible = root.visible;
+                     root.visible = true;
+                     try {
+                        // Each output needs its own handles: compileAsync polls currentProgram.
+                        // Sharing handles makes both promises wait only for the last variant.
+                        programs.push(gl.compileAsync(proxy(), camera, scene));
+                        gl.setRenderTarget(target);
+                        programs.push(gl.compileAsync(proxy(), camera, scene));
+                     } finally { root.visible = visible; }
                   } finally { gl.setRenderTarget(previous); }
                   onProgress(.1 + .4 * (i + 1) / Math.max(1, meshes.length));
                   if (performance.now() - submitted > 4 || i === meshes.length - 1) { await frame(); submitted = performance.now(); }
@@ -102,10 +113,12 @@ function PreparePart({ group, onPrepared, onProgress, onPoints, onError, pointLi
                for (const mesh of meshes) {
                   if (cancelled) return;
                   const previous = gl.getRenderTarget();
+                  const visible = root.visible;
                   try {
+                     root.visible = true;
                      void gl.compileAsync(mesh, camera, scene);
                      gl.setRenderTarget(target); void gl.compileAsync(mesh, camera, scene);
-                  } finally { gl.setRenderTarget(previous); }
+                  } finally { gl.setRenderTarget(previous); root.visible = visible; }
                }
             } finally { target.dispose(); }
          }

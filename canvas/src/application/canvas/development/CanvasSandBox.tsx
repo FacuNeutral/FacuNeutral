@@ -132,7 +132,7 @@ export default function CanvasSandBox({ standalone = false }: { standalone?: boo
                {controls.slots.map(({ object, variant, animation }, i) => (
                   <group key={i} position={slotPosition(i)} scale={sandboxScale(controls.slots[i])}>
                      {object === "duck" && <ObjectAppearance group="duck"><Duck animation={(animation === "crow" ? "idle" : animation) as DuckAnimation} /></ObjectAppearance>}
-                     {object === "chicken" && variant !== "rooster" && <ObjectAppearance group="chicken"><Chicken scale={1} id={`hen-test-${i}`} animation={(animation === "crow" ? "idle" : animation) as ChickenAnimation} variant={variant === "white" ? "white" : "brown"} /></ObjectAppearance>}
+                     {object === "chicken" && variant !== "rooster" && <ObjectAppearance group="chicken"><Chicken scale={1} id={`hen-test-${i}`} animation={(animation === "crow" ? "idle" : animation) as ChickenAnimation} variant={variant === "black" ? "black" : variant === "brown" ? "brown" : "white"} /></ObjectAppearance>}
                      {object === "chicken" && variant === "rooster" && <ObjectAppearance group="chicken"><Rooster scale={1} id={`rooster-test-${i}`} animation={animation as ChickenAnimation} /></ObjectAppearance>}
                      {object === "farmer" && <ObjectAppearance group="farmer"><Farmer scale={1} id={`farmer-test-${i}`} animation={animation as FarmerAnimation} /></ObjectAppearance>}
                      {object === "cube" && <ObjectAppearance group="cube"><TestCube /></ObjectAppearance>}

@@ -7,15 +7,22 @@ import type { DuckProps } from "./Duck.types";
 import { Zzz } from "../chicken/ChickenStatusEffects";
 import ChickenDust from "../chicken/ChickenDust";
 import { useSurface } from "../../../shared/surface";
+import { useBirdHop } from "../../../shared/useBirdHop";
 
 /** Independently articulated GLB with its original materials and a grounded, one-meter rest pose. */
-export default function Duck({ animation = "idle", surface, ...props }: DuckProps) {
+export default function Duck({ animation = "idle", surface, onClick, onPointerDown, ...props }: DuckProps) {
    const { scene } = useGLTF(duckModelUrl);
    const rig = useMemo(() => createDuckRig(scene), [scene]);
    useEffect(() => () => rig.dispose(), [rig]);
    useSurface(rig.model, surface);
    useDuckAnimation(rig, animation);
-   return <group name="duck" {...props}>
+   const hop = useBirdHop(rig);
+   return <group name="duck" {...props}
+      onPointerDown={event => {
+         if (event.button === 0) hop(event.point, event.timeStamp);
+         if (typeof onPointerDown === "function") onPointerDown(event);
+      }}
+      onClick={event => { if (typeof onClick === "function") onClick(event); }}>
       <primitive object={rig.model} dispose={null} />
       {animation === "sleep" && <Zzz />}
       {animation === "flap" && <ChickenDust />}

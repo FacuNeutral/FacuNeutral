@@ -9,7 +9,7 @@ import { isVegetation } from "../../shared/vegetationMotion";
 import { treeAnimation } from "../../objects/environmental/tree/Tree.animations";
 import type { SupplyVariant } from "../../objects/primary/supply-system/SupplySystem.types";
 
-export type SandboxVariant = EnclosureVariant | RockVariant | TreeVariant | HouseVariant | NestingBoxVariant | SupplyVariant | CropCoverVariant | "brown" | "white" | "rooster" | "tools-01" | "tools-02";
+export type SandboxVariant = EnclosureVariant | RockVariant | TreeVariant | HouseVariant | NestingBoxVariant | SupplyVariant | CropCoverVariant | "brown" | "white" | "black" | "rooster" | "tools-01" | "tools-02";
 
 export const SANDBOX_VARIANTS: Partial<Record<SandboxObject, { id: SandboxVariant; label: string }[]>> = {
    enclosure: [{ id: "wall", label: "Pared" }, { id: "wall-window", label: "Pared con ventana" }, { id: "wall-fan", label: "Pared con ventilador" }, { id: "wall-corner", label: "Esquina de pared" }, { id: "fence", label: "Cerca" }, { id: "fence-corner", label: "Esquina de cerca" }, { id: "gate", label: "Portón" }, { id: "double-gate", label: "Puerta doble alta" }, { id: "metal-fence", label: "Reja metálica negra · 1 tile" }, { id: "metal-gate", label: "Puerta doble de reja · 2 tiles" }, { id: "wall-brick-broken", label: "Pared de ladrillo rota" }],
@@ -19,7 +19,7 @@ export const SANDBOX_VARIANTS: Partial<Record<SandboxObject, { id: SandboxVarian
    "crop-cover": [{ id: "bed", label: "Bancal de prueba" }, { id: "garden", label: "Franja del huerto" }],
    rock: [{ id: "plain", label: "Normal" }, { id: "moss", label: "Con musgo" }],
    tree: [{ id: "apple", label: "Manzano" }, { id: "peach", label: "Duraznero" }],
-   chicken: [{ id: "brown", label: "Marrón" }, { id: "white", label: "Blanca" }, { id: "rooster", label: "Gallo" }],
+   chicken: [{ id: "brown", label: "Marrón" }, { id: "white", label: "Blanca" }, { id: "black", label: "Negra" }, { id: "rooster", label: "Gallo" }],
    tools: [{ id: "tools-01", label: "Soporte clásico (GLB)" }, { id: "tools-02", label: "Herramientas de mano (FBX)" }],
 };
 

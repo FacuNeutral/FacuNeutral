@@ -228,7 +228,7 @@ const LabModel = forwardRef<Group, { slot: SandboxSlot; terrain?: LabModelDefini
          )}
          <group position={[0, y, 0]} scale={scale}>
             {object === "duck" && <ObjectAppearance group="duck"><Duck animation={(animation === "crow" ? "idle" : animation) as DuckAnimation} /></ObjectAppearance>}
-            {object === "chicken" && variant !== "rooster" && <ObjectAppearance group="chicken"><Chicken scale={1} id="lab-hen" animation={(animation === "crow" ? "idle" : animation) as ChickenAnimation} variant={variant === "white" ? "white" : "brown"} /></ObjectAppearance>}
+            {object === "chicken" && variant !== "rooster" && <ObjectAppearance group="chicken"><Chicken scale={1} id="lab-hen" animation={(animation === "crow" ? "idle" : animation) as ChickenAnimation} variant={variant === "black" ? "black" : variant === "brown" ? "brown" : "white"} /></ObjectAppearance>}
             {object === "chicken" && variant === "rooster" && <ObjectAppearance group="chicken"><Rooster scale={1} id="lab-rooster" animation={animation as ChickenAnimation} /></ObjectAppearance>}
             {object === "farmer" && <ObjectAppearance group="farmer"><Farmer scale={1} id="lab-farmer" rotationY={-Math.PI / 2} animation={animation as FarmerAnimation} /></ObjectAppearance>}
             {object === "crop-cover" && <ObjectAppearance group="crop-cover"><CropCover id="lab-crop-cover" variant={variant === "garden" ? "garden" : "bed"} animation={animation as CropCoverAnimation} /></ObjectAppearance>}

@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useId, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { startTransition, useCallback, useEffect, useId, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { ChevronLeft, ChevronRight, Minus, Plus, House, Smartphone, Tablet, PanelRightOpen } from "lucide-react";
+import { create } from "zustand";
 import { PrimaryButton } from "@/components/ui/primary-button";
 import ScenarioPortrait from "./ScenarioPortrait";
 import { resolveReducedPortrait } from "@/assets/images/chat/farmer-v1/resource";
@@ -12,6 +13,7 @@ import DeveloperCredit from "./DeveloperCredit";
 import EnvironmentWeatherCard from "./EnvironmentWeatherCard";
 import ScenarioControlTools from "./ScenarioControlTools";
 import SensorIntroduction, { IntroductionLoadingStatus } from "./SensorIntroduction";
+import IntroductionBackdrop from "./IntroductionBackdrop";
 import { useScenarioControls } from "../state/scenarioControlsStore";
 import { CONTROL_IDS, type ControlId } from "../data/scenarioControls";
 import { INITIAL } from "../core/loadingContext";
@@ -20,9 +22,20 @@ import "./environment-designer.css";
 
 const { scenarios, stages, ui } = story;
 const Canvas = lazy(() => import("../Canvas"));
+// Keep the loading illustration terminal across designer/section remounts in this page session.
+let introductionLoadingCompleted = false;
+// Remember starting only until the page reloads, including across section remounts.
+const useStorySession = create(() => ({ started: false }));
 const POINTER_PARTICLE_COLORS: Record<string, string[]> = {
    leaves: ["#7fa94c", "#a9bd5b", "#537b35"], feathers: ["#fff6df", "#d9c8a7", "#bf9367"],
    straw: ["#ebc34e", "#f6da78", "#bd9238"], water: ["#71cfff", "#b5eaff", "#419edd"], sensor: ["#ff6975", "#ffb4bb"],
+   corn: ["#f2bb32", "#ffdc63", "#d99020"],
+};
+const POINTER_FEATHER_COLORS = {
+   white: ["#fff6df", "#e8dcc5", "#d9c8a7"],
+   brown: ["#67432c", "#92603c", "#ba8750", "#e8c982", "#fff0d4"],
+   black: ["#171c25", "#2b343d", "#40554f"],
+   duck: ["#875635", "#fff6df", "#287653"],
 };
 
 /** Decorative pointer feedback stays outside the application preview. */
@@ -32,6 +45,7 @@ function ScenarioPointer() {
       const root = effect.current!;
       const host = root.parentElement!;
       const ring = root.querySelector<HTMLElement>(".story-pointer-ring")!;
+      const position = root.querySelector<HTMLElement>(".story-pointer-position")!;
       const glow = root.querySelector<HTMLElement>(".story-pointer-glow")!;
       const burst = root.querySelector<HTMLElement>(".story-pointer-burst")!;
       let feathers: Animation[] = [];
@@ -39,18 +53,24 @@ function ScenarioPointer() {
       let ringPulse: Animation | undefined;
       let lastPick = -Infinity;
       let sensorHovered = false;
-      const kindAt = (event: PointerEvent, sensorsOnly = false) => {
+      let pointerFrame = 0;
+      let pointerX = 0, pointerY = 0;
+      let bounds: DOMRect | null = null;
+      const invalidateBounds = () => { bounds = null; };
+      const observer = new ResizeObserver(invalidateBounds);
+      observer.observe(host);
+      const kindAt = (event: PointerEvent, sensorsOnly = false, activate = false): { kind: string; featherPalette?: PointerPickRequest["featherPalette"] } => {
          const target = document.elementFromPoint(event.clientX, event.clientY) ?? event.target as Element;
-         if (target.closest(".sensor-card")) return "electric";
-         if (target.closest("button, a, input, select, textarea, [role='button']")) return "electric";
+         if (target.closest(".sensor-card")) return { kind: "electric" };
+         if (target.closest("button, a, input, select, textarea, [role='button']")) return { kind: "electric" };
          const canvas = target.closest(".story-scene")?.querySelector("canvas");
-         if (!canvas) return "electric";
-         const request: PointerPickRequest = { x: event.clientX, y: event.clientY, sensorsOnly, kind: null };
+         if (!canvas) return { kind: "electric" };
+         const request: PointerPickRequest = { x: event.clientX, y: event.clientY, sensorsOnly, activate, activationStamp: event.timeStamp, kind: null };
          canvas.dispatchEvent(new CustomEvent("canvas:pointer-pick", { detail: request }));
-         return request.kind ?? "dots";
+         return { kind: request.kind ?? "dots", featherPalette: request.featherPalette };
       };
       const clearFeathers = () => { feathers.forEach(animation => animation.cancel()); feathers = []; };
-      const hide = () => { root.dataset.visible = "false"; root.dataset.pressed = "false"; clearFeathers(); glowPulse?.cancel(); ringPulse?.cancel(); };
+      const hide = () => { cancelAnimationFrame(pointerFrame); root.dataset.visible = "false"; root.dataset.pressed = "false"; clearFeathers(); glowPulse?.cancel(); ringPulse?.cancel(); };
       const release = (event: PointerEvent) => {
          if (event.button !== 0 || root.dataset.pressed !== "true") return;
          const scale = getComputedStyle(ring).scale;
@@ -60,28 +80,34 @@ function ScenarioPointer() {
          glowPulse?.cancel();
          glowPulse = glow.animate([{ opacity: 1 }, { opacity: .5 }], { duration: 180, easing: "ease-out" });
       };
-      const move = (event: PointerEvent) => {
+      const updatePointer = (event: PointerEvent) => {
          const target = event.target;
          if (event.pointerType !== "mouse" || !(target instanceof Element) || target.closest(".story-app-panel, iframe") || document.elementFromPoint(event.clientX, event.clientY)?.closest(".story-app-panel, iframe")) {
             hide(); return;
          }
-         const bounds = host.getBoundingClientRect();
-         ring.style.left = `${event.clientX - bounds.left}px`;
-         ring.style.top = `${event.clientY - bounds.top}px`;
-         glow.style.transform = `translate3d(${event.clientX - bounds.left}px, ${event.clientY - bounds.top}px, 0)`;
+         bounds ??= host.getBoundingClientRect();
+         pointerX = event.clientX - bounds.left;
+         pointerY = event.clientY - bounds.top;
          if (!target.closest(".story-scene") || performance.now() - lastPick > 100) {
-            sensorHovered = kindAt(event, true) === "sensor";
+            sensorHovered = kindAt(event, true).kind === "sensor";
             lastPick = performance.now();
          }
+         position.style.transform = `translate3d(${pointerX}px, ${pointerY}px, 0)`;
+         glow.style.transform = `translate3d(${pointerX}px, ${pointerY}px, 0)`;
          root.dataset.sensor = String(sensorHovered);
          root.dataset.visible = "true";
       };
+      const move = (event: PointerEvent) => {
+         cancelAnimationFrame(pointerFrame);
+         pointerFrame = requestAnimationFrame(() => updatePointer(event));
+      };
       const click = (event: PointerEvent) => {
-         move(event);
+         cancelAnimationFrame(pointerFrame);
+         updatePointer(event);
          if (root.dataset.visible !== "true" || event.button !== 0) return;
-         burst.style.left = ring.style.left;
-         burst.style.top = ring.style.top;
-         const kind = kindAt(event);
+         burst.style.left = `${pointerX}px`;
+         burst.style.top = `${pointerY}px`;
+         const { kind, featherPalette } = kindAt(event, false, true);
          burst.dataset.kind = kind;
          root.dataset.sensor = String(kind === "sensor");
          clearFeathers();
@@ -98,11 +124,12 @@ function ScenarioPointer() {
                const x = Math.cos(angle), y = Math.sin(angle);
                const rotation = angle * 180 / Math.PI + 90;
                const size = .65 + Math.random() * .45;
-               const palette = POINTER_PARTICLE_COLORS[kind];
-               (feather as SVGElement).style.color = palette ? palette[Math.floor(Math.random() * palette.length)] : "inherit";
+               const palette = featherPalette ? POINTER_FEATHER_COLORS[featherPalette] : POINTER_PARTICLE_COLORS[kind];
+               (feather as SVGElement).style.color = palette ? palette[index % palette.length] : "inherit";
                return feather.animate([
                   { opacity: 0, transform: `translate(${x * 12}px, ${y * 12}px) rotate(${rotation}deg) scale(.4)`, offset: 0 },
                   { opacity: 1, transform: `translate(${x * 24}px, ${y * 24}px) rotate(${rotation + 12}deg) scale(${size})`, offset: .15 },
+                  { opacity: 1, offset: .75 },
                   { opacity: 0, transform: `translate(${x * distance}px, ${y * distance + 12}px) rotate(${rotation + 35 + Math.random() * 40}deg) scale(${size * .7})`, offset: 1 },
                ], { duration: kind === "electric" ? 150 + Math.random() * 90 : 450 + Math.random() * 180, easing: "ease-out" });
             });
@@ -115,6 +142,8 @@ function ScenarioPointer() {
       window.addEventListener("blur", hide);
       window.addEventListener("pointerup", release);
       window.addEventListener("pointercancel", hide);
+      window.addEventListener("resize", invalidateBounds);
+      window.addEventListener("scroll", invalidateBounds, true);
       return () => {
          host.removeEventListener("pointermove", move);
          host.removeEventListener("pointerover", move);
@@ -123,6 +152,10 @@ function ScenarioPointer() {
          window.removeEventListener("blur", hide);
          window.removeEventListener("pointerup", release);
          window.removeEventListener("pointercancel", hide);
+         window.removeEventListener("resize", invalidateBounds);
+         window.removeEventListener("scroll", invalidateBounds, true);
+         cancelAnimationFrame(pointerFrame);
+         observer.disconnect();
          clearFeathers();
          glowPulse?.cancel();
          ringPulse?.cancel();
@@ -130,13 +163,14 @@ function ScenarioPointer() {
    }, []);
    return <div ref={effect} className="story-pointer-effect" data-visible="false" aria-hidden="true">
       <span className="story-pointer-glow" />
-      <svg className="story-pointer-ring" width="48" height="48" viewBox="0 0 48 48"><circle cx="24" cy="24" r="18" pathLength="100" /><path className="story-pointer-mesh" d="M12 11v26m6-30v34m6-35v36m6-35v34m6-30v26M11 12h26M7 18h34M6 24h36M7 30h34M11 36h26" /></svg>
+      <span className="story-pointer-position"><svg className="story-pointer-ring" width="48" height="48" viewBox="0 0 48 48"><circle cx="24" cy="24" r="18" pathLength="100" /><path className="story-pointer-mesh" d="M12 11v26m6-30v34m6-35v36m6-35v34m6-30v26M11 12h26M7 18h34M6 24h36M7 30h34M11 36h26" /></svg></span>
       <div className="story-pointer-burst">{Array.from({ length: 8 }, (_, index) => <svg key={index} className="story-pointer-feather" width="14" height="20" viewBox="0 0 24 32">
          <g data-particle="feathers"><path className="story-pointer-feather-vane" d="M5 25C-1 17 10 1 20 2c3 10-2 23-15 23Z" /><path d="M3 30 18 5M7 23l-2-7m5 2 8-2m-5-3-1-6m-1 13 8-1" /></g>
          <g data-particle="leaves"><path d="M3 27C-2 12 9 2 21 2c0 15-5 25-18 25Z" fill="currentColor" /><path d="m2 30 15-23M8 21l8-1m-5-5-1-6" stroke="#e5edbb" strokeOpacity=".7" /></g>
          <path data-particle="straw" d="m6 30 7-28m0 27 7-24" strokeWidth="2.2" />
-         <path data-particle="water" d="M12 2C9 10 3 17 3 22a9 9 0 0 0 18 0c0-5-6-12-9-20Z" fill="currentColor" fillOpacity=".65" />
-         <path data-particle="dots" d="M17 16a5 5 0 1 1-10 0 5 5 0 0 1 10 0Z" fill="currentColor" fillOpacity=".4" />
+         <g data-particle="corn"><path d="M5 10C6 4 18 4 20 10l-1 14c-2 6-13 6-15 0Z" fill="currentColor" stroke="#99621d" /><path d="M8 10c2-2 5-2 8-1M8 14v8" stroke="#fff0a3" /></g>
+         <path data-particle="water" d="M12 2C9 10 3 17 3 22a9 9 0 0 0 18 0c0-5-6-12-9-20Z" fill="currentColor" />
+         <path data-particle="dots" d="M17 16a5 5 0 1 1-10 0 5 5 0 0 1 10 0Z" fill="currentColor" />
          <g data-particle="electric"><path d="M12 32V23l-6-6 12-7-6-10" strokeWidth="4" strokeOpacity=".18" /><path d="M12 32V23l-6-6 12-7-6-10" strokeWidth="1.2" /></g>
       </svg>)}</div>
    </div>;
@@ -224,6 +258,15 @@ function MenuSkeleton({ layout = "row", count = 4 }: { layout?: "row" | "column"
 /** Story navigation previews saved control profiles without rewriting the authored farm. */
 export default function EnvironmentDesigner({ children }: { children?: ReactNode }) {
    const no3D = useQuickRenderSettings(state => state.sceneMode === "off");
+   const [sceneRequested, setSceneRequested] = useState(false);
+   useEffect(() => {
+      // Paint the menu before evaluating the lazy 3D module and constructing its tree.
+      let second = 0;
+      const first = requestAnimationFrame(() => {
+         second = requestAnimationFrame(() => startTransition(() => setSceneRequested(true)));
+      });
+      return () => { cancelAnimationFrame(first); cancelAnimationFrame(second); };
+   }, []);
    const { database: portraitDatabase } = usePortraitDatabase();
    const controlProfile = useScenarioControls(state => state.database.selected);
    const portraitSettings = useScenarioControls(state => state.database.profiles[state.database.selected]);
@@ -239,13 +282,14 @@ export default function EnvironmentDesigner({ children }: { children?: ReactNode
    const [sceneLoading, setLoading] = useState(true);
    const loading = !no3D && sceneLoading;
    const [loadingSnapshot, setLoadingSnapshot] = useState(INITIAL);
-   const [started, setStarted] = useState(() => {
-      try { return localStorage.getItem("poultry-track:story-started") === "true"; } catch { return false; }
-   });
+   const started = useStorySession(state => state.started);
    useEffect(() => useQuickRenderSettings.subscribe((state, previous) => {
       if (state.sceneMode === "off" && previous.sceneMode !== "off") { setLoading(true); setLoadingSnapshot(INITIAL); }
    }), []);
-   const onLoadingComplete = useCallback(() => setLoading(false), []);
+   const onLoadingComplete = useCallback(() => {
+      introductionLoadingCompleted = true;
+      setLoading(false);
+   }, []);
    const [scenarioId, setScenarioId] = useState(story.initialScenarioId);
    const scenario = scenarios.find(entry => entry.id === scenarioId)!;
    const [stepId, setStepId] = useState(scenario.initialStepId);
@@ -350,26 +394,30 @@ export default function EnvironmentDesigner({ children }: { children?: ReactNode
          setAppSize("mobile");
          setAppMinimized(false);
       }
-      setStarted(true);
-      try { localStorage.setItem("poultry-track:story-started", "true"); } catch { /* Navigation works without storage. */ }
+      useStorySession.setState({ started: true });
       if (step.nextStepId) setStepId(step.nextStepId);
       else chooseScenario(scenario.nextScenarioId ?? story.initialScenarioId);
    };
    const nextDescription = step.nextStepId ? ui.nextLabel : scenario.nextScenarioId ? ui.nextScenarioLabel : ui.restartLabel;
-   const nextLabel = loading ? "Cargando" : started ? ui.nextLabel : "Comenzar";
+   const nextLabel = loading ? "Cargando" : introduction && !started ? "Comenzar" : ui.nextLabel;
    const progress = loading ? Math.max(0, Math.min(100, loadingSnapshot.progress)) : 100;
 
    return <div ref={hostRef} className="environment-designer" data-introduction={introduction} data-scenario={scenario.id} data-hud-layout={compactHud ? "compact" : "regular"} data-loading={loading} aria-busy={loading} data-app-size={appSize} data-app-layout={appOverlay ? "overlay" : "docked"} data-app-minimized={appMinimized} style={{ "--app-preview-width": `${appWidth}px`, "--story-hud-inset": `${hudInset}px` } as CSSProperties}>
       <ScenarioPointer />
       <div className="story-workspace" inert={overlayOpen}>
-      <div className="story-scene">{no3D ? <div className="canvas-ui-only" role="status">Vista de interfaz · 3D desactivado</div> : <Suspense fallback={null}><Canvas inlineLoading onLoadingProgress={setLoadingSnapshot} presentation showDiagnostics controlProfile={controlProfile} viewControlsRef={viewControls} onLoadingComplete={onLoadingComplete} /></Suspense>}</div>
+      <div className="story-scene">
+         {introduction && <IntroductionBackdrop progress={progress} complete={!loading || introductionLoadingCompleted} />}
+         <div className="story-live-scene" aria-hidden={introduction} inert={introduction}>
+            {no3D ? <div className="canvas-ui-only" role="status">Vista de interfaz · 3D desactivado</div> : sceneRequested && <Suspense fallback={null}><Canvas background={introduction} inlineLoading onLoadingProgress={setLoadingSnapshot} presentation showDiagnostics controlProfile={controlProfile} viewControlsRef={viewControls} onLoadingComplete={onLoadingComplete} /></Suspense>}
+         </div>
+      </div>
       <EnvironmentWeatherCard loading={loading} controlProfile={controlProfile} />
       <nav ref={cameraToolsRef} className="story-camera-tools story-glass" style={{ "--camera-button-count": appMinimized ? 4 : 3 } as CSSProperties} aria-label={ui.viewControls.label} inert={loading} aria-hidden={loading}>
          {loading && <MenuSkeleton layout="column" count={appMinimized ? 4 : 3} />}
          {appMinimized && <button disabled={appLocked} aria-label={ui.appPreview.restore} title={appLocked ? "Comienza el recorrido para abrir la aplicación" : ui.appPreview.restore} aria-expanded={false} aria-controls="story-app-content" onClick={() => { if (!appLocked) setAppMinimized(false); }}><PanelRightOpen size={18} /></button>}
-         <button aria-label={ui.viewControls.zoomIn} title={ui.viewControls.zoomIn} onClick={() => viewControls.current?.zoom(1.2)}><Plus size={26} /></button>
-         <button aria-label={ui.viewControls.zoomOut} title={ui.viewControls.zoomOut} onClick={() => viewControls.current?.zoom(1 / 1.2)}><Minus size={26} /></button>
-         <button aria-label={ui.viewControls.reset} title={ui.viewControls.reset} onClick={() => viewControls.current?.reset()}><House size={22} /></button>
+         <button disabled={introduction} aria-label={ui.viewControls.zoomIn} title={ui.viewControls.zoomIn} onClick={() => viewControls.current?.zoom(1.2)}><Plus size={26} /></button>
+         <button disabled={introduction} aria-label={ui.viewControls.zoomOut} title={ui.viewControls.zoomOut} onClick={() => viewControls.current?.zoom(1 / 1.2)}><Minus size={26} /></button>
+         <button disabled={introduction} aria-label={ui.viewControls.reset} title={ui.viewControls.reset} onClick={() => viewControls.current?.reset()}><House size={22} /></button>
       </nav>
       <div className="story-hud">
       <div className="story-top" inert={loading} aria-hidden={loading}>

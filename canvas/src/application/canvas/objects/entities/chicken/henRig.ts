@@ -1,4 +1,38 @@
 import { Bone, Box3, Float32BufferAttribute, Group, Mesh, Material, Skeleton, SkinnedMesh, Uint16BufferAttribute, Vector3, MathUtils } from "three";
+import type { ChickenVariant } from "./Chicken.types";
+
+/** Recolor only pale feathers, preserving the painted detail, eyes, comb, beak and feet. */
+function decoratePlumage(material: Material, variant: ChickenVariant) {
+   if (variant === "white") return;
+   material.onBeforeCompile = (shader) => {
+      shader.vertexShader = `varying vec3 henRestPosition;\n${shader.vertexShader}`.replace(
+         "#include <begin_vertex>", "#include <begin_vertex>\nhenRestPosition = position;");
+      shader.fragmentShader = `varying vec3 henRestPosition;\n${shader.fragmentShader}`.replace(
+         "#include <color_fragment>", `#include <color_fragment>
+         vec3 featherSource = diffuseColor.rgb;
+         float featherMask = smoothstep(0.22, 0.36, featherSource.b / max(featherSource.r, 0.001))
+            * smoothstep(0.055, 0.12, featherSource.r);
+         float featherLight = dot(featherSource, vec3(0.2126, 0.7152, 0.0722));
+         // Preserve the atlas's shadow-to-tip contrast in linear space, even on dark feathers.
+         float featherRelief = pow(clamp(featherLight / 0.72, 0.0, 1.4), 1.55);
+         vec3 p = henRestPosition;
+         ${variant === "brown" ? `
+         float neck = smoothstep(0.58, 0.82, p.y);
+         vec3 pigment = mix(vec3(0.27, 0.095, 0.027), vec3(0.73, 0.42, 0.13), neck);
+         // Follow the atlas's painted feather tips rather than adding geometric spots.
+         float paleTips = smoothstep(0.66, 0.86, featherLight) * smoothstep(0.1, 0.25, abs(p.x));
+         pigment = mix(pigment, vec3(0.92, 0.84, 0.67), paleTips * (1.0 - neck));
+         vec3 plumage = pigment * (0.16 + featherRelief * 0.94);
+         ` : `
+         float sheen = smoothstep(-0.2, 0.25, p.z) * smoothstep(0.3, 0.75, p.y);
+         vec3 pigment = mix(vec3(0.062, 0.070, 0.087), vec3(0.064, 0.098, 0.089), sheen);
+         vec3 plumage = pigment * (0.1 + featherRelief * 1.15);
+         `}
+         diffuseColor.rgb = mix(featherSource, plumage, featherMask);
+      `);
+   };
+   material.customProgramCacheKey = () => `hen-plumage-${variant}-v4`;
+}
 
 export type BirdRigSpec = {
    rest: { body: readonly [number, number, number]; head: readonly [number, number, number]; wing: readonly [number, number, number]; foot: readonly [number, number, number] };
@@ -25,7 +59,7 @@ export const ROOSTER_SPEC: BirdRigSpec = {
 };
 
 /** Add an instance-owned skin to the original hen mesh without changing its UVs or materials. */
-export function createHenRig(source: Group, spec: BirdRigSpec = HEN_SPEC) {
+export function createHenRig(source: Group, spec: BirdRigSpec = HEN_SPEC, variant: ChickenVariant = "white") {
    source.updateMatrixWorld(true);
    const bounds = new Box3().setFromObject(source);
    const center = bounds.getCenter(new Vector3());
@@ -82,6 +116,7 @@ export function createHenRig(source: Group, spec: BirdRigSpec = HEN_SPEC) {
       geometry.computeBoundingSphere();
       const material = Array.isArray(node.material) ? node.material.map((m) => m.clone()) : node.material.clone();
       materials.push(...(Array.isArray(material) ? material : [material]));
+      for (const entry of Array.isArray(material) ? material : [material]) decoratePlumage(entry, variant);
       const mesh = new SkinnedMesh(geometry, material);
       mesh.name = node.name || "bird-plumage";
       mesh.boundingBox = geometry.boundingBox!.clone();

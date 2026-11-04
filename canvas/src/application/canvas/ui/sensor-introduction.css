@@ -34,17 +34,39 @@
 .sensor-visual { position: relative; width: 100%; height: 100%; min-height: 0; max-height: 142px; isolation: isolate; transition: max-height 240ms ease; }
 .sensor-visual[data-revealed="true"]:has(.sensor-measurements li:nth-child(6)) { max-height: 208px; }
 .sensor-art-fragments { position: absolute; inset: 0; pointer-events: none; }
-.sensor-build-piece { display: grid; place-items: center; width: 100%; height: 100%; animation: sensor-piece-build 820ms cubic-bezier(.16, 1, .3, 1) both; animation-delay: var(--build-delay, 0ms); }
-@keyframes sensor-piece-build { from { opacity: 0; transform: translate(var(--fragment-x, 0px), var(--fragment-y, 14px)) rotate(var(--fragment-turn, 0deg)) scale(.8); filter: blur(3px); } to { opacity: 1; transform: none; filter: none; } }
+.sensor-art-single { position: absolute; inset: 0; display: grid; place-items: center; }
+.sensor-art-single[data-hidden="true"] { visibility: hidden; }
+.sensor-art-single[data-hidden="true"] .sensor-illustration * { animation-play-state: paused; }
+.sensor-build-piece { display: grid; place-items: center; width: 100%; height: 100%; }
+[data-phase="build"] > .sensor-art-fragment .sensor-build-piece { animation: sensor-piece-build 820ms cubic-bezier(.16, 1, .3, 1) both; animation-delay: var(--build-delay, 0ms); }
+/* Fragment snapshots stay static; only the settled illustration animates internally. */
+.sensor-art-fragment .sensor-illustration * { animation: none !important; }
+.sensor-network-visual:not([data-revealed="true"]) .sensor-network-links .sensor-illustration * { animation-play-state: paused; }
+@keyframes sensor-piece-build { from { opacity: 0; transform: translate(var(--fragment-x, 0px), var(--fragment-y, 14px)) rotate(var(--fragment-turn, 0deg)) scale(.8); } to { opacity: 1; transform: none; } }
 .sensor-art-fragment {
- position: absolute; inset: 0; display: grid; place-items: center; opacity: 1; transform: translate(0, 0) rotate(0) scale(1); filter: blur(0);
- transition: transform 340ms cubic-bezier(.2, .7, .3, 1), opacity 260ms ease, filter 300ms ease;
+ position: absolute; inset: 0; display: grid; place-items: center; opacity: 1; transform: translate(0, 0) rotate(0) scale(1); will-change: transform, opacity;
+ transition: transform 340ms cubic-bezier(.2, .7, .3, 1), opacity 260ms ease;
  transition-delay: calc(150ms + var(--fragment-delay));
 }
-.sensor-visual[data-revealed="true"] .sensor-art-fragment {
- opacity: 0; transform: translate(var(--fragment-x), var(--fragment-y)) rotate(var(--fragment-turn)) scale(.65); filter: blur(3px);
+.sensor-visual:not(.sensor-network-visual)[data-revealed="true"] .sensor-art-fragment {
+ opacity: 0; transform: translate(var(--fragment-x), var(--fragment-y)) rotate(var(--fragment-turn)) scale(.65);
  transition-delay: var(--fragment-delay);
 }
+[data-phase="disperse"] > .sensor-art-fragment { transition: none; animation: sensor-fragment-disperse 340ms cubic-bezier(.2, .7, .3, 1) both; animation-delay: var(--fragment-delay); }
+[data-phase="assemble"] > .sensor-art-fragment { transition: none; animation: sensor-fragment-disperse 340ms cubic-bezier(.2, .7, .3, 1) both reverse; animation-delay: calc(150ms + var(--fragment-delay)); }
+@keyframes sensor-fragment-disperse {
+ from { opacity: 1; transform: translate(0, 0) rotate(0) scale(1); }
+ to { opacity: 0; transform: translate(var(--fragment-x), var(--fragment-y)) rotate(var(--fragment-turn)) scale(.65); }
+}
+.sensor-fragment-images { display: grid; place-items: center; width: 100%; height: 100%; }
+.sensor-fragment-images .sensor-illustration { grid-area: 1 / 1; filter: none; object-fit: contain; }
+.sensor-fragment-blur { opacity: 0; }
+[data-phase="disperse"] .sensor-fragment-sharp, [data-phase="assemble"] .sensor-fragment-blur { animation: sensor-fragment-fade 340ms ease both; animation-delay: var(--fragment-delay); }
+[data-phase="disperse"] .sensor-fragment-blur, [data-phase="assemble"] .sensor-fragment-sharp { animation: sensor-fragment-fade 340ms ease both reverse; animation-delay: var(--fragment-delay); }
+[data-phase="assemble"] :is(.sensor-fragment-sharp, .sensor-fragment-blur) { animation-delay: calc(150ms + var(--fragment-delay)); }
+[data-phase="build"] .sensor-fragment-blur { animation: sensor-fragment-fade 820ms ease both; animation-delay: var(--build-delay); }
+[data-phase="build"] .sensor-fragment-sharp { animation: sensor-fragment-fade 820ms ease both reverse; animation-delay: var(--build-delay); }
+@keyframes sensor-fragment-fade { from { opacity: 1; } to { opacity: 0; } }
 .sensor-measurements {
  --measurement-green: #48b8a3;
  position: absolute; inset: 0; display: grid; padding: 0 3px;
@@ -74,21 +96,21 @@
 @keyframes sensor-metric-icon { 0%, 32%, 94%, 100% { opacity: 1; transform: translateY(0) scale(1); filter: blur(0); } 42%, 84% { opacity: 0; transform: translateY(-6px) scale(.65); filter: blur(3px); } }
 @keyframes sensor-metric-value { 0%, 32%, 94%, 100% { opacity: 0; transform: translateY(6px) scale(.75); filter: blur(3px); } 44%, 82% { opacity: 1; transform: translateY(0) scale(1); filter: blur(0); } }
 .sensor-diamonds {
- position: absolute; z-index: -1; left: var(--sensor-center-x, 50%); top: var(--sensor-center-y, 50%); width: var(--sensor-card-size, 280px); aspect-ratio: 1;
- pointer-events: none; opacity: 0; transform: translate(-50%, -50%) scale(.92);
- transition: left 160ms ease-out, top 160ms ease-out, width 160ms ease-out, opacity 220ms ease, transform 320ms ease-out;
+ position: absolute; z-index: -1; left: 0; top: 0; width: var(--sensor-card-size, 280px); aspect-ratio: 1;
+ pointer-events: none; opacity: 0; transform: translate3d(calc(var(--sensor-center-x, 290px) - 50%), calc(var(--sensor-center-y, 205px) - 50%), 0) scale(.92); will-change: transform;
+ transition: opacity 220ms ease, transform 160ms ease-out;
 }
-.sensor-grid[data-active="true"] .sensor-diamonds { opacity: .65; transform: translate(-50%, -50%) scale(1); }
+.sensor-grid[data-active="true"] .sensor-diamonds { opacity: .65; transform: translate3d(calc(var(--sensor-center-x, 290px) - 50%), calc(var(--sensor-center-y, 205px) - 50%), 0) scale(1); }
 .sensor-diamonds i { position: absolute; inset: -12%; border: 1px solid color-mix(in srgb, var(--story-accent) 24%, transparent); transform: rotate(45deg); animation: sensor-diamond-turn 22s linear infinite; animation-play-state: paused; }
-.sensor-diamonds i::after { content: ""; position: absolute; inset: -1px; padding: 1px; background: conic-gradient(from var(--diamond-trail-angle), transparent 0deg 205deg, color-mix(in srgb, var(--story-accent) 10%, transparent) 250deg, var(--story-accent) 345deg, transparent 360deg); mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0); mask-composite: exclude; filter: drop-shadow(0 0 4px var(--story-accent)); animation: sensor-diamond-trail 3s linear infinite; animation-play-state: paused; }
-.sensor-grid[data-active="true"] .sensor-diamonds i, .sensor-grid[data-active="true"] .sensor-diamonds i::after { animation-play-state: running; }
+.sensor-diamonds i > span { position: absolute; inset: -1px; padding: 1px; mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0); mask-composite: exclude; filter: drop-shadow(0 0 4px var(--story-accent)); overflow: hidden; }
+.sensor-diamonds i > span::before { content: ""; position: absolute; inset: -25%; background: conic-gradient(transparent 0deg 205deg, color-mix(in srgb, var(--story-accent) 10%, transparent) 250deg, var(--story-accent) 345deg, transparent 360deg); animation: sensor-diamond-trail 3s linear infinite; animation-play-state: paused; will-change: transform; }
+.sensor-grid[data-active="true"] .sensor-diamonds i, .sensor-grid[data-active="true"] .sensor-diamonds i > span::before { animation-play-state: running; }
 .sensor-diamonds i:nth-child(2) { animation-duration: 28s; animation-direction: reverse; }
-.sensor-diamonds i:nth-child(2)::after { animation-duration: 4s; animation-delay: -1s; }
+.sensor-diamonds i:nth-child(2) > span::before { animation-duration: 4s; animation-delay: -1s; }
 .sensor-diamonds i:nth-child(3) { animation-duration: 34s; }
-.sensor-diamonds i:nth-child(3)::after { animation-duration: 5s; animation-delay: -2s; }
-@property --diamond-trail-angle { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
+.sensor-diamonds i:nth-child(3) > span::before { animation-duration: 5s; animation-delay: -2s; }
 @keyframes sensor-diamond-turn { to { rotate: 360deg; } }
-@keyframes sensor-diamond-trail { to { --diamond-trail-angle: 360deg; } }
+@keyframes sensor-diamond-trail { to { transform: rotate(360deg); } }
 .sensor-diamonds i:nth-child(2) { inset: -30%; opacity: .65; }
 .sensor-diamonds i:nth-child(3) { inset: -48%; opacity: .35; }
 .introduction-loading-status { position: absolute; left: 50%; bottom: calc(100% + 24px); transform: translateX(-50%); display: grid; gap: 6px; color: #e2e4e3; font-size: 13px; white-space: nowrap; pointer-events: none; text-shadow: 0 2px 8px #000; }
@@ -213,16 +235,17 @@
 .sensor-carousel-pagination button::after { content: ""; width: 5px; height: 5px; border-radius: 50%; background: #7a9188; transition: background 150ms ease, transform 150ms ease; }
 .sensor-carousel-pagination button[aria-current]::after { background: #3de0c5; transform: scale(1.4); }
 .sensor-carousel-pagination button:focus-visible { outline: 1px solid #3de0c5; }
-@media (prefers-reduced-motion: reduce) { .sensor-card, .sensor-card::before, .sensor-card::after, .sensor-diamonds { transition: none; } .sensor-card-content, .introduction-loading-status i, .sensor-diamonds i, .sensor-diamonds i::after { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .sensor-card, .sensor-card::before, .sensor-card::after, .sensor-diamonds { transition: none; } .sensor-card-content, .introduction-loading-status i, .sensor-diamonds i, .sensor-diamonds i > span::before { animation: none; } }
 @media (prefers-reduced-motion: reduce) {
  .sensor-build-piece, .sensor-network-router, .sensor-network-packet, .sensor-camera-lens, .sensor-camera-scan, .sensor-illustration :is(path, circle, ellipse) { animation: none !important; }
  .sensor-network-router, .sensor-network-links, .sensor-network-links > g > path, .sensor-card figcaption p { transition: none; }
- .sensor-art-fragment, .sensor-measurements li { transition: none; filter: none; }
+ .sensor-art-fragment, .sensor-measurements li { transition: none; filter: none; animation: none !important; }
+ .sensor-fragment-images .sensor-illustration { animation: none !important; }
+ .sensor-fragment-images .sensor-fragment-sharp { opacity: 1; }
+ .sensor-fragment-images .sensor-fragment-blur { opacity: 0; }
  .sensor-visual[data-revealed="true"] .sensor-art-fragment { transform: none; filter: none; }
  .sensor-visual[data-revealed="true"] .sensor-measurement-swap > svg { display: none; animation: none; }
  .sensor-visual[data-revealed="true"] .sensor-measurement-value { animation: none; opacity: 1; }
  .sensor-weather-cups, .sensor-weather-rain, .sensor-weather-wind { animation: none; }
  .sensor-grid[data-carousel="true"] .sensor-card:nth-of-type(n), .sensor-carousel-pagination button::after { transition: none; }
 }
-
-.sensor-network-router-piece { position: absolute; inset: 0; display: grid; place-items: center; }

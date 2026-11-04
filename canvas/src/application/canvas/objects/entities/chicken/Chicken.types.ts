@@ -6,13 +6,13 @@ export type ChickenVec3 = [x: number, y: number, z: number];
 
 export type ChickenAnimation = "idle" | "walk" | "peck" | "sleep" | "flap" | "crow";
 
-/** Plumage: brown with blonde, or cream white. */
-export type ChickenVariant = "brown" | "white";
+/** Original cream white, chestnut with blonde/white feathers, or charcoal black. */
+export type ChickenVariant = "brown" | "white" | "black";
 
 export interface ChickenProps {
    /** Current animation state. Defaults to `idle`. */
    animation?: ChickenAnimation;
-   /** Plumage palette. Defaults to `brown`. */
+   /** Plumage palette. Defaults to the original `white`. */
    variant?: ChickenVariant;
    /** Stable ID, sent back through `onSelect`. */
    id?: string;

@@ -14596,6 +14596,20 @@
           "sensorLedMode": "data",
           "size": 0.9,
           "free": true
+        },
+        {
+          "id": "9a233c92-c996-40eb-b379-8a05fe90bbfa",
+          "object": "chicken",
+          "variant": "black",
+          "position": [
+            -3,
+            0,
+            -1.5
+          ],
+          "rotation": 0,
+          "animation": "idle",
+          "size": 1.55,
+          "free": false
         }
       ]
     },

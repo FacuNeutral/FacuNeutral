@@ -11,6 +11,7 @@ import ChickenDust from "./ChickenDust";
 import { Crow, Zzz } from "./ChickenStatusEffects";
 import type { ChickenProps } from "./Chicken.types";
 import { ENTITY_GROWTH } from "../entityScale";
+import { useBirdHop } from "../../../shared/useBirdHop";
 
 export const ROOSTER_SCALE = 1.1;
 
@@ -26,6 +27,7 @@ export default function Rooster({
    const rig = useMemo(() => createHenRig(scene, ROOSTER_SPEC), [scene]);
    useEffect(() => () => rig.dispose(), [rig]);
    useHenAnimation(rig, animation, ROOSTER_SPEC);
+   const hop = useBirdHop(rig);
 
    return (
       <group
@@ -33,14 +35,8 @@ export default function Rooster({
          position={position}
          rotation={[0, rotationY, 0]}
          scale={scale * ROOSTER_SCALE}
-         onClick={
-            onSelect
-               ? (event) => {
-                    event.stopPropagation();
-                    onSelect(id);
-                 }
-               : undefined
-         }
+         onPointerDown={(event) => { if (event.button === 0) hop(event.point, event.timeStamp); }}
+         onClick={(event) => { if (onSelect) { event.stopPropagation(); onSelect(id); } }}
       >
          {/* The GLB faces +Z; the chicken contract faces +X. */}
          <primitive object={rig.model} rotation={[0, Math.PI / 2, 0]} dispose={null} />

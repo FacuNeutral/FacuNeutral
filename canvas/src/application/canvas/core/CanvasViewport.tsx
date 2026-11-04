@@ -31,8 +31,11 @@ const createRenderer = (defaults: WebGLRendererParameters) => limitCanvasRendere
 
 export interface PointerPickRequest {
    x: number; y: number; sensorsOnly: boolean;
+   activate?: boolean;
+   activationStamp?: number;
    objectId?: string;
-   kind: "leaves" | "feathers" | "dots" | "straw" | "water" | "sensor" | null;
+   featherPalette?: "white" | "brown" | "black" | "duck";
+   kind: "leaves" | "feathers" | "dots" | "straw" | "corn" | "water" | "sensor" | null;
 }
 
 /** Resolve decorative pointer feedback on demand without adding a render loop. */
@@ -139,8 +142,17 @@ function ScenarioPointerPicking({ scenario }: { scenario?: Scenario }) {
             const name = names.join(" ").toLowerCase();
             if (object?.object.startsWith("sensor-") || /sensor/.test(name)) request.kind = "sensor";
             else if (request.sensorsOnly) continue;
-            else if (object?.object === "chicken" || object?.object === "duck") request.kind = "feathers";
+            else if (object?.object === "chicken" || object?.object === "duck") {
+               request.kind = "feathers";
+               request.featherPalette = object.object === "duck" ? "duck" : object.variant === "black" ? "black" : object.variant === "brown" || object.variant === "rooster" ? "brown" : "white";
+               if (request.activate) {
+                  for (let parent: Object3D | null = mesh; parent; parent = parent.parent) {
+                     if (typeof parent.userData.requestBirdHop === "function") { parent.userData.requestBirdHop(hit.point, request.activationStamp); break; }
+                  }
+               }
+            }
             else if (object?.object === "farmer") request.kind = "dots";
+            else if (object?.object === "supply-system") request.kind = object.variant === "corn" ? "corn" : "water";
             else if (material.userData.textureGroup === "water" || /water|puddle/.test(name)) request.kind = "water";
             else if (material.userData.corralPaint === "floor" || /corral-board-floor|litter|straw/.test(name)) request.kind = "straw";
             else if (object && ["rock", "tree", "round-leaf", "long-leaf", "flowers"].includes(object.object)) request.kind = "leaves";
@@ -157,14 +169,18 @@ function ScenarioPointerPicking({ scenario }: { scenario?: Scenario }) {
    return null;
 }
 
-/** Drive the entire R3F frame (animations, controls and effects) at at most 60 Hz. */
-export function CappedFrameLoop({ active }: { active: boolean }) {
+/** Prepare at normal speed, then pause the hidden scene until the introduction ends. */
+export function CappedFrameLoop({ active, background = false, prepared = false }: { active: boolean; background?: boolean; prepared?: boolean }) {
    const advance = useThree(state => state.advance);
    const clock = useThree(state => state.clock);
+   const gl = useThree(state => state.gl);
+   const size = useThree(state => state.size);
+   const dpr = useThree(state => state.viewport.dpr);
    useEffect(() => {
       if (!active) return;
       const interval = 1000 / 60;
       let request = 0;
+      let finalFrames = 0;
       let previous = performance.now();
       let elapsed = clock.elapsedTime;
       let budget = 0;
@@ -179,10 +195,24 @@ export function CappedFrameLoop({ active }: { active: boolean }) {
          // Retain fractional cadence on high-refresh displays without catch-up renders.
          budget = (budget + 0.000001) % interval;
          advance(elapsed, true);
+         if (background && prepared && ++finalFrames >= 2) {
+            cancelAnimationFrame(request);
+            request = 0;
+            gl.domElement.dataset.renderState = "paused";
+         }
       };
+      const refresh = () => {
+         if (!background || !prepared || request) return;
+         finalFrames = 0;
+         previous = performance.now();
+         gl.domElement.dataset.renderState = "settling";
+         request = requestAnimationFrame(frame);
+      };
+      gl.domElement.dataset.renderState = background ? prepared ? "settling" : "background" : "running";
       request = requestAnimationFrame(frame);
-      return () => cancelAnimationFrame(request);
-   }, [active, advance, clock]);
+      gl.domElement.addEventListener("canvas:refresh", refresh);
+      return () => { cancelAnimationFrame(request); gl.domElement.removeEventListener("canvas:refresh", refresh); };
+   }, [active, advance, clock, gl, background, prepared, size, dpr]);
    return null;
 }
 
@@ -231,6 +261,8 @@ export interface CanvasViewControls {
 
 export interface CanvasViewportProps {
    children?: ReactNode;
+   background?: boolean;
+   initialZoomPercent?: number;
    controlsEnabled?: boolean;
    onPointerMissed?: () => void;
    loadingScene?: Scenario;
@@ -257,7 +289,7 @@ export default function CanvasViewport(props: CanvasViewportProps) {
    return persistent ? <div ref={host} className="relative h-full w-full" /> : <CanvasViewportRenderer {...props} />;
 }
 
-export function CanvasViewportRenderer({ children, controlsEnabled = true, onPointerMissed, loadingScene, debugDpr, showDiagnostics = true, viewControlsRef, inlineLoading, onLoadingProgress, onLoadingComplete, onLoadingFinishing, active = true }: CanvasViewportProps & { active?: boolean }) {
+export function CanvasViewportRenderer({ children, background = false, initialZoomPercent, controlsEnabled = true, onPointerMissed, loadingScene, debugDpr, showDiagnostics = true, viewControlsRef, inlineLoading, onLoadingProgress, onLoadingComplete, onLoadingFinishing, active = true }: CanvasViewportProps & { active?: boolean }) {
    const [preparedId, setPreparedId] = useState<string | null>(null);
    const sessionId = loadingScene?.id ?? "preview";
    const prepared = preparedId === sessionId;
@@ -274,13 +306,21 @@ export function CanvasViewportRenderer({ children, controlsEnabled = true, onPoi
       }
    }, [retiredLoadingId, sessionId, onLoadingComplete, onLoadingFinishing]);
    const cameraRef = useRef<OrthographicCamera | null>(null);
+   const canvasRef = useRef<HTMLCanvasElement | null>(null);
    const metricsRef = useRef<ViewportSample | null>(null);
    const [metricsVisible, setMetricsVisible] = useState(true);
    const captureMetrics = useCallback((metrics: ViewportSample) => { metricsRef.current = metrics; }, []);
    const orbitRef = useRef<OrbitControlsImpl | null>(null);
    useEffect(() => {
-      if (prepared) orbitRef.current?.saveState();
-   }, [prepared]);
+      if (!prepared) return;
+      if (initialZoomPercent !== undefined && cameraRef.current) {
+         cameraRef.current.zoom = INITIAL_ZOOM * initialZoomPercent / 100;
+         cameraRef.current.updateProjectionMatrix();
+         orbitRef.current?.update();
+         canvasRef.current?.dispatchEvent(new Event("canvas:refresh"));
+      }
+      orbitRef.current?.saveState();
+   }, [prepared, initialZoomPercent]);
    useImperativeHandle(viewControlsRef, () => ({
       zoom: factor => {
          const camera = cameraRef.current;
@@ -288,23 +328,25 @@ export function CanvasViewportRenderer({ children, controlsEnabled = true, onPoi
          camera.zoom = Math.max(5, Math.min(600, camera.zoom * factor));
          camera.updateProjectionMatrix();
          orbitRef.current?.update();
+         canvasRef.current?.dispatchEvent(new Event("canvas:refresh"));
       },
-      reset: () => orbitRef.current?.reset(),
+      reset: () => { orbitRef.current?.reset(); canvasRef.current?.dispatchEvent(new Event("canvas:refresh")); },
    }), [controlsEnabled]);
    const debug = useCanvasDebug();
    const fullScene = loadingScene;
-   const showCounter = import.meta.env.VITE_PRODUCTION?.toLowerCase() !== "true" && active && showDiagnostics && prepared && debugDpr === undefined;
+   const paused = background && prepared;
+   const showCounter = import.meta.env.VITE_PRODUCTION?.toLowerCase() !== "true" && active && !paused && showDiagnostics && prepared && debugDpr === undefined;
    return (
       <CanvasResolutionBoundary requestedDpr={debugDpr ?? debug?.dpr ?? (loadingScene ? optimizationPolicy(loadingScene.optimization?.mode ?? DEFAULT_OPTIMIZATION.mode).dpr : undefined)}>{dpr => <>
          <LoadingSession inline={inlineLoading} onProgress={onLoadingProgress} key={fullScene?.id ?? "preview"} cacheInput={fullScene ? [fullScene, debug, useTerrainTextureQuality.getState().quality, useTerrainTextureTuning.getState()] : undefined} settings={fullScene?.loading} atmosphere={fullScene?.atmosphere} onComplete={handleLoadingComplete} onFinishing={onLoadingFinishing}>
          {showCounter && <FpsCounter cameraRef={cameraRef} initialZoom={INITIAL_ZOOM} metricsRef={metricsRef} onVisibilityChange={setMetricsVisible} />}
-         <R3FCanvas frameloop="never" onCreated={({ camera }) => { cameraRef.current = camera as OrthographicCamera; }} onPointerMissed={active ? onPointerMissed : undefined} orthographic shadows="percentage" dpr={dpr} gl={createRenderer} camera={INITIAL_CAMERA}>
-            <CappedFrameLoop active={active} />
-            {active && <ScenarioPointerPicking scenario={loadingScene} />}
+         <R3FCanvas frameloop="never" onCreated={({ camera, gl }) => { cameraRef.current = camera as OrthographicCamera; canvasRef.current = gl.domElement; }} onPointerMissed={active ? onPointerMissed : undefined} orthographic shadows="percentage" dpr={dpr} gl={createRenderer} camera={INITIAL_CAMERA}>
+            <CappedFrameLoop active={active} background={background} prepared={prepared} />
+            {active && !background && <ScenarioPointerPicking scenario={loadingScene} />}
             {showCounter && metricsVisible && <ViewportMetrics onSample={captureMetrics} />}
             {active && <CanvasCaptureBridge />}
             {retiredLoadingId !== sessionId && <LoadingHologramRenderer />}
-            <OrbitControls ref={orbitRef} makeDefault enabled={active && controlsEnabled} />
+            <OrbitControls ref={orbitRef} makeDefault enabled={active && !background && controlsEnabled} />
             <Suspense fallback={null}>{children}{!fullScene && !prepared && <PrepareInitialShaders onReady={onPrepared} />}</Suspense>
          </R3FCanvas>
          </LoadingSession>
