@@ -120,6 +120,7 @@ const ENVIRONMENT_OBJECTS: { id: SandboxObject; label: string }[] = [
 
 const FARMER_ANIMATIONS: { id: FarmerAnimation; label: string }[] = [
    { id: "idle", label: "Reposo" },
+   { id: "wave", label: "Saludar (3,2 s)" },
    { id: "walk", label: "Caminar" },
    { id: "relax", label: "Relajada" },
    { id: "herding", label: "Arrear animales" },

@@ -66,7 +66,9 @@
         "scene": true,
         "duration": 0,
         "loop": false,
-        "overrides": {},
+        "overrides": {
+          "infrared": "off"
+        },
         "events": [
           {
             "kind": "entity",
@@ -236,6 +238,11 @@
         "loop": false,
         "overrides": {},
         "events": [],
+        "farmerRoutine": {
+          "kind": "open-corral",
+          "herdingSeconds": 2,
+          "speed": 1.25
+        },
         "birdRoutine": {
           "kind": "wake-and-disperse",
           "sleepSeconds": 3,
@@ -278,11 +285,6 @@
               -3.5
             ]
           }
-        },
-        "farmerRoutine": {
-          "kind": "open-corral",
-          "herdingSeconds": 2,
-          "speed": 1.25
         }
       }
     ],

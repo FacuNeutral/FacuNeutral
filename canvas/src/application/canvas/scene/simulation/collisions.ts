@@ -17,6 +17,7 @@ function allowed(box: Collider, access?: CollisionAccess) {
 export function projectPoint(point: Point, radius: number, world: CollisionWorld, access?: CollisionAccess): Point {
    let { x, z } = point;
    for (let pass = 0; pass < 8; pass++) {
+      const previousX = x, previousZ = z;
       for (const box of world.colliders) {
          if (allowed(box, access)) continue;
          const c = Math.cos(box.yaw), s = Math.sin(box.yaw), dx = x - box.x, dz = z - box.z;
@@ -29,6 +30,9 @@ export function projectPoint(point: Point, radius: number, world: CollisionWorld
       }
       x = Math.max(world.bounds.minX + radius, Math.min(world.bounds.maxX - radius, x));
       z = Math.max(world.bounds.minZ + radius, Math.min(world.bounds.maxZ - radius, z));
+      // A converged projection is unchanged by further passes. Route searches
+      // query mostly free points, so avoid seven redundant obstacle scans.
+      if (x === previousX && z === previousZ) break;
    }
    return { x, z };
 }

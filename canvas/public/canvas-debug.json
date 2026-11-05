@@ -14,7 +14,7 @@
     "hideBorders": false
   },
   "current": {
-    "dpr": 1.25,
+    "dpr": 1,
     "textureQuality": "low",
     "weather": "original",
     "multisampling": 2,

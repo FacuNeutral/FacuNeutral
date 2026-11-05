@@ -5,7 +5,7 @@
 import { useEffect, useMemo, useRef } from "react";
 import { useAnimations, useGLTF } from "@react-three/drei";
 import { clone } from "three/examples/jsm/utils/SkeletonUtils.js";
-import { Mesh, type Group } from "three";
+import { LoopOnce, LoopRepeat, Mesh, type AnimationAction, type Group } from "three";
 import { farmerModelUrl } from "../../../assets/manifest";
 import { buildFarmerClips } from "./Farmer.clips";
 import { type FarmerProps } from "./Farmer.types";
@@ -34,19 +34,47 @@ export default function Farmer({ id = "farmer", position = [0, 0, 0], rotationY 
    const group = useRef<Group>(null);
    useSurface(model, surface);
    const clips = useMemo(() => buildFarmerClips(scene, animations), [scene, animations]);
-   const { actions } = useAnimations(clips, group);
+   const { actions, mixer } = useAnimations(clips, group);
+   const greeting = useRef<AnimationAction | null>(null);
    useFarmerBlink(model);
 
    useEffect(() => {
       const action = actions[animation];
-      action?.reset().fadeIn(0.2).play();
+      if (action) {
+         action.clampWhenFinished = false;
+         action.reset().setLoop(LoopRepeat, Infinity).fadeIn(0.2).play();
+      }
+      const finishGreeting = (event: { action: AnimationAction }) => {
+         if (event.action !== greeting.current) return;
+         greeting.current = null;
+         event.action.fadeOut(0.2);
+         action?.reset().fadeIn(0.2).play();
+      };
+      mixer.addEventListener("finished", finishGreeting);
       return () => {
+         mixer.removeEventListener("finished", finishGreeting);
+         greeting.current?.fadeOut(0.2);
+         greeting.current = null;
          action?.fadeOut(0.2);
       };
-   }, [actions, animation]);
+   }, [actions, animation, mixer]);
 
    return (
-      <group name={id} position={position} rotation={[0, rotationY, 0]} scale={scale} onClick={onSelect && ((e) => (e.stopPropagation(), onSelect(id)))}>
+      <group name={id} position={position} rotation={[0, rotationY, 0]} scale={scale} onClick={(event) => {
+         if (event.button === 0 && event.delta <= 4 && animation === "idle" && !greeting.current) {
+            const wave = actions.wave;
+            if (wave) {
+               greeting.current = wave;
+               actions.idle?.fadeOut(0.2);
+               wave.clampWhenFinished = true;
+               wave.reset().setLoop(LoopOnce, 1).fadeIn(0.2).play();
+            }
+         }
+         if (onSelect) {
+            event.stopPropagation();
+            onSelect(id);
+         }
+      }}>
          <group ref={group} rotation={[0, MODEL_YAW, 0]} scale={MODEL_HEIGHT}>
             <primitive object={model} />
          </group>

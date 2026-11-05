@@ -4,7 +4,7 @@
 
 export type FarmerVec3 = [x: number, y: number, z: number];
 
-export type FarmerAnimation = "idle" | "walk" | "relax" | "herding";
+export type FarmerAnimation = "idle" | "walk" | "relax" | "herding" | "wave";
 
 export interface FarmerProps {
    /** Per-instance finish overrides. */
