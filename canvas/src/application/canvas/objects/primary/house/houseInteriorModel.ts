@@ -146,12 +146,13 @@ export function getHouseInteriorModel(): InteriorBatch[] {
    }
    box([1.20, 0.22, 0.40], [0.57, 0.80, -1.40], "#c38c4a");
    cylinder(0.02, 0.02, 0.025, [0.93, 0.81, -1.18], "#a27732", "metal", [Math.PI / 2, 0, 0]);
-   box([0.91, 0.61, 0.07], [-0.45, 1.52, -1.46], "#313735", "metal");
-   box([0.84, 0.53, 0.008], [-0.45, 1.52, -1.418], "#ffffff", "screen");
-   box([0.085, 0.17, 0.07], [-0.45, 1.15, -1.46], "#2c302c", "metal");
-   box([0.36, 0.035, 0.24], [-0.45, 1.045, -1.43], "#2c302c", "metal");
-   box([0.67, 0.026, 0.23], [-0.25, 1.045, -1.14], "#30332e", "metal");
-   for (let row = 0; row < 4; row++) for (let col = 0; col < 13; col++) box([0.040, 0.008, 0.039], [-0.54 + col * 0.046, 1.063, -1.22 + row * 0.05], "#606057", "matte", [0, 0, 0], 0);
+   const monitorX = -0.45;
+   box([0.91, 0.61, 0.07], [monitorX, 1.52, -1.46], "#313735", "metal");
+   box([0.84, 0.53, 0.008], [monitorX, 1.52, -1.418], "#ffffff", "screen");
+   box([0.085, 0.17, 0.07], [monitorX, 1.15, -1.46], "#2c302c", "metal");
+   box([0.36, 0.035, 0.24], [monitorX, 1.045, -1.43], "#2c302c", "metal");
+   box([0.67, 0.026, 0.23], [monitorX, 1.045, -1.14], "#30332e", "metal");
+   for (let row = 0; row < 4; row++) for (let col = 0; col < 13; col++) box([0.040, 0.008, 0.039], [monitorX + (col - 6) * 0.046, 1.063, -1.22 + row * 0.05], "#606057", "matte", [0, 0, 0], 0);
    box([0.36, 0.012, 0.26], [0.47, 1.041, -1.13], "#403a2b", "matte");
    // Continuous ergonomic shell and recessed wheel, without raised button caps.
    const mouseShell = new SphereGeometry(1, 24, 16);

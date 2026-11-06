@@ -345,7 +345,11 @@ export function CanvasViewportRenderer({ children, background = false, initialZo
          orbitRef.current?.update();
          canvasRef.current?.dispatchEvent(new Event("canvas:refresh"));
       },
-      reset: () => { orbitRef.current?.reset(); canvasRef.current?.dispatchEvent(new Event("canvas:refresh")); },
+      reset: () => {
+         if (!controlsEnabled) return;
+         orbitRef.current?.reset();
+         canvasRef.current?.dispatchEvent(new Event("canvas:refresh"));
+      },
    }), [controlsEnabled]);
    const debug = useCanvasDebug();
    const fullScene = loadingScene;

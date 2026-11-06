@@ -5,6 +5,7 @@
 export type FarmerVec3 = [x: number, y: number, z: number];
 
 export type FarmerAnimation = "idle" | "walk" | "relax" | "herding" | "wave";
+export const HERDING_WALK_RATE = 0.5;
 
 export interface FarmerProps {
    /** Per-instance finish overrides. */
@@ -19,6 +20,7 @@ export interface FarmerProps {
    scale?: number;
    /** Animation clip to loop. */
    animation?: FarmerAnimation;
+   herdingSeconds?: number;
    onSelect?: (id: string) => void;
 }
 

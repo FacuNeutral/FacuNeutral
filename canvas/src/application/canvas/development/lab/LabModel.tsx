@@ -43,6 +43,7 @@ import { RockInstances } from "../../objects/environmental/rock/Rock";
 import { TreeInstances } from "../../objects/environmental/tree/Tree";
 import { FlowersInstances } from "../../objects/environmental/flowers/Flowers";
 import { HouseInstances } from "../../objects/primary/house/House";
+import AccessPoint from "../../objects/primary/sensor/AccessPoint";
 import type { HouseVariant } from "../../objects/primary/house/houseModel";
 import { NestingBoxInstances } from "../../objects/primary/nesting-box/NestingBox";
 import type { NestingBoxVariant } from "../../objects/primary/nesting-box/nestingBoxModel";
@@ -155,6 +156,7 @@ const LabModel = forwardRef<Group, { slot: SandboxSlot; terrain?: LabModelDefini
          {terrain === "sky-sun" && <group position={[0, 1.7, 0]}><CelestialBody kind="sun" /></group>}
          {terrain === "sky-moon" && <group position={[0, 1.7, 0]}><CelestialBody kind="moon" /></group>}
          {terrain === "corral-ground" && <CorralGroundLab />}
+         {terrain === "access-point" && <AccessPoint />}
          {(terrain === "corral-roof" || terrain === "corral-inside" || terrain === "corral-rain") && <ObjectAppearance group="enclosure">
             <CorralShelter layout={{ id: "lab-corral", x: 0, z: 0, width: 9, depth: 6, eave: 2.65, members: [], control: [0, .6, 0] }} previewInside={terrain !== "corral-roof"} />
             <EnclosureInstances variant="wall-fan" sheltered placements={[{ id: "lab-corral-fan", position: [0, 0, -3] }]} />

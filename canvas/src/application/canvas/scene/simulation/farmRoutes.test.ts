@@ -35,8 +35,15 @@ it("disperses all nine birds through the real corral gate and closes it after de
    let herdingSeconds = 0;
    const arrived = new Set<string>();
    for (let frame = 0; frame < 12000 && arrived.size < birds.length; frame++) {
-      if (state.farmer.phase === "herding") herdingSeconds += .025;
+      const { phase, x, z } = state.farmer;
+      if (phase === "herding") herdingSeconds += .025;
       stepRoutines(birds, config, world, state, .025);
+      if (phase === "herding" && state.farmer.phase === "herding") {
+         const travel = Math.hypot(state.farmer.x - x, state.farmer.z - z);
+         expect(travel).toBeGreaterThan(0);
+         expect(travel).toBeLessThan(stage.farmerRoutine!.speed * .025);
+      }
+      if (state.farmer.phase === "exit") expect(state.farmer.animation).toBe("walk");
       if (state.farmer.phase === "approach") expect(state.gates.get(state.farmer.gateId).progress).toBe(0);
       if (["approach", "herding"].includes(state.farmer.phase)) expect(birds.map(b => [b.x, b.z])).toEqual(starts);
       for (const b of birds) if (!b.routine) arrived.add(b.id);
@@ -44,7 +51,7 @@ it("disperses all nine birds through the real corral gate and closes it after de
    expect(arrived.size, JSON.stringify(birds.map(b => ({ id: b.id, x: b.x, z: b.z, routine: b.routine })))).toBe(9);
    for (let frame = 0; frame < 100; frame++) stepRoutines(birds, config, world, state, .025);
    expect(state.gates.get(world.restAreas[0].gateId).progress).toBe(0);
-   expect(herdingSeconds).toBeCloseTo(2);
+   expect(herdingSeconds).toBeCloseTo(1);
    expect(state.farmer.phase).toBe("waiting");
    expect([state.farmer.x, state.farmer.z, state.farmer.yaw]).toEqual([farmer.position[0], farmer.position[2], farmer.rotation * Math.PI / 180]);
    for (let frame = 0; frame < 6000; frame++) stepRoutines(birds, config, world, state, .025);

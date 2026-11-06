@@ -70,12 +70,13 @@
 .story-dialogue-stage { border-left: 1px solid #444b55; padding-left: 8px; color: #c084fc; }
 .story-narration p { font-size: clamp(13px, 1.1vw, 16px); line-height: 1.55; margin: 0; text-wrap: pretty; }
 .story-dialogue-character { opacity: 0; animation: story-dialogue-type 1ms linear forwards; }
-.story-dialogue-text { position: relative; font-size: clamp(13px, 1.1vw, 16px); line-height: 1.55; min-height: 2lh; overflow-wrap: anywhere; }
+.environment-designer :is(.story-dialogue-text, .system-network-label) { font-size: clamp(13px, 1.1vw, 16px); }
+.story-dialogue-text { position: relative; line-height: 1.55; min-height: 2lh; overflow-wrap: anywhere; }
 .story-narration .story-dialogue-text p { font-size: inherit; line-height: inherit; }
 .story-dialogue-text > p:not(.story-dialogue-measure) { max-height: 2lh; overflow: hidden; }
 .story-dialogue-measure { position: absolute; inset: 0 0 auto; visibility: hidden; pointer-events: none; }
 .story-dialogue-page { display: block; margin-top: 4px; color: #aab3bf; font-size: 10px; }
-@container story-viewport (max-width: 760px) { .story-dialogue-text { font-size: 12px; } }
+.environment-designer[data-hud-layout="compact"] :is(.story-dialogue-text, .system-network-label) { font-size: 12px; }
 .story-actions { flex-shrink: 0; text-align: center; }
 .story-actions > div { display: flex; align-items: center; gap: 20px; }
 @keyframes story-dialogue-type { to { opacity: 1; } }
@@ -106,7 +107,11 @@
 .story-portrait .story-portrait-mask img { top: 0; left: 0; width: 100%; height: 100%; object-fit: contain; }
 .story-camera-tools { position: absolute; z-index: 35; left: auto; top: var(--overlay-gap); right: calc(var(--app-offset) + var(--app-width) + var(--overlay-gap)); bottom: auto; display: flex; flex-direction: column; gap: 9px; padding: 11px; border-radius: 38px; }
 .story-camera-tools button { display: grid; place-items: center; width: 43px; height: 43px; border: 1px solid #666e79; border-radius: 50%; color: #d0d5de; cursor: pointer; background: linear-gradient(145deg, #20252a60, #070a0d60); transition: background .15s; }
-.story-camera-tools button:hover { background: #32383e; border-color: #b0b7c2; }
+.story-camera-tools button:enabled:hover { background: #32383e; border-color: #b0b7c2; }
+.story-camera-tools button:disabled { opacity: .5; cursor: default; }
+.story-camera-tools .story-camera-lock { position: relative; }
+.story-camera-tools .story-camera-lock[aria-pressed="true"] { border-color: #e98288; }
+.story-camera-lock[aria-pressed="true"]::after { content: ""; position: absolute; width: 60%; height: 2px; border-radius: 2px; background: #ff555f; box-shadow: 0 0 0 1px #1b171a; transform: rotate(-45deg); pointer-events: none; }
 .story-view-error { position: absolute; z-index: 40; bottom: 270px; right: calc(var(--app-offset) + var(--app-width) + var(--overlay-gap)); max-width: 220px; border-radius: 12px; padding: 10px; background: var(--ui-card-bg); backdrop-filter: blur(var(--ui-card-blur)); font-size: 11px; }
 .story-app-panel { position: absolute; z-index: 30; top: var(--overlay-gap); right: var(--app-offset); bottom: auto; height: calc(100% - var(--overlay-gap) * 2); width: var(--app-width); display: flex; flex-direction: column; min-width: 0; border-radius: 24px; overflow: hidden; background: var(--ui-card-bg); backdrop-filter: blur(var(--ui-card-blur)); border-color: #a4bed22b; box-shadow: 0 18px 60px #00000065, inset 0 1px #ffffff08; }
 .story-app-header { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 21px 20px; border-bottom: 1px solid #363d44; }
@@ -560,17 +565,15 @@
  .environment-designer :is(.story-dialogue-stage, .scenario-tools-heading, .scenario-tools output, .scenario-tools h4),
  .environment-designer .story-stage-dot span { transition: none; }
 }
-/* Match the dialogue surface while fitting either three or four round controls. */
 .environment-designer[data-hud-layout] .story-camera-tools {
- --camera-max-size: 36.55px;
- height: var(--story-dialogue-height, 136px); padding: 6px; gap: 6px; justify-content: space-between; align-items: center; border-radius: 16px;
+ --camera-button-size: 34px;
+ height: auto; min-height: var(--story-dialogue-height, 136px); padding: 6px; gap: 6px; justify-content: space-between; align-items: center; border-radius: 16px;
 }
-.environment-designer[data-hud-layout="compact"] .story-camera-tools { --camera-max-size: 32px; border-radius: 14px; }
+.environment-designer[data-hud-layout="compact"] .story-camera-tools { --camera-button-size: 32px; border-radius: 14px; }
 .environment-designer[data-hud-layout] .story-camera-tools button {
- --camera-button-size: calc(min(var(--camera-max-size), (var(--story-dialogue-height, 136px) - 14px - (var(--camera-button-count) - 1) * 6px) / var(--camera-button-count)) * .9);
- width: var(--camera-button-size); height: var(--camera-button-size); flex-shrink: 0;
+ box-sizing: border-box; padding: 0; width: var(--camera-button-size); height: var(--camera-button-size); flex-shrink: 0;
 }
-.environment-designer .story-camera-tools button svg { transform: scale(.9); }
+.environment-designer[data-hud-layout] .story-camera-tools button svg { width: 18px; height: 18px; }
 
 /* A single sliding surface keeps scenario changes continuous. */
 @property --story-gradient-angle { syntax: "<angle>"; inherits: false; initial-value: 140deg; }

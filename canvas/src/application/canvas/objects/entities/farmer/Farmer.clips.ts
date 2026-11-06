@@ -17,6 +17,17 @@ const FARMER_CLIPS: Record<Exclude<FarmerAnimation, "wave">, string> = {
 const nodeOf = (trackName: string) => trackName.slice(0, trackName.lastIndexOf("."));
 const normalizeName = (name: string) => name.toLowerCase().replace(/[^a-z0-9]/g, "");
 
+export function getHerdingPose(model: Object3D, clip: AnimationClip) {
+   const raisedHandsTime = 32 / 24;
+   return clip.tracks.flatMap((track) => {
+      const name = nodeOf(track.name);
+      if (!(track instanceof QuaternionKeyframeTrack) || !/(?:left|right)(?:shoulder|arm|forearm|hand\w*)$/i.test(name)) return [];
+      const bone = model.getObjectByName(name);
+      const rotation = new Quaternion().fromArray(track.InterpolantFactoryMethodLinear().evaluate(raisedHandsTime));
+      return bone ? [{ bone, rotation, walkRotation: new Quaternion() }] : [];
+   });
+}
+
 function buildGreeting(model: Object3D, idle: AnimationClip): AnimationClip {
    // Sample a private hierarchy so authoring never changes the cached GLB or another instance.
    const rig = model.clone(true);

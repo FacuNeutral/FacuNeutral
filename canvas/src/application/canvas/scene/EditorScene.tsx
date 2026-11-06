@@ -81,7 +81,9 @@ import { Simulation, SimulatedBird, SimulatedFarmer } from "./simulation/Simulat
 import { useSimulationGatePose } from "./simulation/simulationContext";
 import { isBird } from "./simulation/stageRuntime";
 
-export const EditorModels = memo(function EditorModels({ objects, simulation = false, sheltering, lanternIntensity = 1, corralMembers, corralRooms, corralWindows, corralWindowSides, corralSections, raining }: { objects: SceneObject[]; simulation?: boolean; sheltering?: boolean; lanternIntensity?: number; corralMembers?: ReadonlySet<string>; corralRooms?: ReadonlyMap<string, string>; corralWindows?: ReadonlySet<string>; corralWindowSides?: ReadonlyMap<string, number>; corralSections?: ReadonlyMap<string, CorralSection[]>; raining?: boolean }) {
+import SystemConnectivity, { ConnectivityCamera, type ConnectivityView } from "./SystemConnectivity";
+
+export const EditorModels = memo(function EditorModels({ objects, simulation = false, sheltering, lanternIntensity = 1, corralMembers, corralRooms, corralWindows, corralWindowSides, corralSections, raining, revealHouse }: { revealHouse?: string; objects: SceneObject[]; simulation?: boolean; sheltering?: boolean; lanternIntensity?: number; corralMembers?: ReadonlySet<string>; corralRooms?: ReadonlyMap<string, string>; corralWindows?: ReadonlySet<string>; corralWindowSides?: ReadonlyMap<string, number>; corralSections?: ReadonlyMap<string, CorralSection[]>; raining?: boolean }) {
    const gatePose = useSimulationGatePose();
    const lamps = objectLanternPlacements(objects);
    const placements = (type: string, variant?: string, open?: boolean) => objects.filter((o) => o.object === type && (variant === undefined || o.variant === variant) && (open === undefined || !!o.open === open))
@@ -101,7 +103,7 @@ export const EditorModels = memo(function EditorModels({ objects, simulation = f
       <ObjectAppearance group="tree"><TreeInstances variant="apple" placements={placements("tree", "apple")} /></ObjectAppearance><ObjectAppearance group="tree"><TreeInstances variant="peach" placements={placements("tree", "peach")} /></ObjectAppearance>
       <ObjectAppearance group="flowers"><FlowersInstances placements={placements("flowers")} /></ObjectAppearance>
       <ObjectAppearance group="round-leaf"><CropPlantInstances variant="round-leaf" plants={placements("round-leaf")} /></ObjectAppearance><ObjectAppearance group="long-leaf"><CropPlantInstances variant="long-leaf" plants={placements("long-leaf")} /></ObjectAppearance>
-      <ObjectAppearance group="house"><HouseInstances variant="white-slate" placements={placements("house", "white-slate")} /></ObjectAppearance><ObjectAppearance group="house"><HouseInstances variant="brick-terracotta" placements={placements("house", "brick-terracotta")} /></ObjectAppearance>
+      <ObjectAppearance group="house"><HouseInstances revealId={revealHouse} variant="white-slate" placements={placements("house", "white-slate")} /></ObjectAppearance><ObjectAppearance group="house"><HouseInstances revealId={revealHouse} variant="brick-terracotta" placements={placements("house", "brick-terracotta")} /></ObjectAppearance>
       {(["soil", "straw", "eggs"] as const).map((v) => <ObjectAppearance group="nesting-box" key={v}><NestingBoxInstances key={v} variant={v} placements={placements("nesting-box", v)} /></ObjectAppearance>)}
       {(["sensor-01", "sensor-02", "sensor-camera"] as const).map(type => <ObjectAppearance group={type} key={type}>
          <SensorInstances type={type} placements={placements(type)} />
@@ -248,7 +250,7 @@ function SelectedModelOutline({ id, color }: { id: string; color: string }) {
 }
 
 /** Keep weather animation renders local: terrain and model placement must not rebuild every frame. */
-function SceneWeather({ scene: source, terrainScene, lightingOnly = false, effectsOnly = false, hourTransitionSeconds = 0, celestialBodies = false, celestialOpacity = .8, lightingSource }: { scene: Scenario; terrainScene: Scenario; lightingOnly?: boolean; effectsOnly?: boolean; hourTransitionSeconds?: number; celestialBodies?: boolean; celestialOpacity?: number; lightingSource?: Scenario["lighting"] }) {
+function SceneWeather({ scene: source, terrainScene, lightingOnly = false, effectsOnly = false, bloom = true, hourTransitionSeconds = 0, celestialBodies = false, celestialOpacity = .8, lightingSource }: { scene: Scenario; terrainScene: Scenario; lightingOnly?: boolean; effectsOnly?: boolean; bloom?: boolean; hourTransitionSeconds?: number; celestialBodies?: boolean; celestialOpacity?: number; lightingSource?: Scenario["lighting"] }) {
    const hour = useTransitionHour(source.hour, hourTransitionSeconds);
    const scene = useMemo(() => ({ ...source, hour, lighting: resolveLighting(hour, lightingSource) }), [source, hour, lightingSource]);
    const infraredCorrals = useMemo(() => corralLayouts(source, source.objects), [source]);
@@ -286,7 +288,7 @@ function SceneWeather({ scene: source, terrainScene, lightingOnly = false, effec
       {effect("puddles") && !debug?.dryWater && <Puddles weather={sky} scene={terrainScene} puddles={visiblePuddles} amount={sky.rainAmount} />}
       {effect("mist") && <Mist weather={sky} hour={scene.hour} tiles={scene.tiles} color={rainFogColor} opacity={fogOpacity} seed={scene.seed} />}
 
-      {(atmosphere.effects.enabled || showGroundDust || infraredSources) && <SceneEffects infraredCorrals={infraredCorrals} infraredSources={infraredSources} infraredSettings={infraredSettings} infraredLabels={infraredLabels} weather={sky} enabled={atmosphere.effects.enabled && !infraredSources} intensity={atmosphere.effects.intensity} aoIntensity={atmosphere.effects.aoIntensity} grain={atmosphere.effects.grain} smoothing={atmosphere.effects.smoothing} hour={scene.hour} wind={particleWind} seed={scene.seed} sunColor={scene.lighting?.color} sunlight={sky.sunlight}>
+      {(atmosphere.effects.enabled || showGroundDust || infraredSources) && <SceneEffects bloom={bloom} infraredCorrals={infraredCorrals} infraredSources={infraredSources} infraredSettings={infraredSettings} infraredLabels={infraredLabels} weather={sky} enabled={atmosphere.effects.enabled && !infraredSources} intensity={atmosphere.effects.intensity} aoIntensity={atmosphere.effects.aoIntensity} grain={atmosphere.effects.grain} smoothing={atmosphere.effects.smoothing} hour={scene.hour} wind={particleWind} seed={scene.seed} sunColor={scene.lighting?.color} sunlight={sky.sunlight}>
          {showGroundDust && !infraredSources && <GroundDust weather={sky} scene={terrainScene} amount={groundDustAmount} wind={particleWind} daylight={1 - resolveTimeOfDay(scene.hour).stars} />}
       </SceneEffects>}
       </>}
@@ -294,7 +296,7 @@ function SceneWeather({ scene: source, terrainScene, lightingOnly = false, effec
    </>;
 }
 
-export default function EditorScene({ scene: authoredScene, interactive = false, simulation = false, hourTransitionSeconds = 0, celestialBodies = false, celestialOpacity = .8 }: { scene: Scenario; interactive?: boolean; simulation?: boolean; hourTransitionSeconds?: number; celestialBodies?: boolean; celestialOpacity?: number }) {
+export default function EditorScene({ scene: authoredScene, interactive = false, simulation = false, connectivityView, hourTransitionSeconds = 0, celestialBodies = false, celestialOpacity = .8 }: { scene: Scenario; interactive?: boolean; simulation?: boolean; connectivityView?: ConnectivityView; hourTransitionSeconds?: number; celestialBodies?: boolean; celestialOpacity?: number }) {
    const scene = useMemo(() => ({ ...authoredScene, lighting: resolveLighting(authoredScene.hour, authoredScene.lighting) }), [authoredScene]);
    const debug = useCanvasDebug();
    const loading = useLoadingSession();
@@ -350,6 +352,8 @@ export default function EditorScene({ scene: authoredScene, interactive = false,
    const objectsById = useMemo(() => new Map(objects.map(object => [object.id, object])), [objects]);
    // Ground support depends on terrain, never on the animated atmosphere.
    const groundedObjects = useMemo(() => objects.map((o) => ({ ...o, position: [o.position[0], o.position[1] + (corralBases.get(o.id) ?? objectTerrainSupport(supportScene, o).height), o.position[2]] as SceneObject["position"] })), [objects, supportScene, corralBases]);
+   const networkHouse = groundedObjects.find(object => object.object === "house");
+   const networkCorral = authoredCorrals[0];
    // eslint-disable-next-line react-hooks/exhaustive-deps
    const optimizedObjects = useMemo(() => partitionOptimizedObjects(groundedObjects, optimization), [groundedObjects, optimization.reduced, optimization.functional, optimization.renderedScene, optimization.showOutlines, optimization.keep.minX, optimization.keep.maxX, optimization.keep.minZ, optimization.keep.maxZ]);
    const corrals = useMemo(() => corralLayouts(scene, groundedObjects), [scene, groundedObjects]);
@@ -522,10 +526,10 @@ export default function EditorScene({ scene: authoredScene, interactive = false,
          <BaseBg scene={terrainScene} offset={scene.baseBgOffset} thickness={scene.baseBgThickness} />
    </> }];
    for (const batch of batches) parts.push({ id: batch.id, stage: batch.stage, preview: previews.get(batch.id)!, node:
-      <EditorModels objects={batch.objects} simulation={simulation && !interactive} corralSections={corralSections} corralMembers={corralMembers} corralRooms={corralRooms} corralWindows={corralWindows} corralWindowSides={corralWindowSides} raining={sky.rain} lanternIntensity={scene.lighting?.lanternIntensity} sheltering={atmosphere.weather === "hail" || atmosphere.weather === "hailstorm"} /> });
+      <EditorModels revealHouse={connectivityView ? networkHouse?.id : undefined} objects={batch.objects} simulation={simulation && !interactive} corralSections={corralSections} corralMembers={corralMembers} corralRooms={corralRooms} corralWindows={corralWindows} corralWindowSides={corralWindowSides} raining={sky.rain} lanternIntensity={scene.lighting?.lanternIntensity} sheltering={atmosphere.weather === "hail" || atmosphere.weather === "hailstorm"} /> });
    if (!debug?.hiddenLayers.includes("structures") && !debug?.hiddenGroups.includes("enclosure")) {
       parts.push({ id: "corral-roofs", stage: "structures", preview: terrainPreview, node: <ObjectAppearance group="enclosure">
-         {corrals.filter(corral => corral.members.some(id => mountedIds.has(id))).map(layout => <CorralShelter key={layout.id} layout={layout} />)}
+         {corrals.filter(corral => corral.members.some(id => mountedIds.has(id))).map(layout => <CorralShelter key={layout.id} layout={layout} previewInside={connectivityView === "farm" && layout.id === networkCorral?.id ? true : undefined} />)}
       </ObjectAppearance> });
    }
    parts.push({ id: "decoration", stage: "environment", preview: terrainPreview, node: <>
@@ -536,7 +540,7 @@ export default function EditorScene({ scene: authoredScene, interactive = false,
          <PathLantern placements={lanterns} intensity={scene.lighting?.lanternIntensity} />
    </> });
    parts.push({ id: "atmosphere", stage: "atmosphere", preview: terrainPreview, node: <>
-      <SceneWeather scene={scene} terrainScene={terrainScene} effectsOnly hourTransitionSeconds={hourTransitionSeconds} lightingSource={authoredScene.lighting} />
+      <SceneWeather scene={scene} terrainScene={terrainScene} effectsOnly bloom={!connectivityView} hourTransitionSeconds={hourTransitionSeconds} lightingSource={authoredScene.lighting} />
       {effect("particles") && atmosphere.particles.enabled && atmosphere.particles.amount > 0 && <WindParticles tiles={scene.tiles} hour={scene.hour} amount={Math.min(1, atmosphere.particles.amount * (windy?.amount ?? 1))} wind={particleWind} seed={scene.seed} lighting={scene.lighting} />}
    </> });
    parts.sort((a, b) => LOADING_STAGES.indexOf(a.stage) - LOADING_STAGES.indexOf(b.stage));
@@ -564,6 +568,8 @@ export default function EditorScene({ scene: authoredScene, interactive = false,
             </mesh>;
          })}
          <SceneCamera scene={scene} objects={groundedObjects} />
+         <ConnectivityCamera view={connectivityView} corral={networkCorral} house={networkHouse} />
+         {connectivityView && <SystemConnectivity view={connectivityView} objects={groundedObjects} corral={networkCorral} house={networkHouse} />}
       </Bounds>
       {litterPainting && Object.entries(litterDraft ?? resolveLitterZones(scene)).filter(([, enabled]) => enabled).map(([key]) => {
          const [x, z] = key.split(",").map(Number);

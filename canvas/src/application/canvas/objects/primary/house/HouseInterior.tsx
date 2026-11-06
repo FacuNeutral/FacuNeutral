@@ -14,7 +14,7 @@ import HouseFire from "./HouseFire";
 import { animateSensorLed, createSensorLedMaterial, SENSOR_LED_GEOMETRY } from "../sensor/sensorModel";
 import { tintGrassDecoration, tuneTerrainMaterial } from "../../../state/terrainTextureTuning";
 
-export default function HouseInterior({ placement, variant, preview = false }: { placement: EnvironmentPlacement; variant: HouseVariant; preview?: boolean }) {
+export default function HouseInterior({ placement, variant, preview = false, forceInside = false }: { placement: EnvironmentPlacement; variant: HouseVariant; preview?: boolean; forceInside?: boolean }) {
    const resultMode = useContext(InfraredResultContext);
    const [hovered, setHovered] = useState(false);
    const canvas = useThree(state => state.gl.domElement);
@@ -27,7 +27,7 @@ export default function HouseInterior({ placement, variant, preview = false }: {
    const roomId = preview ? "lab-house-inside" : placement.id;
    const settings = useHouseInterior(state => state.rooms[roomId] ?? DEFAULT_HOUSE_ROOM);
    const update = useHouseInterior(state => state.update);
-   const inside = settings.inside;
+   const inside = forceInside || settings.inside;
    const progress = useRef(inside ? 1 : 0);
    const ledTime = useRef(0);
    const routerLed = useMemo(() => createSensorLedMaterial(), []);
@@ -101,7 +101,7 @@ export default function HouseInterior({ placement, variant, preview = false }: {
          <HouseInteriorLights settings={settings} reveal={room} />
       </group>
       {/* Screen-space HTML switches to a smaller icon-only control below 70% zoom. */}
-      <Html portal={portal} center transform={false} position={[0, 0.55, 1.95]} zIndexRange={[20, 10]}>
+      {!forceInside && <Html portal={portal} center transform={false} position={[0, 0.55, 1.95]} zIndexRange={[20, 10]}>
          <button type="button" aria-label={inside ? "Ocultar interior" : "Mostrar interior"} title={inside ? "Ocultar interior" : "Mostrar interior"} aria-pressed={inside}
             style={{ transform: "scale(0.91)", gap: expanded ? 8 : 0, transition: "width 300ms cubic-bezier(0.22, 1, 0.36, 1), height 300ms cubic-bezier(0.22, 1, 0.36, 1), gap 300ms ease, background-color 150ms ease" }}
             onMouseEnter={() => setHovered(true)} onMouseLeave={() => setHovered(false)}
@@ -115,6 +115,6 @@ export default function HouseInterior({ placement, variant, preview = false }: {
                </svg>}
             <span aria-hidden={!expanded} className={`overflow-hidden ${resultMode ? "text-slate-300" : "text-white"}`} style={{ maxWidth: expanded ? 124 : 0, opacity: expanded ? 1 : 0, transform: expanded ? "translateX(0)" : "translateX(-6px)", transition: "max-width 300ms cubic-bezier(0.22, 1, 0.36, 1), opacity 200ms ease, transform 300ms ease" }}>{inside ? "Ocultar interior" : "Mostrar interior"}</span>
          </button>
-      </Html>
+      </Html>}
    </group>;
 }

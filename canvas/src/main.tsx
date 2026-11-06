@@ -1,6 +1,6 @@
 //* @type Entrypoint
 //* @context Global
-//* @utility Mount startup controls immediately, then load the application behind the asset-cache barrier.
+//* @utility Mount startup controls while the application and asset cache initialize.
 
 import { createRoot } from "react-dom/client";
 import { lazy, Suspense } from "react";
@@ -9,10 +9,9 @@ import { initializeCanvasCache } from "./application/canvas/core/persistentScene
 import QuickRenderControls from "./application/canvas/ui/QuickRenderControls";
 import "./styles/index.css";
 
-// Delay eager GLB/texture imports until the asset cache controls this page.
-const cacheReady = Promise.race([initializeCanvasCache(), new Promise<void>(resolve => setTimeout(resolve, 4000))]);
+void initializeCanvasCache();
 // eslint-disable-next-line react-refresh/only-export-components -- Entry point owns the lazy application mount.
-const App = lazy(async () => { await cacheReady; return import("./App.tsx"); });
+const App = lazy(() => import("./App.tsx"));
 
 // eslint-disable-next-line react-refresh/only-export-components -- Startup controls must mount before App imports.
 function DevelopmentControls() {

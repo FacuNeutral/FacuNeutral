@@ -122,8 +122,10 @@ export function SimulatedFarmer({ object: o }: { object: SceneObject }) {
       root.current.rotation.y = farmer.yaw;
       if (animation !== farmer.animation) setAnimation(farmer.animation);
    }, -.5);
+   const followsRoutine = simulation?.routine.farmer?.id === o.id;
    return <group ref={root} userData={{ sceneObjectId: o.id }} position={o.position} rotation={[0, o.rotation * Math.PI / 180, 0]} scale={sandboxScale({ ...o, animation: "idle" })}>
-      <Farmer id={o.id} scale={1} surface={o.surface} animation={simulation?.routine.farmer?.id === o.id ? animation : fallback} />
+      <Farmer id={o.id} scale={1} surface={o.surface} animation={followsRoutine ? animation : fallback}
+         herdingSeconds={followsRoutine ? simulation?.routine.farmer?.herdingSeconds : undefined} />
    </group>;
 }
 

@@ -3,7 +3,7 @@ import { containsPoint, isFree, movePoint, projectPoint, type Bed, type Collisio
 import { type BirdState, setBirdAnimation, stepFlock } from "./flock";
 import { findRoute } from "./navigation";
 import type { SceneObject } from "../../data/scenarioSchema";
-import type { FarmerAnimation } from "../../objects/entities/farmer/Farmer.types";
+import { HERDING_WALK_RATE, type FarmerAnimation } from "../../objects/entities/farmer/Farmer.types";
 
 export interface GateState { progress: number; requested: boolean; manualOpen?: boolean; departureComplete?: boolean; activationStamp?: number }
 export interface FarmerRoutineState extends Point {
@@ -45,28 +45,30 @@ function stepFarmerRoutine(birds: BirdState[], world: CollisionWorld, state: Rou
    const gate = state.gates.get(farmer.gateId);
    if (farmer.phase === "herding") {
       farmer.remaining = Math.max(0, farmer.remaining - dt);
-      if (farmer.remaining > 1e-8) return;
-      farmer.phase = "exit"; farmer.animation = "walk";
-      farmer.route = findRoute(farmer, farmer.home, farmer.radius, world, { gates: true });
-      const departures = birds.filter(b => b.routine?.kind === "disperse").sort((a, b) => (a.routine.releaseAt ?? 0) - (b.routine.releaseAt ?? 0));
-      departures.forEach((bird, index) => { bird.routine.releaseAt = state.time + index * farmer.departureSpacing; bird.routine.wakeAt = state.time; });
+      if (farmer.remaining <= 1e-8) {
+         farmer.phase = "exit"; farmer.animation = "walk";
+         const departures = birds.filter(b => b.routine?.kind === "disperse").sort((a, b) => (a.routine.releaseAt ?? 0) - (b.routine.releaseAt ?? 0));
+         departures.forEach((bird, index) => { bird.routine.releaseAt = state.time + index * farmer.departureSpacing; bird.routine.wakeAt = state.time; });
+      }
    }
    const next = farmer.route[0];
    if (next) {
-      const length = distance(farmer, next), travel = Math.min(length, farmer.speed * dt);
+      const speed = farmer.speed * (farmer.phase === "herding" ? HERDING_WALK_RATE : 1);
+      const length = distance(farmer, next), travel = Math.min(length, speed * dt);
       const movementWorld = { ...world, colliders: [...world.colliders.filter(c => c.kind !== "gate"), ...(world.gates ?? []).filter(g => (state.gates.get(g.id)?.progress ?? 0) < .999)] };
       const moved = movePoint(farmer, { x: farmer.x + (next.x - farmer.x) / Math.max(length, .001) * travel, z: farmer.z + (next.z - farmer.z) / Math.max(length, .001) * travel }, farmer.radius, movementWorld);
       if (distance(farmer, moved) > .0001) farmer.yaw = Math.atan2(-(moved.z - farmer.z), moved.x - farmer.x);
       farmer.x = moved.x; farmer.z = moved.z;
       if (distance(farmer, next) < .03) farmer.route.shift();
    }
-   if (farmer.route.length) return;
+   if (farmer.route.length || farmer.phase === "herding") return;
    if (farmer.phase === "approach") {
       const doorway = world.gates?.find(g => g.id === farmer.gateId);
       if (!doorway || distance(farmer, doorway) > 1.35) return;
       farmer.yaw = Math.atan2(-(doorway.z - farmer.z), doorway.x - farmer.x);
       farmer.phase = "herding"; farmer.animation = "herding";
       if (gate) { gate.manualOpen = undefined; gate.requested = true; }
+      farmer.route = findRoute(farmer, farmer.home, farmer.radius, world, { gates: true });
    } else {
       if (distance(farmer, farmer.home) > .04) return;
       farmer.x = farmer.home.x; farmer.z = farmer.home.z; farmer.yaw = farmer.homeYaw;
@@ -193,7 +195,7 @@ export function stepRoutines(birds: BirdState[], profiles: Map<string, EntityPro
       if (!program) continue;
       const profile = profiles.get(bird.id)!;
       if (program.kind === "disperse" && (state.farmer?.phase === "approach" || state.farmer?.phase === "herding")) { setBirdAnimation(bird, state.time < (program.wakeAt ?? 0) ? "sleep" : "idle"); continue; }
-      if (program.kind === "disperse" && state.time < program.releaseAt) { setBirdAnimation(bird, state.time < program.wakeAt ? "sleep" : "idle"); continue; }
+      if (program.kind === "disperse" && state.time + 1e-8 < program.releaseAt) { setBirdAnimation(bird, state.time < program.wakeAt ? "sleep" : "idle"); continue; }
       if (program.arrived && program.kind === "sleep") { setBirdAnimation(bird, "sleep"); continue; }
       if (!program.route.length && state.time >= (program.retryAt ?? 0)) {
          program.route = findRoute(bird, program.destination, bird.radius, world, accessFor(bird, program.kind === "sleep"));

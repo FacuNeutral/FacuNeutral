@@ -215,6 +215,7 @@ export interface SceneEffectsProps {
    grain?: number;
    smoothing?: number;
    enabled?: boolean;
+   bloom?: boolean;
    children?: ReactNode;
    infraredSources?: ReadonlySet<string>;
    infraredSettings?: InfraredSettings;
@@ -222,7 +223,7 @@ export interface SceneEffectsProps {
    infraredCorrals?: readonly CorralLayout[];
 }
 
-export default function SceneEffects({ intensity, aoIntensity, hour, wind, seed = 1, sunColor, sunlight = 1, grain = 0.18, smoothing = 0.75, enabled = true, children, weather, infraredSources, infraredSettings, infraredLabels, infraredCorrals }: SceneEffectsProps) {
+export default function SceneEffects({ intensity, aoIntensity, hour, wind, seed = 1, sunColor, sunlight = 1, grain = 0.18, smoothing = 0.75, enabled = true, bloom = true, children, weather, infraredSources, infraredSettings, infraredLabels, infraredCorrals }: SceneEffectsProps) {
    const debug = useCanvasDebug();
    const effect = (name: Parameters<typeof debugEffectEnabled>[1]) => debugEffectEnabled(debug, name);
    const camera = useThree((state) => state.camera);
@@ -239,7 +240,8 @@ export default function SceneEffects({ intensity, aoIntensity, hour, wind, seed 
    const levels = sceneEffectLevels(intensity);
    const ao = aoIntensity ?? levels.ao.intensity;
 
-   const hasEffects = (enabled && ["ao", "grade", "bloom", "vignette"].some(name => effect(name as Parameters<typeof effect>[0])))
+   const hasBloom = enabled && bloom && effect("bloom");
+   const hasEffects = hasBloom || (enabled && ["ao", "grade", "vignette"].some(name => effect(name as Parameters<typeof effect>[0])))
       || effect("toneMapping") || (enabled && smoothing > 0 && effect("smoothing")) || (enabled && grain > 0 && effect("grain")) || !!children || !!infrared;
    if (!hasEffects) return null;
    // Evaluate AO and denoising at half size, then reconstruct edges at full size.
@@ -249,7 +251,7 @@ export default function SceneEffects({ intensity, aoIntensity, hour, wind, seed 
       {enabled && effect("ao") && ao > 0 && <N8AO ref={configureAo} halfRes quality="performance" aoRadius={levels.ao.radius} distanceFalloff={1} intensity={ao} color="#1b1309" />}
       {enabled && effect("grade") && levels.grade > 0 && <SunlightGrade intensity={intensity} hour={hour} wind={wind} seed={seed} sunColor={sunColor} sunlight={sunlight} weather={weather} />}
       {children}
-      {enabled && effect("bloom") && <SceneBloom intensity={levels.bloom.intensity} threshold={levels.bloom.threshold} />}
+      {hasBloom && <SceneBloom intensity={levels.bloom.intensity} threshold={levels.bloom.threshold} />}
       {enabled && effect("vignette") && <Vignette darkness={levels.vignette.darkness} offset={levels.vignette.offset} />}
       {effect("toneMapping") && <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />}
       {infrared && <primitive object={infrared} dispose={null} />}

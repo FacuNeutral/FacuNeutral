@@ -240,7 +240,7 @@
         "events": [],
         "farmerRoutine": {
           "kind": "open-corral",
-          "herdingSeconds": 2,
+          "herdingSeconds": 1,
           "speed": 1.25
         },
         "birdRoutine": {
@@ -286,6 +286,15 @@
             ]
           }
         }
+      },
+      {
+        "id": "connected-apps",
+        "name": "Del corral a la app",
+        "scene": true,
+        "duration": 0,
+        "loop": false,
+        "overrides": {},
+        "events": []
       }
     ],
     "air-quality": [

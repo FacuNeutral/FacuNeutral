@@ -12165,7 +12165,7 @@
             0.75
           ],
           "rotation": 90,
-          "animation": "high",
+          "animation": "off",
           "fanLightOpacity": 0.09999999999999998,
           "fanDustAmount": 0.45,
           "size": 1,

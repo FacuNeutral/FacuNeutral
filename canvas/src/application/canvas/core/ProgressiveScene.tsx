@@ -11,8 +11,8 @@ import { prepareRestoredScene } from "./prepareEffects";
 export interface LoadingPart { id: string; stage: LoadingStage; node: ReactNode; preview: Float32Array }
 const frame = () => new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
 let textureQueue = Promise.resolve();
-function uploadInNextTurn(upload: () => void) {
-   const next = textureQueue.then(async () => { upload(); await frame(); });
+function queueTextureUpload(upload: () => Promise<void>) {
+   const next = textureQueue.then(upload);
    textureQueue = next.catch(() => undefined);
    return next;
 }
@@ -122,13 +122,20 @@ function PreparePart({ group, onPrepared, onProgress, onPoints, onError, pointLi
                }
             } finally { target.dispose(); }
          }
-         let uploaded = 0;
+         let uploaded = 0, uploadStarted = performance.now();
          for (const texture of textures) {
             if (cancelled) return;
             if (texture.userData.loadError) throw new Error(String(texture.userData.loadError));
-            await uploadInNextTurn(() => { if (!cancelled) gl.initTexture(texture); });
+            await queueTextureUpload(async () => {
+               if (cancelled) return;
+               gl.initTexture(texture);
+               if (!restoring || performance.now() - uploadStarted >= 4) {
+                  await frame();
+                  uploadStarted = performance.now();
+               }
+            });
             onProgress(.5 + .4 * ++uploaded / textures.size);
-            await frame();
+            if (!restoring) await frame();
          }
          for (const preparation of preparations) { if (cancelled) return; await preparation(); }
          if (!cancelled) onPrepared();
@@ -190,7 +197,7 @@ export default function ProgressiveScene({ parts, postprocessing = false }: { pa
    const settings = session?.settings;
    const cached = session?.cached;
    const [initialParts] = useState(parts);
-   // A restored scene mounts as one unit instead of replaying every construction stage.
+   // A restored scene or a scene with construction disabled mounts as one unit.
    const [progressive] = useState(!cached && settings?.enabled !== false);
    const loadingParts = useMemo(() => !progressive
       ? [{ id: "all", stage: "terrain" as const, preview: new Float32Array(), node: <>{initialParts.map(part => <group key={part.id}>{part.node}</group>)}</> }]
@@ -222,7 +229,7 @@ export default function ProgressiveScene({ parts, postprocessing = false }: { pa
    // Keep part instances stable when editing after loading; never remount the finished scene.
    const nodes = done ? (progressive ? parts : [{ ...loadingParts[0], node: <>{parts.map(part => <group key={part.id}>{part.node}</group>)}</> }]) : loadingParts;
    return <>{nodes.map((part, index) => (done || index <= completed + 1) && <ScenePart key={part.id} part={part} active={!done && index === completed} preload={!done && index === completed + 1} complete={done || index < completed}
-      onDone={advance} onProgress={progress} onError={error} restoring={Boolean(cached)}
+      onDone={advance} onProgress={progress} onError={error} restoring={!progressive}
       pointLimit={!cached && settings?.enabled && settings.points && part.stage !== "atmosphere" && settings.stages[part.stage] ? settings.maxPoints : 0}
       color={settings?.color ?? DEFAULT_LOADING.color} pointSize={settings?.pointSize ?? 2} revealSeconds={settings?.revealSeconds ?? 2}
       earliestReveal={started + (!cached && settings?.enabled && settings.stages[part.stage] ? settings.targetSeconds * 1000 * (index + 1) / loadingParts.length : 0)} />)}</>;

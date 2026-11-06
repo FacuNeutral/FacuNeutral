@@ -1,5 +1,5 @@
 import { startTransition, useCallback, useEffect, useId, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { ChevronLeft, ChevronRight, Minus, Plus, House, Smartphone, Tablet, PanelRightOpen } from "lucide-react";
+import { Camera, ChevronLeft, ChevronRight, Minus, Plus, House, Smartphone, Tablet, PanelRightOpen } from "lucide-react";
 import { create } from "zustand";
 import { PrimaryButton } from "@/components/ui/primary-button";
 import ScenarioPortrait from "./ScenarioPortrait";
@@ -330,6 +330,8 @@ export default function EnvironmentDesigner({ children }: { children?: ReactNode
    const [scenarioId, setScenarioId] = useState(story.initialScenarioId);
    const scenario = scenarios.find(entry => entry.id === scenarioId)!;
    const [stepId, setCurrentStepId] = useState(scenario.initialStepId);
+   const [manualCameraLock, setManualCameraLock] = useState(false);
+   const [deskCameraLocked, setDeskCameraLocked] = useState(true);
    const [dialoguePage, setDialoguePage] = useState(0);
    const [dialoguePages, setDialoguePages] = useState(1);
    const onDialoguePageCount = useCallback((count: number) => {
@@ -337,18 +339,25 @@ export default function EnvironmentDesigner({ children }: { children?: ReactNode
       setDialoguePage(page => Math.min(page, Math.max(0, count - 1)));
    }, [setDialoguePages, setDialoguePage]);
    const setStepId = (id: string) => {
+      if (id !== stepId) setDeskCameraLocked(true);
       setCurrentStepId(id);
       setDialoguePage(0);
       setDialoguePages(1);
    };
    const introduction = scenarioId === "system" && stepId === scenario.initialStepId;
+   const connectivityView = scenarioId === "system" && !loading
+      ? stepId === "running" ? "farm" : stepId === "connected-apps" ? "desk" : undefined
+      : undefined;
+   const deskView = connectivityView === "desk";
+   const cameraLocked = deskView ? deskCameraLocked : manualCameraLock;
+   const cameraControlsDisabled = introduction || no3D;
    useEffect(() => {
       if (controlProfile === scenarioId) useStages.getState().activate(scenarioId as ControlId, stepId);
    }, [scenarioId, stepId, controlProfile]);
    const [appLaunched, setAppLaunched] = useState(false);
    const [appSize, setAppSize] = useState<"mobile" | "tablet">("mobile");
    const [appMinimizedByUser, setAppMinimized] = useState(true);
-   const appLocked = introduction || !appLaunched;
+   const appLocked = introduction;
    const appMinimized = appLocked || appMinimizedByUser;
    const appWidth = appSize === "tablet" ? 768 : 390;
    // Preserve the selected preview width and at least 500px for the farm HUD.
@@ -444,7 +453,7 @@ export default function EnvironmentDesigner({ children }: { children?: ReactNode
       if (introduction || !appLaunched) {
          setAppLaunched(true);
          setAppSize("mobile");
-         setAppMinimized(false);
+         setAppMinimized(scenarioId === "system");
       }
       useStorySession.setState({ started: true });
       if (step.nextStepId) setStepId(step.nextStepId);
@@ -460,16 +469,20 @@ export default function EnvironmentDesigner({ children }: { children?: ReactNode
       <div className="story-scene">
          {introduction && <IntroductionBackdrop progress={progress} complete={!loading || introductionLoadingCompleted} />}
          <div className="story-live-scene" aria-hidden={introduction} inert={introduction}>
-            {no3D ? <div className="canvas-ui-only" role="status">Vista de interfaz · 3D desactivado</div> : sceneRequested && <Suspense fallback={null}><Canvas background={introduction} inlineLoading onLoadingProgress={setLoadingSnapshot} presentation showDiagnostics controlProfile={controlProfile} viewControlsRef={viewControls} onLoadingComplete={onLoadingComplete} /></Suspense>}
+            {no3D ? <div className="canvas-ui-only" role="status">Vista de interfaz · 3D desactivado</div> : sceneRequested && <Suspense fallback={null}><Canvas background={introduction} inlineLoading onLoadingProgress={setLoadingSnapshot} presentation showDiagnostics controlProfile={controlProfile} connectivityView={connectivityView} cameraLocked={cameraLocked} viewControlsRef={viewControls} onLoadingComplete={onLoadingComplete} /></Suspense>}
          </div>
       </div>
       <EnvironmentWeatherCard loading={loading} controlProfile={controlProfile} />
-      <nav ref={cameraToolsRef} className="story-camera-tools story-glass" style={{ "--camera-button-count": appMinimized ? 4 : 3 } as CSSProperties} aria-label={ui.viewControls.label} inert={loading} aria-hidden={loading}>
-         {loading && <MenuSkeleton layout="column" count={appMinimized ? 4 : 3} />}
-         {appMinimized && <button disabled={appLocked} aria-label={ui.appPreview.restore} title={appLocked ? "Comienza el recorrido para abrir la aplicación" : ui.appPreview.restore} aria-expanded={false} aria-controls="story-app-content" onClick={() => { if (!appLocked) setAppMinimized(false); }}><PanelRightOpen size={18} /></button>}
-         <button disabled={introduction} aria-label={ui.viewControls.zoomIn} title={ui.viewControls.zoomIn} onClick={() => viewControls.current?.zoom(1.2)}><Plus size={26} /></button>
-         <button disabled={introduction} aria-label={ui.viewControls.zoomOut} title={ui.viewControls.zoomOut} onClick={() => viewControls.current?.zoom(1 / 1.2)}><Minus size={26} /></button>
-         <button disabled={introduction} aria-label={ui.viewControls.reset} title={ui.viewControls.reset} onClick={() => viewControls.current?.reset()}><House size={22} /></button>
+      <nav ref={cameraToolsRef} className="story-camera-tools story-glass" aria-label={ui.viewControls.label} inert={loading} aria-hidden={loading}>
+         {loading && <MenuSkeleton layout="column" count={appMinimized ? 5 : 4} />}
+         {appMinimized && <button disabled={appLocked} aria-label={ui.appPreview.restore} title={appLocked ? "Comienza el recorrido para abrir la aplicación" : ui.appPreview.restore} aria-expanded={false} aria-controls="story-app-content" onClick={() => { setAppLaunched(true); setAppMinimized(false); }}><PanelRightOpen size={18} /></button>}
+         <button disabled={cameraControlsDisabled || cameraLocked} aria-label={ui.viewControls.zoomIn} title={ui.viewControls.zoomIn} onClick={() => viewControls.current?.zoom(1.2)}><Plus size={26} /></button>
+         <button disabled={cameraControlsDisabled || cameraLocked} aria-label={ui.viewControls.zoomOut} title={ui.viewControls.zoomOut} onClick={() => viewControls.current?.zoom(1 / 1.2)}><Minus size={26} /></button>
+         <button disabled={cameraControlsDisabled || cameraLocked} aria-label={ui.viewControls.reset} title={ui.viewControls.reset} onClick={() => viewControls.current?.reset()}><House size={22} /></button>
+         <button className="story-camera-lock" disabled={cameraControlsDisabled} aria-label="Bloqueo de cámara" aria-pressed={cameraLocked} title={cameraLocked ? "Desbloquear cámara" : "Bloquear cámara"} onClick={() => {
+            if (deskView) setDeskCameraLocked(locked => !locked);
+            else setManualCameraLock(locked => !locked);
+         }}><Camera size={22} aria-hidden="true" /></button>
       </nav>
       <div className="story-hud">
       <div className="story-top" inert={loading} aria-hidden={loading}>

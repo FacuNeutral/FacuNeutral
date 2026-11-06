@@ -4,11 +4,12 @@
 
 import { useEffect, useMemo, useRef } from "react";
 import { useAnimations, useGLTF } from "@react-three/drei";
+import { useFrame } from "@react-three/fiber";
 import { clone } from "three/examples/jsm/utils/SkeletonUtils.js";
 import { LoopOnce, LoopRepeat, Mesh, type AnimationAction, type Group } from "three";
 import { farmerModelUrl } from "../../../assets/manifest";
-import { buildFarmerClips } from "./Farmer.clips";
-import { type FarmerProps } from "./Farmer.types";
+import { buildFarmerClips, getHerdingPose } from "./Farmer.clips";
+import { HERDING_WALK_RATE, type FarmerProps } from "./Farmer.types";
 import { useSurface } from "../../../shared/surface";
 import { useFarmerBlink } from "./useFarmerBlink";
 import { ENTITY_GROWTH } from "../entityScale";
@@ -17,7 +18,7 @@ import { ENTITY_GROWTH } from "../entityScale";
 const MODEL_HEIGHT = 2.3;
 const MODEL_YAW = 0;
 
-export default function Farmer({ id = "farmer", position = [0, 0, 0], rotationY = 0, scale = ENTITY_GROWTH * 0.85, animation = "idle", surface, onSelect }: FarmerProps) {
+export default function Farmer({ id = "farmer", position = [0, 0, 0], rotationY = 0, scale = ENTITY_GROWTH * 0.85, animation = "idle", herdingSeconds = 1, surface, onSelect }: FarmerProps) {
    const { scene, animations } = useGLTF(farmerModelUrl);
    const model = useMemo(() => {
       const root = clone(scene);
@@ -34,12 +35,15 @@ export default function Farmer({ id = "farmer", position = [0, 0, 0], rotationY 
    const group = useRef<Group>(null);
    useSurface(model, surface);
    const clips = useMemo(() => buildFarmerClips(scene, animations), [scene, animations]);
+   const herdingPose = useMemo(() => getHerdingPose(model, clips.find((clip) => clip.name === "herding")!), [model, clips]);
    const { actions, mixer } = useAnimations(clips, group);
    const greeting = useRef<AnimationAction | null>(null);
+   const herdingElapsed = useRef(0);
+   const baseAnimation = animation === "herding" ? "walk" : animation;
    useFarmerBlink(model);
 
    useEffect(() => {
-      const action = actions[animation];
+      const action = actions[baseAnimation];
       if (action) {
          action.clampWhenFinished = false;
          action.reset().setLoop(LoopRepeat, Infinity).fadeIn(0.2).play();
@@ -57,7 +61,38 @@ export default function Farmer({ id = "farmer", position = [0, 0, 0], rotationY 
          greeting.current = null;
          action?.fadeOut(0.2);
       };
-   }, [actions, animation, mixer]);
+   }, [actions, baseAnimation, mixer]);
+
+   useEffect(() => {
+      if (animation !== "herding" || herdingSeconds <= 0) return;
+      const walk = actions.walk;
+      herdingElapsed.current = 0;
+      walk?.setEffectiveTimeScale(HERDING_WALK_RATE);
+      return () => {
+         walk?.setEffectiveTimeScale(1);
+         if (herdingElapsed.current > 0) {
+            for (const { bone, walkRotation } of herdingPose) bone.quaternion.copy(walkRotation);
+         }
+      };
+   }, [actions, animation, herdingPose, herdingSeconds]);
+
+   useFrame(() => {
+      if (animation !== "herding" || herdingElapsed.current <= 0 || herdingElapsed.current >= herdingSeconds) return;
+      for (const { bone, walkRotation } of herdingPose) bone.quaternion.copy(walkRotation);
+   }, -.1);
+
+   // Blend the arms after the mixer writes the current walk pose.
+   useFrame((_, delta) => {
+      if (animation !== "herding" || herdingElapsed.current >= herdingSeconds) return;
+      herdingElapsed.current += delta;
+      const progress = Math.min(1, herdingElapsed.current / herdingSeconds);
+      const lift = Math.sin(Math.PI * progress) ** 2;
+      for (const { bone, rotation, walkRotation } of herdingPose) {
+         walkRotation.copy(bone.quaternion);
+         bone.quaternion.slerp(rotation, lift);
+      }
+      if (progress === 1) actions.walk?.setEffectiveTimeScale(1);
+   });
 
    return (
       <group name={id} position={position} rotation={[0, rotationY, 0]} scale={scale} onClick={(event) => {

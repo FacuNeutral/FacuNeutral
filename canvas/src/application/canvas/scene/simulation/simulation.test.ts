@@ -53,11 +53,14 @@ describe("farm simulation", () => {
       expect(stageControls(base, custom, 11).weather).toBe("rainy");
       expect(stageControls(base, stage, 0)).toEqual(base);
    });
-   it("keeps exactly two system stages and matching story references", () => {
+   it("keeps the introduction and both connectivity stages aligned with the story", () => {
       const stages = stagesSchema.parse(stagesJson).scenarios.system;
       const system = story.scenarios.find(s => s.id === "system")!;
-      expect(stages).toHaveLength(2); expect(system.steps.map(s => s.id)).toEqual(stages.map(s => s.id));
-      expect(stages[0].scene).toBe(false); expect(stages[1].scene).toBe(true);
+      expect(stages.map(stage => [stage.id, stage.scene])).toEqual([
+         ["introduction", false], ["running", true], ["connected-apps", true],
+      ]);
+      expect(system.steps.map(step => step.id)).toEqual(stages.map(stage => stage.id));
+      expect(system.steps.map(step => step.nextStepId)).toEqual(["running", "connected-apps", null]);
    });
    it("resolves entity profiles and applies only elapsed entity events", () => {
       const o = { id: "hen-1", object: "chicken", position: [0, 0, 0] } as SceneObject;

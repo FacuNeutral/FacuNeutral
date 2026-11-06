@@ -76,6 +76,10 @@
     {
       "id": "running",
       "label": "En funcionamiento"
+    },
+    {
+      "id": "connected-apps",
+      "label": "Del corral a la app"
     }
   ],
   "scenarios": [
@@ -107,8 +111,16 @@
           "stageId": "running",
           "speakerId": "farmer",
           "dialogue": [
-            "Las aves exploran, descansan y buscan alimento en el corral y el jardín.",
-            "Las etapas coordinan el clima, las entidades y los equipos de esta simulación."
+            "Los sensores envían sus lecturas al punto de acceso, que amplía la cobertura y las retransmite al router de la casa."
+          ],
+          "nextStepId": "connected-apps"
+        },
+        {
+          "id": "connected-apps",
+          "stageId": "connected-apps",
+          "speakerId": "farmer",
+          "dialogue": [
+            "El router envía las lecturas por Internet a la API. El servidor las procesa y publica el resultado en las aplicaciones del móvil y la computadora."
           ],
           "nextStepId": null
         }

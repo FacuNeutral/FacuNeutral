@@ -121,3 +121,6 @@ export const strawTileNormalTextures = {
       new URL("./textures/straw/straw-02-normal.png", import.meta.url).href,
    ],
 };
+// User-provided Blynk logo, 300 x 300 px.
+export const blynkLogoUrl = new URL("./blynk-logo.svg", import.meta.url).href;
+

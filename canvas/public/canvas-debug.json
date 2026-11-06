@@ -14,10 +14,10 @@
     "hideBorders": false
   },
   "current": {
-    "dpr": 1,
+    "dpr": 1.25,
     "textureQuality": "low",
     "weather": "original",
-    "multisampling": 2,
+    "multisampling": 0,
     "shadowSize": 2048,
     "hiddenLayers": [],
     "hiddenGroups": [],
