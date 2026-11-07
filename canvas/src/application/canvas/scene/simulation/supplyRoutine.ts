@@ -75,6 +75,19 @@ function benchExit(bird: BirdState, bench: SceneObject, halfWidth: number, world
    }
 }
 
+function dispersalRoute(landing: Point, bench: SceneObject, radius: number, world: CollisionWorld) {
+   const yaw = bench.rotation * Math.PI / 180;
+   const dx = landing.x - bench.position[0], dz = landing.z - bench.position[2];
+   const lane = (dx * Math.cos(yaw) - dz * Math.sin(yaw)) / bench.size - SUPPLY_CONTAINER_X;
+   for (const distance of [3, 2, 1.25]) {
+      const destination = atEquipment(bench, SUPPLY_CONTAINER_X + lane * 1.6, SUPPLY_STEP_Z + distance / bench.size);
+      const route = findRoute(landing, destination, radius, world);
+      const end = route.at(-1);
+      if (end && Math.hypot(end.x - landing.x, end.z - landing.z) >= distance * .55) return route;
+   }
+   return [];
+}
+
 export function initializeSupplies(stage: SupplyStage, objects: SceneObject[], birds: BirdState[], world: CollisionWorld): SupplyRoutine | undefined {
    const farmer = objects.find(o => o.object === "farmer");
    const corn = objects.find(o => o.object === "supply-system" && o.variant === "corn");
@@ -240,7 +253,6 @@ export function stepSupplies(state: SupplyRoutine, birds: BirdState[], profiles:
                state.supply = "water";
                state.contact = state.waterContact;
                state.route = state.waterRoute;
-               state.elapsed = 0;
             }
          }
       } else {
@@ -254,11 +266,23 @@ export function stepSupplies(state: SupplyRoutine, birds: BirdState[], profiles:
    birds.forEach((bird, index) => {
       const slot = state.flock[index];
       if (slot.exit && slot.exitRoute?.length) {
-         const leavingBench = slot.exitRoute.length === 2;
+         const { clearance, landing, height } = slot.exit;
+         const next = slot.exitRoute[0];
+         if (bird.height === 0) {
+            const candidate = { x: bird.x, z: bird.z };
+            followRoute(candidate, [next], dt * 1.85);
+            if (birds.some(other => other !== bird &&
+               Math.hypot(candidate.x - other.x, candidate.z - other.z) <
+               Math.min(bird.radius + other.radius + .05, Math.hypot(bird.x - other.x, bird.z - other.z) - 1e-5))) {
+               setBirdAnimation(bird, "idle");
+               bird.animationTime += dt;
+               return;
+            }
+            setBirdAnimation(bird, "walk");
+         }
          const yaw = followRoute(bird, slot.exitRoute, dt * 1.85);
          if (yaw !== undefined) bird.yaw = yaw + Math.PI / 2;
-         if (!leavingBench) {
-            const { clearance, landing, height } = slot.exit;
+         if (next === landing) {
             const remaining = Math.hypot(landing.x - bird.x, landing.z - bird.z);
             const descent = Math.hypot(landing.x - clearance.x, landing.z - clearance.z);
             bird.height = height * MathUtils.smoothstep(remaining, 0, descent);
@@ -294,10 +318,12 @@ export function stepSupplies(state: SupplyRoutine, birds: BirdState[], profiles:
       if (bird.animation === "peck") {
          slot.benchTime += dt;
          if (slot.benchTime + 1e-8 >= BENCH_SECONDS) {
-            slot.exit = benchExit(bird, slot.mode === "water" ? state.water : state.corn, slot.halfWidth, state.roamingWorld);
+            const bench = slot.mode === "water" ? state.water : state.corn;
+            slot.exit = benchExit(bird, bench, slot.halfWidth, state.roamingWorld);
             if (!slot.exit) return;
             slot.mode = "free";
-            slot.exitRoute = [slot.exit.clearance, slot.exit.landing];
+            slot.exitRoute = [slot.exit.clearance, slot.exit.landing,
+               ...dispersalRoute(slot.exit.landing, bench, Math.max(bird.radius, slot.halfWidth), state.roamingWorld)];
             bird.remaining = 0;
             bird.target = undefined;
             bird.routine = undefined;

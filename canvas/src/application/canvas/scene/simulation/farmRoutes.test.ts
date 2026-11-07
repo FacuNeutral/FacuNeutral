@@ -113,7 +113,10 @@ it("refills both supplies and gives each bird eight seconds at its assigned benc
          }
          if (slot.mode === "free" && !departed.has(bird.id)) {
             expect((frame - mounted.get(bird.id)!) * .025).toBeCloseTo(8, 5);
-            expect(slot.exitRoute).toHaveLength(2);
+            expect(slot.exitRoute!.length).toBeGreaterThan(2);
+            const destination = slot.exitRoute!.at(-1)!;
+            const landing = slot.exit!.landing;
+            expect(Math.hypot(destination.x - landing.x, destination.z - landing.z)).toBeGreaterThan(1);
             departed.add(bird.id);
          }
          const bench = supplies.roamingWorld.colliders.find(box => box.id === `${drank.has(bird.id) ? supplies.waterId : supplies.cornId}:bench`)!;

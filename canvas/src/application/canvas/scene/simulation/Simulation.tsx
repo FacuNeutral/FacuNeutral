@@ -184,7 +184,10 @@ export function SimulatedFarmer({ object: o }: { object: SceneObject }) {
    return <group ref={root} userData={{ sceneObjectId: o.id }} position={o.position} rotation={[0, o.rotation * Math.PI / 180, 0]} scale={sandboxScale({ ...o, animation: "idle" })}>
       <Farmer id={o.id} scale={1} surface={o.surface} animation={followsRoutine ? animation : fallback}
          walkRate={simulation?.routine.supplies ? SUPPLY_WALK_RATE : 1}
-         interactionTime={() => simulation?.routine.supplies?.elapsed}
+         interactionTime={() => {
+            const supplies = simulation?.routine.supplies;
+            return supplies?.farmer.id === o.id && supplies.farmer.animation === animation ? supplies.elapsed : undefined;
+         }}
          herdingSeconds={followsRoutine ? simulation?.routine.farmer?.herdingSeconds : undefined} />
    </group>;
 }
