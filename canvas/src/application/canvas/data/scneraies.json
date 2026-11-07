@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "selected": "system",
+  "selected": "supplies",
   "profiles": {
     "general": {
       "hour": 6.75,
@@ -74,7 +74,7 @@
       "scanSpeed": 1,
       "scanDuration": 4,
       "cameraMotion": true,
-      "portraitCharacter": "corn-farmer",
+      "portraitCharacter": "farmer",
       "portraitAnimation": "cycle",
       "portraitEvent": "straw",
       "portraitTint": "auto",

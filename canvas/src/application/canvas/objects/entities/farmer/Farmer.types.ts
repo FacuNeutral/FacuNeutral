@@ -4,8 +4,12 @@
 
 export type FarmerVec3 = [x: number, y: number, z: number];
 
-export type FarmerAnimation = "idle" | "walk" | "relax" | "herding" | "wave";
+export type FarmerAnimation = "idle" | "walk" | "relax" | "herding" | "wave" | "carry" | "carry-walk" | "pour-corn" | "press-water" | "tablet";
+export const SUPPLY_WALK_RATE = 1.25 * .9;
 export const HERDING_WALK_RATE = 0.5;
+export const SACK_FADE_SECONDS = .85;
+export const PRESS_HOLD_SECONDS = 4;
+export const PRESS_TRANSITION_SECONDS = .38;
 
 export interface FarmerProps {
    /** Per-instance finish overrides. */
@@ -20,6 +24,8 @@ export interface FarmerProps {
    scale?: number;
    /** Animation clip to loop. */
    animation?: FarmerAnimation;
+   walkRate?: number;
+   interactionTime?: () => number | undefined;
    herdingSeconds?: number;
    onSelect?: (id: string) => void;
 }

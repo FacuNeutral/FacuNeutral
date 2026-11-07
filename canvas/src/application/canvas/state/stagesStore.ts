@@ -6,16 +6,23 @@ import type { ControlId } from "../data/scenarioControls";
 
 interface StageState {
    database: StagesDatabase; profiles: EntityProfiles; loaded: boolean; status: string;
-   active: { scenario: ControlId; stage: string }; elapsed: number; cycle: number; playing: boolean; showColliders: boolean;
+   active: { scenario: ControlId; stage: string }; elapsed: number; cycle: number; supplySackStowed: boolean; playing: boolean; showColliders: boolean;
    load: () => Promise<void>; save: () => Promise<void>;
    activate: (scenario: ControlId, stage?: string) => void;
    patch: (scenario: ControlId, id: string, patch: Partial<Stage>) => void;
    setProfiles: (profiles: EntityProfiles) => void;
 }
+export const ACTOR_DISSOLVE_MS = 220;
+let dissolveStarted = -Infinity;
+export function startActorDissolve() { dissolveStarted = performance.now(); }
+export function actorCoverage() {
+   return Math.min(1, Math.abs(performance.now() - dissolveStarted - ACTOR_DISSOLVE_MS) / ACTOR_DISSOLVE_MS);
+}
+
 let loading: Promise<void> | undefined, saving: Promise<void> | undefined, revision = 0;
 export const useStages = create<StageState>((set, get) => ({
    database: stagesSchema.parse(stageDefaults), profiles: entityProfilesSchema.parse(profileDefaults),
-   loaded: false, status: "loading", active: { scenario: "system", stage: "introduction" }, elapsed: 0, cycle: 0, playing: true, showColliders: false,
+   loaded: false, status: "loading", active: { scenario: "system", stage: "introduction" }, elapsed: 0, cycle: 0, supplySackStowed: false, playing: true, showColliders: false,
    load: () => loading ??= (async () => {
       try {
          const responses = await Promise.all([fetch("/api/stages"), fetch("/api/entity-profiles")]);
@@ -30,7 +37,7 @@ export const useStages = create<StageState>((set, get) => ({
    activate: (scenario, id) => {
       const stage = get().database.scenarios[scenario].find(s => s.id === id) ?? get().database.scenarios[scenario].find(s => s.scene);
       if (!stage || (get().active.scenario === scenario && get().active.stage === stage.id)) return;
-      set({ active: { scenario, stage: stage.id }, elapsed: 0, cycle: get().cycle + 1 });
+      set({ active: { scenario, stage: stage.id }, elapsed: 0, supplySackStowed: false, cycle: get().cycle + 1 });
    },
    patch: (scenario, id, patch) => {
       if (!get().loaded || get().status === "readonly") return;

@@ -124,6 +124,11 @@ const FARMER_ANIMATIONS: { id: FarmerAnimation; label: string }[] = [
    { id: "walk", label: "Caminar" },
    { id: "relax", label: "Relajada" },
    { id: "herding", label: "Arrear animales" },
+   { id: "tablet", label: "Leer tablet sentada" },
+   { id: "carry", label: "Sostener bolsa de maíz" },
+   { id: "carry-walk", label: "Caminar con la bolsa" },
+   { id: "pour-corn", label: "Desvanecer bolsa" },
+   { id: "press-water", label: "Abrir llave de paso" },
 ];
 
 const SUPPLY_ANIMATIONS: { id: SupplyAnimation; label: string }[] = [

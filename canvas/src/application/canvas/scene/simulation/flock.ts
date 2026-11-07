@@ -33,10 +33,11 @@ const peck = (bird: BirdState, p: EntityProfile) => {
 };
 
 /** Pure behavior engine: no React, models or browser dependencies. */
-export function stepFlock(birds: BirdState[], profiles: Map<string, EntityProfile>, world: CollisionWorld, delta: number) {
+export function stepFlock(birds: BirdState[], profiles: Map<string, EntityProfile>, world: CollisionWorld, delta: number, canRoam?: (bird: BirdState, index: number) => boolean) {
    const dt = Math.min(delta, .05);
    const positions = birds.map(b => ({ id: b.id, x: b.x, z: b.z, radius: b.radius }));
-   for (const bird of birds) {
+   for (const [index, bird] of birds.entries()) {
+      if (canRoam && !canRoam(bird, index)) continue;
       const p = profiles.get(bird.id)!;
       bird.animationTime += dt;
       if (bird.clickTime !== undefined) { bird.clickTime += dt; if (bird.clickTime >= 1 / BIRD_FLAP_RATE) { bird.clickTime = undefined; bird.forwardSeconds = 1; } }
@@ -74,7 +75,7 @@ export function stepFlock(birds: BirdState[], profiles: Map<string, EntityProfil
          }
       }
       if (!forward && bird.social <= 0 && !bird.target && bird.meeting === undefined) {
-         const other = birds.find(b => b.id !== bird.id && !b.routine && b.animation !== "flap" && b.forwardSeconds <= 0 && !b.target && b.meeting === undefined && profiles.get(b.id)?.mode === "bird" && Math.hypot(b.x - bird.x, b.z - bird.z) < 5);
+         const other = birds.find((b, i) => (!canRoam || canRoam(b, i)) && b.id !== bird.id && !b.routine && b.animation !== "flap" && b.forwardSeconds <= 0 && !b.target && b.meeting === undefined && profiles.get(b.id)?.mode === "bird" && Math.hypot(b.x - bird.x, b.z - bird.z) < 5);
          bird.social = p.socialInterval + bird.random() * 20;
          if (other) {
             const target = projectPoint({ x: (bird.x + other.x) / 2, z: (bird.z + other.z) / 2 }, Math.max(bird.radius, other.radius), birdWorld, access);

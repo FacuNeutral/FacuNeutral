@@ -77,14 +77,16 @@ import { EnvironmentalPropInstances } from "../objects/environmental/props/Envir
 import { ENVIRONMENTAL_PROP_TYPES, type EnvironmentalPropType } from "../data/scenarioSchema";
 import CorralShelter from "./assemblies/CorralShelter";
 import { type CorralSection, corralGroundScene, corralLayouts } from "./assemblies/corralLayout";
-import { Simulation, SimulatedBird, SimulatedFarmer } from "./simulation/Simulation";
-import { useSimulationGatePose } from "./simulation/simulationContext";
+import { Simulation, SimulatedBird, SimulatedFarmer, SuppliesCamera } from "./simulation/Simulation";
+import { useSimulationGatePose, useSimulationSupplyLevel, useSimulationWaterValve } from "./simulation/simulationContext";
 import { isBird } from "./simulation/stageRuntime";
 
 import SystemConnectivity, { ConnectivityCamera, type ConnectivityView } from "./SystemConnectivity";
 
 export const EditorModels = memo(function EditorModels({ objects, simulation = false, sheltering, lanternIntensity = 1, corralMembers, corralRooms, corralWindows, corralWindowSides, corralSections, raining, revealHouse }: { revealHouse?: string; objects: SceneObject[]; simulation?: boolean; sheltering?: boolean; lanternIntensity?: number; corralMembers?: ReadonlySet<string>; corralRooms?: ReadonlyMap<string, string>; corralWindows?: ReadonlySet<string>; corralWindowSides?: ReadonlyMap<string, number>; corralSections?: ReadonlyMap<string, CorralSection[]>; raining?: boolean }) {
    const gatePose = useSimulationGatePose();
+   const supplyLevel = useSimulationSupplyLevel();
+   const waterValve = useSimulationWaterValve();
    const lamps = objectLanternPlacements(objects);
    const placements = (type: string, variant?: string, open?: boolean) => objects.filter((o) => o.object === type && (variant === undefined || o.variant === variant) && (open === undefined || !!o.open === open))
       .map((o) => ({ id: o.id, position: [o.position[0], o.position[1] + sandboxDimensions(objectSlot(o)).groundOffset * o.size, o.position[2]] as [number, number, number], rotationY: o.rotation * Math.PI / 180, scale: sandboxScale(objectSlot(o)), fanSpeed: resolvedAnimation(o), sensorWind: resolvedAnimation(o), cameraMotion: o.cameraMotion, cameraScan: o.cameraScan, cameraScanColor: o.cameraScanColor, cameraScanAngle: o.cameraScanAngle, cameraScanThickness: o.cameraScanThickness, sensorLedMode: o.sensorLedMode, sensorWindLines: o.sensorWindLines, fanLightOpacity: o.fanLightOpacity, fanDustAmount: o.fanDustAmount, animation: vegetationAnimation(resolvedAnimation(o)), windIntensity: o.windIntensity })).flatMap(p => {
@@ -134,7 +136,7 @@ export const EditorModels = memo(function EditorModels({ objects, simulation = f
             {o.object === "farmer" && <ObjectAppearance group="farmer"><Farmer id={o.id} scale={1} surface={o.surface} animation={resolvedAnimation(o) as FarmerAnimation} /></ObjectAppearance>}
             {o.object === "cube" && <ObjectAppearance group="cube"><TestCube /></ObjectAppearance>}
             {o.object === "crop-cover" && <ObjectAppearance group="crop-cover"><CropCover id={o.id} variant={o.variant === "garden" ? "garden" : "bed"} animation={resolvedAnimation(o) as CropCoverAnimation} rollerLift={o.rollerLift} edgeLift={o.edgeLift} sheltering={sheltering} /></ObjectAppearance>}
-            {o.object === "supply-system" && <ObjectAppearance group="supply-system"><SupplySystem id={o.id} variant={o.variant === "corn" ? "corn" : "water"} animation={resolvedAnimation(o) as SupplyAnimation} tankLevel={0.7} containerLevel={0.7} /></ObjectAppearance>}
+            {o.object === "supply-system" && <ObjectAppearance group="supply-system"><SupplySystem id={o.id} variant={o.variant === "corn" ? "corn" : "water"} animation={resolvedAnimation(o) as SupplyAnimation} readLevel={() => supplyLevel(o.id)} readValve={() => waterValve(o.id)} /></ObjectAppearance>}
          </Suspense>
       </group>)}
    </>;
@@ -569,6 +571,7 @@ export default function EditorScene({ scene: authoredScene, interactive = false,
          })}
          <SceneCamera scene={scene} objects={groundedObjects} />
          <ConnectivityCamera view={connectivityView} corral={networkCorral} house={networkHouse} />
+         <SuppliesCamera />
          {connectivityView && <SystemConnectivity view={connectivityView} objects={groundedObjects} corral={networkCorral} house={networkHouse} />}
       </Bounds>
       {litterPainting && Object.entries(litterDraft ?? resolveLitterZones(scene)).filter(([, enabled]) => enabled).map(([key]) => {

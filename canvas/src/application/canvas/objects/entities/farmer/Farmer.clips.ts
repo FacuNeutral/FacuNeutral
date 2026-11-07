@@ -4,10 +4,11 @@
 
 import { AnimationClip, AnimationMixer, Matrix4, Object3D, PropertyBinding, Quaternion, QuaternionKeyframeTrack, Vector3, VectorKeyframeTrack, type KeyframeTrack } from "three";
 import type { FarmerAnimation } from "./Farmer.types";
+import { buildSupplyClip } from "./Farmer.supplyClips";
 
 const FARMER_ROOT_BONE = "mixamorig:Hips";
 
-const FARMER_CLIPS: Record<Exclude<FarmerAnimation, "wave">, string> = {
+const FARMER_CLIPS = {
    idle: "Idle",
    walk: "Walk",
    relax: "Relax_Idle",
@@ -168,5 +169,8 @@ export function buildFarmerClips(model: Object3D, source: AnimationClip[]): Anim
 
       return result;
    });
-   return [...result, buildGreeting(model, result.find((clip) => clip.name === "idle")!)];
+   const idle = result.find((clip) => clip.name === "idle")!;
+   const walk = result.find((clip) => clip.name === "walk")!;
+   return [...result, buildGreeting(model, idle), buildSupplyClip(model, idle, "carry"),
+      buildSupplyClip(model, walk, "carry-walk"), buildSupplyClip(model, idle, "pour-corn"), buildSupplyClip(model, idle, "press-water"), buildSupplyClip(model, idle, "tablet")];
 }

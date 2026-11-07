@@ -24,7 +24,7 @@ import { PersistentViewportContext } from "./persistentViewportContext";
 import { useTerrainTextureQuality } from "../state/terrainTextureQuality";
 import { useTerrainTextureTuning } from "../state/terrainTextureTuning";
 
-const INITIAL_ZOOM = 80;
+export const INITIAL_ZOOM = 80;
 // Keep preview framing intact when loading state rerenders the viewport.
 const INITIAL_CAMERA = { position: [10, 10, 10] as [number, number, number], zoom: INITIAL_ZOOM, near: 0.1, far: 200 };
 const createRenderer = (defaults: WebGLRendererParameters) => limitCanvasRenderer(new WebGLRenderer({ ...defaults, preserveDrawingBuffer: true }));

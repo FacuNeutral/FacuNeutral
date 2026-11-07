@@ -4,7 +4,7 @@ import { materializePathLanterns } from "../scene/config/pathLanterns";
 import { loadingSettingsSchema } from "../core/loadingPolicy";
 
 export const SCENARIO_IDS = ["main-1", "main-3", "main-4", "testing"] as const;
-export const animationSchema = z.enum(["off", "low", "high", "idle", "walk", "peck", "sleep", "flap", "crow", "relax", "herding", "wave", "static", "strong-wind", "Gentle Breeze", "Strong Gusts", "manual", "fill", "drain", "cycle", "rolled", "covered", "roll", "cover", "breeze", "wind", "gusts"]).catch("idle");
+export const animationSchema = z.enum(["off", "low", "high", "idle", "walk", "peck", "sleep", "flap", "crow", "relax", "herding", "wave", "carry", "carry-walk", "pour-corn", "press-water", "tablet", "static", "strong-wind", "Gentle Breeze", "Strong Gusts", "manual", "fill", "drain", "cycle", "rolled", "covered", "roll", "cover", "breeze", "wind", "gusts"]).catch("idle");
 export const objectDefaultsSchema = z.object({ size: z.number().min(0.25).max(3), animation: animationSchema,
    sizeBase: z.number().min(0.25).max(3).optional(),
    cameraScanAngle: z.number().min(10).max(90).optional(), cameraScanThickness: z.number().min(.002).max(.03).optional(),

@@ -1,9 +1,9 @@
 import { setWaterTime } from "../../../shared/waterMaterial";
 import { Suspense, useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
-import { Color, InstancedMesh, MathUtils, Mesh, Object3D } from "three";
+import { Color, CubicBezierCurve3, InstancedMesh, MathUtils, Mesh, Object3D, TubeGeometry, Vector3, type Group } from "three";
 import { seededNoise } from "../primaryGeometry";
-import { animatedSupplyLevel, clampSupplyLevel, SUPPLY_TANK_SCALE, SUPPLY_CONTAINER_SCALE, SUPPLY_CONTAINER_EXTENSION, type SupplyContentState } from "./SupplySystem.types";
+import { animatedSupplyLevel, clampSupplyLevel, SUPPLY_TANK_SCALE, SUPPLY_CONTAINER_SCALE, SUPPLY_CONTAINER_EXTENSION, WATER_VALVE, type SupplyContentState } from "./SupplySystem.types";
 import { CONTAINER_WATER, KERNEL_GEOMETRY, KERNEL_MATERIAL, TANK_WATER, TANK_WATER_MATERIAL, VISOR_GEOMETRY, VISOR_MATERIAL, WATER_MATERIAL, WATER_PUDDLE_GEOMETRY,
    TANK_WOOD_GEOMETRY, TANK_VISOR_FRAME_GEOMETRY, TANK_SUPPORT_METAL_GEOMETRY, TANK_REST_OFFSET, CONTAINER_WOOD_GEOMETRY, CONTAINER_METAL_GEOMETRY, SUPPLY_METAL_MATERIAL, SUPPLY_WOOD_MATERIAL,
    SUPPLY_PIPE_GEOMETRY, SUPPLY_COLLAR_GEOMETRY, SUPPLY_TEXTURED_METAL_MATERIAL } from "./supplyGeometry";
@@ -32,7 +32,7 @@ const WINDOW_KERNELS = Array.from({ length: 16 * 7 }, (_, i) => {
       y: 0.055 + Math.floor(i / 7) * 0.096 + seededNoise(seed + 4) * 0.012, seed };
 }).sort((a, b) => a.y - b.y);
 
-function SupplyContent({ variant = "water", level = 0.7, animation = "manual", round }: SupplyContentState & { round: boolean }) {
+function SupplyContent({ variant = "water", level = 0.7, animation = "manual", round, readLevel }: SupplyContentState & { round: boolean }) {
    const water = useRef<Mesh>(null);
    const corn = useRef<InstancedMesh>(null);
    const residue = useRef<InstancedMesh>(null);
@@ -113,7 +113,7 @@ function SupplyContent({ variant = "water", level = 0.7, animation = "manual", r
       setWaterTime(round ? TANK_WATER_MATERIAL : WATER_MATERIAL, clock.elapsedTime);
       elapsed.current += delta;
       const target = animatedSupplyLevel(startLevel.current, animation, elapsed.current);
-      displayed.current = MathUtils.damp(displayed.current, target, 8, delta);
+      displayed.current = readLevel?.() ?? MathUtils.damp(displayed.current, target, 8, delta);
       const fill = displayed.current < 0.001 ? 0 : displayed.current;
       // Start above the lower visor crossbar so no blue strip appears underneath it.
       const floorOffset = round ? 0.05 : 0.015;
@@ -169,8 +169,41 @@ function SupplyContent({ variant = "water", level = 0.7, animation = "manual", r
    </group>;
 }
 
+const inletPipe = new TubeGeometry(new CubicBezierCurve3(
+   new Vector3(WATER_VALVE.x, .02, WATER_VALVE.z),
+   new Vector3(WATER_VALVE.x, 1.53, WATER_VALVE.z),
+   new Vector3(WATER_VALVE.x, 1.1, WATER_VALVE.z),
+   new Vector3(.20, 1.1, .16),
+), 32, .027, 10, false);
+
+function WaterInlet({ readValve }: Pick<SupplyContentState, "readValve">) {
+   const lever = useRef<Group>(null);
+   useFrame(() => { lever.current!.rotation.y = (readValve?.() ?? 0) * Math.PI / 2; });
+   return <group name="manual-water-inlet">
+      <mesh geometry={inletPipe} castShadow>
+         <meshStandardMaterial color="#526265" metalness={.48} roughness={.55} />
+      </mesh>
+      <mesh position={[WATER_VALVE.x, .025, WATER_VALVE.z]}>
+         <cylinderGeometry args={[.065, .074, .05, 12]} />
+         <meshStandardMaterial color="#535c5d" metalness={.45} roughness={.67} />
+      </mesh>
+      <group position={[WATER_VALVE.x, WATER_VALVE.y, WATER_VALVE.z]}>
+         <mesh position={[0, -.049, -.012]} castShadow>
+            <cylinderGeometry args={[.048, .043, .105, 8]} />
+            <meshStandardMaterial color="#aa834a" metalness={.62} roughness={.38} />
+         </mesh>
+         <group ref={lever}>
+            <mesh castShadow>
+               <boxGeometry args={[.145, .025, .042]} />
+               <meshStandardMaterial color="#b73722" roughness={.55} />
+            </mesh>
+         </group>
+      </group>
+   </group>;
+}
+
 /** Independent renderer for the reservoir, timber base, visor and outlet. Pivot at ground. */
-export function TankAndBase({ variant, level, animation, position, scale = 1, rotationY = 0, id = "tank", onSelect }: SupplyContentState & EnvironmentModelProps) {
+export function TankAndBase({ variant, level, animation, readLevel, readValve, position, scale = 1, rotationY = 0, id = "tank", onSelect }: SupplyContentState & EnvironmentModelProps) {
    return <group name="tank-and-base" position={position} scale={scale} rotation={[0, rotationY, 0]}
       onClick={(event) => { if (onSelect) { event.stopPropagation(); onSelect(id); } }}>
       <group scale={SUPPLY_TANK_SCALE}>
@@ -180,23 +213,24 @@ export function TankAndBase({ variant, level, animation, position, scale = 1, ro
       <group name="reservoir" position={[0, TANK_REST_OFFSET, 0]} rotation={[0, Math.PI / 4, 0]}>
       <Suspense fallback={null}><SiloReservoir /></Suspense>
       <instancedMesh name="silo-visor-frame" args={[TANK_VISOR_FRAME_GEOMETRY, SUPPLY_METAL_MATERIAL, 1]} castShadow receiveShadow />
-      <SupplyContent round variant={variant} level={level} animation={animation} />
+      <SupplyContent round variant={variant} level={level} animation={animation} readLevel={readLevel} />
       <mesh name="transparent-visor" geometry={VISOR_GEOMETRY} material={VISOR_MATERIAL} position={[0, 2.48, 0]} renderOrder={2} />
       </group>
       </group>
       <instancedMesh name="outlet-collar" args={[SUPPLY_COLLAR_GEOMETRY, SUPPLY_TEXTURED_METAL_MATERIAL, 1]} castShadow receiveShadow />
       <instancedMesh name="elbow-outlet" args={[SUPPLY_PIPE_GEOMETRY, SUPPLY_TEXTURED_METAL_MATERIAL, 1]} castShadow receiveShadow />
+      {variant !== "corn" && <WaterInlet readValve={readValve} />}
    </group>;
 }
 
 /** Independent renderer for the wooden container and its animated contents. */
-export function SupplyContainer({ variant, level, animation, position, scale = 1, rotationY = 0, id = "container", onSelect }: SupplyContentState & EnvironmentModelProps) {
+export function SupplyContainer({ variant, level, animation, readLevel, position, scale = 1, rotationY = 0, id = "container", onSelect }: SupplyContentState & EnvironmentModelProps) {
    return <group name="supply-container" position={position} scale={scale} rotation={[0, rotationY, 0]}
       onClick={(event) => { if (onSelect) { event.stopPropagation(); onSelect(id); } }}>
       <group scale={SUPPLY_CONTAINER_SCALE}>
       <instancedMesh name="container-timber" args={[CONTAINER_WOOD_GEOMETRY, SUPPLY_WOOD_MATERIAL, 1]} castShadow receiveShadow />
       <instancedMesh name="container-metal" args={[CONTAINER_METAL_GEOMETRY, SUPPLY_METAL_MATERIAL, 1]} castShadow receiveShadow />
-      <SupplyContent round={false} variant={variant} level={level} animation={animation} />
+      <SupplyContent round={false} variant={variant} level={level} animation={animation} readLevel={readLevel} />
       </group>
    </group>;
 }

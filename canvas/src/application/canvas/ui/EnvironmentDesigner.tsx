@@ -15,7 +15,7 @@ import ScenarioControlTools from "./ScenarioControlTools";
 import SensorIntroduction, { IntroductionLoadingStatus } from "./SensorIntroduction";
 import IntroductionBackdrop from "./IntroductionBackdrop";
 import { useScenarioControls } from "../state/scenarioControlsStore";
-import { useStages } from "../state/stagesStore";
+import { ACTOR_DISSOLVE_MS, startActorDissolve, useStages } from "../state/stagesStore";
 import { useStageRuntime } from "../state/useStageRuntime";
 import { CONTROL_IDS, type ControlId } from "../data/scenarioControls";
 import { INITIAL } from "../core/loadingContext";
@@ -308,7 +308,9 @@ export default function EnvironmentDesigner({ children }: { children?: ReactNode
    const basePortraitSettings = useScenarioControls(state => state.database.profiles[state.database.selected]);
    const { profile: portraitSettings } = useStageRuntime(basePortraitSettings, controlProfile);
    const controlsLoaded = useScenarioControls(state => state.loaded);
-   const portrait = useMemo(() => scenarioPortrait(portraitDatabase, portraitSettings.portraitCharacter, portraitSettings.portraitAnimation), [portraitDatabase, portraitSettings.portraitCharacter, portraitSettings.portraitAnimation]);
+   const sackStowed = useStages(state => state.active.scenario === "supplies" && state.supplySackStowed);
+   const portraitCharacter = controlProfile === "supplies" && sackStowed ? "farmer" : portraitSettings.portraitCharacter;
+   const portrait = useMemo(() => scenarioPortrait(portraitDatabase, portraitCharacter, portraitSettings.portraitAnimation), [portraitDatabase, portraitCharacter, portraitSettings.portraitAnimation]);
    const farmerPortrait = useMemo(() => portraitResource(portrait.playback, resolveReducedPortrait), [portrait]);
    const viewControls = useRef<CanvasViewControls>(null);
    const hostRef = useRef<HTMLDivElement>(null);
@@ -338,18 +340,34 @@ export default function EnvironmentDesigner({ children }: { children?: ReactNode
       setDialoguePages(count);
       setDialoguePage(page => Math.min(page, Math.max(0, count - 1)));
    }, [setDialoguePages, setDialoguePage]);
-   const setStepId = (id: string) => {
+   const navigationTimer = useRef<number | undefined>(undefined);
+   useEffect(() => () => window.clearTimeout(navigationTimer.current), []);
+   const navigate = (dissolve: boolean, commit: () => void) => {
+      if (navigationTimer.current !== undefined) return;
+      if (!dissolve || no3D || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+         commit();
+         return;
+      }
+      startActorDissolve();
+      navigationTimer.current = window.setTimeout(() => {
+         navigationTimer.current = undefined;
+         commit();
+      }, ACTOR_DISSOLVE_MS);
+   };
+   const commitStepId = (id: string) => {
       if (id !== stepId) setDeskCameraLocked(true);
       setCurrentStepId(id);
       setDialoguePage(0);
       setDialoguePages(1);
    };
+   const setStepId = (id: string) => navigate(scenarioId === "supplies" && stepId !== id, () => commitStepId(id));
    const introduction = scenarioId === "system" && stepId === scenario.initialStepId;
    const connectivityView = scenarioId === "system" && !loading
       ? stepId === "running" ? "farm" : stepId === "connected-apps" ? "desk" : undefined
       : undefined;
    const deskView = connectivityView === "desk";
-   const cameraLocked = deskView ? deskCameraLocked : manualCameraLock;
+   const suppliesView = scenarioId === "supplies";
+   const cameraLocked = suppliesView ? stepId === scenario.initialStepId : deskView ? deskCameraLocked : manualCameraLock;
    const cameraControlsDisabled = introduction || no3D;
    useEffect(() => {
       if (controlProfile === scenarioId) useStages.getState().activate(scenarioId as ControlId, stepId);
@@ -443,9 +461,12 @@ export default function EnvironmentDesigner({ children }: { children?: ReactNode
    const stageIndex = stages.findIndex(entry => entry.id === step.stageId);
    const chooseScenario = (id: string) => {
       const next = scenarios.find(entry => entry.id === id)!;
-      setScenarioId(next.id);
-      setStepId(next.initialStepId);
-      if (CONTROL_IDS.includes(id as ControlId)) useScenarioControls.getState().select(id as ControlId);
+      const suppliesTransition = scenarioId === "supplies" || id === "supplies";
+      navigate(suppliesTransition && (scenarioId !== id || stepId !== next.initialStepId), () => {
+         setScenarioId(next.id);
+         commitStepId(next.initialStepId);
+         if (CONTROL_IDS.includes(id as ControlId)) useScenarioControls.getState().select(id as ControlId);
+      });
    };
    const advance = () => {
       if (loading) return;
@@ -479,7 +500,7 @@ export default function EnvironmentDesigner({ children }: { children?: ReactNode
          <button disabled={cameraControlsDisabled || cameraLocked} aria-label={ui.viewControls.zoomIn} title={ui.viewControls.zoomIn} onClick={() => viewControls.current?.zoom(1.2)}><Plus size={26} /></button>
          <button disabled={cameraControlsDisabled || cameraLocked} aria-label={ui.viewControls.zoomOut} title={ui.viewControls.zoomOut} onClick={() => viewControls.current?.zoom(1 / 1.2)}><Minus size={26} /></button>
          <button disabled={cameraControlsDisabled || cameraLocked} aria-label={ui.viewControls.reset} title={ui.viewControls.reset} onClick={() => viewControls.current?.reset()}><House size={22} /></button>
-         <button className="story-camera-lock" disabled={cameraControlsDisabled} aria-label="Bloqueo de cámara" aria-pressed={cameraLocked} title={cameraLocked ? "Desbloquear cámara" : "Bloquear cámara"} onClick={() => {
+         <button className="story-camera-lock" disabled={cameraControlsDisabled || suppliesView} aria-label="Bloqueo de cámara" aria-pressed={cameraLocked} title={cameraLocked ? "Desbloquear cámara" : "Bloquear cámara"} onClick={() => {
             if (deskView) setDeskCameraLocked(locked => !locked);
             else setManualCameraLock(locked => !locked);
          }}><Camera size={22} aria-hidden="true" /></button>
@@ -506,9 +527,9 @@ export default function EnvironmentDesigner({ children }: { children?: ReactNode
       {introduction && <SensorIntroduction />}
       <section ref={dialogueRef} className="story-narrator story-glass" aria-label={ui.dialogueLabel}>
          <IntroductionLoadingStatus snapshot={loadingSnapshot} active={loading} />
-         <ScenarioPortrait transitionKey={controlProfile} characterId={portrait.character.id} resource={farmerPortrait} alt={portrait.character.name} paused={false} weather={portraitSettings.portraitEvent} hour={portraitSettings.hour} hourTransitionSeconds={portraitSettings.hourTransitionSeconds} tint={portraitSettings.portraitTint} tintIntensity={portraitSettings.portraitTintIntensity} skyWeather={portraitSettings.weather} tintColors={portraitSettings.portraitTintColors} />
+         <ScenarioPortrait transitionKey={controlProfile} characterId={portrait.character.id} resource={farmerPortrait} alt={portrait.character.name} paused={false} weather={(controlProfile === "supplies" && sackStowed ? "none" : portraitSettings.portraitEvent)} hour={portraitSettings.hour} hourTransitionSeconds={portraitSettings.hourTransitionSeconds} tint={portraitSettings.portraitTint} tintIntensity={portraitSettings.portraitTintIntensity} skyWeather={portraitSettings.weather} tintColors={portraitSettings.portraitTintColors} />
          <div className="story-narration" aria-live="polite" aria-atomic="true">
-            <div className="story-speaker"><span>{portrait.character.name === "dev" ? "Desarrollador de Software" : portrait.character.name}</span><span className="story-dialogue-stage">{stages[stageIndex].label}</span></div>
+            <div className="story-speaker"><span>{portrait.character.name === "dev" ? "Desarrollador de Software" : controlProfile === "supplies" ? "Granjera" : portrait.character.name}</span><span className="story-dialogue-stage">{stages[stageIndex].label}</span></div>
             <div key={`${scenarioId}-${stepId}`} className="story-dialogue"><DialogueText paragraphs={step.dialogue} page={dialoguePage} onPageCount={onDialoguePageCount} /></div>
             {dialoguePages > 1 && <span className="story-dialogue-page" aria-label="Página del diálogo">{Math.min(dialoguePage + 1, dialoguePages)} / {dialoguePages}</span>}
          </div>

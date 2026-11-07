@@ -94,7 +94,7 @@
         "reading": "24 sensores · en línea"
       },
       "initialStepId": "introduction",
-      "nextScenarioId": "storm",
+      "nextScenarioId": "supplies",
       "steps": [
         {
           "id": "introduction",
@@ -138,28 +138,17 @@
       "subtitle": "Todo lo que necesitan",
       "sensor": {
         "name": "Sensor de suministros",
-        "reading": "Reserva de agua · 18 %"
+        "reading": "Maíz y agua agotados"
       },
       "initialStepId": "detect",
-      "nextScenarioId": "system",
+      "nextScenarioId": "storm",
       "steps": [
         {
           "id": "detect",
           "stageId": "sensors",
           "speakerId": "farmer",
           "dialogue": [
-            "La reserva de agua está llegando a un nivel bajo.",
-            "El sensor del depósito avisa antes de que falte en los bebederos."
-          ],
-          "nextStepId": "understand"
-        },
-        {
-          "id": "understand",
-          "stageId": "analyze",
-          "speakerId": "farmer",
-          "dialogue": [
-            "La aplicación compara la lectura con el nivel de referencia.",
-            "El depósito necesita atención para mantener el suministro de las aves."
+            "La tablet me avisó que los sensores detectaron los depósitos vacíos. Voy al corral a reponer el maíz y el agua."
           ],
           "nextStepId": "respond"
         },
@@ -168,28 +157,7 @@
           "stageId": "act",
           "speakerId": "farmer",
           "dialogue": [
-            "La granjera recibe una solicitud para revisar y reponer el agua.",
-            "La reposición requiere su confirmación; la alerta no acciona equipos por sí sola."
-          ],
-          "nextStepId": "verify"
-        },
-        {
-          "id": "verify",
-          "stageId": "verify",
-          "speakerId": "farmer",
-          "dialogue": [
-            "Tras revisar el depósito, la granjera comprueba la reserva y el suministro de los bebederos.",
-            "Una nueva lectura permite verificar si el nivel de agua vuelve al rango esperado."
-          ],
-          "nextStepId": "recap"
-        },
-        {
-          "id": "recap",
-          "stageId": "summary",
-          "speakerId": "farmer",
-          "dialogue": [
-            "Detectar el nivel bajo a tiempo ayuda a evitar una interrupción.",
-            "La granjera puede seguir la alerta hasta confirmar que la reserva fue revisada."
+            "Voy a echar el maíz y abrir la llave del agua. Después miro en la app si los sensores ya marcan ambos niveles llenos."
           ],
           "nextStepId": null
         }

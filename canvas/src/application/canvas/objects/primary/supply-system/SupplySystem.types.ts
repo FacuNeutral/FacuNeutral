@@ -10,8 +10,13 @@ export const SUPPLY_CONTAINER_SCALE: [number, number, number] = [0.56 * 1.1, SUP
 export const SUPPLY_CONTAINER_EXTENSION = 2.8;
 const containerShift = SUPPLY_CONTAINER_EXTENSION * 0.56 / 4;
 export const SUPPLY_TANK_X = -0.87 - containerShift;
+export const WATER_VALVE = { x: .30, y: 1.18, z: .34 };
 // Keep the inlet end anchored while the enlarged trough grows away from the support.
 export const SUPPLY_CONTAINER_X = 0.44 + containerShift + (1.44 + SUPPLY_CONTAINER_EXTENSION / 2) * (SUPPLY_CONTAINER_SCALE[0] - 0.56);
+export const SUPPLY_STEP_HEIGHT = .27;
+export const SUPPLY_STEP_Z = .52;
+export const SUPPLY_STEP_WIDTH = 3.48;
+export const SUPPLY_STEP_DEPTH = .38;
 export const SUPPLY_PIPE_RADIUS = 0.085 * SUPPLY_REFERENCE_SCALE;
 export const SUPPLY_WORLD_DIMENSIONS = { scale: 1, height: 4.01 * SUPPLY_TANK_SCALE,
    width: SUPPLY_CONTAINER_X + (1.44 + SUPPLY_CONTAINER_EXTENSION / 2) * SUPPLY_CONTAINER_SCALE[0] - SUPPLY_TANK_X + 0.76 * SUPPLY_TANK_SCALE,
@@ -21,6 +26,8 @@ export interface SupplyContentState {
    variant?: SupplyVariant;
    level?: number;
    animation?: SupplyAnimation;
+   readLevel?: () => number | undefined;
+   readValve?: () => number;
 }
 
 export interface SupplySystemProps extends EnvironmentModelProps {
@@ -28,6 +35,8 @@ export interface SupplySystemProps extends EnvironmentModelProps {
    tankLevel?: number;
    containerLevel?: number;
    animation?: SupplyAnimation;
+   readLevel?: () => number | undefined;
+   readValve?: () => number;
 }
 
 export function clampSupplyLevel(value = 0.7) {

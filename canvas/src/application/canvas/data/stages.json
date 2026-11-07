@@ -180,17 +180,13 @@
         "scene": true,
         "duration": 0,
         "loop": false,
-        "overrides": {},
-        "events": []
-      },
-      {
-        "id": "understand",
-        "name": "Analizar",
-        "scene": true,
-        "duration": 0,
-        "loop": false,
-        "overrides": {},
-        "events": []
+        "overrides": {
+          "portraitCharacter": "tablet-farmer",
+          "portraitAnimation": "cycle",
+          "portraitEvent": "none"
+        },
+        "events": [],
+        "supplyRoutine": "empty"
       },
       {
         "id": "respond",
@@ -198,26 +194,13 @@
         "scene": true,
         "duration": 0,
         "loop": false,
-        "overrides": {},
-        "events": []
-      },
-      {
-        "id": "verify",
-        "name": "Verificar",
-        "scene": true,
-        "duration": 0,
-        "loop": false,
-        "overrides": {},
-        "events": []
-      },
-      {
-        "id": "recap",
-        "name": "Resumen",
-        "scene": true,
-        "duration": 0,
-        "loop": false,
-        "overrides": {},
-        "events": []
+        "overrides": {
+          "portraitCharacter": "corn-farmer",
+          "portraitAnimation": "cycle",
+          "portraitEvent": "straw"
+        },
+        "events": [],
+        "supplyRoutine": "refill"
       }
     ],
     "system": [

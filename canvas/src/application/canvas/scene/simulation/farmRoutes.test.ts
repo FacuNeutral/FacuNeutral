@@ -1,9 +1,16 @@
 import { expect, it, vi } from "vitest";
+import { containsPoint, isFree } from "./collisions";
 // Navigation tests use explicit box dimensions; they never load or test render models.
 vi.mock("../config/sandboxSizing", () => ({ sandboxDimensions: (o: { object: string; variant?: string }) => {
    if (o.object === "nesting-box") return { width: .72, depth: .72, height: .18 };
    if (o.object === "crop-cover") return { width: 11.96, depth: 3.3, height: 1.3 };
    if (o.object === "supply-system") return { width: 4, depth: 1, height: 2 };
+   if (o.object === "chicken") return o.variant === "rooster"
+      ? { width: .65, depth: .35, height: .60 } : { width: .45 * .614 / .95, depth: .45 * .894 / .95, height: .45 };
+   if (o.object === "duck") return { width: .6 * 10026 / 14599, depth: .6 * 16383 / 14599, height: .6 };
+   if (o.object === "chicken") return o.variant === "rooster"
+      ? { width: .65, depth: .35, height: .60 } : { width: .45 * .614 / .95, depth: .45 * .894 / .95, height: .45 };
+   if (o.object === "duck") return { width: .6 * 10026 / 14599, depth: .6 * 16383 / 14599, height: .6 };
    return { width: 1, depth: 1, height: 1 };
 } }));
 import scenes from "../../data/scenarios.json";
@@ -14,7 +21,11 @@ import type { SceneObject } from "../../data/scenarioSchema";
 import { buildCollisionWorld } from "./buildCollisionWorld";
 import { createBird } from "./flock";
 import { createRoutineState, initializeFarmerRoutine, initializeRoutines, stepRoutines } from "./routines";
-import { isBird } from "./stageRuntime";
+import { applyStageEntities, isBird } from "./stageRuntime";
+import { initializeSupplies, stepSupplies } from "./supplyRoutine";
+import { PRESS_TRANSITION_SECONDS } from "../../objects/entities/farmer/Farmer.types";
+import story from "../../data/environment-story.json";
+import type { Scenario } from "../../data/scenarioSchema";
 
 it("disperses all nine birds through the real corral gate and closes it after departure", () => {
    const objects = scenes.scenarios.find(s => s.id === "main-3")!.objects as SceneObject[];
@@ -61,4 +72,68 @@ it("disperses all nine birds through the real corral gate and closes it after de
    for (let frame = 0; frame < 10000 && birds.filter(b => b.routine?.kind === "sleep" && b.routine.arrived).length < 8; frame++) stepRoutines(birds, bedtime, world, state, .025);
    expect(birds.filter(b => b.routine?.arrived && b.animation === "sleep")).toHaveLength(8);
    expect(new Set(birds.filter(b => b.routine).map(b => b.routine.bedId)).size).toBe(8);
+});
+
+it("refills both supplies and gives each bird eight seconds at its assigned bench", () => {
+   const profiles = entityProfilesSchema.parse(profilesJson);
+   const stages = stagesSchema.parse(stagesJson).scenarios.supplies;
+   const scene = scenes.scenarios.find(s => s.id === "main-3") as Scenario;
+   const objects = applyStageEntities(scene, profiles, stages[0]).objects;
+   const world = buildCollisionWorld(objects)!;
+   const birds = objects.filter(isBird).map(o => createBird(o.id, { x: 0, z: 0 }, o.size * profiles.profiles.bird.radius));
+   expect(story.scenarios[0].nextScenarioId).toBe("supplies");
+   expect(story.scenarios[1].steps.map(step => step.id)).toEqual(stages.map(stage => stage.id));
+   const birdProfiles = new Map(birds.map(bird => [bird.id, profiles.profiles.bird]));
+   const [empty, refill] = stages.map(stage => stage.supplyRoutine);
+   const start = initializeSupplies(empty!, objects, birds, world)!;
+   expect(start.farmer.animation).toBe("tablet");
+   expect([start.cornLevel, start.waterLevel]).toEqual([0, 0]);
+
+   const supplies = initializeSupplies(refill!, objects, birds, world)!;
+   expect(supplies.gateId).toBeTruthy();
+   expect(supplies.opening).toBe(0);
+   expect(supplies.route.length).toBeGreaterThan(0);
+   let holdSeconds = 0;
+   const cornEaters = new Set<string>();
+   const drank = new Set<string>();
+   const mounted = new Map<string, number>();
+   const departed = new Set<string>();
+   const explored = new Set<string>();
+   for (let frame = 0; frame < 1600; frame++) {
+      if (supplies.farmer.animation === "press-water" && supplies.elapsed >= PRESS_TRANSITION_SECONDS && supplies.waterLevel < 1) holdSeconds += .025;
+      stepSupplies(supplies, birds, birdProfiles, .025);
+      if (supplies.waterLevel > 0) expect(supplies.cornLevel).toBe(1);
+      birds.forEach((bird, index) => {
+         const slot = supplies.flock[index];
+         if (slot.mode === "feed" && bird.animation === "peck") cornEaters.add(bird.id);
+         if (slot.mode === "water" && bird.animation === "peck") drank.add(bird.id);
+         if (slot.mode !== "free" && bird.animation === "peck" && !mounted.has(bird.id)) {
+            expect(slot.mode === "water" ? supplies.waterLevel : supplies.cornLevel).toBeGreaterThan(0);
+            mounted.set(bird.id, frame);
+         }
+         if (slot.mode === "free" && !departed.has(bird.id)) {
+            expect((frame - mounted.get(bird.id)!) * .025).toBeCloseTo(8, 5);
+            expect(slot.exitRoute).toHaveLength(2);
+            departed.add(bird.id);
+         }
+         const bench = supplies.roamingWorld.colliders.find(box => box.id === `${drank.has(bird.id) ? supplies.waterId : supplies.cornId}:bench`)!;
+         if (slot.mode === "free" && bird.height < slot.height) {
+            expect(containsPoint(bench, bird, bird.radius)).toBe(false);
+         }
+         if (slot.mode === "free" && bird.height === 0) {
+            expect(isFree(bird, bird.radius, supplies.roamingWorld)).toBe(true);
+         }
+         const exit = slot.exit?.landing ?? slot.entry;
+         if (slot.mode === "free" && bird.height === 0 && !slot.exitRoute?.length &&
+            Math.hypot(bird.x - exit.x, bird.z - exit.z) > .25) explored.add(bird.id);
+      });
+   }
+   expect(holdSeconds).toBeCloseTo(4, 1);
+   expect(cornEaters.size).toBe(Math.ceil(birds.length / 2));
+   expect(drank.size).toBe(Math.floor(birds.length / 2));
+   expect([...cornEaters].filter(id => drank.has(id))).toEqual([]);
+   expect(departed.size).toBe(birds.length);
+   expect(explored.size).toBe(birds.length);
+   expect(supplies.phase).toBe("done");
+   expect(supplies.farmer).toMatchObject({ ...start.garden, animation: "idle" });
 });

@@ -18,6 +18,7 @@ export function applyStageEntities(scene: Scenario, profiles: EntityProfiles, st
    return { ...scene, objects: scene.objects.map(o => {
       const settings = entitySettings(o, profiles, stage, elapsed);
       return { ...o, position: settings.position ?? o.position,
+         open: stage.supplyRoutine && o.object === "enclosure" && o.variant?.includes("gate") ? false : o.open,
          animation: settings.animation ?? (settings.profile && settings.profile.mode !== "bird" ? settings.profile.animation : o.animation) };
    }) };
 }

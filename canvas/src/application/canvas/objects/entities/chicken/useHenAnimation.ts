@@ -25,7 +25,8 @@ export default function useHenAnimation(rig: HenRig, animation: ChickenAnimation
       if (previous.current !== active) { clock.current = 0; previous.current = active; }
       else clock.current += delta;
       sleepBlend.current = active === "sleep" ? motion ? 1 : Math.min(1, sleepBlend.current + delta * 1.2) : 0;
-      applyHenAnimation(rig, active, motion?.time ?? clock.current, sleepBlend.current, spec);
+      const time = motion?.time ?? clock.current;
+      applyHenAnimation(rig, active, time, sleepBlend.current, spec);
    });
 }
 

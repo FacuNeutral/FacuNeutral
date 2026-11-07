@@ -4,6 +4,7 @@ import { type BirdState, setBirdAnimation, stepFlock } from "./flock";
 import { findRoute } from "./navigation";
 import type { SceneObject } from "../../data/scenarioSchema";
 import { HERDING_WALK_RATE, type FarmerAnimation } from "../../objects/entities/farmer/Farmer.types";
+import type { SupplyRoutine } from "./supplyRoutine";
 
 export interface GateState { progress: number; requested: boolean; manualOpen?: boolean; departureComplete?: boolean; activationStamp?: number }
 export interface FarmerRoutineState extends Point {
@@ -11,7 +12,7 @@ export interface FarmerRoutineState extends Point {
    home: Point; homeYaw: number; yaw: number; route: Point[]; animation: FarmerAnimation;
    remaining: number; speed: number; herdingSeconds: number; departureSpacing: number; radius: number;
 }
-export interface RoutineState { time: number; gates: Map<string, GateState>; reservations: Map<string, string>; modes: Map<string, string>; farmer?: FarmerRoutineState }
+export interface RoutineState { time: number; gates: Map<string, GateState>; reservations: Map<string, string>; modes: Map<string, string>; farmer?: FarmerRoutineState; supplies?: SupplyRoutine }
 export const createRoutineState = (): RoutineState => ({ time: 0, gates: new Map(), reservations: new Map(), modes: new Map() });
 const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.z - b.z);
 const accessFor = (bird: BirdState, sleeping = false): CollisionAccess => ({ rest: sleeping, exiting: bird.exiting, gates: true });

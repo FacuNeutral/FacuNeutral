@@ -36,6 +36,7 @@ export const stageSchema = z.object({
    id: z.string().min(1), name: z.string().min(1).max(100), scene: z.boolean(),
    duration: z.number().min(0).max(3600).default(0), loop: z.boolean().default(false),
    overrides: controlOverridesSchema, events: z.array(stageEventSchema).max(200),
+   supplyRoutine: z.enum(["empty", "refill", "corn", "water"]).optional(),
    farmerRoutine: z.object({ kind: z.literal("open-corral"), herdingSeconds: z.number().min(0).max(30), speed: z.number().min(.1).max(5) }).optional(),
    birdRoutine: z.object({
       kind: z.literal("wake-and-disperse"), sleepSeconds: z.number().min(0).max(60),
