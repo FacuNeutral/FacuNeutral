@@ -1,4 +1,5 @@
-import { Suspense, useMemo, useRef, type MutableRefObject } from "react";
+import { useMemo, useRef, type MutableRefObject } from "react";
+import { SceneAssetBoundary } from "../../../core/loadingContext";
 import { useFBX } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
 import { Box3, Group, MathUtils, Mesh, MeshStandardMaterial, Vector3, type Object3D } from "three";
@@ -98,7 +99,7 @@ function FanUnit({ placement, mounted }: { placement: FanPlacement; mounted: boo
 
 /** Geometry and textures are cached; each placement owns independent motion and effects. */
 export function FanInstances({ placements, mounted = false }: { placements: FanPlacement[]; mounted?: boolean }) {
-   return <Suspense fallback={null}>
+   return <SceneAssetBoundary>
       {placements.map((placement) => <FanUnit key={placement.id} placement={placement} mounted={mounted} />)}
-   </Suspense>;
+   </SceneAssetBoundary>;
 }

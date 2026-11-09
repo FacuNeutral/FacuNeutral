@@ -2,17 +2,18 @@
 //* @context Canvas
 //* @utility Female farmer loaded from a skinned GLB. Local origin between the feet, facing +X, Y up.
 
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { useAnimations, useGLTF } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
 import { clone } from "three/examples/jsm/utils/SkeletonUtils.js";
 import { LoopOnce, LoopRepeat, MathUtils, Mesh, Vector3, type AnimationAction, type Group, type MeshStandardMaterial, type PointLight } from "three";
 import { farmerModelUrl } from "../../../assets/manifest";
 import { buildFarmerClips, getHerdingPose } from "./Farmer.clips";
-import { findFarmerBone } from "./Farmer.supplyClips";
+import { findFarmerBone, TABLET_PALM_OFFSET, TABLET_ROTATION } from "./Farmer.supplyClips";
 import { HERDING_WALK_RATE, SACK_FADE_SECONDS, type FarmerProps } from "./Farmer.types";
 import { useSurface } from "../../../shared/surface";
 import { useFarmerBlink } from "./useFarmerBlink";
+import Chicken from "../chicken/Chicken";
 import CornSack from "./CornSack";
 import { ENTITY_GROWTH } from "../entityScale";
 
@@ -21,7 +22,7 @@ const MODEL_HEIGHT = 2.3;
 const MODEL_YAW = 0;
 const TABLET_BRIGHTNESS = 1.4;
 
-export default function Farmer({ id = "farmer", position = [0, 0, 0], rotationY = 0, scale = ENTITY_GROWTH * 0.85, animation = "idle", herdingSeconds = 1, walkRate = 1, interactionTime, surface, onSelect }: FarmerProps) {
+export default function Farmer({ id = "farmer", position = [0, 0, 0], rotationY = 0, scale = ENTITY_GROWTH * 0.85, animation = "idle", poseCycle = 0, herdingSeconds = 1, walkRate = 1, herdingWalkRate = HERDING_WALK_RATE, interactionTime, surface, onSelect }: FarmerProps) {
    const { scene, animations } = useGLTF(farmerModelUrl);
    const model = useMemo(() => {
       const root = clone(scene);
@@ -37,6 +38,7 @@ export default function Farmer({ id = "farmer", position = [0, 0, 0], rotationY 
    }, [scene]);
    const group = useRef<Group>(null);
    const sack = useRef<Group>(null);
+   const heldChicken = useRef<Group>(null);
    const tablet = useRef<Group>(null);
    const tabletScreen = useRef<MeshStandardMaterial>(null);
    const tabletLight = useRef<PointLight>(null);
@@ -44,29 +46,34 @@ export default function Farmer({ id = "farmer", position = [0, 0, 0], rotationY 
    const grip = useMemo(() => ({
       left: findFarmerBone(model, "LeftHand"), right: findFarmerBone(model, "RightHand"),
       tabletPalm: findFarmerBone(model, "RightHandMiddle1"),
-      center: new Vector3(), other: new Vector3(), tabletOffset: new Vector3(),
+      center: new Vector3(), other: new Vector3(),
    }), [model]);
    useSurface(model, surface);
    const clips = useMemo(() => buildFarmerClips(scene, animations), [scene, animations]);
    const herdingPose = useMemo(() => getHerdingPose(model, clips.find((clip) => clip.name === "herding")!), [model, clips]);
    const { actions, mixer } = useAnimations(clips, group);
    const greeting = useRef<AnimationAction | null>(null);
+   const appliedPoseCycle = useRef<number>(undefined);
    const herdingElapsed = useRef(0);
    const baseAnimation = animation === "herding" ? "walk" : animation;
    const showSack = animation === "carry" || animation === "carry-walk" || animation === "pour-corn";
    useFarmerBlink(model);
 
-   useEffect(() => {
+   useLayoutEffect(() => {
+      const snap = appliedPoseCycle.current !== poseCycle;
+      appliedPoseCycle.current = poseCycle;
+      if (snap) mixer.stopAllAction();
       const action = actions[baseAnimation];
       if (action) {
          const interaction = baseAnimation === "pour-corn" || baseAnimation === "press-water";
          action.clampWhenFinished = interaction;
          action.reset().setLoop(interaction ? LoopOnce : LoopRepeat, interaction ? 1 : Infinity);
-         if (!interaction) action.fadeIn(0.2);
+         if (!snap && !interaction) action.fadeIn(0.2);
          action.play();
-         if (baseAnimation === "walk" || baseAnimation === "carry-walk") {
+         if (baseAnimation === "walk" || baseAnimation === "carry-walk" || baseAnimation === "hold-chicken-walk") {
             action.setEffectiveTimeScale(walkRate);
          }
+         if (snap) mixer.update(0);
       }
       const finishGreeting = (event: { action: AnimationAction }) => {
          if (event.action !== greeting.current) return;
@@ -81,20 +88,20 @@ export default function Farmer({ id = "farmer", position = [0, 0, 0], rotationY 
          greeting.current = null;
          action?.fadeOut(0.2);
       };
-   }, [actions, baseAnimation, mixer, walkRate]);
+   }, [actions, baseAnimation, mixer, poseCycle, walkRate]);
 
    useEffect(() => {
       if (animation !== "herding" || herdingSeconds <= 0) return;
       const walk = actions.walk;
       herdingElapsed.current = 0;
-      walk?.setEffectiveTimeScale(HERDING_WALK_RATE);
+      walk?.setEffectiveTimeScale(herdingWalkRate);
       return () => {
          walk?.setEffectiveTimeScale(1);
          if (herdingElapsed.current > 0) {
             for (const { bone, walkRotation } of herdingPose) bone.quaternion.copy(walkRotation);
          }
       };
-   }, [actions, animation, herdingPose, herdingSeconds]);
+   }, [actions, animation, herdingPose, herdingSeconds, herdingWalkRate]);
 
    useFrame(() => {
       if (animation !== "herding" || herdingElapsed.current <= 0 || herdingElapsed.current >= herdingSeconds) return;
@@ -124,12 +131,18 @@ export default function Farmer({ id = "farmer", position = [0, 0, 0], rotationY 
             mixer.update(0);
          }
       }
+      if (heldChicken.current && group.current) {
+         grip.right.getWorldPosition(grip.other);
+         grip.left.getWorldPosition(grip.center);
+         heldChicken.current.position.copy(group.current.worldToLocal(grip.center.lerp(grip.other, .5)));
+         heldChicken.current.position.y -= .07;
+      }
       if ((!sack.current && !tablet.current) || !group.current) return;
       if (tablet.current) {
          grip.tabletPalm.getWorldPosition(grip.other);
          tablet.current.position.copy(group.current.worldToLocal(grip.other));
          // Keep the back of the tablet against the palm and the screen facing the reader.
-         tablet.current.position.add(grip.tabletOffset.set(-.015, .025, -.09).applyQuaternion(tablet.current.quaternion));
+         tablet.current.position.add(TABLET_PALM_OFFSET);
          const glow = reducedMotion && reducedMotion.matches ? .5 : .5 + .5 * Math.sin(clock.elapsedTime * Math.PI / 2);
          if (tabletScreen.current) tabletScreen.current.emissiveIntensity = TABLET_BRIGHTNESS * (.16 + glow * .2);
          if (tabletLight.current) tabletLight.current.intensity = TABLET_BRIGHTNESS * (.035 + glow * .055);
@@ -170,7 +183,7 @@ export default function Farmer({ id = "farmer", position = [0, 0, 0], rotationY 
       }}>
          <group ref={group} rotation={[0, MODEL_YAW, 0]} scale={MODEL_HEIGHT}>
             <primitive object={model} />
-            {animation === "tablet" && <group ref={tablet} name="tablet" rotation={[0, -.15, .92]}>
+            {(animation === "tablet" || animation === "tablet-standing" || animation === "tablet-walk") && <group ref={tablet} name="tablet" rotation={TABLET_ROTATION}>
                <mesh castShadow>
                   <boxGeometry args={[.155, .019, .225]} />
                   <meshStandardMaterial color="#313735" roughness={.55} metalness={.25} />
@@ -193,6 +206,7 @@ export default function Farmer({ id = "farmer", position = [0, 0, 0], rotationY 
                   <meshStandardMaterial color="#7bc2d2" />
                </mesh>
             </group>}
+            {(animation === "hold-chicken" || animation === "hold-chicken-walk") && <group ref={heldChicken} name="held-white-hen"><Chicken scale={.29} variant="white" animation="idle" rotationY={Math.PI / 2} /></group>}
             {showSack && <group ref={sack} name="burlap-corn-sack"><CornSack /></group>}
          </group>
       </group>

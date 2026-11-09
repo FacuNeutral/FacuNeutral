@@ -15,6 +15,11 @@ export function animationOptions(object: SceneObject["object"], variant?: string
    ];
    if (object === "farmer") return [
       { id: "idle", label: "Reposo" }, { id: "wave", label: "Saludar (3,2 s)" }, { id: "walk", label: "Caminar" }, { id: "relax", label: "Relajada" }, { id: "herding", label: "Arrear animales" },
+      { id: "tablet-standing", label: "Leer tablet de pie" },
+      { id: "computer", label: "Sentada frente al computador" },
+      { id: "tablet-walk", label: "Caminar leyendo la tablet" },
+      { id: "hold-chicken", label: "Abrazar gallina" },
+      { id: "hold-chicken-walk", label: "Caminar abrazando gallina" },
    ];
    if (object === "supply-system") return [{ id: "manual", label: "Manual" }, { id: "fill", label: "Llenar" }, { id: "drain", label: "Vaciar" }, { id: "cycle", label: "Ciclo" }];
    if (object === "crop-cover") return [{ id: "covered", label: "Cubierto" }, { id: "rolled", label: "Enrollado" }, { id: "cover", label: "Cubrir (animación)" }, { id: "roll", label: "Enrollar (animación)" }];

@@ -58,7 +58,7 @@
    initial-value: 30%;
 }
 .scenario-loading-container {
-   position: fixed; inset: 0; z-index: 2147483647; display: grid; place-items: center;
+   position: fixed; inset: 0; z-index: 9999; display: grid; place-items: center;
    background: radial-gradient(ellipse at var(--loading-radial-x) var(--loading-radial-y), rgb(35 35 35 / var(--loading-background-opacity, 0.6)), rgb(12 12 12 / var(--loading-background-opacity, 0.6)) 50%, rgb(0 0 0 / var(--loading-background-opacity, 0.6)));
    backdrop-filter: blur(3px); color: #fff;
    overflow: hidden; pointer-events: auto; transition: --loading-accent 1000ms ease;
@@ -167,7 +167,19 @@
    50% { transform: scale(1.01); }
 }
 .scenario-loading-card h2 { margin: 0; font-size: 14px; font-weight: 500; color: #ffffffb3; }
+.scenario-loading-container[data-compact="true"] .scenario-loading-card {
+   padding-block: 24px;
+   border-color: var(--loading-accent);
+   text-align: center;
+}
+.scenario-loading-container[data-compact="true"] .scenario-loading-frame::after { content: none; }
+.scenario-loading-container[data-compact="true"] .scenario-loading-diamond-fragment::after {
+   background: conic-gradient(from calc(var(--loading-border-angle) - var(--loading-diamond-angle)), transparent 260deg, var(--loading-accent) 310deg, transparent 360deg);
+   filter: drop-shadow(0 0 6px var(--loading-accent));
+}
+.scenario-loading-container[data-compact="true"] .scenario-loading-tasks { height: auto; }
 .scenario-loading-hologram { display: block; width: 100%; height: auto; max-height: 36dvh; object-fit: contain; margin: 0 auto; }
+.scenario-loading-container[data-compact="true"] .scenario-loading-hologram { width: min(100%, 240px); max-height: 25dvh; }
 .scenario-loading-number { text-align: center; margin: 0 0 16px; color: var(--loading-accent); font-size: 24px; font-weight: 600; font-variant-numeric: tabular-nums; transition: color 350ms; }
 .scenario-loading-card--complete .scenario-loading-number { visibility: hidden; }
 .scenario-loading-progress-slot { height: 26px; margin-bottom: 4px; }

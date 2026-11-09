@@ -181,7 +181,7 @@ export function initializeSupplies(stage: SupplyStage, objects: SceneObject[], b
    const farmerWorld = { ...openWorld, colliders: [...openWorld.colliders, ...flock.filter(slot => slot.mode === "feed").map(({ target, halfWidth }, index) => ({
       ...target, id: `feeding:${index}`, yaw: corn.rotation * Math.PI / 180, halfX: halfWidth + .04, halfZ: halfWidth + .14, y: 0, height: 1,
    }))] };
-   const waterRoute = findRoute(cornStop, waterStop, radius, farmerWorld);
+   const waterRoute = stage === "empty" ? [] : findRoute(cornStop, waterStop, radius, farmerWorld);
    const throughGate = stage === "refill" && gateObject;
    return {
       stage, garden, corn, water, cornId: corn.id, waterId: water.id, cornLevel: stage === "water" ? 1 : 0, waterLevel: 0,
@@ -195,7 +195,7 @@ export function initializeSupplies(stage: SupplyStage, objects: SceneObject[], b
       route: stage === "empty" ? [] : stage === "water" ? waterRoute : throughGate
          ? [gatePoint(0), gateExit, ...findRoute(gateExit, cornStop, radius, openWorld)]
          : findRoute(start, cornStop, radius, openWorld),
-      returnRoute: findRoute(waterStop, garden, radius, farmerWorld), flock, birdWorld, roamingWorld,
+      returnRoute: stage === "empty" ? [] : findRoute(waterStop, garden, radius, farmerWorld), flock, birdWorld, roamingWorld,
    };
 }
 
@@ -256,7 +256,7 @@ export function stepSupplies(state: SupplyRoutine, birds: BirdState[], profiles:
             }
          }
       } else {
-         state.waterLevel = Math.min(1, Math.max(0, (state.elapsed - PRESS_TRANSITION_SECONDS) / PRESS_HOLD_SECONDS));
+         state.waterLevel = Math.min(1, Math.max(0, (state.elapsed - PRESS_TRANSITION_SECONDS) / (PRESS_HOLD_SECONDS / 2)));
          if (state.elapsed >= PRESS_HOLD_SECONDS + 2 * PRESS_TRANSITION_SECONDS) {
             state.phase = "return";
             farmer.animation = "walk";

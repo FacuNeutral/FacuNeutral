@@ -1,4 +1,4 @@
-import { startTransition, useCallback, useEffect, useId, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { startTransition, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Camera, ChevronLeft, ChevronRight, Minus, Plus, House, Smartphone, Tablet, PanelRightOpen } from "lucide-react";
 import { create } from "zustand";
 import { PrimaryButton } from "@/components/ui/primary-button";
@@ -27,7 +27,7 @@ const Canvas = lazy(() => import("../Canvas"));
 // Keep the loading illustration terminal across designer/section remounts in this page session.
 let introductionLoadingCompleted = false;
 // Remember starting only until the page reloads, including across section remounts.
-const useStorySession = create(() => ({ started: false }));
+const useStorySession = create(() => ({ started: false, reviewed: new Set<string>() }));
 const POINTER_PARTICLE_COLORS: Record<string, string[]> = {
    leaves: ["#7fa94c", "#a9bd5b", "#537b35"], feathers: ["#fff6df", "#d9c8a7", "#bf9367"],
    straw: ["#ebc34e", "#f6da78", "#bd9238"], water: ["#71cfff", "#b5eaff", "#419edd"], sensor: ["#ff6975", "#ffb4bb"],
@@ -179,49 +179,12 @@ function ScenarioPointer() {
 }
 
 /** Reveal the complete message in reading order while preserving its layout. */
-function DialogueText({ paragraphs, page, onPageCount }: { paragraphs: string[]; page: number; onPageCount: (count: number) => void }) {
-   const host = useRef<HTMLDivElement>(null);
-   const [pages, setPages] = useState<string[]>([]);
-   const text = paragraphs.join(" ");
-   useEffect(() => {
-      const root = host.current!;
-      const measure = root.querySelector<HTMLElement>(".story-dialogue-measure")!;
-      let cancelled = false;
-      const paginate = () => {
-         if (cancelled) return;
-         const words = text.split(/\s+/);
-         const limit = parseFloat(getComputedStyle(measure).lineHeight) * 2 + .5;
-         const result: string[] = [];
-         let start = 0;
-         while (start < words.length) {
-            let low = start + 1, high = words.length, end = low;
-            while (low <= high) {
-               const middle = Math.floor((low + high) / 2);
-               measure.textContent = words.slice(start, middle).join(" ");
-               if (measure.getBoundingClientRect().height <= limit) { end = middle; low = middle + 1; }
-               else high = middle - 1;
-            }
-            result.push(words.slice(start, end).join(" "));
-            start = end;
-         }
-         measure.textContent = "";
-         setPages(result);
-         onPageCount(result.length);
-      };
-      const observer = new ResizeObserver(paginate);
-      observer.observe(root);
-      void document.fonts.ready.then(paginate);
-      return () => { cancelled = true; observer.disconnect(); };
-   }, [text, onPageCount]);
-   const characters = [Array.from(pages[Math.min(page, pages.length - 1)] ?? "")];
-   const total = characters.reduce((count, paragraph) => count + paragraph.length, 0);
-   return <div ref={host} className="story-dialogue-text"><p className="story-dialogue-measure" aria-hidden="true" />{characters.map((paragraph, paragraphIndex) => {
-      const offset = characters.slice(0, paragraphIndex).reduce((count, previous) => count + previous.length, 0);
-      return <p key={`${page}-${paragraphIndex}`}>
-         <span className="sr-only">{paragraph.join("")}</span>
-         <span aria-hidden="true">{paragraph.map((character, index) => <span key={index} className="story-dialogue-character" style={{ animationDelay: `${(offset + index + 1) / total * 499}ms` }}>{character}</span>)}</span>
-      </p>;
-   })}</div>;
+function DialogueText({ paragraphs }: { paragraphs: string[] }) {
+   const characters = Array.from(paragraphs.join(" "));
+   return <div className="story-dialogue-text"><p>
+      <span className="sr-only">{characters.join("")}</span>
+      <span aria-hidden="true">{characters.map((character, index) => <span key={index} className="story-dialogue-character" style={{ animationDelay: `${(index + 1) / characters.length * 499}ms` }}>{character}</span>)}</span>
+   </p></div>;
 }
 
 /** Small shaded illustrations share the weather card's highlights and depth. */
@@ -332,14 +295,36 @@ export default function EnvironmentDesigner({ children }: { children?: ReactNode
    const [scenarioId, setScenarioId] = useState(story.initialScenarioId);
    const scenario = scenarios.find(entry => entry.id === scenarioId)!;
    const [stepId, setCurrentStepId] = useState(scenario.initialStepId);
+   const step = scenario.steps.find(entry => entry.id === stepId)!;
+   const automaticAdvance = !no3D && controlProfile === scenarioId && "autoAdvance" in step && (step.autoAdvance === "farmerEnteredCorral" || step.autoAdvance === "entityFound" || step.autoAdvance === "entityRescueComplete");
+   const stageDatabase = useStages(state => state.database);
+   const reviewed = useStorySession(state => state.reviewed);
+   const reviewKey = `${scenarioId}:${stepId}`;
+   const currentStage = stageDatabase.scenarios[scenarioId as ControlId]?.find(entry => entry.id === stepId);
+   // System explanations remain immediately navigable, including the network overview.
+   const requiresReview = !step.nextStepId && scenarioId !== "system" && !!currentStage?.scene &&
+      (!!currentStage.supplyRoutine || !!currentStage.stormRoutine || !!currentStage.farmerRoutine ||
+       !!currentStage.birdRoutine || currentStage.events.length > 0);
+   const [reviewClock, setReviewClock] = useState({ key: "", remaining: 5 });
+   const reviewRemaining = requiresReview && !reviewed.has(reviewKey)
+      ? reviewClock.key === reviewKey ? reviewClock.remaining : 5 : 0;
+   useEffect(() => {
+      if (loading || !requiresReview || reviewed.has(reviewKey)) return;
+      const deadline = performance.now() + 5000;
+      const tick = () => {
+         const remaining = Math.max(0, Math.ceil((deadline - performance.now()) / 1000));
+         setReviewClock({ key: reviewKey, remaining });
+         if (!remaining) {
+            useStorySession.setState(state => ({ reviewed: new Set(state.reviewed).add(reviewKey) }));
+            window.clearInterval(timer);
+         }
+      };
+      const timer = window.setInterval(tick, 100);
+      tick();
+      return () => window.clearInterval(timer);
+   }, [loading, requiresReview, reviewKey, reviewed]);
    const [manualCameraLock, setManualCameraLock] = useState(false);
    const [deskCameraLocked, setDeskCameraLocked] = useState(true);
-   const [dialoguePage, setDialoguePage] = useState(0);
-   const [dialoguePages, setDialoguePages] = useState(1);
-   const onDialoguePageCount = useCallback((count: number) => {
-      setDialoguePages(count);
-      setDialoguePage(page => Math.min(page, Math.max(0, count - 1)));
-   }, [setDialoguePages, setDialoguePage]);
    const navigationTimer = useRef<number | undefined>(undefined);
    useEffect(() => () => window.clearTimeout(navigationTimer.current), []);
    const navigate = (dissolve: boolean, commit: () => void) => {
@@ -357,21 +342,30 @@ export default function EnvironmentDesigner({ children }: { children?: ReactNode
    const commitStepId = (id: string) => {
       if (id !== stepId) setDeskCameraLocked(true);
       setCurrentStepId(id);
-      setDialoguePage(0);
-      setDialoguePages(1);
    };
    const setStepId = (id: string) => navigate(scenarioId === "supplies" && stepId !== id, () => commitStepId(id));
    const introduction = scenarioId === "system" && stepId === scenario.initialStepId;
-   const connectivityView = scenarioId === "system" && !loading
+   const connectivityView = scenarioId === "system"
       ? stepId === "running" ? "farm" : stepId === "connected-apps" ? "desk" : undefined
       : undefined;
    const deskView = connectivityView === "desk";
    const suppliesView = scenarioId === "supplies";
    const cameraLocked = suppliesView ? stepId === scenario.initialStepId : deskView ? deskCameraLocked : manualCameraLock;
    const cameraControlsDisabled = introduction || no3D;
-   useEffect(() => {
+   useLayoutEffect(() => {
       if (controlProfile === scenarioId) useStages.getState().activate(scenarioId as ControlId, stepId);
    }, [scenarioId, stepId, controlProfile]);
+   useEffect(() => {
+      const next = step.nextStepId;
+      if (!automaticAdvance || !next) return;
+      const advanceOnEntry = (state: ReturnType<typeof useStages.getState>) => {
+         if (state.active.scenario !== scenarioId || state.active.stage !== stepId || !(step.autoAdvance === "entityFound" ? state.entityFound : step.autoAdvance === "entityRescueComplete" ? state.entityRescueComplete : state.farmerEnteredCorral)) return;
+         setCurrentStepId(next);
+      };
+      const unsubscribe = useStages.subscribe(advanceOnEntry);
+      advanceOnEntry(useStages.getState());
+      return unsubscribe;
+   }, [automaticAdvance, scenarioId, stepId, step.nextStepId, step.autoAdvance]);
    const [appLaunched, setAppLaunched] = useState(false);
    const [appSize, setAppSize] = useState<"mobile" | "tablet">("mobile");
    const [appMinimizedByUser, setAppMinimized] = useState(true);
@@ -456,32 +450,50 @@ export default function EnvironmentDesigner({ children }: { children?: ReactNode
          useScenarioControls.getState().select(scenarioId as ControlId);
       }
    }, [scenarioId, controlsLoaded]);
-   const step = scenario.steps.find(entry => entry.id === stepId)!;
    const stepIndex = scenario.steps.indexOf(step);
    const stageIndex = stages.findIndex(entry => entry.id === step.stageId);
+   const nextScenario = scenarios.find(entry => entry.id === scenario.nextScenarioId);
+   const destinationScenario = nextScenario ?? scenarios.find(entry => entry.id === story.initialScenarioId);
+   useEffect(() => {
+      if (!reviewRemaining) return;
+      const nextScenario = step.nextStepId ? scenario : destinationScenario;
+      const nextStep = nextScenario?.steps.find(entry => entry.id === (step.nextStepId ?? nextScenario.initialStepId));
+      if (!nextScenario || !nextStep) return;
+      const nextStage = stageDatabase.scenarios[nextScenario.id as ControlId]?.find(entry => entry.id === nextStep.id);
+      const settings = { ...useScenarioControls.getState().database.profiles[nextScenario.id as ControlId], ...nextStage?.overrides };
+      const nextPortrait = scenarioPortrait(portraitDatabase, settings.portraitCharacter, settings.portraitAnimation);
+      const resource = portraitResource(nextPortrait.playback, resolveReducedPortrait);
+      const urls = new Set([resource.base, ...resource.clips.flatMap(clip => clip.frames.map(frame => frame.src))]);
+      urls.forEach(src => { const image = new Image(); image.src = src; void image.decode().catch(() => {}); });
+      if (!no3D) void import("../assets/manifest").then(module => module.preloadStoryScene()).catch(() => {});
+      // Preload once on entry without activating or advancing the destination simulation.
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+   }, [reviewKey, reviewRemaining > 0, no3D, stageDatabase, portraitDatabase]);
+   const continuesScenario = !!step.nextStepId;
    const chooseScenario = (id: string) => {
       const next = scenarios.find(entry => entry.id === id)!;
       const suppliesTransition = scenarioId === "supplies" || id === "supplies";
       navigate(suppliesTransition && (scenarioId !== id || stepId !== next.initialStepId), () => {
+         // Story profiles update the mounted farm without starting a new loading session.
          setScenarioId(next.id);
          commitStepId(next.initialStepId);
          if (CONTROL_IDS.includes(id as ControlId)) useScenarioControls.getState().select(id as ControlId);
       });
    };
    const advance = () => {
-      if (loading) return;
-      if (dialoguePage < dialoguePages - 1) { setDialoguePage(page => page + 1); return; }
+      if (loading || reviewRemaining > 0) return;
       if (introduction || !appLaunched) {
          setAppLaunched(true);
          setAppSize("mobile");
          setAppMinimized(scenarioId === "system");
       }
-      useStorySession.setState({ started: true });
+      useStorySession.setState({ started: !!step.nextStepId || !!nextScenario });
       if (step.nextStepId) setStepId(step.nextStepId);
-      else chooseScenario(scenario.nextScenarioId ?? story.initialScenarioId);
+      else chooseScenario(destinationScenario?.id ?? story.initialScenarioId);
    };
-   const nextDescription = step.nextStepId ? ui.nextLabel : scenario.nextScenarioId ? ui.nextScenarioLabel : ui.restartLabel;
-   const nextLabel = loading ? "Cargando" : introduction && !started ? "Comenzar" : ui.nextLabel;
+   const destinationLabel = destinationScenario?.name ?? ui.restartLabel;
+   const nextLabel = loading ? "Cargando" : introduction && !started ? "Comenzar"
+      : continuesScenario ? ui.nextLabel : destinationLabel;
    const progress = loading ? Math.max(0, Math.min(100, loadingSnapshot.progress)) : 100;
 
    return <div ref={hostRef} className="environment-designer" data-introduction={introduction} data-scenario={scenario.id} data-hud-layout={compactHud ? "compact" : "regular"} data-loading={loading} aria-busy={loading} data-app-size={appSize} data-app-layout={appOverlay ? "overlay" : "docked"} data-app-minimized={appMinimized} style={{ "--app-preview-width": `${appWidth}px`, "--story-hud-inset": `${hudInset}px` } as CSSProperties}>
@@ -489,8 +501,8 @@ export default function EnvironmentDesigner({ children }: { children?: ReactNode
       <div className="story-workspace" inert={overlayOpen}>
       <div className="story-scene">
          {introduction && <IntroductionBackdrop progress={progress} complete={!loading || introductionLoadingCompleted} />}
-         <div className="story-live-scene" aria-hidden={introduction} inert={introduction}>
-            {no3D ? <div className="canvas-ui-only" role="status">Vista de interfaz · 3D desactivado</div> : sceneRequested && <Suspense fallback={null}><Canvas background={introduction} inlineLoading onLoadingProgress={setLoadingSnapshot} presentation showDiagnostics controlProfile={controlProfile} connectivityView={connectivityView} cameraLocked={cameraLocked} viewControlsRef={viewControls} onLoadingComplete={onLoadingComplete} /></Suspense>}
+         <div className="story-live-scene" data-weather={portraitSettings.weather} aria-hidden={introduction || loading} inert={introduction || loading}>
+            {no3D ? <div className="canvas-ui-only" role="status">Vista de interfaz · 3D desactivado</div> : sceneRequested && <Suspense fallback={null}><Canvas background={introduction || loading} inlineLoading storySimulation storyId={scenarioId} loadingAccent={scenario.color} onLoadingProgress={setLoadingSnapshot} presentation showDiagnostics controlProfile={controlProfile} connectivityView={connectivityView} cameraLocked={cameraLocked} viewControlsRef={viewControls} onLoadingComplete={onLoadingComplete} /></Suspense>}
          </div>
       </div>
       <EnvironmentWeatherCard loading={loading} controlProfile={controlProfile} />
@@ -530,12 +542,15 @@ export default function EnvironmentDesigner({ children }: { children?: ReactNode
          <ScenarioPortrait transitionKey={controlProfile} characterId={portrait.character.id} resource={farmerPortrait} alt={portrait.character.name} paused={false} weather={(controlProfile === "supplies" && sackStowed ? "none" : portraitSettings.portraitEvent)} hour={portraitSettings.hour} hourTransitionSeconds={portraitSettings.hourTransitionSeconds} tint={portraitSettings.portraitTint} tintIntensity={portraitSettings.portraitTintIntensity} skyWeather={portraitSettings.weather} tintColors={portraitSettings.portraitTintColors} />
          <div className="story-narration" aria-live="polite" aria-atomic="true">
             <div className="story-speaker"><span>{portrait.character.name === "dev" ? "Desarrollador de Software" : controlProfile === "supplies" ? "Granjera" : portrait.character.name}</span><span className="story-dialogue-stage">{stages[stageIndex].label}</span></div>
-            <div key={`${scenarioId}-${stepId}`} className="story-dialogue"><DialogueText paragraphs={step.dialogue} page={dialoguePage} onPageCount={onDialoguePageCount} /></div>
-            {dialoguePages > 1 && <span className="story-dialogue-page" aria-label="Página del diálogo">{Math.min(dialoguePage + 1, dialoguePages)} / {dialoguePages}</span>}
+            <div key={`${scenarioId}-${stepId}`} className="story-dialogue"><DialogueText paragraphs={step.dialogue} /></div>
          </div>
-         <div className="story-actions"><div><PrimaryButton variant="subtle" size="icon" aria-label={ui.backLabel} title={ui.backLabel} disabled={loading || (stepIndex === 0 && dialoguePage === 0)} onClick={() => dialoguePage > 0 ? setDialoguePage(page => page - 1) : setStepId(scenario.steps[stepIndex - 1].id)}><ChevronLeft /></PrimaryButton><PrimaryButton className="story-next" disabled={loading} onClick={advance} aria-label={loading ? `Cargando: ${Math.round(progress)}%` : nextLabel} title={loading ? loadingSnapshot.error ?? loadingSnapshot.label : nextDescription}>
-            <span className="story-next-label">{nextLabel}</span>
-            {loading ? <svg className="story-loading-ring" viewBox="0 0 28 28" aria-hidden="true"><circle cx="14" cy="14" r="11" /><circle cx="14" cy="14" r="11" pathLength="100" strokeDasharray="100" strokeDashoffset={100 - progress} /></svg> : <ChevronRight aria-hidden="true" />}
+         <div className="story-actions"><div><PrimaryButton variant="subtle" size="icon" aria-label={ui.backLabel} title={ui.backLabel} disabled={loading || stepIndex === 0} onClick={() => setStepId(scenario.steps[stepIndex - 1].id)}><ChevronLeft /></PrimaryButton><PrimaryButton className="story-next" disabled={loading || reviewRemaining > 0} onClick={advance} aria-label={loading ? `Cargando: ${Math.round(progress)}%` : nextLabel} title={loading ? loadingSnapshot.error ?? loadingSnapshot.label : nextLabel}>
+            <span className="story-next-label">
+               {/* Reserve the destination width so changing the label cannot reflow the dialogue. */}
+               <span aria-hidden="true" className="story-next-label-size">{step.nextStepId ? ui.nextLabel : destinationLabel}</span>
+               <span>{nextLabel}</span>
+            </span>
+            {loading ? <svg className="story-loading-ring" viewBox="0 0 28 28" aria-hidden="true"><circle cx="14" cy="14" r="11" /><circle cx="14" cy="14" r="11" pathLength="100" strokeDasharray="100" strokeDashoffset={100 - progress} /></svg> : reviewRemaining > 0 ? <span className="story-review-count" role="timer" aria-label={`Disponible en ${reviewRemaining} segundos`}>{reviewRemaining}</span> : <ChevronRight aria-hidden="true" />}
          </PrimaryButton></div></div>
          {loading && loadingSnapshot.error && <p role="alert" className="story-loading-error">{loadingSnapshot.error} <button onClick={() => location.reload()}>Reintentar carga</button></p>}
       </section>

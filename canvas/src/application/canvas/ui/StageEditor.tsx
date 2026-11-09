@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { PORTRAIT_WEATHER } from "@/components/portraitWeatherEvents";
 import { useEditorStore } from "@/zustand/editor/editor.store";
 import { useStages } from "../state/stagesStore";
 import { useScenarioControls } from "../state/scenarioControlsStore";
@@ -6,11 +7,12 @@ import { type ControlProfile } from "../data/scenarioControls";
 import { controlOverridesSchema, type Stage, type EntityProfile } from "../data/stageSchema";
 
 const labels: Record<string, string> = { hour: "Hora", hourTransitionSeconds: "Transición de hora (s)", celestialBodies: "Sol y luna", celestialOpacity: "Opacidad de los astros", weather: "Clima", windMode: "Viento", fog: "Niebla", infrared: "Infrarrojo", scanSpeed: "Velocidad de escaneo", scanDuration: "Duración de escaneo (s)", cameraMotion: "Movimiento de cámaras", portraitCharacter: "Personaje", portraitAnimation: "Animación del personaje", portraitEvent: "Evento del personaje", portraitTint: "Filtro del personaje", portraitTintIntensity: "Intensidad del filtro", portraitTintColors: "Colores del filtro" };
-const options: Record<string, string[]> = { weather: ["clear", "overcast", "drizzle", "rainy", "hail", "hailstorm"], windMode: ["off", "windy", "gale"], infrared: ["off", "scanning", "result"], portraitEvent: ["none", "rain", "hail", "wind", "straw"], portraitTint: ["auto", "day", "morning", "evening", "night", "cloudy"] };
-const values: Record<string, string> = { clear: "Despejado", overcast: "Nublado", drizzle: "Llovizna", rainy: "Lluvia", hail: "Granizo", hailstorm: "Tormenta con granizo", off: "Desactivado", windy: "Ventoso", gale: "Muy ventoso", scanning: "Escaneando", result: "Resultado", none: "Ninguno", rain: "Lluvia", wind: "Viento", straw: "Paja", auto: "Automático", day: "Día", morning: "Mañana", evening: "Tarde", night: "Noche", cloudy: "Nublado" };
+const options: Record<string, string[]> = { weather: ["clear", "overcast", "drizzle", "rainy", "hail", "hailstorm"], windMode: ["off", "windy", "gale"], infrared: ["off", "scanning", "result"], portraitTint: ["auto", "day", "morning", "evening", "night", "cloudy"] };
+const values: Record<string, string> = { clear: "Despejado", overcast: "Nublado", drizzle: "Llovizna", rainy: "Lluvia", hail: "Granizo", hailstorm: "Tormenta con granizo", off: "Desactivado", windy: "Ventoso", gale: "Muy ventoso", scanning: "Escaneando", result: "Resultado", none: "Ninguno", rain: "Lluvia", auto: "Automático", day: "Día", morning: "Mañana", evening: "Tarde", night: "Noche", cloudy: "Nublado" };
 
 function PropertyInput({ name, value, onChange }: { name: string; value: unknown; onChange: (value: unknown) => void }) {
    if (typeof value === "boolean") return <select aria-label={labels[name]} value={String(value)} onChange={e => onChange(e.target.value === "true")}><option value="true">Activado</option><option value="false">Desactivado</option></select>;
+   if (name === "portraitEvent") return <select aria-label={labels[name]} value={String(value)} onChange={e => onChange(e.target.value)}>{Object.entries(PORTRAIT_WEATHER).map(([id, label]) => <option key={id} value={id}>{label}</option>)}</select>;
    if (options[name]) return <select aria-label={labels[name]} value={String(value)} onChange={e => onChange(e.target.value)}>{options[name].map(option => <option key={option} value={option}>{values[option]}</option>)}</select>;
    if (typeof value === "object" && value) return <div>{Object.entries(value).map(([phase, color]) => <label key={phase}>{values[phase] ?? phase}<input type="color" value={String(color)} onChange={e => onChange({ ...value, [phase]: e.target.value })} /></label>)}</div>;
    return <input aria-label={labels[name]} type={typeof value === "number" ? "number" : "text"} step="0.05" value={String(value)} onChange={e => onChange(typeof value === "number" ? e.target.valueAsNumber : e.target.value)} />;
@@ -64,6 +66,11 @@ export default function StageEditor() {
                <label>Margen entre salidas (s)<input type="number" min=".5" max="10" step=".1" value={stage.birdRoutine.departureSpacing} onChange={e => patch({ birdRoutine: { ...stage.birdRoutine, departureSpacing: e.target.valueAsNumber } })} /></label>
                <p className="scenario-tools-hint">Cada ave llega a su punto inicial del jardín antes de comenzar su comportamiento natural. {stage.farmerRoutine ? "La farmer abre el portón y arrea durante dos segundos antes de la salida." : "El portón se abre al aproximarse la primera ave."}</p>
                {Object.entries(stage.birdRoutine.gardenPoints).map(([id, point], index) => <div key={id}><label>Destino inicial · ave {index + 1}</label><div className="stage-coordinates">{["X", "Z"].map((axis, i) => <label key={axis}>{axis}<input type="number" step=".1" value={Number(point[i])} onChange={e => { const next = [...point] as [number, number]; next[i] = e.target.valueAsNumber; patch({ birdRoutine: { ...stage.birdRoutine, gardenPoints: { ...stage.birdRoutine.gardenPoints, [id]: next } } }); }} /></label>)}</div></div>)}
+            </div>}
+            {stage.ventilation && <div className="stage-event">
+               <h4>Ventilación por amoníaco · simulación</h4>
+               <p className="scenario-tools-hint">Encendido manual al entrar. Después se activa la regla automática. Valores ilustrativos, sin conexión a equipos reales.</p>
+               {([["ammoniaPpm", "Amoníaco simulado (ppm)"], ["activationPpm", "Umbral de activación simulado (ppm)"], ["automaticAfterSeconds", "Activar programación después de (s)"]] as const).map(([key, label]) => <label key={key}>{label}<input type="number" min={key === "activationPpm" ? 1 : 0} max={key === "automaticAfterSeconds" ? 3600 : 1000} value={stage.ventilation![key]} onChange={e => { if (Number.isFinite(e.target.valueAsNumber)) patch({ ventilation: { ...stage.ventilation!, [key]: e.target.valueAsNumber } }); }} /></label>)}
             </div>}
             <label>Duración (s)<input type="number" min="0" max="3600" value={stage.duration} onChange={e => patch({ duration: e.target.valueAsNumber, ...(e.target.valueAsNumber === 0 ? { loop: false } : {}) })} /></label>
             <label className="scenario-tools-check"><input type="checkbox" disabled={stage.duration === 0} checked={stage.duration > 0 && stage.loop} onChange={e => patch({ loop: e.target.checked })} />Repetir etapa</label>

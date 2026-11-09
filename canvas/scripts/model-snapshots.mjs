@@ -60,6 +60,8 @@ const page = await (await browser.newContext({ viewport: { width: 1280, height: 
 page.on("pageerror", (error) => console.error("[page error]", error.message));
 
 const query = new URLSearchParams({ labModel: model, labRun: mode });
+query.set("renderMode", "full");
+query.set("effectsMode", "full");
 if (flag("animations")) query.set("labAnimations", flag("animations"));
 for (const [name, param] of [["only", "labOnly"], ["views", "labViews"], ["viewmodes", "labViewModes"]]) if (flag(name)) query.set(param, flag(name));
 if (args.includes("--fresh")) query.set("labReset", "1");

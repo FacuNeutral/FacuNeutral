@@ -7,12 +7,15 @@ import type { ControlId } from "../data/scenarioControls";
 interface StageState {
    database: StagesDatabase; profiles: EntityProfiles; loaded: boolean; status: string;
    active: { scenario: ControlId; stage: string }; elapsed: number; cycle: number; supplySackStowed: boolean; playing: boolean; showColliders: boolean;
+   farmerEnteredCorral: boolean; entityFound: boolean; entityRescueComplete: boolean;
    load: () => Promise<void>; save: () => Promise<void>;
    activate: (scenario: ControlId, stage?: string) => void;
    patch: (scenario: ControlId, id: string, patch: Partial<Stage>) => void;
    setProfiles: (profiles: EntityProfiles) => void;
 }
-export const ACTOR_DISSOLVE_MS = 220;
+export const ACTOR_DISSOLVE_MS = 110;
+/** Scripted scenarios share one rate so travel, interactions and timeline events stay synchronized. */
+export const stagePlaybackRate = (scenario: ControlId) => scenario === "storm" || scenario === "supplies" ? 1.3 : 1;
 let dissolveStarted = -Infinity;
 export function startActorDissolve() { dissolveStarted = performance.now(); }
 export function actorCoverage() {
@@ -23,6 +26,7 @@ let loading: Promise<void> | undefined, saving: Promise<void> | undefined, revis
 export const useStages = create<StageState>((set, get) => ({
    database: stagesSchema.parse(stageDefaults), profiles: entityProfilesSchema.parse(profileDefaults),
    loaded: false, status: "loading", active: { scenario: "system", stage: "introduction" }, elapsed: 0, cycle: 0, supplySackStowed: false, playing: true, showColliders: false,
+   farmerEnteredCorral: false, entityFound: false, entityRescueComplete: false,
    load: () => loading ??= (async () => {
       try {
          const responses = await Promise.all([fetch("/api/stages"), fetch("/api/entity-profiles")]);
@@ -37,7 +41,7 @@ export const useStages = create<StageState>((set, get) => ({
    activate: (scenario, id) => {
       const stage = get().database.scenarios[scenario].find(s => s.id === id) ?? get().database.scenarios[scenario].find(s => s.scene);
       if (!stage || (get().active.scenario === scenario && get().active.stage === stage.id)) return;
-      set({ active: { scenario, stage: stage.id }, elapsed: 0, supplySackStowed: false, cycle: get().cycle + 1 });
+      set({ active: { scenario, stage: stage.id }, elapsed: 0, supplySackStowed: false, farmerEnteredCorral: false, entityFound: false, entityRescueComplete: false, cycle: get().cycle + 1 });
    },
    patch: (scenario, id, patch) => {
       if (!get().loaded || get().status === "readonly") return;

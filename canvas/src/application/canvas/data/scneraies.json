@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "selected": "supplies",
+  "selected": "system",
   "profiles": {
     "general": {
       "hour": 6.75,
@@ -21,12 +21,12 @@
       "portraitTintIntensity": 0.35
     },
     "storm": {
-      "hour": 11.5,
+      "hour": 10.75,
       "hourTransitionSeconds": 1,
       "celestialBodies": true,
       "celestialOpacity": 0.8,
-      "weather": "hailstorm",
-      "windMode": "windy",
+      "weather": "overcast",
+      "windMode": "gale",
       "fog": 0.5,
       "infrared": "off",
       "scanSpeed": 1,

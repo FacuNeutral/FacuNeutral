@@ -15,7 +15,7 @@ import { SunlightGradeEffect } from "../environment/effects/SunlightGradeEffect"
 import { sceneEffectLevels } from "../environment/effects/sceneEffectLevels";
 import { BlendFunction, BloomEffect, CopyPass, EffectComposer, EffectPass, FXAAEffect, NoiseEffect, RenderPass, ToneMappingEffect, ToneMappingMode, VignetteEffect } from "postprocessing";
 
-interface LoadingHologramState { target: RefObject<HTMLCanvasElement>; progress: number; color: string; secondaryColor?: string; finishing?: boolean; complete: boolean; settings?: LoadingSettings; atmosphere?: AtmosphereSettings; onFinished?: () => void }
+interface LoadingHologramState { target: RefObject<HTMLCanvasElement>; progress: number; color: string; secondaryColor?: string; finishing?: boolean; complete: boolean; settings?: LoadingSettings; atmosphere?: AtmosphereSettings; direct?: boolean; onFinished?: () => void }
 export const LoadingHologramContext = createContext<LoadingHologramState | null>(null);
 
 const vertexShader = `
@@ -242,6 +242,7 @@ function HologramPass({ state }: { state: LoadingHologramState }) {
    }, []);
    // The loader shares the viewport renderer, but its effects stay in small offscreen buffers.
    const pipeline = useMemo(() => {
+      if (state.direct) return null;
       const autoClear = gl.autoClear;
       const toneMapping = gl.toneMapping;
       const composer = new EffectComposer(gl);
@@ -278,12 +279,12 @@ function HologramPass({ state }: { state: LoadingHologramState }) {
       composer.passes.forEach(pass => pass.setSize(480, 400));
       gl.autoClear = autoClear; gl.toneMapping = toneMapping;
       return { composer, grade, levels };
-   }, [gl, scene, camera, target, state.atmosphere]);
+   }, [gl, scene, camera, target, state.atmosphere, state.direct]);
    const pixels = useMemo(() => new Uint8Array(480 * 400 * 4), []);
    const floorPixels = useMemo(() => new Uint8Array(480 * 400 * 4), []);
    const image = useRef<ImageData | null>(null), elapsed = useRef(0);
    const clearColor = useMemo(() => new Color(), []);
-   useEffect(() => () => { target.dispose(); pipeline.composer.dispose(); }, [target, pipeline]);
+   useEffect(() => () => { target.dispose(); pipeline?.composer.dispose(); }, [target, pipeline]);
    useFrame((_, delta) => {
       elapsed.current += delta;
       const canvas = state?.target.current;
@@ -293,7 +294,7 @@ function HologramPass({ state }: { state: LoadingHologramState }) {
       if (!context) return;
       image.current ??= context.createImageData(480, 400);
       const preset = TIME_OF_DAY_PRESETS[state.finishing ? "day" : "night"];
-      pipeline.grade.setSettings({ strength: pipeline.levels.grade, daylight: state.finishing ? 1 : 0, sunColor: preset.sun.color, sunDirection: preset.sun.position });
+      pipeline?.grade.setSettings({ strength: pipeline.levels.grade, daylight: state.finishing ? 1 : 0, sunColor: preset.sun.color, sunDirection: preset.sun.position });
       // Keep the hen centered while it pecks in place.
       const lift = 0;
       camera.position.y = 1.6 + lift;
@@ -306,12 +307,14 @@ function HologramPass({ state }: { state: LoadingHologramState }) {
          gl.setRenderTarget(target);
          gl.setClearColor(0x000000, 0);
          camera.layers.set(0);
-         pipeline.composer.render(1 / 24);
+         if (pipeline) pipeline.composer.render(1 / 24);
+         else gl.render(scene, camera);
          gl.readRenderTargetPixels(target, 0, 0, 480, 400, pixels);
          if (state.finishing) {
             floorPixels.set(pixels);
             camera.layers.set(1);
-            pipeline.composer.render(1 / 24);
+            if (pipeline) pipeline.composer.render(1 / 24);
+            else gl.render(scene, camera);
             gl.readRenderTargetPixels(target, 0, 0, 480, 400, pixels);
             const opacity = departureOpacity.current;
             // Source-over compositing fades the complete textured silhouette smoothly.

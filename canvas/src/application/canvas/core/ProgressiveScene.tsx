@@ -1,8 +1,8 @@
-import { Component, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Component, Suspense, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import { useProgress } from "@react-three/drei";
 import { Group, Material, Mesh, Texture, WebGLRenderTarget, NoToneMapping } from "three";
-import { PreparationContext, useLoadingSession } from "./loadingContext";
+import { PendingSceneAssets, PreparationContext, useLoadingSession } from "./loadingContext";
 import { DEFAULT_LOADING, LOADING_LABELS, LOADING_STAGES, loadingProgress, type LoadingStage } from "./loadingPolicy";
 import LoadingPoints from "./LoadingPoints";
 import { surfacePoints } from "./loadingSurface";
@@ -31,6 +31,7 @@ function PreparePart({ group, onPrepared, onProgress, onPoints, onError, pointLi
    restoring: boolean;
 }) {
    const { gl, scene, camera } = useThree();
+   const pendingAssets = useContext(PendingSceneAssets);
    useEffect(() => {
       if (!group.current) return;
       let cancelled = false;
@@ -45,7 +46,7 @@ function PreparePart({ group, onPrepared, onProgress, onPoints, onError, pointLi
             if (cancelled) return;
             if (performance.now() > deadline) throw new Error("La carga está tardando demasiado. Reintenta el escenario.");
             if (useProgress.getState().errors.length) throw new Error("No se pudo descargar un recurso del escenario.");
-            if (useProgress.getState().active) { stable = 0; continue; }
+            if (pendingAssets?.size || useProgress.getState().active) { stable = 0; continue; }
             let count = 0; root.traverse(object => { if (object instanceof Mesh) count++; });
             stable = count === previous && (count > 0 || attempt > 8) ? stable + 1 : 0;
             previous = count;
@@ -142,7 +143,7 @@ function PreparePart({ group, onPrepared, onProgress, onPoints, onError, pointLi
       };
       void prepare().catch(error => { if (!cancelled) onError(error instanceof Error ? error.message : String(error)); });
       return () => { cancelled = true; };
-   }, [gl, scene, camera, group, onPrepared, onProgress, onPoints, onError, pointLimit, warmMaterials, restoring]);
+   }, [gl, scene, camera, group, onPrepared, onProgress, onPoints, onError, pointLimit, warmMaterials, restoring, pendingAssets]);
    return null;
 }
 
@@ -152,6 +153,7 @@ function ScenePart({ part, active, preload = false, complete, onDone, onProgress
    restoring: boolean;
 }) {
    const group = useRef<Group>(null), rendered = useRef(0);
+   const [pendingAssets] = useState(() => new Set<object>());
    const warmMaterials = useRef<Material[]>([]);
    useEffect(() => () => { warmMaterials.current.forEach(material => material.dispose()); warmMaterials.current = []; }, []);
    const [prepared, setPrepared] = useState(false), [revealed, setRevealed] = useState(false), [points, setPoints] = useState(part.preview);
@@ -182,9 +184,9 @@ function ScenePart({ part, active, preload = false, complete, onDone, onProgress
    return <>
       {active && !revealed && showPreview && <LoadingPoints positions={previewPoints} color={color} size={pointSize} revealSeconds={revealSeconds} onRevealComplete={markAnimationFinished} />}
       <group ref={group} name={`loading-part:${part.id}`} visible={complete}>
-         <PreparationContext.Provider value={!complete && (!active || !prepared)}><PartBoundary onError={reportError}><Suspense fallback={null}>{part.node}
+         <PendingSceneAssets.Provider value={pendingAssets}><PreparationContext.Provider value={!complete && (!active || !prepared)}><PartBoundary onError={reportError}><Suspense fallback={null}>{part.node}
             {(active || preload) && !prepared && <PreparePart group={group} onPrepared={markPrepared} onProgress={reportProgress} onPoints={updatePoints} onError={reportError} pointLimit={pointLimit} warmMaterials={warmMaterials} restoring={restoring} />}
-         </Suspense></PartBoundary></PreparationContext.Provider>
+         </Suspense></PartBoundary></PreparationContext.Provider></PendingSceneAssets.Provider>
       </group>
    </>;
 }

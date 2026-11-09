@@ -2,6 +2,7 @@ import { z } from "zod";
 import type { SceneObject } from "../data/scenarioSchema";
 
 export const LOADING_STAGES = ["terrain", "structures", "equipment", "environment", "entities", "atmosphere"] as const;
+export const SCENE_LOADING_LABEL = "Cargando escena...";
 export type LoadingStage = typeof LOADING_STAGES[number];
 export const LOADING_LABELS: Record<LoadingStage, string> = {
    terrain: "Terreno", structures: "Estructuras", equipment: "Equipamiento", environment: "Entorno", entities: "Entidades", atmosphere: "Atmósfera",

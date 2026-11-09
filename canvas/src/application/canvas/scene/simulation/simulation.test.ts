@@ -1,13 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { isFree, movePoint, type CollisionWorld } from "./collisions";
 import { createBird, stepFlock } from "./flock";
-import { stageControls, stagesSchema, entityProfilesSchema } from "../../data/stageSchema";
+import { stageBoundary, stageControls, stagesSchema, entityProfilesSchema } from "../../data/stageSchema";
 import { controlsDatabaseSchema } from "../../data/scenarioControls";
 import stagesJson from "../../data/stages.json";
 import profilesJson from "../../data/entity-profiles.json";
 import controlsJson from "../../data/scneraies.json";
 import story from "../../data/environment-story.json";
-import { entitySettings } from "./stageRuntime";
+import { applyStageEntities, entitySettings, isBird, ventilationAnimation } from "./stageRuntime";
+import scenes from "../../data/scenarios.json";
+import type { Scenario } from "../../data/scenarioSchema";
 import type { SceneObject } from "../../data/scenarioSchema";
 
 const world: CollisionWorld = { bounds: { minX: -10, maxX: 10, minZ: -10, maxZ: 10 }, colliders: [
@@ -16,6 +18,37 @@ const world: CollisionWorld = { bounds: { minX: -10, maxX: 10, minZ: -10, maxZ: 
 ] };
 const profiles = entityProfilesSchema.parse(profilesJson);
 describe("farm simulation", () => {
+   it("stages the air alert and automated response with six birds and distinct farmer poses", () => {
+      const stages = stagesSchema.parse(stagesJson).scenarios["air-quality"];
+      const scenario = story.scenarios.find(s => s.id === "air-quality")!;
+      expect(stages.map(s => s.id)).toEqual(["detect", "respond"]);
+      expect(scenario.steps.map(s => s.id)).toEqual(stages.map(s => s.id));
+      expect(scenario.steps.map(s => s.nextStepId)).toEqual(["respond", null]);
+      const source = scenes.scenarios.find(s => s.id === "main-3") as Scenario;
+      for (const [index, stage] of stages.entries()) {
+         const result = applyStageEntities(source, profiles, stage, 4);
+         const birds = result.objects.filter(isBird);
+         expect(birds).toHaveLength(6);
+         expect(birds.filter(o => entitySettings(o, profiles, stage).profile?.animation === "sleep")).toHaveLength(3);
+         expect(birds.filter(o => entitySettings(o, profiles, stage).profile?.mode === "bird")).toHaveLength(3);
+         expect(birds.every(o => o.position[0] < -8.25)).toBe(true);
+         const farmer = result.objects.find(o => o.object === "farmer")!;
+         expect(farmer.animation).toBe(index ? "idle" : "tablet-standing");
+         expect(farmer.position).toEqual([.75, 0, .75]);
+         expect(result.objects.find(o => o.variant === "wall-fan")?.animation).toBe(index ? "high" : "off");
+      }
+      expect(source.objects.filter(isBird)).toHaveLength(9);
+   });
+   it("starts ventilation manually, then follows the simulated ammonia setpoint", () => {
+      const response = stagesSchema.parse(stagesJson).scenarios["air-quality"][1];
+      const below = { ...response, ventilation: { ...response.ventilation!, ammoniaPpm: 10 } };
+      expect(stageBoundary(below, 2.99)).toBe(0);
+      expect(stageBoundary(below, 3)).toBe(3);
+      expect(ventilationAnimation(below, 0)).toBe("high");
+      expect(ventilationAnimation(below, 3)).toBe("off");
+      expect(ventilationAnimation(response, 3)).toBe("high");
+      expect(ventilationAnimation({ ...response, ventilation: { ...response.ventilation!, ammoniaPpm: response.ventilation!.activationPpm } }, 3)).toBe("high");
+   });
    it("does not tunnel through thin walls at large movement distances", () => {
       const result = movePoint({ x: -4, z: 0 }, { x: 4, z: 0 }, .3, world);
       expect(result.blocked).toBe(true); expect(result.x).toBeLessThan(-.39);

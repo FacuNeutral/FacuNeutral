@@ -285,6 +285,8 @@ export interface CanvasViewportProps {
    showDiagnostics?: boolean;
    viewControlsRef?: Ref<CanvasViewControls>;
    inlineLoading?: boolean;
+   loadingLabel?: string;
+   loadingAccent?: string;
    onLoadingProgress?: (snapshot: LoadingSnapshot) => void;
    onLoadingComplete?: () => void;
    onLoadingFinishing?: () => void;
@@ -304,7 +306,7 @@ export default function CanvasViewport(props: CanvasViewportProps) {
    return persistent ? <div ref={host} className="relative h-full w-full" /> : <CanvasViewportRenderer {...props} />;
 }
 
-export function CanvasViewportRenderer({ children, background = false, initialZoomPercent, controlsEnabled = true, onPointerMissed, loadingScene, debugDpr, showDiagnostics = true, viewControlsRef, inlineLoading, onLoadingProgress, onLoadingComplete, onLoadingFinishing, active = true }: CanvasViewportProps & { active?: boolean }) {
+export function CanvasViewportRenderer({ children, background = false, initialZoomPercent, controlsEnabled = true, onPointerMissed, loadingScene, debugDpr, showDiagnostics = true, viewControlsRef, inlineLoading, loadingLabel, loadingAccent, onLoadingProgress, onLoadingComplete, onLoadingFinishing, active = true }: CanvasViewportProps & { active?: boolean }) {
    const [preparedId, setPreparedId] = useState<string | null>(null);
    const sessionId = loadingScene?.id ?? "preview";
    const prepared = preparedId === sessionId;
@@ -357,9 +359,9 @@ export function CanvasViewportRenderer({ children, background = false, initialZo
    const showCounter = import.meta.env.VITE_PRODUCTION?.toLowerCase() !== "true" && active && !paused && showDiagnostics && prepared && debugDpr === undefined;
    return (
       <CanvasResolutionBoundary requestedDpr={debugDpr ?? debug?.dpr ?? (loadingScene ? optimizationPolicy(loadingScene.optimization?.mode ?? DEFAULT_OPTIMIZATION.mode).dpr : undefined)}>{dpr => <>
-         <LoadingSession inline={inlineLoading} onProgress={onLoadingProgress} key={fullScene?.id ?? "preview"} cacheInput={fullScene ? [fullScene, debug, useTerrainTextureQuality.getState().quality, useTerrainTextureTuning.getState()] : undefined} settings={fullScene?.loading} atmosphere={fullScene?.atmosphere} onComplete={handleLoadingComplete} onFinishing={onLoadingFinishing}>
+         <LoadingSession inline={inlineLoading} label={loadingLabel} accent={loadingAccent} onProgress={onLoadingProgress} key={sessionId} cacheInput={fullScene ? [fullScene, debug, useTerrainTextureQuality.getState().quality, useTerrainTextureTuning.getState()] : undefined} settings={fullScene?.loading} atmosphere={fullScene?.atmosphere} onComplete={handleLoadingComplete} onFinishing={onLoadingFinishing}>
          {showCounter && <FpsCounter cameraRef={cameraRef} initialZoom={INITIAL_ZOOM} metricsRef={metricsRef} onVisibilityChange={setMetricsVisible} />}
-         <R3FCanvas frameloop="never" onCreated={({ camera, gl }) => { cameraRef.current = camera as OrthographicCamera; canvasRef.current = gl.domElement; }} onPointerMissed={active ? onPointerMissed : undefined} orthographic shadows="percentage" dpr={dpr} gl={createRenderer} camera={INITIAL_CAMERA}>
+         <R3FCanvas style={loadingLabel && !prepared ? { visibility: "hidden" } : undefined} frameloop="never" onCreated={({ camera, gl }) => { cameraRef.current = camera as OrthographicCamera; canvasRef.current = gl.domElement; }} onPointerMissed={active ? onPointerMissed : undefined} orthographic shadows="percentage" dpr={dpr} gl={createRenderer} camera={INITIAL_CAMERA}>
             <CappedFrameLoop active={active} background={background} prepared={prepared} />
             {active && !background && <ScenarioPointerPicking scenario={loadingScene} />}
             {showCounter && metricsVisible && <ViewportMetrics onSample={captureMetrics} />}

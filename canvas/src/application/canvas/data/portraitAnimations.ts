@@ -9,7 +9,7 @@ export const portraitDatabaseSchema = z.object({
   schemaVersion: z.literal(1),
   characters: z.array(z.object({
     id, name: z.string().min(1).max(100), base: id,
-    previewWeather: z.enum(["none", "rain", "hail", "wind", "wind-soft", "straw"]).default("none"),
+    previewWeather: z.enum(["none", "rain", "hail", "wind", "wind-soft", "straw", "feathers"]).default("none"),
     frames: z.array(z.object({ id, original: asset, reduced: asset, review })).min(1).max(100),
     clips: z.array(z.object({ id, name: z.string().min(1).max(100), durationMs: z.number().int().min(16).max(10000).default(65), pauseMs: z.number().int().min(0).max(60000), repeat: z.number().int().min(1).max(10), frames: z.array(z.object({ frameId: id, durationMs: z.number().int().min(16).max(10000).optional() })).min(1).max(100) })).min(1).max(30),
     sequence: z.array(id).min(1).max(30),

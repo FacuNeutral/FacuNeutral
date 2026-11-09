@@ -1,4 +1,5 @@
 import { createContext, useContext, useMemo } from "react";
+import type { Vector3 } from "three";
 import type { EntityProfile } from "../../data/stageSchema";
 import type { CollisionWorld } from "./collisions";
 import type { BirdState } from "./flock";
@@ -7,7 +8,8 @@ import { PRESS_HOLD_SECONDS, PRESS_TRANSITION_SECONDS } from "../../objects/enti
 
 export interface SimulationState {
    world?: CollisionWorld; birds: BirdState[]; profiles: Map<string, EntityProfile>;
-   routine: RoutineState; cycle: number;
+   routine: RoutineState; cycle: number; actorCycle: number;
+   farmerFocus?: Vector3;
 }
 export const SimulationContext = createContext<SimulationState | null>(null);
 
@@ -26,7 +28,7 @@ export function useSimulationWaterValve() {
       const supplies = simulation?.routine.supplies;
       if (supplies?.waterId !== id || supplies.phase !== "refill" || supplies.supply !== "water") return 0;
       const t = supplies.elapsed;
-      return Math.max(0, Math.min(1, t / PRESS_TRANSITION_SECONDS, (PRESS_HOLD_SECONDS + 2 * PRESS_TRANSITION_SECONDS - t) / PRESS_TRANSITION_SECONDS));
+      return Math.max(0, Math.min(1, (t - PRESS_TRANSITION_SECONDS) / .12, (PRESS_HOLD_SECONDS + 2 * PRESS_TRANSITION_SECONDS - t) / PRESS_TRANSITION_SECONDS));
    };
 }
 

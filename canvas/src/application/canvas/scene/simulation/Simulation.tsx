@@ -12,16 +12,17 @@ import Duck from "../../objects/entities/duck/Duck";
 import Farmer from "../../objects/entities/farmer/Farmer";
 import { SUPPLY_WALK_RATE, type FarmerAnimation } from "../../objects/entities/farmer/Farmer.types";
 import { resolvedAnimation } from "../../shared/editorAnimations";
-import { sandboxScale } from "../config/sandboxSizing";
+import { sandboxDimensions, sandboxScale } from "../config/sandboxSizing";
 import { useLoadingSession, useScenePreparing } from "../../core/loadingContext";
 import { INITIAL_ZOOM } from "../../core/CanvasViewport";
-import { actorCoverage, advanceStage, useStages } from "../../state/stagesStore";
+import { actorCoverage, advanceStage, stagePlaybackRate, useStages } from "../../state/stagesStore";
 import { buildCollisionWorld } from "./buildCollisionWorld";
 import { containsPoint, projectPoint } from "./collisions";
 import { createBird } from "./flock";
 import { entitySettings, isBird } from "./stageRuntime";
-import { createRoutineState, initializeFarmerRoutine, initializeRoutines, stepRoutines, toggleRoutineGate, updateRoutineProfiles } from "./routines";
+import { continueStormShelter, createRoutineState, farmerInsideCorral, initializeFarmerRoutine, initializeRoutines, initializeStormRoutine, stepRoutines, toggleRoutineGate, updateRoutineProfiles } from "./routines";
 
+import { initializeEntities, stepEntities } from "./entityRoutine";
 import { SimulationContext, type SimulationState } from "./simulationContext";
 import { initializeSupplies, stepSupplies, type SupplyRoutine } from "./supplyRoutine";
 
@@ -37,7 +38,7 @@ export function Simulation({ objects, enabled, children }: { objects: SceneObjec
       return stage?.events.filter(e => e.kind === "entity" && e.at <= s.elapsed).length ?? 0;
    });
    const world = useMemo(() => buildCollisionWorld(objects), [geometryKey]); // eslint-disable-line react-hooks/exhaustive-deps
-   const [state] = useState<SimulationState>(() => ({ birds: [], profiles: new Map(), routine: createRoutineState(), cycle: -1 }));
+   const [state] = useState<SimulationState>(() => ({ birds: [], profiles: new Map(), routine: createRoutineState(), cycle: -1, actorCycle: -1 }));
    useEffect(() => {
       if (!import.meta.env.DEV || !enabled) return;
       const bridge = {
@@ -71,21 +72,32 @@ export function Simulation({ objects, enabled, children }: { objects: SceneObjec
          bird.radius = radius;
          const command = resolved.position ? `${cycle}:${resolved.position.join(",")}` : undefined;
          if (command && bird.commandPosition !== command) {
-            const p = projectPoint({ x: resolved.position[0], z: resolved.position[2] }, radius, world, { rest: profile.mode === "sleep", gates: true });
+            const p = projectPoint({ x: resolved.position[0], z: resolved.position[2] }, radius, world, { rest: profile.mode === "sleep" || profile.animation === "sleep", gates: true });
             bird.x = p.x; bird.z = p.z; bird.routine = undefined;
+            bird.height = 0;
          }
          bird.commandPosition = command;
          state.profiles.set(o.id, profile);
          return [bird];
       });
       if (state.cycle !== cycle) {
-         state.routine = createRoutineState();
-         initializeRoutines(state.birds, state.profiles, world, state.routine, stage?.birdRoutine);
-         if (stage?.supplyRoutine) state.routine.supplies = initializeSupplies(stage.supplyRoutine, objects, state.birds, world);
-         if (stage) initializeFarmerRoutine(objects.find(o => o.object === "farmer"), stage, world, state.routine);
+         const previous = state.routine;
+         if (stage?.stormRoutine === "shelter" && previous.storm === "herd" && farmerInsideCorral(previous, world)) {
+            // Weather and dialogue change at the threshold while the flock and gate finish their routine.
+            continueStormShelter(previous, world);
+         } else {
+            if (!(stage?.entityRoutine && previous.entities)) state.actorCycle = cycle;
+            state.routine = createRoutineState();
+            initializeRoutines(state.birds, state.profiles, world, state.routine, stage?.birdRoutine);
+            const farmer = objects.find(o => o.object === "farmer");
+            if (stage?.entityRoutine) initializeEntities(stage.entityRoutine, objects, state.birds, world, state.routine, previous);
+            if (stage?.supplyRoutine) state.routine.supplies = initializeSupplies(stage.supplyRoutine, objects, state.birds, world);
+            if (stage?.stormRoutine) initializeStormRoutine(stage.stormRoutine, farmer, state.birds, world, state.routine, previous);
+            else if (stage && !stage.entityRoutine) initializeFarmerRoutine(farmer, stage, world, state.routine);
+         }
          state.cycle = cycle;
       }
-      updateRoutineProfiles(state.birds, state.profiles, world, state.routine);
+      if (!state.routine.entities) updateRoutineProfiles(state.birds, state.profiles, world, state.routine);
    // Authored transforms are keyed above; the stable runtime survives timeline and profile changes.
    // eslint-disable-next-line react-hooks/exhaustive-deps
    }, [state, world, enabled, profilesDb, cycle, eventBoundary]);
@@ -94,11 +106,16 @@ export function Simulation({ objects, enabled, children }: { objects: SceneObjec
       const settings = useStages.getState();
       if (!enabled || preparing || loading?.ready === false || !settings.playing || document.hidden || !state.world) return;
       const stage = settings.database.scenarios[settings.active.scenario].find(s => s.id === settings.active.stage);
-      if (!stage?.scene) return;
-      const dt = Math.min(delta, .1);
-      for (let remaining = dt; remaining > 0; remaining -= .025) {
+      if (!stage?.scene || settings.cycle !== state.cycle) return;
+      const dt = Math.min(delta, .1) * stagePlaybackRate(settings.active.scenario);
+      for (let remaining = dt; remaining > 1e-8; remaining -= .025) {
          const step = Math.min(.025, remaining);
-         if (state.routine.supplies) {
+         if (state.routine.entities) {
+            stepEntities(state.birds, state.world, state.routine, step);
+            const entities = state.routine.entities;
+            if (entities.ready && !useStages.getState().entityFound) useStages.setState({ entityFound: true });
+            if (entities.phase === "done" && !useStages.getState().entityRescueComplete) useStages.setState({ entityRescueComplete: true });
+         } else if (state.routine.supplies) {
             state.routine.time += step;
             const supplies = state.routine.supplies;
             stepSupplies(supplies, state.birds, state.profiles, step);
@@ -111,6 +128,9 @@ export function Simulation({ objects, enabled, children }: { objects: SceneObjec
       }
       accumulator.current += dt;
       if (accumulator.current >= .1) { advanceStage(accumulator.current); accumulator.current = 0; }
+      if (state.routine.storm === "herd" && !settings.farmerEnteredCorral && farmerInsideCorral(state.routine, state.world)) {
+         useStages.setState({ farmerEnteredCorral: true });
+      }
    }, -1);
    return <SimulationContext.Provider value={enabled ? state : null}><group userData={{ requestGateToggle: enabled ? (id: string, stamp?: number) => toggleRoutineGate(state.routine, id, stamp) : undefined }}>{children}</group>
       {enabled && show && world?.colliders.map(box => <mesh key={box.id} name={`collider:${box.id}`} position={[box.x, box.y + box.height / 2, box.z]} rotation={[0, box.yaw, 0]} raycast={() => null} renderOrder={50}>
@@ -164,32 +184,115 @@ function useActorDissolve(root: React.RefObject<Group | null>) {
 /** The existing farmer model plays authored clips while the scene routine owns travel. */
 export function SimulatedFarmer({ object: o }: { object: SceneObject }) {
    const simulation = useContext(SimulationContext);
+   const playbackRate = useStages(state => simulation ? stagePlaybackRate(state.active.scenario) : 1);
    const root = useRef<Group>(null);
    useActorDissolve(root);
    const fallback = resolvedAnimation(o) as FarmerAnimation;
-   const [animation, setAnimation] = useState<FarmerAnimation>(fallback);
+   const scale = sandboxScale({ ...o, animation: "idle" });
+   const centerHeight = sandboxDimensions({ object: "farmer" }).height * o.size / 2;
+   const [focus] = useState(() => new Vector3());
+   const [pose, setPose] = useState(() => ({ animation: fallback, cycle: simulation?.actorCycle ?? -1 }));
    useFrame(() => {
       const farmer = simulation?.routine.supplies?.farmer ?? simulation?.routine.farmer;
       if (!root.current) return;
+      const cycle = simulation?.actorCycle ?? -1;
+      const animation = farmer?.id === o.id ? farmer.animation : fallback;
+      // A teleport must not reveal the previous stage's pose while React commits the next one.
+      root.current.visible = pose.cycle === cycle && (!simulation || simulation.cycle === useStages.getState().cycle);
+      if (pose.cycle !== cycle || pose.animation !== animation) setPose({ animation, cycle });
       if (farmer?.id !== o.id) {
          root.current.position.set(...o.position); root.current.rotation.y = o.rotation * Math.PI / 180;
-         if (animation !== fallback) setAnimation(fallback);
          return;
       }
       root.current.position.set(farmer.x, o.position[1], farmer.z);
       root.current.rotation.y = farmer.yaw;
-      if (animation !== farmer.animation) setAnimation(farmer.animation);
+      if (simulation?.routine.storm) {
+         root.current.getWorldPosition(focus);
+         focus.y += centerHeight;
+         simulation.farmerFocus = focus;
+      }
    }, -.5);
    const followsRoutine = (simulation?.routine.supplies?.farmer ?? simulation?.routine.farmer)?.id === o.id;
-   return <group ref={root} userData={{ sceneObjectId: o.id }} position={o.position} rotation={[0, o.rotation * Math.PI / 180, 0]} scale={sandboxScale({ ...o, animation: "idle" })}>
-      <Farmer id={o.id} scale={1} surface={o.surface} animation={followsRoutine ? animation : fallback}
-         walkRate={simulation?.routine.supplies ? SUPPLY_WALK_RATE : 1}
+   return <group ref={root} userData={{ sceneObjectId: o.id }} position={o.position} rotation={[0, o.rotation * Math.PI / 180, 0]} scale={scale}>
+      <Farmer id={o.id} scale={1} surface={o.surface} animation={followsRoutine ? pose.animation : fallback} poseCycle={pose.cycle}
+         walkRate={(simulation?.routine.supplies ? SUPPLY_WALK_RATE : 1) * playbackRate}
+         herdingWalkRate={simulation?.routine.storm ? playbackRate : undefined}
          interactionTime={() => {
             const supplies = simulation?.routine.supplies;
-            return supplies?.farmer.id === o.id && supplies.farmer.animation === animation ? supplies.elapsed : undefined;
+            return supplies?.farmer.id === o.id && supplies.farmer.animation === pose.animation ? supplies.elapsed : undefined;
          }}
-         herdingSeconds={followsRoutine ? simulation?.routine.farmer?.herdingSeconds : undefined} />
+         herdingSeconds={followsRoutine && simulation?.routine.farmer?.herdingSeconds !== undefined ? simulation.routine.farmer.herdingSeconds / playbackRate : undefined} />
    </group>;
+}
+
+/** Follow the farmer until the hail, then frame the corral and garden together. */
+export function StormCamera() {
+   const simulation = useContext(SimulationContext);
+   const { camera, controls, size } = useThree();
+   const preparing = useScenePreparing();
+   const loading = useLoadingSession();
+   const framing = useRef({
+      active: false,
+      shelterFramed: false,
+      routine: undefined as SimulationState["routine"]["storm"],
+      startEye: new Vector3(), startTarget: new Vector3(), offset: new Vector3(), target: new Vector3(), screenOffset: new Vector3(),
+      startZoom: 1, zoom: 1,
+   });
+   useFrame((_, delta) => {
+      if (!(camera instanceof OrthographicCamera) || !controls || preparing || loading?.ready === false) return;
+      const orbit = controls as OrbitControls;
+      const shot = framing.current;
+      const routine = simulation?.routine;
+      if (shot.routine !== routine?.storm) {
+         shot.routine = routine?.storm;
+         shot.shelterFramed = false;
+         shot.zoom = camera.zoom;
+      }
+      const focus = routine?.storm === "scout" || routine?.storm === "herd" ? simulation?.farmerFocus : undefined;
+      const shelter = routine?.storm === "shelter" ? routine.farmer?.home : undefined;
+      if (!shelter) shot.shelterFramed = false;
+      if (shot.shelterFramed || (!shot.active && !focus && !shelter)) return;
+      if (!routine?.storm) {
+         camera.position.copy(shot.startEye);
+         orbit.target.copy(shot.startTarget);
+         camera.zoom = shot.startZoom;
+         camera.updateProjectionMatrix();
+         orbit.update();
+         shot.active = false;
+         return;
+      }
+      if (!shot.active) {
+         shot.active = true;
+         shot.startEye.copy(camera.position);
+         shot.startTarget.copy(orbit.target);
+         shot.startZoom = camera.zoom;
+         shot.zoom = camera.zoom;
+      }
+      const shelterZoom = INITIAL_ZOOM * .72;
+      const nextZoom = focus && routine?.storm === "herd" ? INITIAL_ZOOM * 1.55 : shelter ? shelterZoom : shot.startZoom;
+      const nextTarget = focus ?? shot.startTarget;
+      shot.target.copy(nextTarget);
+      if (shelter) {
+         // Match the reference's upper-left farmer placement while leaving room for the garden.
+         shot.screenOffset.set(.14 * size.width / shelterZoom, -.17 * size.height / shelterZoom, 0).applyQuaternion(camera.quaternion);
+         shot.target.set(shelter.x, simulation?.farmerFocus?.y ?? .85, shelter.z).add(shot.screenOffset);
+      }
+      const currentZoom = focus ? shot.zoom : camera.zoom;
+      shot.offset.subVectors(shot.target, orbit.target);
+      const settled = shot.offset.lengthSq() < 1e-6 && Math.abs(currentZoom - nextZoom) < .001;
+      const blend = settled ? 1 : 1 - Math.exp(-Math.min(delta, .1) * stagePlaybackRate("storm") * 5);
+      // Track the rendered actor on this frame. Easing the target would make it lag behind the walk.
+      if (!focus) shot.offset.multiplyScalar(blend);
+      camera.position.add(shot.offset);
+      orbit.target.add(shot.offset);
+      const zoom = MathUtils.lerp(currentZoom, nextZoom, blend);
+      camera.zoom = focus ? camera.zoom * zoom / shot.zoom : zoom;
+      shot.zoom = zoom;
+      camera.updateProjectionMatrix();
+      camera.lookAt(orbit.target);
+      if (shelter) shot.shelterFramed = settled;
+   });
+   return null;
 }
 
 /** Add only the scripted camera motion, leaving orbit, pan and zoom available. */
@@ -199,7 +302,7 @@ export function SuppliesCamera() {
    const framing = useMemo(() => ({
       routine: undefined as SupplyRoutine | undefined,
       target: new Vector3(), next: new Vector3(), offset: new Vector3(),
-      zoom: 1, beforeZoom: 1, beforeTarget: new Vector3(),
+      zoom: 1, beforeZoom: 1, beforeTarget: new Vector3(), beforeEye: new Vector3(),
       beforeSeatedOrbit: new Vector3(),
    }), []);
    useFrame((_, dt) => {
@@ -208,11 +311,10 @@ export function SuppliesCamera() {
       const orbit = controls as OrbitControls;
       const wasSeated = framing.routine?.stage === "empty";
       const seated = supplies?.stage === "empty";
-      if (wasSeated && !seated) camera.position.copy(orbit.target).add(framing.beforeSeatedOrbit);
       if (!supplies) {
          if (framing.routine) {
             framing.routine = undefined;
-            camera.position.add(framing.offset.subVectors(framing.beforeTarget, orbit.target));
+            camera.position.copy(framing.beforeEye);
             orbit.target.copy(framing.beforeTarget);
             camera.zoom = framing.beforeZoom;
             camera.updateProjectionMatrix();
@@ -220,7 +322,9 @@ export function SuppliesCamera() {
          }
          return;
       }
+      if (wasSeated && !seated) camera.position.copy(orbit.target).add(framing.beforeSeatedOrbit);
       if (!framing.routine) {
+         framing.beforeEye.copy(camera.position);
          framing.beforeTarget.copy(orbit.target);
          framing.beforeZoom = camera.zoom;
          framing.target.copy(orbit.target);
@@ -237,8 +341,10 @@ export function SuppliesCamera() {
       const focus = supplies.phase === "done" ? supplies.garden : supplies.farmer;
       framing.next.set(focus.x + (seated ? .12 : 0), seated ? .06 : 1.15, focus.z + (seated ? .04 : -1));
       const zoom = INITIAL_ZOOM * (seated ? 2.16 : supplies.stage === "refill" && supplies.phase !== "done" ? 1.4 : 1);
-      if (framing.target.distanceToSquared(framing.next) < 1e-8 && Math.abs(framing.zoom - zoom) < 1e-5) return;
-      const blend = changed ? 1 : 1 - Math.exp(-dt * 4);
+      if (!changed && framing.target.distanceToSquared(framing.next) < 1e-8 && Math.abs(framing.zoom - zoom) < 1e-5) return;
+      // Each new stage owns its framing even if the user panned during the previous one.
+      if (changed) framing.target.copy(orbit.target);
+      const blend = changed ? 1 : 1 - Math.exp(-dt * stagePlaybackRate("supplies") * 4);
       framing.offset.subVectors(framing.next, framing.target).multiplyScalar(blend);
       framing.target.add(framing.offset);
       orbit.target.add(framing.offset);
@@ -256,6 +362,7 @@ export function SuppliesCamera() {
 export function SimulatedBird({ object: o }: { object: SceneObject }) {
    const simulation = useContext(SimulationContext);
    const root = useRef<Group>(null);
+   const marker = useRef<Group>(null);
    useActorDissolve(root);
    const [animation, setAnimation] = useState<ChickenAnimation>("idle");
    const motion = useMemo(() => new BirdMotionClock(), []);
@@ -270,6 +377,8 @@ export function SimulatedBird({ object: o }: { object: SceneObject }) {
       const index = simulation?.birds.findIndex(b => b.id === o.id) ?? -1;
       const bird = simulation?.birds[index];
       if (!bird || !root.current) return;
+      if (marker.current) marker.current.visible = simulation?.routine.entities?.hiddenId === bird.id && simulation.routine.entities.stage === "scan" && simulation.routine.time >= 8;
+      root.current.visible = !(simulation?.routine.entities?.hiddenId === bird.id && simulation.routine.entities.carried);
       root.current.position.set(bird.x, o.position[1] + bird.height, bird.z);
       root.current.rotation.y = bird.yaw - (o.object === "chicken" ? Math.PI / 2 : 0);
       motion.setPose(bird.clickTime !== undefined ? "flap" : bird.animation, bird.clickTime ?? bird.animationTime);
@@ -277,6 +386,10 @@ export function SimulatedBird({ object: o }: { object: SceneObject }) {
    }, -.5);
    const scale = sandboxScale({ ...o, animation: "idle" });
    return <group ref={root} userData={{ sceneObjectId: o.id }} position={o.position} rotation={[0, o.rotation * Math.PI / 180, 0]} scale={scale}>
+      <group ref={marker} visible={false} position={[0, 1.8, 0]}>
+         <mesh rotation={[Math.PI, 0, 0]} renderOrder={100}><coneGeometry args={[.23, .4, 4]} /><meshBasicMaterial color="#ff182b" depthTest={false} toneMapped={false} /></mesh>
+         <mesh position={[0, .4, 0]} renderOrder={100}><boxGeometry args={[.13, .5, .13]} /><meshBasicMaterial color="#ff182b" depthTest={false} toneMapped={false} /></mesh>
+      </group>
       {o.object === "duck" ? <Duck motion={motion} animation={animation === "crow" ? "idle" : animation} surface={o.surface} />
          : o.variant === "rooster" ? <Rooster motion={motion} id={o.id} scale={1} animation={animation} />
             : <Chicken motion={motion} id={o.id} scale={1} animation={animation} variant={o.variant === "black" || o.variant === "brown" ? o.variant : "white"} />}

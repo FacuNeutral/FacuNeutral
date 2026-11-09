@@ -27,7 +27,7 @@ const UPLINK = "#f5d074";
 const SIGNAL_PHASES = [0, .5];
 const viewportOrigin = () => [0, 0];
 
-function deskPoint(house: SceneObject, point: Point) {
+export function deskPoint(house: SceneObject, point: Point) {
    const slot = objectSlot(house);
    return new Vector3(...point).multiplyScalar(sandboxScale(slot))
       .applyAxisAngle(UP, MathUtils.degToRad(house.rotation))
@@ -47,12 +47,18 @@ export function ConnectivityCamera({ view, corral, house }: { view?: Connectivit
    const reducedMotion = useMemo(() => window.matchMedia("(prefers-reduced-motion: reduce)").matches, []);
    useEffect(() => {
       if (!(camera instanceof OrthographicCamera) || !orbit) return;
-      const enteringFarm = view === "farm" && previousView.current !== "farm";
+      const enteringFarm = view === "farm" && !previousView.current;
       previousView.current = view;
       transition.current = null;
       const from = { eye: camera.position.clone(), target: orbit.target.clone(), zoom: camera.zoom };
       if (!view) {
-         if (original.current) transition.current = { from, to: original.current, startedAt: -Infinity };
+         if (original.current) {
+            camera.position.copy(original.current.eye);
+            orbit.target.copy(original.current.target);
+            camera.zoom = original.current.zoom;
+            camera.updateProjectionMatrix();
+            orbit.update();
+         }
          original.current = null;
          return;
       }

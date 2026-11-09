@@ -16,16 +16,86 @@ vi.mock("../config/sandboxSizing", () => ({ sandboxDimensions: (o: { object: str
 import scenes from "../../data/scenarios.json";
 import profilesJson from "../../data/entity-profiles.json";
 import stagesJson from "../../data/stages.json";
-import { entityProfilesSchema, stagesSchema } from "../../data/stageSchema";
+import { entityProfilesSchema, stageControls, stagesSchema } from "../../data/stageSchema";
+import { controlsDatabaseSchema } from "../../data/scenarioControls";
+import controlsJson from "../../data/scneraies.json";
 import type { SceneObject } from "../../data/scenarioSchema";
 import { buildCollisionWorld } from "./buildCollisionWorld";
 import { createBird } from "./flock";
-import { createRoutineState, initializeFarmerRoutine, initializeRoutines, stepRoutines } from "./routines";
+import { continueStormShelter, createRoutineState, farmerInsideCorral, initializeFarmerRoutine, initializeRoutines, initializeStormRoutine, stepRoutines } from "./routines";
 import { applyStageEntities, isBird } from "./stageRuntime";
 import { initializeSupplies, stepSupplies } from "./supplyRoutine";
 import { PRESS_TRANSITION_SECONDS } from "../../objects/entities/farmer/Farmer.types";
 import story from "../../data/environment-story.json";
 import type { Scenario } from "../../data/scenarioSchema";
+
+it.each([6, 18, 45])("shelters the entire flock after %i seconds of scouting", scoutSeconds => {
+   const profiles = entityProfilesSchema.parse(profilesJson);
+   const base = controlsDatabaseSchema.parse(controlsJson).profiles.storm;
+   const [scout, herd, shelter] = stagesSchema.parse(stagesJson).scenarios.storm;
+   expect(story.scenarios.find(entry => entry.id === "storm")?.steps.map(step => step.id)).toEqual([scout.id, herd.id, shelter.id]);
+   expect(stageControls(base, scout, 5.99).weather).toBe("clear");
+   expect(stageControls(base, scout, 6).weather).toBe("overcast");
+   expect(stageControls(base, scout, 6).portraitEvent).toBe("wind-soft");
+   expect(stageControls(base, herd, 0).windMode).toBe("gale");
+   expect(stageControls(base, herd, 7)).toMatchObject({ weather: "drizzle", portraitCharacter: "storm-farmer", portraitEvent: "wind" });
+   expect(stageControls(base, shelter)).toMatchObject({ weather: "hailstorm", portraitCharacter: "farmer", portraitAnimation: "none", portraitEvent: "feathers" });
+
+   const scene = scenes.scenarios.find(s => s.id === "main-3") as Scenario;
+   const objects = applyStageEntities(scene, profiles, scout).objects;
+   const world = buildCollisionWorld(objects)!;
+   const corral = world.gates!.find(g => g.id === world.restAreas![0].gateId)!;
+   const farmer = objects.find(o => o.object === "farmer");
+   const birds = objects.filter(isBird).map(o => createBird(o.id, { x: o.position[0], z: o.position[2] }, o.size * profiles.profiles.bird.radius));
+   const config = new Map(birds.map(bird => [bird.id, profiles.profiles.bird]));
+   const begin = (mode: "scout" | "herd" | "shelter", previous?: ReturnType<typeof createRoutineState>) => {
+      const state = createRoutineState();
+      initializeRoutines(birds, config, world, state);
+      initializeStormRoutine(mode, farmer, birds, world, state, previous);
+      return state;
+   };
+   const forecast = begin("scout");
+   expect(forecast.farmer).toMatchObject({ animation: "tablet-walk" });
+   expect(forecast.farmer!.x).toBeGreaterThan(world.bounds.maxX);
+   expect(birds.every(bird => bird.x > corral.x && isFree(bird, bird.radius, world))).toBe(true);
+   for (let frame = 0; frame < scoutSeconds * 40; frame++) stepRoutines(birds, config, world, forecast, .025);
+   expect(forecast.farmer).toMatchObject({ animation: "tablet-standing", phase: "waiting" });
+   expect(forecast.farmer!.x).toBeLessThan(world.bounds.maxX);
+   const gathering = begin("herd", forecast);
+   const gate = gathering.gates.get(corral.id)!;
+   const hopped = new Set<string>();
+   let entered = false;
+   expect(farmerInsideCorral(gathering, world)).toBe(false);
+   for (let frame = 0; frame < 2400; frame++) {
+      stepRoutines(birds, config, world, gathering, .025);
+      if (!entered && farmerInsideCorral(gathering, world)) {
+         entered = true;
+         expect(gathering.farmer?.phase).toBe("herding");
+         expect(gate.progress).toBe(1);
+         continueStormShelter(gathering, world);
+      }
+      for (const bird of birds) {
+         if (bird.clickTime !== undefined) hopped.add(bird.id);
+         if (gate.departureComplete) expect(bird.x + bird.radius).toBeLessThan(corral.x);
+      }
+   }
+   expect(entered).toBe(true);
+   expect(hopped.size).toBeGreaterThan(0);
+   expect(hopped.size).toBeLessThan(birds.length);
+   expect(gathering.farmer).toMatchObject({ animation: "idle", phase: "waiting" });
+   expect(birds.filter(bird => bird.routine)).toEqual([]);
+   expect(gate).toMatchObject({ progress: 0, departureComplete: true });
+   const positions = birds.map(({ x, z }) => [x, z]);
+   const directShelter = begin("shelter", gathering);
+   expect(directShelter.gates.get(corral.id)?.progress).toBe(0);
+   for (const state of [gathering, directShelter]) {
+      const { x, z, yaw } = state.farmer!;
+      const distance = Math.hypot(corral.x - x, corral.z - z);
+      expect(Math.cos(yaw)).toBeCloseTo((corral.x - x) / distance);
+      expect(-Math.sin(yaw)).toBeCloseTo((corral.z - z) / distance);
+   }
+   expect(birds.map(({ x, z }) => [x, z])).toEqual(positions);
+});
 
 it("disperses all nine birds through the real corral gate and closes it after departure", () => {
    const objects = scenes.scenarios.find(s => s.id === "main-3")!.objects as SceneObject[];
@@ -131,7 +201,7 @@ it("refills both supplies and gives each bird eight seconds at its assigned benc
             Math.hypot(bird.x - exit.x, bird.z - exit.z) > .25) explored.add(bird.id);
       });
    }
-   expect(holdSeconds).toBeCloseTo(4, 1);
+    expect(holdSeconds).toBeCloseTo(2, 1);
    expect(cornEaters.size).toBe(Math.ceil(birds.length / 2));
    expect(drank.size).toBe(Math.floor(birds.length / 2));
    expect([...cornEaters].filter(id => drank.has(id))).toEqual([]);

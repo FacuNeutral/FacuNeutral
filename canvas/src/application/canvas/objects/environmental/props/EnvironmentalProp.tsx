@@ -1,4 +1,5 @@
-import { Suspense, useMemo } from "react";
+import { useMemo } from "react";
+import { SceneAssetBoundary } from "../../../core/loadingContext";
 import { useGLTF, useFBX } from "@react-three/drei";
 import { Box3, Mesh, MeshStandardMaterial, Vector3, type Object3D } from "three";
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
@@ -135,13 +136,13 @@ export function EnvironmentalPropInstances({
       const modelKey = isVariant2 ? "tools-02" : "tools-01";
       const url = isVariant2 ? environmentalModelUrls["tools-02"] : environmentalModelUrls["tools-01"];
       return (
-         <Suspense fallback={null}>
+         <SceneAssetBoundary>
             {isVariant2 ? (
                <LoadedFBXProp modelKey={modelKey} url={url} placements={placements} />
             ) : (
                <LoadedGLBProp modelKey={modelKey} url={url} placements={placements} />
             )}
-         </Suspense>
+         </SceneAssetBoundary>
       );
    }
 
@@ -149,13 +150,13 @@ export function EnvironmentalPropInstances({
    const url = environmentalModelUrls[type as keyof typeof environmentalModelUrls];
 
    return (
-      <Suspense fallback={null}>
+      <SceneAssetBoundary>
          {isFbx ? (
             <LoadedFBXProp modelKey={type} url={url} placements={placements} />
          ) : (
             <LoadedGLBProp modelKey={type} url={url} placements={placements} />
          )}
-      </Suspense>
+      </SceneAssetBoundary>
    );
 }
 

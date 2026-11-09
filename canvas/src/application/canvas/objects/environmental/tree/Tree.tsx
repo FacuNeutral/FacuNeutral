@@ -1,4 +1,5 @@
-import { Suspense, useEffect, useMemo } from "react";
+import { useEffect, useMemo } from "react";
+import { SceneAssetBoundary } from "../../../core/loadingContext";
 import { useLoader } from "@react-three/fiber";
 import { useAnimations, useGLTF } from "@react-three/drei";
 import { clone } from "three/examples/jsm/utils/SkeletonUtils.js";
@@ -139,12 +140,12 @@ function AnimatedTree({ id, position = [0, 0, 0], rotationY = 0, scale = 1, anim
 export function TreeInstances({ placements, variant = "apple" }: { placements: TreePlacement[]; variant?: TreeVariant }) {
    if (!placements.length) return null;
    // Each skinned tree needs its own bones and mixer; geometry and textures stay shared.
-   if (variant === "apple") return <Suspense fallback={null}>
+   if (variant === "apple") return <SceneAssetBoundary>
       {placements.map((placement) => <AnimatedTree key={placement.id} {...placement} />)}
-   </Suspense>;
-   return <Suspense fallback={null}>
+   </SceneAssetBoundary>;
+   return <SceneAssetBoundary>
       <TexturedTrees placements={placements} variant={variant} />
-   </Suspense>;
+   </SceneAssetBoundary>;
 }
 
 export default function Tree({ id = "tree", variant = "apple", ...props }: Omit<TreePlacement, "id"> & { id?: string; variant?: TreeVariant }) {

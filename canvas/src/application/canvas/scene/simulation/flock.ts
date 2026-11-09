@@ -3,7 +3,7 @@ import type { ChickenAnimation } from "../../objects/entities/chicken/Chicken.ty
 import { containsPoint, movePoint, projectPoint, type CollisionWorld, type Point } from "./collisions";
 import { BIRD_FLAP_RATE } from "../../shared/birdAnimation";
 
-export interface BirdRoutine { kind: "sleep" | "disperse" | "leave-rest"; route: Point[]; bedId?: string; destination: Point; releaseAt?: number; wakeAt?: number; height?: number; arrived?: boolean; retryAt?: number }
+export interface BirdRoutine { kind: "sleep" | "disperse" | "leave-rest" | "shelter"; route: Point[]; bedId?: string; destination: Point; releaseAt?: number; wakeAt?: number; height?: number; arrived?: boolean; retryAt?: number; hopAt?: number }
 
 export interface BirdState extends Point {
    id: string; radius: number; yaw: number; animation: ChickenAnimation; remaining: number;

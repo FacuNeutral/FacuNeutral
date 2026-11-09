@@ -18,7 +18,7 @@ export const controlProfileSchema = z.object({
    cameraMotion: z.boolean(),
    portraitCharacter: z.string().regex(/^[a-z0-9-]+$/).max(80).default("farmer"),
    portraitAnimation: z.string().regex(/^[a-z0-9-]+$/).max(80).default("cycle"),
-   portraitEvent: z.enum(["none", "rain", "hail", "wind", "straw"]).default("none"),
+   portraitEvent: z.enum(["none", "rain", "hail", "wind", "wind-soft", "straw", "feathers"]).default("none"),
    portraitTint: z.enum(["auto", "day", "morning", "evening", "night", "cloudy"]).default("auto"),
    portraitTintIntensity: z.number().min(0).max(1).default(0.35),
    portraitTintColors: z.object({

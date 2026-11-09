@@ -36,7 +36,15 @@ export const stageSchema = z.object({
    id: z.string().min(1), name: z.string().min(1).max(100), scene: z.boolean(),
    duration: z.number().min(0).max(3600).default(0), loop: z.boolean().default(false),
    overrides: controlOverridesSchema, events: z.array(stageEventSchema).max(200),
+   birdIds: z.array(z.string().min(1)).optional(),
+   airQualityShot: z.enum(["garden-to-corral", "corral"]).optional(),
+   ventilation: z.object({
+      ammoniaPpm: z.number().min(0).max(1000), activationPpm: z.number().positive().max(1000),
+      automaticAfterSeconds: z.number().min(0).max(3600),
+   }).optional(),
+   entityRoutine: z.enum(["search", "scan", "rescue", "sleep"]).optional(),
    supplyRoutine: z.enum(["empty", "refill", "corn", "water"]).optional(),
+   stormRoutine: z.enum(["scout", "herd", "shelter"]).optional(),
    farmerRoutine: z.object({ kind: z.literal("open-corral"), herdingSeconds: z.number().min(0).max(30), speed: z.number().min(.1).max(5) }).optional(),
    birdRoutine: z.object({
       kind: z.literal("wake-and-disperse"), sleepSeconds: z.number().min(0).max(60),
@@ -48,6 +56,13 @@ export const stagesSchema = z.object({ version: z.literal(1), scenarios: z.recor
    .refine(db => Object.values(db.scenarios).every(stages => new Set(stages.map(s => s.id)).size === stages.length), "Duplicate stage IDs");
 export type Stage = z.infer<typeof stageSchema>;
 export type StagesDatabase = z.infer<typeof stagesSchema>;
+
+/** Include automation deadlines even when a stage has no entity event at that time. */
+export function stageBoundary(stage: Stage | undefined, elapsed: number) {
+   const automaticAt = stage?.ventilation?.automaticAfterSeconds;
+   return Math.max(0, ...(stage?.events.filter(event => event.at <= elapsed).map(event => event.at) ?? []),
+      automaticAt !== undefined && automaticAt <= elapsed ? automaticAt : 0);
+}
 
 /** Missing properties inherit live scenario settings, including explicit false and zero overrides. */
 export function stageControls(base: ControlProfile, stage?: Stage, elapsed = 0): ControlProfile {

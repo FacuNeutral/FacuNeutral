@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import type { ControlId, ControlProfile } from "../data/scenarioControls";
-import { stageControls } from "../data/stageSchema";
+import { stageBoundary, stageControls } from "../data/stageSchema";
 import { useStages } from "./stagesStore";
 
 /** React subscribes to event boundaries, never animation frames. */
@@ -8,7 +8,7 @@ export function useStageRuntime(base: ControlProfile, scenario: ControlId) {
    const database = useStages(s => s.database), active = useStages(s => s.active), profiles = useStages(s => s.profiles);
    const boundary = useStages(s => {
       const stage = s.database.scenarios[scenario].find(stage => stage.id === s.active.stage && s.active.scenario === scenario);
-      const lastEvent = Math.max(0, ...(stage?.events.filter(event => event.at <= s.elapsed).map(event => event.at) ?? []));
+      const lastEvent = stageBoundary(stage, s.elapsed);
       return `${s.cycle}:${lastEvent}`;
    });
    return useMemo(() => {

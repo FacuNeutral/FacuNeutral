@@ -21,8 +21,7 @@
     "dialogueLabel": "Guía del escenario",
     "backLabel": "Atrás",
     "nextLabel": "Siguiente",
-    "nextScenarioLabel": "Siguiente escenario",
-    "restartLabel": "Volver al inicio",
+    "restartLabel": "Reiniciar",
     "continueHint": "Al terminar, continúa el siguiente escenario.",
     "restartHint": "Puedes volver a recorrer los escenarios.",
     "viewControls": {
@@ -86,6 +85,7 @@
     {
       "id": "system",
       "name": "Funcionamiento del Sistema",
+      "shortName": "Sistema",
       "icon": "system",
       "color": "#3de0c5",
       "subtitle": "Una granja conectada",
@@ -101,8 +101,7 @@
           "stageId": "introduction",
           "speakerId": "farmer",
           "dialogue": [
-            "Bienvenido a la granja conectada.",
-            "Comienza para observar cómo funciona el entorno."
+            "Bienvenido. Descubre cómo funciona la granja conectada."
           ],
           "nextStepId": "running"
         },
@@ -111,7 +110,7 @@
           "stageId": "running",
           "speakerId": "farmer",
           "dialogue": [
-            "Los sensores envían sus lecturas al punto de acceso, que amplía la cobertura y las retransmite al router de la casa."
+            "Los sensores envían datos al router mediante el punto de acceso."
           ],
           "nextStepId": "connected-apps"
         },
@@ -120,7 +119,7 @@
           "stageId": "connected-apps",
           "speakerId": "farmer",
           "dialogue": [
-            "El router envía las lecturas por Internet a la API. El servidor las procesa y publica el resultado en las aplicaciones del móvil y la computadora."
+            "La API procesa las lecturas y las muestra en el móvil y la computadora."
           ],
           "nextStepId": null
         }
@@ -133,6 +132,7 @@
     {
       "id": "supplies",
       "name": "Falta de suministros",
+      "shortName": "Suministros",
       "icon": "supplies",
       "color": "#ffc34d",
       "subtitle": "Todo lo que necesitan",
@@ -148,7 +148,7 @@
           "stageId": "sensors",
           "speakerId": "farmer",
           "dialogue": [
-            "La tablet me avisó que los sensores detectaron los depósitos vacíos. Voy al corral a reponer el maíz y el agua."
+            "La app avisó: falta maíz y agua. Voy al corral a reponerlos."
           ],
           "nextStepId": "respond"
         },
@@ -157,7 +157,7 @@
           "stageId": "act",
           "speakerId": "farmer",
           "dialogue": [
-            "Voy a echar el maíz y abrir la llave del agua. Después miro en la app si los sensores ya marcan ambos niveles llenos."
+            "Cargo el maíz y abro el agua. La app actualiza los niveles al instante."
           ],
           "nextStepId": null
         }
@@ -170,6 +170,7 @@
     {
       "id": "storm",
       "name": "Predicción de Clima",
+      "shortName": "Clima",
       "icon": "storm",
       "color": "#8bcaff",
       "subtitle": "Anticiparse al clima",
@@ -185,8 +186,7 @@
           "stageId": "sensors",
           "speakerId": "farmer",
           "dialogue": [
-            "El viento está aumentando y se acerca una tormenta.",
-            "Los sensores meteorológicos nos dan la primera señal."
+            "La app advierte una alta probabilidad de tormentas fuertes."
           ],
           "nextStepId": "understand"
         },
@@ -195,9 +195,9 @@
           "stageId": "analyze",
           "speakerId": "farmer",
           "dialogue": [
-            "La aplicación reúne las lecturas de viento y lluvia.",
-            "Así identifica qué zonas de la granja necesitan protección."
+            "Llevo las aves al corral y cierro el portón antes de la tormenta."
           ],
+          "autoAdvance": "farmerEnteredCorral",
           "nextStepId": "respond"
         },
         {
@@ -205,28 +205,7 @@
           "stageId": "act",
           "speakerId": "farmer",
           "dialogue": [
-            "La granjera recibe una alerta con una propuesta: cerrar las cubiertas.",
-            "Ella revisa la recomendación y confirma cómo actuar."
-          ],
-          "nextStepId": "verify"
-        },
-        {
-          "id": "verify",
-          "stageId": "verify",
-          "speakerId": "farmer",
-          "dialogue": [
-            "Después de confirmar las medidas, la granjera revisa las cubiertas y las zonas expuestas.",
-            "Las nuevas lecturas permiten seguir la evolución del viento y la lluvia."
-          ],
-          "nextStepId": "recap"
-        },
-        {
-          "id": "recap",
-          "stageId": "summary",
-          "speakerId": "farmer",
-          "dialogue": [
-            "Una señal a tiempo permite prepararse antes de que llegue la tormenta.",
-            "La granjera puede revisar la alerta y las medidas propuestas en un mismo lugar."
+            "Llueve y cae granizo. Las aves se refugian en el corral."
           ],
           "nextStepId": null
         }
@@ -239,6 +218,7 @@
     {
       "id": "air-quality",
       "name": "Calidad del aire",
+      "shortName": "Aire",
       "menuLines": [
         "Calidad",
         "del aire"
@@ -248,7 +228,7 @@
       "subtitle": "Un ambiente saludable para las aves",
       "sensor": {
         "name": "Sensor de calidad del aire",
-        "reading": "Ejemplo simulado · ventilación a revisar"
+        "reading": "Simulación · amoníaco y partículas elevados"
       },
       "initialStepId": "detect",
       "nextScenarioId": "entities",
@@ -258,18 +238,7 @@
           "stageId": "sensors",
           "speakerId": "farmer",
           "dialogue": [
-            "El monitoreo del aire indica que conviene revisar la ventilación del gallinero.",
-            "Esta demostración usa datos simulados de calidad del aire."
-          ],
-          "nextStepId": "understand"
-        },
-        {
-          "id": "understand",
-          "stageId": "analyze",
-          "speakerId": "farmer",
-          "dialogue": [
-            "La aplicación reúne las lecturas de gases, humedad y temperatura.",
-            "La granjera revisa las tendencias para identificar qué zona necesita atención."
+            "La app me notifica niveles elevados de amoníaco y partículas en el aire. Suelen provenir de las deyecciones, la cama de las aves y el polvo."
           ],
           "nextStepId": "respond"
         },
@@ -278,28 +247,7 @@
           "stageId": "act",
           "speakerId": "farmer",
           "dialogue": [
-            "Se presenta una recomendación para revisar la ventilación y las condiciones del recinto.",
-            "La granjera evalúa la propuesta y confirma cómo actuar antes de accionar equipos."
-          ],
-          "nextStepId": "verify"
-        },
-        {
-          "id": "verify",
-          "stageId": "verify",
-          "speakerId": "farmer",
-          "dialogue": [
-            "Después de intervenir, la granjera revisa las nuevas lecturas y el estado del recinto.",
-            "El seguimiento permite comprobar si las condiciones del aire mejoran."
-          ],
-          "nextStepId": "recap"
-        },
-        {
-          "id": "recap",
-          "stageId": "summary",
-          "speakerId": "farmer",
-          "dialogue": [
-            "Observar la calidad del aire ayuda a cuidar el ambiente de las aves.",
-            "La granjera puede seguir cada alerta y comprobar el resultado de sus decisiones."
+            "Voy a encender la ventilación y programarla para que se active cuando el amoníaco alcance niveles peligrosos."
           ],
           "nextStepId": null
         }
@@ -308,12 +256,13 @@
     {
       "id": "entities",
       "name": "Detección de entidades",
+      "shortName": "Entidades",
       "icon": "camera",
       "color": "#42e6bf",
       "subtitle": "Saber qué ocurre en la granja",
       "sensor": {
-        "name": "Cámara del acceso norte",
-        "reading": "Detección · una persona"
+        "name": "Cámaras del gallinero",
+        "reading": "Detección · gallina fuera del refugio"
       },
       "initialStepId": "detect",
       "nextScenarioId": null,
@@ -323,8 +272,7 @@
           "stageId": "sensors",
           "speakerId": "farmer",
           "dialogue": [
-            "La cámara detectó una persona en el acceso norte.",
-            "Ahora ubicamos el evento en el mapa."
+            "Casi todas las gallinas ya duermen. Tres siguen cerca de la puerta y falta encontrar una gallina blanca."
           ],
           "nextStepId": "understand"
         },
@@ -333,28 +281,27 @@
           "stageId": "analyze",
           "speakerId": "farmer",
           "dialogue": [
-            "La aplicación relaciona la detección con la cámara y la zona de acceso.",
-            "La granjera puede entender dónde ocurrió el evento y revisar su contexto."
+            "Exploro el jardín. El rastreo comienza en cuatro segundos y el resultado revela a la gallina escondida entre los arbustos."
           ],
-          "nextStepId": "respond"
+          "nextStepId": "respond",
+          "autoAdvance": "entityFound"
         },
         {
           "id": "respond",
           "stageId": "act",
           "speakerId": "farmer",
           "dialogue": [
-            "Se presenta una notificación con la ubicación del evento.",
-            "La granjera revisa la imagen y decide si necesita intervenir."
+            "Ya la encontré. La llevo abrazada hasta el gallinero mientras las otras tres entran a descansar."
           ],
-          "nextStepId": "verify"
+          "nextStepId": "verify",
+          "autoAdvance": "entityRescueComplete"
         },
         {
           "id": "verify",
           "stageId": "verify",
           "speakerId": "farmer",
           "dialogue": [
-            "La granjera comprueba el acceso y revisa si la presencia detectada requiere seguimiento.",
-            "El evento conserva su ubicación y contexto para facilitar la revisión."
+            "Todas las gallinas están adentro y ya duermen. El recorrido de rescate ha terminado."
           ],
           "nextStepId": "recap"
         },
@@ -363,8 +310,7 @@
           "stageId": "summary",
           "speakerId": "farmer",
           "dialogue": [
-            "La detección se convirtió en información clara para la granjera.",
-            "El evento queda como referencia para revisar lo que ocurrió en el acceso."
+            "El escáner permitió encontrar a la gallina oculta y reunir a toda la bandada en su refugio."
           ],
           "nextStepId": null
         }

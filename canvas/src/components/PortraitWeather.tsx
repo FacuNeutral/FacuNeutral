@@ -74,12 +74,12 @@ export default function PortraitWeather({ event, paused = false }: { event: Port
         </g>)}
         {Array.from({ length: 5 }, (_, i) => <WindLeaf key={`${event}-${i}`} index={i} gentle={gentle} />)}
       </>}
-      {event === "straw" && Array.from({ length: 5 }, (_, i) => <g key={i} className="portrait-weather-straw" style={{
+      {(event === "straw" || event === "feathers") && Array.from({ length: 5 }, (_, i) => <g key={i} className="portrait-weather-straw" style={{
         "--straw-y": `${26 + i * 35}px`, "--straw-sway": `${i % 2 ? -14 : 13}px`,
         animationDuration: `${12 + i * 2}s`, animationDelay: `${-i * 3.1}s`,
       } as CSSProperties}>
-        {i % 3 === 0 ? <path d="M-5 0 Q0-5 6-3 Q3 2-5 0Z" fill="#b7c78a" stroke="#879861" strokeWidth=".4" />
-          : i % 3 === 1 ? <path d="M-5 3 Q-2-5 6-5 Q3 0-5 3Z M-4 2 L4-4" fill="#fff9ed" stroke="#d6cbbb" strokeWidth=".55" />
+        {event === "feathers" || i % 3 === 1 ? <path d="M-5 3 Q-2-5 6-5 Q3 0-5 3Z M-4 2 L4-4" fill="#fff9ed" stroke="#d6cbbb" strokeWidth=".55" />
+          : i % 3 === 0 ? <path d="M-5 0 Q0-5 6-3 Q3 2-5 0Z" fill="#b7c78a" stroke="#879861" strokeWidth=".4" />
           : <path d="M-6 2 Q0-1 7-3 M-1 0 l-2-2 M2-1 l2 2" stroke="#d7b477" strokeWidth="1" strokeLinecap="round" />}
       </g>)}
     </svg>

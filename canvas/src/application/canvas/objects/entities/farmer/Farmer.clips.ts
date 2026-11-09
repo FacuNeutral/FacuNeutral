@@ -171,6 +171,7 @@ export function buildFarmerClips(model: Object3D, source: AnimationClip[]): Anim
    });
    const idle = result.find((clip) => clip.name === "idle")!;
    const walk = result.find((clip) => clip.name === "walk")!;
-   return [...result, buildGreeting(model, idle), buildSupplyClip(model, idle, "carry"),
-      buildSupplyClip(model, walk, "carry-walk"), buildSupplyClip(model, idle, "pour-corn"), buildSupplyClip(model, idle, "press-water"), buildSupplyClip(model, idle, "tablet")];
+   return [...result, buildSupplyClip(model, idle, "hold-chicken"), buildSupplyClip(model, walk, "hold-chicken-walk"), buildGreeting(model, idle), buildSupplyClip(model, idle, "carry"),
+      buildSupplyClip(model, walk, "carry-walk"), buildSupplyClip(model, idle, "pour-corn"), buildSupplyClip(model, idle, "press-water"), buildSupplyClip(model, idle, "tablet"),
+      buildSupplyClip(model, idle, "tablet-standing"), buildSupplyClip(model, walk, "tablet-walk"), buildSupplyClip(model, idle, "computer")];
 }

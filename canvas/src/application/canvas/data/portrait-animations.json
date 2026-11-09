@@ -756,6 +756,86 @@
         "sensor-idle",
         "sensor-blink"
       ]
+    },
+    {
+      "id": "computer-farmer",
+      "name": "computer-farmer",
+      "base": "mouse-01",
+      "previewWeather": "none",
+      "frames": [
+        {
+          "id": "mouse-01",
+          "original": "computer-farmer/originals/using-mouse-v2-01.png",
+          "reduced": "computer-farmer/using-mouse-v2-01.png",
+          "review": {
+            "status": "pending",
+            "note": "Generated using-mouse sheet; pending user review.",
+            "sha256": ""
+          }
+        },
+        {
+          "id": "mouse-02",
+          "original": "computer-farmer/originals/using-mouse-v2-02.png",
+          "reduced": "computer-farmer/using-mouse-v2-02.png",
+          "review": {
+            "status": "pending",
+            "note": "Generated using-mouse sheet; pending user review.",
+            "sha256": ""
+          }
+        },
+        {
+          "id": "mouse-03",
+          "original": "computer-farmer/originals/using-mouse-v2-03.png",
+          "reduced": "computer-farmer/using-mouse-v2-03.png",
+          "review": {
+            "status": "pending",
+            "note": "Generated using-mouse sheet; pending user review.",
+            "sha256": ""
+          }
+        },
+        {
+          "id": "mouse-04",
+          "original": "computer-farmer/originals/using-mouse-v2-04.png",
+          "reduced": "computer-farmer/using-mouse-v2-04.png",
+          "review": {
+            "status": "pending",
+            "note": "Generated using-mouse sheet; pending user review.",
+            "sha256": ""
+          }
+        }
+      ],
+      "clips": [
+        {
+          "id": "using-mouse",
+          "name": "Usando el mouse con auriculares",
+          "durationMs": 240,
+          "pauseMs": 0,
+          "repeat": 1,
+          "frames": [
+            {
+              "frameId": "mouse-01"
+            },
+            {
+              "frameId": "mouse-02"
+            },
+            {
+              "frameId": "mouse-03"
+            },
+            {
+              "frameId": "mouse-04"
+            },
+            {
+              "frameId": "mouse-03"
+            },
+            {
+              "frameId": "mouse-02"
+            }
+          ]
+        }
+      ],
+      "sequence": [
+        "using-mouse"
+      ]
     }
   ]
 }

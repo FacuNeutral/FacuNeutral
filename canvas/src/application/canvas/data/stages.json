@@ -19,44 +19,75 @@
         "scene": true,
         "duration": 0,
         "loop": false,
-        "overrides": {},
-        "events": []
+        "overrides": {
+          "hour": 10.75,
+          "weather": "clear",
+          "windMode": "off",
+          "fog": 0,
+          "portraitCharacter": "tablet-farmer",
+          "portraitEvent": "wind-soft",
+          "portraitTint": "auto"
+        },
+        "events": [
+          {
+            "kind": "environment",
+            "at": 6,
+            "values": {
+              "weather": "overcast",
+              "fog": 0.45
+            }
+          }
+        ],
+        "stormRoutine": "scout"
       },
       {
         "id": "understand",
-        "name": "Analizar",
+        "name": "Resguardar las aves",
         "scene": true,
         "duration": 0,
         "loop": false,
-        "overrides": {},
-        "events": []
+        "overrides": {
+          "hour": 10.75,
+          "weather": "overcast",
+          "windMode": "gale",
+          "celestialBodies": false,
+          "fog": 0.45,
+          "portraitCharacter": "storm-farmer",
+          "portraitAnimation": "cycle",
+          "portraitEvent": "wind",
+          "portraitTint": "auto"
+        },
+        "events": [
+          {
+            "kind": "environment",
+            "at": 7,
+            "values": {
+              "weather": "drizzle",
+              "fog": 0.5
+            }
+          }
+        ],
+        "stormRoutine": "herd"
       },
       {
         "id": "respond",
-        "name": "Actuar",
+        "name": "Tormenta con granizo",
         "scene": true,
         "duration": 0,
         "loop": false,
-        "overrides": {},
-        "events": []
-      },
-      {
-        "id": "verify",
-        "name": "Verificar",
-        "scene": true,
-        "duration": 0,
-        "loop": false,
-        "overrides": {},
-        "events": []
-      },
-      {
-        "id": "recap",
-        "name": "Resumen",
-        "scene": true,
-        "duration": 0,
-        "loop": false,
-        "overrides": {},
-        "events": []
+        "overrides": {
+          "hour": 10.75,
+          "weather": "hailstorm",
+          "windMode": "gale",
+          "celestialBodies": false,
+          "fog": 0.75,
+          "portraitCharacter": "farmer",
+          "portraitAnimation": "none",
+          "portraitEvent": "feathers",
+          "portraitTint": "auto"
+        },
+        "events": [],
+        "stormRoutine": "shelter"
       }
     ],
     "entities": [
@@ -67,22 +98,11 @@
         "duration": 0,
         "loop": false,
         "overrides": {
-          "infrared": "off"
+          "infrared": "off",
+          "hour": 21
         },
-        "events": [
-          {
-            "kind": "entity",
-            "at": 0,
-            "target": "chicken",
-            "profile": "bird-sleep"
-          },
-          {
-            "kind": "entity",
-            "at": 0,
-            "target": "duck",
-            "profile": "bird-sleep"
-          }
-        ]
+        "events": [],
+        "entityRoutine": "search"
       },
       {
         "id": "understand",
@@ -90,21 +110,28 @@
         "scene": true,
         "duration": 0,
         "loop": false,
-        "overrides": {},
+        "overrides": {
+          "hour": 21,
+          "infrared": "off"
+        },
         "events": [
           {
-            "kind": "entity",
-            "at": 0,
-            "target": "chicken",
-            "profile": "bird-sleep"
+            "kind": "environment",
+            "at": 4,
+            "values": {
+              "infrared": "scanning",
+              "scanDuration": 4
+            }
           },
           {
-            "kind": "entity",
-            "at": 0,
-            "target": "duck",
-            "profile": "bird-sleep"
+            "kind": "environment",
+            "at": 8,
+            "values": {
+              "infrared": "result"
+            }
           }
-        ]
+        ],
+        "entityRoutine": "scan"
       },
       {
         "id": "respond",
@@ -112,21 +139,12 @@
         "scene": true,
         "duration": 0,
         "loop": false,
-        "overrides": {},
-        "events": [
-          {
-            "kind": "entity",
-            "at": 0,
-            "target": "chicken",
-            "profile": "bird-sleep"
-          },
-          {
-            "kind": "entity",
-            "at": 0,
-            "target": "duck",
-            "profile": "bird-sleep"
-          }
-        ]
+        "overrides": {
+          "hour": 21,
+          "infrared": "off"
+        },
+        "events": [],
+        "entityRoutine": "rescue"
       },
       {
         "id": "verify",
@@ -134,21 +152,12 @@
         "scene": true,
         "duration": 0,
         "loop": false,
-        "overrides": {},
-        "events": [
-          {
-            "kind": "entity",
-            "at": 0,
-            "target": "chicken",
-            "profile": "bird-sleep"
-          },
-          {
-            "kind": "entity",
-            "at": 0,
-            "target": "duck",
-            "profile": "bird-sleep"
-          }
-        ]
+        "overrides": {
+          "hour": 21,
+          "infrared": "off"
+        },
+        "events": [],
+        "entityRoutine": "sleep"
       },
       {
         "id": "recap",
@@ -156,21 +165,12 @@
         "scene": true,
         "duration": 0,
         "loop": false,
-        "overrides": {},
-        "events": [
-          {
-            "kind": "entity",
-            "at": 0,
-            "target": "chicken",
-            "profile": "bird-sleep"
-          },
-          {
-            "kind": "entity",
-            "at": 0,
-            "target": "duck",
-            "profile": "bird-sleep"
-          }
-        ]
+        "overrides": {
+          "hour": 21,
+          "infrared": "off"
+        },
+        "events": [],
+        "entityRoutine": "sleep"
       }
     ],
     "supplies": [
@@ -283,48 +283,220 @@
     "air-quality": [
       {
         "id": "detect",
-        "name": "Sensores",
+        "name": "Alerta de calidad del aire",
         "scene": true,
         "duration": 0,
         "loop": false,
-        "overrides": {},
-        "events": []
-      },
-      {
-        "id": "understand",
-        "name": "Analizar",
-        "scene": true,
-        "duration": 0,
-        "loop": false,
-        "overrides": {},
-        "events": []
+        "birdIds": [
+          "63ca624e-98da-4d5f-947c-d5e4f27775d9",
+          "579d75ac-fe6b-4e12-8800-5fe539c461e4",
+          "6f0d5f6b-4823-4263-8582-aeef77af8e97",
+          "cc800f2d-d42a-46d5-ac48-dd6e38e61e5b",
+          "5075bffd-fb38-479e-a2fd-e68ab16dec37",
+          "9a233c92-c996-40eb-b379-8a05fe90bbfa"
+        ],
+        "overrides": {
+          "portraitCharacter": "tablet-farmer",
+          "portraitAnimation": "cycle",
+          "portraitEvent": "none"
+        },
+        "events": [
+          {
+            "kind": "entity",
+            "at": 0,
+            "target": "63ca624e-98da-4d5f-947c-d5e4f27775d9",
+            "profile": "air-roam",
+            "position": [
+              -10.5,
+              0,
+              -2.5
+            ]
+          },
+          {
+            "kind": "entity",
+            "at": 0,
+            "target": "579d75ac-fe6b-4e12-8800-5fe539c461e4",
+            "profile": "air-roam",
+            "position": [
+              -10.3,
+              0,
+              0.1
+            ]
+          },
+          {
+            "kind": "entity",
+            "at": 0,
+            "target": "6f0d5f6b-4823-4263-8582-aeef77af8e97",
+            "profile": "air-rest",
+            "position": [
+              -12.29,
+              0.12,
+              0.12
+            ]
+          },
+          {
+            "kind": "entity",
+            "at": 0,
+            "target": "cc800f2d-d42a-46d5-ac48-dd6e38e61e5b",
+            "profile": "air-rest",
+            "position": [
+              -13.47,
+              0.12,
+              -0.98
+            ]
+          },
+          {
+            "kind": "entity",
+            "at": 0,
+            "target": "5075bffd-fb38-479e-a2fd-e68ab16dec37",
+            "profile": "air-roam",
+            "position": [
+              -10.4,
+              0,
+              3.5
+            ]
+          },
+          {
+            "kind": "entity",
+            "at": 0,
+            "target": "9a233c92-c996-40eb-b379-8a05fe90bbfa",
+            "profile": "air-rest",
+            "position": [
+              -12.3,
+              0.12,
+              1.23
+            ]
+          },
+          {
+            "kind": "entity",
+            "at": 0,
+            "target": "farmer",
+            "profile": "air-tablet",
+            "position": [
+              0.75,
+              0,
+              0.75
+            ]
+          },
+          {
+            "kind": "entity",
+            "at": 0,
+            "target": "main-wall-window--12.75-0.75",
+            "profile": "air-fan-off"
+          }
+        ],
+        "airQualityShot": "garden-to-corral"
       },
       {
         "id": "respond",
-        "name": "Actuar",
+        "name": "Ventilación automática",
         "scene": true,
         "duration": 0,
         "loop": false,
-        "overrides": {},
-        "events": []
-      },
-      {
-        "id": "verify",
-        "name": "Verificar",
-        "scene": true,
-        "duration": 0,
-        "loop": false,
-        "overrides": {},
-        "events": []
-      },
-      {
-        "id": "recap",
-        "name": "Resumen",
-        "scene": true,
-        "duration": 0,
-        "loop": false,
-        "overrides": {},
-        "events": []
+        "birdIds": [
+          "63ca624e-98da-4d5f-947c-d5e4f27775d9",
+          "579d75ac-fe6b-4e12-8800-5fe539c461e4",
+          "6f0d5f6b-4823-4263-8582-aeef77af8e97",
+          "cc800f2d-d42a-46d5-ac48-dd6e38e61e5b",
+          "5075bffd-fb38-479e-a2fd-e68ab16dec37",
+          "9a233c92-c996-40eb-b379-8a05fe90bbfa"
+        ],
+        "overrides": {
+          "portraitCharacter": "farmer",
+          "portraitAnimation": "cycle",
+          "portraitEvent": "wind-soft"
+        },
+        "events": [
+          {
+            "kind": "entity",
+            "at": 0,
+            "target": "63ca624e-98da-4d5f-947c-d5e4f27775d9",
+            "profile": "air-roam",
+            "position": [
+              -10.5,
+              0,
+              -2.5
+            ]
+          },
+          {
+            "kind": "entity",
+            "at": 0,
+            "target": "579d75ac-fe6b-4e12-8800-5fe539c461e4",
+            "profile": "air-roam",
+            "position": [
+              -10.3,
+              0,
+              0.1
+            ]
+          },
+          {
+            "kind": "entity",
+            "at": 0,
+            "target": "6f0d5f6b-4823-4263-8582-aeef77af8e97",
+            "profile": "air-rest",
+            "position": [
+              -12.29,
+              0.12,
+              0.12
+            ]
+          },
+          {
+            "kind": "entity",
+            "at": 0,
+            "target": "cc800f2d-d42a-46d5-ac48-dd6e38e61e5b",
+            "profile": "air-rest",
+            "position": [
+              -13.47,
+              0.12,
+              -0.98
+            ]
+          },
+          {
+            "kind": "entity",
+            "at": 0,
+            "target": "5075bffd-fb38-479e-a2fd-e68ab16dec37",
+            "profile": "air-roam",
+            "position": [
+              -10.4,
+              0,
+              3.5
+            ]
+          },
+          {
+            "kind": "entity",
+            "at": 0,
+            "target": "9a233c92-c996-40eb-b379-8a05fe90bbfa",
+            "profile": "air-rest",
+            "position": [
+              -12.3,
+              0.12,
+              1.23
+            ]
+          },
+          {
+            "kind": "entity",
+            "at": 0,
+            "target": "farmer",
+            "profile": "farmer",
+            "position": [
+              0.75,
+              0,
+              0.75
+            ]
+          },
+          {
+            "kind": "entity",
+            "at": 0,
+            "target": "main-wall-window--12.75-0.75",
+            "profile": "air-fan-auto"
+          }
+        ],
+        "ventilation": {
+          "ammoniaPpm": 35,
+          "activationPpm": 25,
+          "automaticAfterSeconds": 3
+        },
+        "airQualityShot": "corral"
       }
     ]
   }

@@ -97,6 +97,9 @@
 .environment-designer[data-app-size="tablet"] { --app-width: min(768px, calc(100vw - 500px)); }
 .environment-designer[data-app-minimized="true"] { --app-width: 0px; --hud-clearance: 72px; }
 .story-workspace { position: absolute; inset: 0; }
+.story-live-scene[data-weather="overcast"] { background-color: #aeb4b8; }
+.environment-designer[data-scenario="storm"] .story-live-scene[data-weather="drizzle"] { background-color: #a0a9af; }
+.environment-designer[data-scenario="storm"] .story-live-scene[data-weather="hailstorm"] { background-color: #838e98; }
 .story-hud { position: absolute; inset: 0 var(--hud-clearance) 0 0; container: story-viewport / inline-size; pointer-events: none; }
 .story-hud > * { pointer-events: auto; }
 .story-workspace .story-narrator { width: calc(100% - 48px); max-width: 1100px; }
@@ -433,6 +436,10 @@
 .story-actions .primary-button--icon { width: 52.8px; padding: 0; }
 .story-actions .primary-button__content { gap: 7.2px; }
 .story-actions .primary-button__content > svg { width: 24px; height: 24px; }
+.story-next-label { display: grid; }
+.story-review-count { display: inline-grid; place-items: center; width: 24px; font-variant-numeric: tabular-nums; }
+.story-next-label > span { grid-area: 1 / 1; }
+.story-next-label-size { visibility: hidden; }
 .story-actions .primary-button--solid::before { inset: -4px; border-radius: 20.8px; }
 .story-actions .primary-button--solid::after { animation: none; }
 
@@ -456,7 +463,10 @@
  .story-actions .primary-button__content > svg { width: 21px; height: 21px; }
  .story-actions .primary-button--solid::before { border-radius: 17px; }
  .story-actions .story-next { width: auto; padding-inline: 10px; font-size: 13px; }
- .story-next-label { display: inline; }
+ .story-actions .story-next { flex-shrink: 1; }
+ .story-next-label { white-space: normal; overflow-wrap: anywhere; }
+ .story-actions .primary-button--icon,
+ .story-actions .story-next .primary-button__content > svg { flex-shrink: 0; }
  .story-scenarios { height: 64px; border-radius: 22px; }
  .story-scenarios button { height: 50px; gap: 4px; padding-block: 5px; border-radius: 17px; }
  .story-scenarios button svg { width: 20px; height: 20px; }

@@ -98,6 +98,26 @@ it("waits for persistent records before choosing the reload path", async () => {
    expect(screen.queryByLabelText("Carga del escenario")).toBeNull();
 });
 
+it("shows only the scan in the compact loader and completes without waiting for the hologram", async () => {
+   function Scene() {
+      const hologram = useContext(LoadingHologramContext);
+      expect(hologram?.finishing).not.toBe(true);
+      const session = useLoadingSession()!;
+      return <button onClick={() => session.report({ progress: 100, label: "Listo", complete: true })}>Finish</button>;
+   }
+   const complete = vi.fn();
+   render(<LoadingSession label="Cargando escena" accent="#8bcaff" onComplete={complete}><Scene /></LoadingSession>);
+   const card = screen.getByLabelText("Carga del escenario");
+   expect(card.closest<HTMLElement>("[data-compact]")?.style.getPropertyValue("--loading-accent")).toBe("#8bcaff");
+   expect(screen.getByText("Cargando escena")).toBeTruthy();
+   expect(screen.getByRole("progressbar")).toBeTruthy();
+   expect(card.querySelector("canvas")).toBeTruthy();
+   fireEvent.click(screen.getByText("Finish"));
+   expect(complete).toHaveBeenCalledOnce();
+   expect(screen.queryByRole("status", { name: "INICIANDO..." })).toBeNull();
+   await waitFor(() => expect(screen.queryByLabelText("Carga del escenario")).toBeNull());
+});
+
 it("keeps the loader until the departure animation finishes and dismisses only once", async () => {
    function Stages() {
       const session = useLoadingSession()!;

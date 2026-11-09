@@ -47,7 +47,7 @@ export default function CanvasPage() {
    return (
       <main data-canvas-page data-canvas-section={section} className="relative h-dvh w-full overflow-hidden bg-canvas" aria-label={IS_PRODUCTION ? "Simulador de entorno" : undefined}>
          <Suspense fallback={<p role="status">Cargando vista…</p>}><CanvasDebugSettingsProvider>
-            {IS_PRODUCTION ? <Canvas presentation /> : <PersistentCanvasProvider>
+            {IS_PRODUCTION ? <Canvas presentation inlineLoading /> : <PersistentCanvasProvider>
                {section === "designer" && <EnvironmentDesigner>{sectionMenu}</EnvironmentDesigner>}
                {section === "editor" && (editing ? (no3D ? <div className="canvas-ui-only">3D desactivado · Actívalo desde Escena para editar el terreno.</div> : <ScenarioEditor />) : <EnvironmentDesigner>{sectionMenu}</EnvironmentDesigner>)}
                {section === "sandbox" && (no3D ? <div className="canvas-ui-only">3D desactivado · Actívalo desde Escena para probar objetos.</div> : <PersistentViewportContext.Provider value={null}><CanvasSandBox standalone /></PersistentViewportContext.Provider>)}

@@ -9,7 +9,7 @@ import { type WeatherMode, type WeatherSettings, weatherSettings } from "./weath
 /** Seconds a weather change takes to settle (roughly 95% of the way). */
 const TRANSITION_SECONDS = 2.5;
 const EPSILON = 0.001;
-const KEYS = ["desaturate", "darken", "sun", "ambient", "sunlight", "fog", "rain", "hail"] as const;
+const KEYS = ["desaturate", "skyDesaturate", "darken", "sun", "ambient", "sunlight", "fog", "rain", "hail"] as const;
 
 /** Frame-owned values: read inside useFrame; the object identity stays stable across mode changes. */
 export interface SmoothedWeather extends WeatherSettings {
@@ -25,14 +25,14 @@ function targetOf(mode: WeatherMode | undefined, fog: number | undefined) {
 }
 
 function toValues(settings: WeatherSettings) {
-   return { desaturate: settings.desaturate, darken: settings.darken, sun: settings.sun, ambient: settings.ambient, sunlight: settings.sunlight, fog: settings.fog, rain: settings.rain ? 1 : 0, hail: settings.hail ? 1 : 0 };
+   return { desaturate: settings.desaturate, skyDesaturate: settings.skyDesaturate ?? settings.desaturate, darken: settings.darken, sun: settings.sun, ambient: settings.ambient, sunlight: settings.sunlight, fog: settings.fog, rain: settings.rain ? 1 : 0, hail: settings.hail ? 1 : 0 };
 }
 
 export function useWeatherTransition(mode: WeatherMode | undefined, fog?: number): SmoothedWeather {
    const target = targetOf(mode, fog);
    // One live object shared by frame subscribers, never React state per frame.
    const [current] = useState(() => toValues(target));
-   const [weather] = useState<SmoothedWeather>(() => ({ ...target, rainAmount: current.rain, hailAmount: current.hail }));
+   const [weather] = useState<SmoothedWeather>(() => ({ ...target, skyDesaturate: current.skyDesaturate, rainAmount: current.rain, hailAmount: current.hail }));
    const goal = toValues(target);
 
    useFrame((_, delta) => {

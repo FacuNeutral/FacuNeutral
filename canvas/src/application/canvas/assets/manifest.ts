@@ -35,6 +35,13 @@ export const roosterModelUrl = new URL("./models/entities/rooster.glb", import.m
 // User-provided textured and animated farmer GLB.
 export const farmerModelUrl = new URL("./models/entities/farmer.glb", import.meta.url).href;
 
+/** Reuse the shared scene's loader cache during the current stage's review timer. */
+export async function preloadStoryScene() {
+   const { useGLTF } = await import("@react-three/drei");
+   [farmerModelUrl, henModelUrl, roosterModelUrl, duckModelUrl, siloModelUrl]
+      .forEach(url => useGLTF.preload(url));
+}
+
 // User-provided skinned tree GLB; provenance and dimensions in environmental/tree.json.
 export const treeModelUrl = new URL("./models/environmental/tree.glb", import.meta.url).href;
 

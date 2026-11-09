@@ -9,7 +9,7 @@ import DeveloperCredit from "../ui/DeveloperCredit";
 import "./loadingSession.css";
 import { initializeSceneCache, isScenePrepared, rememberPreparedScene, sceneCacheKey } from "./persistentSceneCache";
 
-export function LoadingSession({ cacheInput, ...props }: { cacheInput?: unknown; settings?: LoadingSettings; atmosphere?: AtmosphereSettings; children: ReactNode; onComplete: () => void; onFinishing?: () => void; inline?: boolean; onProgress?: (snapshot: LoadingSnapshot) => void }) {
+export function LoadingSession({ cacheInput, ...props }: { cacheInput?: unknown; settings?: LoadingSettings; atmosphere?: AtmosphereSettings; children: ReactNode; onComplete: () => void; onFinishing?: () => void; inline?: boolean; label?: string; accent?: string; onProgress?: (snapshot: LoadingSnapshot) => void }) {
    // Capture the initial scenario only. Live edits must never remount a running scene.
    const [initialInput] = useState(() => cacheInput);
    const [cache, setCache] = useState<{ key?: string; cached: boolean } | null>(() => initialInput ? null : { cached: false });
@@ -20,12 +20,13 @@ export function LoadingSession({ cacheInput, ...props }: { cacheInput?: unknown;
       void initializeSceneCache().then(() => sceneCacheKey(initialInput, null)).then(key => { if (!cancelled) setCache({ key, cached: isScenePrepared(key) }); });
       return () => { cancelled = true; };
    }, [initialInput]);
-   return cache ? <ResolvedLoadingSession {...props} cacheKey={cache.key} cached={cache.cached} /> : <div role="status">Preparando escenario…</div>;
+   if (!cache) return props.inline ? null : <div role="status">{props.label ?? "Preparando escenario…"}</div>;
+   return <ResolvedLoadingSession {...props} cacheKey={cache.key} cached={cache.cached} />;
 }
 
-function ResolvedLoadingSession({ settings = DEFAULT_LOADING, atmosphere, children, onComplete, onFinishing, inline = false, onProgress, cacheKey, cached }: { settings?: LoadingSettings; atmosphere?: AtmosphereSettings; children: ReactNode; onComplete: () => void; onFinishing?: () => void; inline?: boolean; onProgress?: (snapshot: LoadingSnapshot) => void; cacheKey?: string; cached: boolean }) {
+function ResolvedLoadingSession({ settings = DEFAULT_LOADING, atmosphere, children, onComplete, onFinishing, inline = false, label, accent, onProgress, cacheKey, cached }: { settings?: LoadingSettings; atmosphere?: AtmosphereSettings; children: ReactNode; onComplete: () => void; onFinishing?: () => void; inline?: boolean; label?: string; accent?: string; onProgress?: (snapshot: LoadingSnapshot) => void; cacheKey?: string; cached: boolean }) {
    useEffect(() => { performance.mark?.("canvas-loading-start", { detail: { cached } }); }, [cached]);
-   const showScreen = settings.showScreen && !inline;
+   const showScreen = settings.showScreen && !inline && (!cached || !!label);
    const [snapshot, setSnapshot] = useState(INITIAL);
    useEffect(() => { onProgress?.(snapshot); }, [snapshot, onProgress]);
    const [dismissed, setDismissed] = useState(false);
@@ -47,12 +48,15 @@ function ResolvedLoadingSession({ settings = DEFAULT_LOADING, atmosphere, childr
       finishExit();
    }, [finishExit]);
    useEffect(() => {
-      if ((!showScreen || cached) && snapshot.complete) {
+      if (!snapshot.complete) return;
+      if (label) {
+         finishFade();
+      } else if (!showScreen) {
          const timer = window.setTimeout(finishFade, 0);
          return () => window.clearTimeout(timer);
       }
-   }, [showScreen, cached, snapshot.complete, finishFade]);
-   const hologram = useMemo(() => ({ target: hologramCanvas, progress: snapshot.progress, color: settings.color, secondaryColor: settings.secondaryColor, finishing: snapshot.complete, complete: dismissed, settings, atmosphere, onFinished: finishExit }), [snapshot.progress, snapshot.complete, dismissed, settings, atmosphere, finishExit]);
+   }, [label, showScreen, snapshot.complete, finishFade]);
+   const hologram = useMemo(() => ({ target: hologramCanvas, progress: snapshot.progress, color: accent ?? settings.color, secondaryColor: settings.secondaryColor, finishing: !label && snapshot.complete, complete: dismissed, settings, atmosphere, direct: !!label, onFinished: finishExit }), [snapshot.progress, snapshot.complete, dismissed, settings, atmosphere, label, accent, finishExit]);
    const report = useCallback((value: LoadingSnapshot) => {
       if (value.error) { failed.current = true; rememberPreparedScene(cacheKey, false); }
       if (finished.current || (failed.current && !value.error)) return;
@@ -65,14 +69,15 @@ function ResolvedLoadingSession({ settings = DEFAULT_LOADING, atmosphere, childr
    }, [cacheKey, cached]);
    const value = useMemo(() => ({ settings, cached, report, ready: dismissed }), [settings, cached, report, dismissed]);
    // Keep the scene's providers stable so retiring the loader never remounts the farm.
-   return <LoadingContext.Provider value={value}><LoadingHologramContext.Provider value={inline || cached || dismissed || (!showScreen && !snapshot.error) ? null : hologram}>
+   const visible = !inline && !dismissed && (showScreen || snapshot.error) && !(label && snapshot.complete);
+   return <LoadingContext.Provider value={value}><LoadingHologramContext.Provider value={visible ? hologram : null}>
       {children}
-      {createPortal(<AnimatePresence>{!inline && !dismissed && ((!cached && showScreen) || snapshot.error) && <LoadingOverlay key="loader" settings={settings} snapshot={snapshot} hologramCanvas={hologramCanvas} onFadeComplete={finishFade} />}</AnimatePresence>, document.fullscreenElement ?? document.body)}
+      {createPortal(<AnimatePresence>{visible && <LoadingOverlay key="loader" settings={settings} snapshot={snapshot} label={label} accent={accent} hologramCanvas={hologramCanvas} onFadeComplete={finishFade} />}</AnimatePresence>, document.fullscreenElement ?? document.body)}
    </LoadingHologramContext.Provider></LoadingContext.Provider>;
 }
 
 /** Unmounted after its exit fade; no loader UI or animations remain in the scene. */
-function LoadingOverlay({ settings, snapshot, hologramCanvas, onFadeComplete }: { settings: LoadingSettings; snapshot: LoadingSnapshot; hologramCanvas: RefObject<HTMLCanvasElement | null>; onFadeComplete: () => void }) {
+function LoadingOverlay({ settings, snapshot, label, accent, hologramCanvas, onFadeComplete }: { settings: LoadingSettings; snapshot: LoadingSnapshot; label?: string; accent?: string; hologramCanvas: RefObject<HTMLCanvasElement | null>; onFadeComplete: () => void }) {
    const eggFilterId = useId();
    const tasks: LoadingTask[] = snapshot.tasks ?? [{ id: "prepare", label: snapshot.label, state: "active" }];
    const previous = tasks.filter(task => task.state === "complete").slice(-1)[0];
@@ -80,17 +85,17 @@ function LoadingOverlay({ settings, snapshot, hologramCanvas, onFadeComplete }: 
    const visibleTasks = snapshot.complete ? [] : [previous, active].filter((task): task is LoadingTask => Boolean(task));
    const style = {
       "--loading-background-opacity": settings.backgroundOpacity ?? DEFAULT_LOADING.backgroundOpacity,
-      "--loading-diamond-color": settings.diamondColor ?? DEFAULT_LOADING.diamondColor,
+      "--loading-diamond-color": accent ?? settings.diamondColor ?? DEFAULT_LOADING.diamondColor,
       "--loading-grid-line-width": `${settings.cardGridLineWidth ?? DEFAULT_LOADING.cardGridLineWidth}px`,
       "--loading-grid-size": `${settings.cardGridSize ?? DEFAULT_LOADING.cardGridSize}px`,
       "--loading-grid-color": settings.cardGridColor ?? DEFAULT_LOADING.cardGridColor,
       "--loading-card-opacity": settings.cardOpacity ?? DEFAULT_LOADING.cardOpacity,
       "--loading-primary": settings.color,
       "--loading-secondary": settings.secondaryColor ?? DEFAULT_LOADING.secondaryColor,
-      "--loading-accent": snapshot.complete ? settings.secondaryColor ?? DEFAULT_LOADING.secondaryColor : settings.color,
+      "--loading-accent": accent ?? (snapshot.complete ? settings.secondaryColor ?? DEFAULT_LOADING.secondaryColor : settings.color),
       "--loading-progress": `${snapshot.progress}%`,
    } as CSSProperties;
-   return <motion.div className="scenario-loading-container" style={style} initial={{ opacity: 0 }}
+   return <motion.div className="scenario-loading-container" data-compact={!!label} style={style} initial={label ? false : { opacity: 0 }}
       variants={{ visible: { opacity: 1, transition: { duration: 0.4 } }, complete: { opacity: 0, transition: { delay: 1.4, duration: 0.5, ease: "easeOut" } } }}
       animate={snapshot.complete ? "complete" : "visible"} exit={{ opacity: 0, transition: { duration: 0 } }}
       onAnimationComplete={definition => { if (definition === "complete") onFadeComplete(); }}>
@@ -108,15 +113,15 @@ function LoadingOverlay({ settings, snapshot, hologramCanvas, onFadeComplete }: 
             </defs></svg>
             {snapshot.error && <h2>Carga interrumpida</h2>}
             <canvas ref={hologramCanvas} width={480} height={400} className="scenario-loading-hologram" role="img" aria-label={snapshot.complete ? "Gallina con texturas, picoteando en el centro" : `Gallina holográfica 3D, construida al ${snapshot.progress}%`} />
-            <ol className="scenario-loading-tasks" aria-label="Tareas de carga">
+            {label ? <p className="scenario-loading-tasks" role="status">{label}</p> : <ol className="scenario-loading-tasks" aria-label="Tareas de carga">
                <AnimatePresence initial={false} mode="popLayout">{visibleTasks.map(task => <motion.li layout key={task.id} data-loading-state={task.state} initial={{ opacity: 0, y: 14 }} animate={{ opacity: task.state === "complete" ? 0.5 : 1, y: 0 }} exit={{ opacity: 0, y: -16, filter: "blur(3px)" }} transition={{ duration: 0.35 }}>
                   {task.state === "complete" ? <span aria-label="Completado">✓</span> : <span className={snapshot.error ? "" : "scenario-loading-spinner"} aria-label="Cargando" />}
                   {task.label}
                </motion.li>)}</AnimatePresence>
-            </ol>
+            </ol>}
             <p className="scenario-loading-number" role={snapshot.complete ? undefined : "status"} aria-hidden={snapshot.complete}>{snapshot.progress}%</p>
             <div className="scenario-loading-progress-slot">
-               {snapshot.complete ? <motion.p className="scenario-loading-starting" role="status" aria-label="INICIANDO..." initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
+               {snapshot.complete && !label ? <motion.p className="scenario-loading-starting" role="status" aria-label="INICIANDO..." initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
                   INICIANDO<span className="scenario-loading-dots" aria-hidden="true"><span>.</span><span>.</span><span>.</span></span>
                </motion.p> : <div role="progressbar" aria-label="Progreso del escenario" aria-valuemin={0} aria-valuemax={100} aria-valuenow={snapshot.progress} className="scenario-loading-track">
                   <div className="scenario-loading-fill" />

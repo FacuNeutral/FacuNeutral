@@ -1,4 +1,5 @@
-import { Suspense, useMemo } from "react";
+import { useMemo } from "react";
+import { SceneAssetBoundary } from "../../../core/loadingContext";
 import { useGLTF } from "@react-three/drei";
 import { Box3, Mesh, MeshStandardMaterial, Vector3, type Object3D } from "three";
 import { rockModelUrls } from "../../../assets/manifest";
@@ -40,7 +41,7 @@ function LoadedRocks({ placements, variant }: { placements: EnvironmentPlacement
 
 export function RockInstances({ placements, variant = "plain" }: { placements: EnvironmentPlacement[]; variant?: RockVariant }) {
    if (!placements.length) return null;
-   return <Suspense fallback={null}><LoadedRocks variant={variant} placements={placements} /></Suspense>;
+   return <SceneAssetBoundary><LoadedRocks variant={variant} placements={placements} /></SceneAssetBoundary>;
 }
 
 Object.values(rockModelUrls).forEach((url) => useGLTF.preload(url));

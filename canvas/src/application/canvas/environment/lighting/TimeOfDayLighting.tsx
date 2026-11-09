@@ -121,14 +121,14 @@ function ActiveLighting({ hour, settings, weather, shadowExtent = 12, shadowCent
             }
          }
       }
-      const tintKey = `${hour},${sky.desaturate},${sky.darken}`;
+      const tintKey = `${hour},${sky.desaturate},${sky.skyDesaturate},${sky.darken}`;
       if (lastTint.current === tintKey) return;
       lastTint.current = tintKey;
       if (hemisphere.current) {
          hemisphere.current.color.set(tintForWeather(preset.hemisphere.sky, sky));
          hemisphere.current.groundColor.set(tintForWeather(preset.hemisphere.ground, sky));
       }
-      const colors = preset.sky.map(color => tintForWeather(color, sky));
+      const colors = preset.sky.map(color => tintForWeather(color, sky, sky.skyDesaturate));
       const key = colors.join();
       if (lastSky.current !== key) {
          drawSky(texture.image, colors, starsLevel);
