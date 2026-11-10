@@ -14,7 +14,7 @@ export interface FarmerRoutineState extends Point {
    remaining: number; speed: number; herdingSeconds: number; departureSpacing: number; radius: number;
    bounds?: CollisionWorld["bounds"];
 }
-export interface RoutineState { time: number; gates: Map<string, GateState>; reservations: Map<string, string>; modes: Map<string, string>; farmer?: FarmerRoutineState; entities?: EntityRoutine; supplies?: SupplyRoutine; storm?: Stage["stormRoutine"] }
+export interface RoutineState { time: number; gates: Map<string, GateState>; reservations: Map<string, string>; modes: Map<string, string>; farmer?: FarmerRoutineState; entities?: EntityRoutine; supplies?: SupplyRoutine; storm?: Stage["stormRoutine"]; gatesLocked?: boolean }
 export const createRoutineState = (): RoutineState => ({ time: 0, gates: new Map(), reservations: new Map(), modes: new Map() });
 export function farmerInsideCorral(state: RoutineState, world: CollisionWorld) {
    const farmer = state.farmer;
@@ -38,7 +38,7 @@ const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.z - b.z);
 const accessFor = (bird: BirdState, sleeping = false): CollisionAccess => ({ rest: sleeping, exiting: bird.exiting, gates: true });
 export function toggleRoutineGate(state: RoutineState, id: string, activationStamp?: number) {
    const gate = state.gates.get(id);
-   if (!gate || state.storm || (activationStamp !== undefined && gate.activationStamp === activationStamp)) return;
+   if (!gate || state.storm || state.gatesLocked || (activationStamp !== undefined && gate.activationStamp === activationStamp)) return;
    gate.activationStamp = activationStamp;
    gate.manualOpen = !(gate.manualOpen ?? gate.requested);
 }

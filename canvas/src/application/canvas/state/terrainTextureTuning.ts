@@ -1,9 +1,10 @@
 //* @type Store
 //* @context Canvas
-//* @utility Hue and brightness per terrain group and object type. Shared shader uniforms update live and are remembered in localStorage.
+//* @utility Hue and brightness per terrain group and object type. Shared shader uniforms update live and are saved in the project.
 
 import type { Material, WebGLProgramParametersWithUniforms } from "three";
 import { create } from "zustand";
+import { getAppearanceSettings, updateAppearanceSettings } from "./appearanceSettings";
 import { DEFAULT_CROP_GRASS_TINT_INFLUENCE } from "../environment/lighting/timeOfDay";
 
 export const TEXTURE_GROUPS = ["grass", "dirt", "stone", "straw", "water"] as const;
@@ -59,15 +60,11 @@ export const DEFAULT_TUNING: TextureTuning = { hue: 0, brightness: 1 };
 export const DEFAULT_TREE_TUNING: TextureTuning = { ...DEFAULT_TUNING, darkGreenLift: 1 };
 export const DEFAULT_METAL_TUNING: TextureTuning = { ...DEFAULT_TUNING, metalness: 0.95, roughness: 0.19, reflection: 1.8, textureStrength: 0.28 };
 
-const KEY = "poultry-track:terrain-texture-tuning";
 export const CORRAL_PAINT_PARTS = ["walls", "roof", "floor"] as const;
 export type CorralPaintPart = typeof CORRAL_PAINT_PARTS[number];
 export const CORRAL_PAINT_LABELS: Record<CorralPaintPart, string> = { walls: "Paredes y puertas", roof: "Techo", floor: "Piso" };
-const PAINT_KEY = "poultry-track:corral-white-paint";
 function initialCorralPaint(): Record<CorralPaintPart, boolean> {
-   let saved: Record<string, unknown> = {};
-   try { saved = JSON.parse(localStorage.getItem(PAINT_KEY) ?? "{}"); } catch { /* Storage unavailable. */ }
-   return Object.fromEntries(CORRAL_PAINT_PARTS.map(part => [part, typeof saved?.[part] === "boolean" ? saved[part] : true])) as Record<CorralPaintPart, boolean>;
+   return { ...getAppearanceSettings().corralPaint };
 }
 const paintUniforms = Object.fromEntries(Object.entries(initialCorralPaint()).map(([part, enabled]) => [part, { value: enabled ? 1 : 0 }])) as Record<CorralPaintPart, { value: number }>;
 const WOOD_GROUPS = new Set<TextureGroup>(["enclosure", "nesting-box", "supply-system", "crop-cover", "bags-chest", "chicken-cage", "rack", "tools"]);
@@ -77,7 +74,7 @@ function initial(): Record<TextureGroup, TextureTuning> {
    result["supply-metal"] = { ...DEFAULT_METAL_TUNING };
    result.tree = { ...DEFAULT_TREE_TUNING };
    try {
-      const stored = JSON.parse(localStorage.getItem(KEY) ?? "{}");
+      const stored = getAppearanceSettings().tunings;
       for (const group of TUNING_GROUPS) {
          // Preserve the previous shared rock adjustment until moss gets its own saved values.
          const { hue, brightness } = stored[group] ?? (group === "rock-moss" ? stored.rock : undefined) ?? {};
@@ -174,14 +171,14 @@ export const useTerrainTextureTuning = create<TextureTuningState>((set, get) => 
          const corralPaint = { ...get().corralPaint, [part]: enabled };
          paintUniforms[part].value = enabled ? 1 : 0;
          set({ corralPaint });
-         try { localStorage.setItem(PAINT_KEY, JSON.stringify(corralPaint)); } catch { /* Storage unavailable. */ }
+         updateAppearanceSettings({ corralPaint });
       },
       tunings,
       setTuning: (group, patch) => {
          const next = { ...get().tunings, [group]: { ...get().tunings[group], ...patch } };
          sync(next);
          set({ tunings: next });
-         try { localStorage.setItem(KEY, JSON.stringify(next)); } catch { /* storage unavailable */ }
+         updateAppearanceSettings({ tunings: next });
       },
    };
 });

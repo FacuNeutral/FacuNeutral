@@ -272,7 +272,8 @@ export default function EnvironmentDesigner({ children }: { children?: ReactNode
    const { profile: portraitSettings } = useStageRuntime(basePortraitSettings, controlProfile);
    const controlsLoaded = useScenarioControls(state => state.loaded);
    const sackStowed = useStages(state => state.active.scenario === "supplies" && state.supplySackStowed);
-   const portraitCharacter = controlProfile === "supplies" && sackStowed ? "farmer" : portraitSettings.portraitCharacter;
+   const entityCarried = useStages(state => state.active.scenario === "entities" && state.entityCarried);
+   const portraitCharacter = controlProfile === "entities" && entityCarried ? "chicken-farmer" : controlProfile === "supplies" && sackStowed ? "farmer" : portraitSettings.portraitCharacter;
    const portrait = useMemo(() => scenarioPortrait(portraitDatabase, portraitCharacter, portraitSettings.portraitAnimation), [portraitDatabase, portraitCharacter, portraitSettings.portraitAnimation]);
    const farmerPortrait = useMemo(() => portraitResource(portrait.playback, resolveReducedPortrait), [portrait]);
    const viewControls = useRef<CanvasViewControls>(null);
@@ -302,9 +303,9 @@ export default function EnvironmentDesigner({ children }: { children?: ReactNode
    const reviewKey = `${scenarioId}:${stepId}`;
    const currentStage = stageDatabase.scenarios[scenarioId as ControlId]?.find(entry => entry.id === stepId);
    // System explanations remain immediately navigable, including the network overview.
-   const requiresReview = !step.nextStepId && scenarioId !== "system" && !!currentStage?.scene &&
+   const requiresReview = !step.nextStepId && (scenario.nextScenarioId === null || (scenarioId !== "system" && !!currentStage?.scene &&
       (!!currentStage.supplyRoutine || !!currentStage.stormRoutine || !!currentStage.farmerRoutine ||
-       !!currentStage.birdRoutine || currentStage.events.length > 0);
+       !!currentStage.birdRoutine || currentStage.events.length > 0)));
    const [reviewClock, setReviewClock] = useState({ key: "", remaining: 5 });
    const reviewRemaining = requiresReview && !reviewed.has(reviewKey)
       ? reviewClock.key === reviewKey ? reviewClock.remaining : 5 : 0;
@@ -323,8 +324,45 @@ export default function EnvironmentDesigner({ children }: { children?: ReactNode
       tick();
       return () => window.clearInterval(timer);
    }, [loading, requiresReview, reviewKey, reviewed]);
-   const [manualCameraLock, setManualCameraLock] = useState(false);
-   const [deskCameraLocked, setDeskCameraLocked] = useState(true);
+   const [cameraAutomatic, setCameraAutomatic] = useState(true);
+   const [cameraHint, setCameraHint] = useState(false);
+   const [cameraRestoreHint, setCameraRestoreHint] = useState(false);
+   const cameraHintTimer = useRef<number | undefined>(undefined);
+   const cameraRestoreTimer = useRef<number | undefined>(undefined);
+   const sceneRef = useRef<HTMLDivElement>(null);
+   useEffect(() => () => { window.clearTimeout(cameraHintTimer.current); window.clearTimeout(cameraRestoreTimer.current); }, []);
+   const showCameraHint = useCallback(() => {
+      if (cameraHintTimer.current !== undefined) return;
+      setCameraHint(true);
+      cameraHintTimer.current = window.setTimeout(() => { cameraHintTimer.current = undefined; setCameraHint(false); }, 3000);
+   }, []);
+   const hideCameraHint = useCallback(() => {
+      window.clearTimeout(cameraHintTimer.current);
+      cameraHintTimer.current = undefined;
+      setCameraHint(false);
+   }, []);
+   useEffect(() => {
+      const scene = sceneRef.current;
+      if (!scene || !cameraAutomatic) return;
+      let start: { x: number; y: number } | null = null;
+      const down = (event: PointerEvent) => { start = { x: event.clientX, y: event.clientY }; };
+      const move = (event: PointerEvent) => {
+         if (start && Math.hypot(event.clientX - start.x, event.clientY - start.y) > 6) { start = null; showCameraHint(); }
+      };
+      const end = () => { start = null; };
+      scene.addEventListener("pointerdown", down, true);
+      scene.addEventListener("pointermove", move, true);
+      scene.addEventListener("pointerup", end, true);
+      scene.addEventListener("pointercancel", end, true);
+      scene.addEventListener("wheel", showCameraHint, { capture: true, passive: true });
+      return () => {
+         scene.removeEventListener("pointerdown", down, true);
+         scene.removeEventListener("pointermove", move, true);
+         scene.removeEventListener("pointerup", end, true);
+         scene.removeEventListener("pointercancel", end, true);
+         scene.removeEventListener("wheel", showCameraHint, true);
+      };
+   }, [cameraAutomatic, showCameraHint]);
    const navigationTimer = useRef<number | undefined>(undefined);
    useEffect(() => () => window.clearTimeout(navigationTimer.current), []);
    const navigate = (dissolve: boolean, commit: () => void) => {
@@ -340,7 +378,6 @@ export default function EnvironmentDesigner({ children }: { children?: ReactNode
       }, ACTOR_DISSOLVE_MS);
    };
    const commitStepId = (id: string) => {
-      if (id !== stepId) setDeskCameraLocked(true);
       setCurrentStepId(id);
    };
    const setStepId = (id: string) => navigate(scenarioId === "supplies" && stepId !== id, () => commitStepId(id));
@@ -348,9 +385,7 @@ export default function EnvironmentDesigner({ children }: { children?: ReactNode
    const connectivityView = scenarioId === "system"
       ? stepId === "running" ? "farm" : stepId === "connected-apps" ? "desk" : undefined
       : undefined;
-   const deskView = connectivityView === "desk";
-   const suppliesView = scenarioId === "supplies";
-   const cameraLocked = suppliesView ? stepId === scenario.initialStepId : deskView ? deskCameraLocked : manualCameraLock;
+   const cameraLocked = cameraAutomatic;
    const cameraControlsDisabled = introduction || no3D;
    useLayoutEffect(() => {
       if (controlProfile === scenarioId) useStages.getState().activate(scenarioId as ControlId, stepId);
@@ -379,6 +414,20 @@ export default function EnvironmentDesigner({ children }: { children?: ReactNode
    const hudWidth = hostSize.width - hudInset;
    const compactHud = hudWidth <= 760;
    const overlayOpen = appOverlay && !appMinimized && !loading;
+   useEffect(() => {
+      const onKeyDown = (event: KeyboardEvent) => {
+         if (event.key !== "Escape" || !cameraAutomatic || introduction || no3D || loading || overlayOpen || event.defaultPrevented) return;
+         const target = event.target as HTMLElement | null;
+         if (target?.closest('input, textarea, select, [contenteditable="true"], [role="dialog"]')) return;
+         setCameraAutomatic(false);
+         hideCameraHint();
+         setCameraRestoreHint(true);
+         window.clearTimeout(cameraRestoreTimer.current);
+         cameraRestoreTimer.current = window.setTimeout(() => setCameraRestoreHint(false), 10000);
+      };
+      window.addEventListener("keydown", onKeyDown);
+      return () => window.removeEventListener("keydown", onKeyDown);
+   }, [cameraAutomatic, introduction, no3D, loading, overlayOpen, hideCameraHint]);
    useEffect(() => {
       if (!hostRef.current) return;
       const observer = new ResizeObserver(([entry]) => setHostSize({ width: entry.contentRect.width, height: entry.contentRect.height }));
@@ -487,11 +536,11 @@ export default function EnvironmentDesigner({ children }: { children?: ReactNode
          setAppSize("mobile");
          setAppMinimized(scenarioId === "system");
       }
-      useStorySession.setState({ started: !!step.nextStepId || !!nextScenario });
+      useStorySession.setState({ started: !!step.nextStepId || !!nextScenario, ...(!step.nextStepId && !nextScenario ? { reviewed: new Set<string>() } : {}) });
       if (step.nextStepId) setStepId(step.nextStepId);
       else chooseScenario(destinationScenario?.id ?? story.initialScenarioId);
    };
-   const destinationLabel = destinationScenario?.name ?? ui.restartLabel;
+   const destinationLabel = nextScenario?.name ?? ui.restartLabel;
    const nextLabel = loading ? "Cargando" : introduction && !started ? "Comenzar"
       : continuesScenario ? ui.nextLabel : destinationLabel;
    const progress = loading ? Math.max(0, Math.min(100, loadingSnapshot.progress)) : 100;
@@ -501,7 +550,7 @@ export default function EnvironmentDesigner({ children }: { children?: ReactNode
       <div className="story-workspace" inert={overlayOpen}>
       <div className="story-scene">
          {introduction && <IntroductionBackdrop progress={progress} complete={!loading || introductionLoadingCompleted} />}
-         <div className="story-live-scene" data-weather={portraitSettings.weather} aria-hidden={introduction || loading} inert={introduction || loading}>
+         <div ref={sceneRef} className="story-live-scene" data-weather={portraitSettings.weather} aria-hidden={introduction || loading} inert={introduction || loading}>
             {no3D ? <div className="canvas-ui-only" role="status">Vista de interfaz · 3D desactivado</div> : sceneRequested && <Suspense fallback={null}><Canvas background={introduction || loading} inlineLoading storySimulation storyId={scenarioId} loadingAccent={scenario.color} onLoadingProgress={setLoadingSnapshot} presentation showDiagnostics controlProfile={controlProfile} connectivityView={connectivityView} cameraLocked={cameraLocked} viewControlsRef={viewControls} onLoadingComplete={onLoadingComplete} /></Suspense>}
          </div>
       </div>
@@ -509,14 +558,12 @@ export default function EnvironmentDesigner({ children }: { children?: ReactNode
       <nav ref={cameraToolsRef} className="story-camera-tools story-glass" aria-label={ui.viewControls.label} inert={loading} aria-hidden={loading}>
          {loading && <MenuSkeleton layout="column" count={appMinimized ? 5 : 4} />}
          {appMinimized && <button disabled={appLocked} aria-label={ui.appPreview.restore} title={appLocked ? "Comienza el recorrido para abrir la aplicación" : ui.appPreview.restore} aria-expanded={false} aria-controls="story-app-content" onClick={() => { setAppLaunched(true); setAppMinimized(false); }}><PanelRightOpen size={18} /></button>}
-         <button disabled={cameraControlsDisabled || cameraLocked} aria-label={ui.viewControls.zoomIn} title={ui.viewControls.zoomIn} onClick={() => viewControls.current?.zoom(1.2)}><Plus size={26} /></button>
-         <button disabled={cameraControlsDisabled || cameraLocked} aria-label={ui.viewControls.zoomOut} title={ui.viewControls.zoomOut} onClick={() => viewControls.current?.zoom(1 / 1.2)}><Minus size={26} /></button>
-         <button disabled={cameraControlsDisabled || cameraLocked} aria-label={ui.viewControls.reset} title={ui.viewControls.reset} onClick={() => viewControls.current?.reset()}><House size={22} /></button>
-         <button className="story-camera-lock" disabled={cameraControlsDisabled || suppliesView} aria-label="Bloqueo de cámara" aria-pressed={cameraLocked} title={cameraLocked ? "Desbloquear cámara" : "Bloquear cámara"} onClick={() => {
-            if (deskView) setDeskCameraLocked(locked => !locked);
-            else setManualCameraLock(locked => !locked);
-         }}><Camera size={22} aria-hidden="true" /></button>
+         <button disabled={cameraControlsDisabled} aria-label={ui.viewControls.zoomIn} title={ui.viewControls.zoomIn} onClick={() => { if (cameraLocked) showCameraHint(); viewControls.current?.zoom(1.2); }}><Plus size={26} /></button>
+         <button disabled={cameraControlsDisabled} aria-label={ui.viewControls.zoomOut} title={ui.viewControls.zoomOut} onClick={() => { if (cameraLocked) showCameraHint(); viewControls.current?.zoom(1 / 1.2); }}><Minus size={26} /></button>
+         <button disabled={cameraControlsDisabled} aria-label={ui.viewControls.reset} title={ui.viewControls.reset} onClick={() => { if (cameraLocked) showCameraHint(); viewControls.current?.reset(); }}><House size={22} /></button>
+         <button className="story-camera-mode" data-hint={cameraRestoreHint} disabled={cameraControlsDisabled} aria-label={cameraAutomatic ? "Cámara automática: cambiar a manual" : "Cámara manual: volver a automática"} aria-pressed={cameraAutomatic} title={cameraAutomatic ? "Cámara automática · cambiar a manual" : "Cámara manual · volver a automática"} onClick={() => { setCameraAutomatic(value => !value); setCameraRestoreHint(false); hideCameraHint(); }}><Camera size={22} aria-hidden="true" /></button>
       </nav>
+      {cameraHint && <div className="story-camera-hint" role="alert"><span>Presiona Esc para controlar la cámara manualmente</span></div>}
       <div className="story-hud">
       <div className="story-top" inert={loading} aria-hidden={loading}>
          <nav className="story-scenarios story-glass" style={{ "--active-scenario-index": scenarios.indexOf(scenario), "--scenario-count": scenarios.length } as CSSProperties} aria-label={ui.scenariosLabel}>

@@ -272,7 +272,7 @@
           "stageId": "sensors",
           "speakerId": "farmer",
           "dialogue": [
-            "Casi todas las gallinas ya duermen. Tres siguen cerca de la puerta y falta encontrar una gallina blanca."
+            "Es hora de llevar a dormir a las aves, pero creo que me falta una. Voy a usar el escáner infrarrojo desde la app."
           ],
           "nextStepId": "understand"
         },
@@ -281,36 +281,16 @@
           "stageId": "analyze",
           "speakerId": "farmer",
           "dialogue": [
-            "Exploro el jardín. El rastreo comienza en cuatro segundos y el resultado revela a la gallina escondida entre los arbustos."
+            "Reviso en la app los indicadores de las cámaras para encontrar a la gallina que falta."
           ],
-          "nextStepId": "respond",
-          "autoAdvance": "entityFound"
+          "nextStepId": "respond"
         },
         {
           "id": "respond",
           "stageId": "act",
           "speakerId": "farmer",
           "dialogue": [
-            "Ya la encontré. La llevo abrazada hasta el gallinero mientras las otras tres entran a descansar."
-          ],
-          "nextStepId": "verify",
-          "autoAdvance": "entityRescueComplete"
-        },
-        {
-          "id": "verify",
-          "stageId": "verify",
-          "speakerId": "farmer",
-          "dialogue": [
-            "Todas las gallinas están adentro y ya duermen. El recorrido de rescate ha terminado."
-          ],
-          "nextStepId": "recap"
-        },
-        {
-          "id": "recap",
-          "stageId": "summary",
-          "speakerId": "farmer",
-          "dialogue": [
-            "El escáner permitió encontrar a la gallina oculta y reunir a toda la bandada en su refugio."
+            "Encontré a la gallina. La llevaré al gallinero junto con las otras tres."
           ],
           "nextStepId": null
         }

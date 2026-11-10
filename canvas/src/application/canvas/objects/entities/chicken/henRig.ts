@@ -55,7 +55,7 @@ export const ROOSTER_SPEC: BirdRigSpec = {
    rest: { body: [0, 0.45, 0.15], head: [0, 0.23, 0.15], wing: [0.2, 0.15, 0.1], foot: [0.14, 0.12, 0.26] },
    weights: { foot: [0.1, 0.2], headY: [0.68, 0.76], headZ: [0.0, 0.14], wingX: [0.1, 0.24], wingYLow: [0.25, 0.45], wingYHigh: [0.62, 0.74], wingZ: [0.3, 0.5], wingBack: [-0.5, -0.3], footZ: [0.05, 0.15] },
    // Long neck: peck needs a deeper dive to reach the ground, sleep a shallower head tuck.
-   motion: { peckBody: 1.05, peckHead: 1.2, peckDrop: 1.3, sleepHead: 0.4 },
+   motion: { peckBody: 1.05, peckHead: 1.2, peckDrop: 1.3, sleepHead: 0.8 },
 };
 
 /** Add an instance-owned skin to the original hen mesh without changing its UVs or materials. */

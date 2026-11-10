@@ -26,6 +26,12 @@ import { initializeEntities, stepEntities } from "./entityRoutine";
 import { SimulationContext, type SimulationState } from "./simulationContext";
 import { initializeSupplies, stepSupplies, type SupplyRoutine } from "./supplyRoutine";
 
+function entityScanHasResult() {
+   const state = useStages.getState();
+   const stage = state.database.scenarios.entities.find(entry => entry.id === state.active.stage);
+   return state.active.scenario === "entities" && !!stage?.events.some(event => event.kind === "environment" && event.values.infrared === "result" && event.at <= state.elapsed);
+}
+
 /** Scene adapters update a stable runtime; event changes never recreate moving actors. */
 export function Simulation({ objects, enabled, children }: { objects: SceneObject[]; enabled: boolean; children: ReactNode }) {
    const profilesDb = useStages(s => s.profiles), cycle = useStages(s => s.cycle);
@@ -89,6 +95,10 @@ export function Simulation({ objects, enabled, children }: { objects: SceneObjec
             if (!(stage?.entityRoutine && previous.entities)) state.actorCycle = cycle;
             state.routine = createRoutineState();
             initializeRoutines(state.birds, state.profiles, world, state.routine, stage?.birdRoutine);
+            if (stage?.airQualityShot) {
+               state.routine.gatesLocked = true;
+               for (const gate of state.routine.gates.values()) { gate.progress = 0; gate.requested = false; }
+            }
             const farmer = objects.find(o => o.object === "farmer");
             if (stage?.entityRoutine) initializeEntities(stage.entityRoutine, objects, state.birds, world, state.routine, previous);
             if (stage?.supplyRoutine) state.routine.supplies = initializeSupplies(stage.supplyRoutine, objects, state.birds, world);
@@ -113,7 +123,7 @@ export function Simulation({ objects, enabled, children }: { objects: SceneObjec
          if (state.routine.entities) {
             stepEntities(state.birds, state.world, state.routine, step);
             const entities = state.routine.entities;
-            if (entities.ready && !useStages.getState().entityFound) useStages.setState({ entityFound: true });
+            if (entities.carried && !useStages.getState().entityCarried) useStages.setState({ entityCarried: true });
             if (entities.phase === "done" && !useStages.getState().entityRescueComplete) useStages.setState({ entityRescueComplete: true });
          } else if (state.routine.supplies) {
             state.routine.time += step;
@@ -124,7 +134,12 @@ export function Simulation({ objects, enabled, children }: { objects: SceneObjec
             if (supplies.sackStowed && !useStages.getState().supplySackStowed) {
                useStages.setState({ supplySackStowed: true });
             }
-         } else stepRoutines(state.birds, state.profiles, state.world, state.routine, step);
+         } else {
+            stepRoutines(state.birds, state.profiles, state.world, state.routine, step);
+            if (state.routine.gatesLocked) for (const gate of state.routine.gates.values()) {
+               gate.progress = 0; gate.requested = false; gate.manualOpen = false;
+            }
+         }
       }
       accumulator.current += dt;
       if (accumulator.current >= .1) { advanceStage(accumulator.current); accumulator.current = 0; }
@@ -182,7 +197,7 @@ function useActorDissolve(root: React.RefObject<Group | null>) {
 }
 
 /** The existing farmer model plays authored clips while the scene routine owns travel. */
-export function SimulatedFarmer({ object: o }: { object: SceneObject }) {
+export function SimulatedFarmer({ object: o, tabletLightColor }: { object: SceneObject; tabletLightColor?: string }) {
    const simulation = useContext(SimulationContext);
    const playbackRate = useStages(state => simulation ? stagePlaybackRate(state.active.scenario) : 1);
    const root = useRef<Group>(null);
@@ -214,7 +229,7 @@ export function SimulatedFarmer({ object: o }: { object: SceneObject }) {
    }, -.5);
    const followsRoutine = (simulation?.routine.supplies?.farmer ?? simulation?.routine.farmer)?.id === o.id;
    return <group ref={root} userData={{ sceneObjectId: o.id }} position={o.position} rotation={[0, o.rotation * Math.PI / 180, 0]} scale={scale}>
-      <Farmer id={o.id} scale={1} surface={o.surface} animation={followsRoutine ? pose.animation : fallback} poseCycle={pose.cycle}
+      <Farmer id={o.id} scale={1} surface={o.surface} tabletLightColor={tabletLightColor} animation={followsRoutine ? pose.animation : fallback} poseCycle={pose.cycle}
          walkRate={(simulation?.routine.supplies ? SUPPLY_WALK_RATE : 1) * playbackRate}
          herdingWalkRate={simulation?.routine.storm ? playbackRate : undefined}
          interactionTime={() => {
@@ -223,6 +238,34 @@ export function SimulatedFarmer({ object: o }: { object: SceneObject }) {
          }}
          herdingSeconds={followsRoutine && simulation?.routine.farmer?.herdingSeconds !== undefined ? simulation.routine.farmer.herdingSeconds / playbackRate : undefined} />
    </group>;
+}
+
+/** Frame the search, reveal the hidden bird, then follow its rescuer. */
+export function EntitiesCamera() {
+   const simulation = useContext(SimulationContext);
+   const { camera, controls } = useThree();
+   const preparing = useScenePreparing();
+   const loading = useLoadingSession();
+   const shot = useMemo(() => ({ active: false, eye: new Vector3(), target: new Vector3(), zoom: 1, next: new Vector3(), offset: new Vector3() }), []);
+   useFrame((_, dt) => {
+      if (!(camera instanceof OrthographicCamera) || !controls || preparing || loading?.ready === false) return;
+      const orbit = controls as OrbitControls, routine = simulation?.routine.entities, farmer = simulation?.routine.farmer;
+      if (!routine || !farmer) {
+         if (shot.active) { camera.position.copy(shot.eye); orbit.target.copy(shot.target); camera.zoom = shot.zoom; camera.updateProjectionMatrix(); orbit.update(); shot.active = false; }
+         return;
+      }
+      if (!shot.active) { shot.active = true; shot.eye.copy(camera.position); shot.target.copy(orbit.target); shot.zoom = camera.zoom; }
+      const scanning = routine.stage === "scan" && !entityScanHasResult();
+      const result = routine.stage === "scan" && !scanning;
+      const focus = routine.phase === "done" ? routine.inside : (result || routine.stage === "rescue" && !routine.carried) ? routine.hiding : farmer;
+      shot.next.set(focus.x, 1, focus.z);
+      if (scanning) shot.next.set((farmer.x + routine.hiding.x) / 2, 1, (farmer.z + routine.hiding.z) / 2);
+      shot.offset.subVectors(shot.next, orbit.target).multiplyScalar(1 - Math.exp(-Math.min(dt, .1) * 5));
+      orbit.target.add(shot.offset); camera.position.add(shot.offset);
+      camera.zoom = MathUtils.lerp(camera.zoom, INITIAL_ZOOM * (scanning ? .88 : 1.14), 1 - Math.exp(-Math.min(dt, .1) * 5));
+      camera.updateProjectionMatrix(); orbit.update();
+   });
+   return null;
 }
 
 /** Follow the farmer until the hail, then frame the corral and garden together. */
@@ -362,7 +405,6 @@ export function SuppliesCamera() {
 export function SimulatedBird({ object: o }: { object: SceneObject }) {
    const simulation = useContext(SimulationContext);
    const root = useRef<Group>(null);
-   const marker = useRef<Group>(null);
    useActorDissolve(root);
    const [animation, setAnimation] = useState<ChickenAnimation>("idle");
    const motion = useMemo(() => new BirdMotionClock(), []);
@@ -377,7 +419,7 @@ export function SimulatedBird({ object: o }: { object: SceneObject }) {
       const index = simulation?.birds.findIndex(b => b.id === o.id) ?? -1;
       const bird = simulation?.birds[index];
       if (!bird || !root.current) return;
-      if (marker.current) marker.current.visible = simulation?.routine.entities?.hiddenId === bird.id && simulation.routine.entities.stage === "scan" && simulation.routine.time >= 8;
+      root.current.userData.infraredReveal = simulation?.routine.entities?.hiddenId === bird.id && !simulation.routine.entities.carried && (simulation.routine.entities.stage === "rescue" || simulation.routine.entities.stage === "scan" && entityScanHasResult());
       root.current.visible = !(simulation?.routine.entities?.hiddenId === bird.id && simulation.routine.entities.carried);
       root.current.position.set(bird.x, o.position[1] + bird.height, bird.z);
       root.current.rotation.y = bird.yaw - (o.object === "chicken" ? Math.PI / 2 : 0);
@@ -386,10 +428,6 @@ export function SimulatedBird({ object: o }: { object: SceneObject }) {
    }, -.5);
    const scale = sandboxScale({ ...o, animation: "idle" });
    return <group ref={root} userData={{ sceneObjectId: o.id }} position={o.position} rotation={[0, o.rotation * Math.PI / 180, 0]} scale={scale}>
-      <group ref={marker} visible={false} position={[0, 1.8, 0]}>
-         <mesh rotation={[Math.PI, 0, 0]} renderOrder={100}><coneGeometry args={[.23, .4, 4]} /><meshBasicMaterial color="#ff182b" depthTest={false} toneMapped={false} /></mesh>
-         <mesh position={[0, .4, 0]} renderOrder={100}><boxGeometry args={[.13, .5, .13]} /><meshBasicMaterial color="#ff182b" depthTest={false} toneMapped={false} /></mesh>
-      </group>
       {o.object === "duck" ? <Duck motion={motion} animation={animation === "crow" ? "idle" : animation} surface={o.surface} />
          : o.variant === "rooster" ? <Rooster motion={motion} id={o.id} scale={1} animation={animation} />
             : <Chicken motion={motion} id={o.id} scale={1} animation={animation} variant={o.variant === "black" || o.variant === "brown" ? o.variant : "white"} />}

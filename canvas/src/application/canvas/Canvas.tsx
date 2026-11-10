@@ -22,7 +22,8 @@ export default function Canvas({ presentation = false, background = false, showD
    const source = useEditorStore(s => s.db.scenarios.find(p => p.id === "main-3")!);
    const database = useScenarioControls(s => s.database);
    const runtime = useStageRuntime(database.profiles[controlProfile], controlProfile);
-   const profile = runtime.profile;
+   const entityCarried = useStages(s => controlProfile === "entities" && s.active.scenario === "entities" && s.entityCarried);
+   const profile = entityCarried ? { ...runtime.profile, infrared: "off" as const } : runtime.profile;
    const entityStageKey = runtime.stage?.scene
       ? JSON.stringify([!!runtime.stage.supplyRoutine, !!runtime.stage.stormRoutine, !!runtime.stage.entityRoutine, runtime.stage.airQualityShot, runtime.stage.birdIds, runtime.stage.ventilation,
          runtime.stage.ventilation ? runtime.elapsed >= runtime.stage.ventilation.automaticAfterSeconds : false,
@@ -50,5 +51,5 @@ export default function Canvas({ presentation = false, background = false, showD
    }, [presentation, controlProfile]);
    if (!loaded) return inlineLoading ? null : <div role="status" className="flex h-full items-center justify-center text-sm text-slate-300">{SCENE_LOADING_LABEL}</div>;
    if (editing && !presentation) return <Suspense fallback={<p role="status">Cargando editor…</p>}><ScenarioEditor /></Suspense>;
-   return <CanvasViewport initialZoomPercent={presentation ? 43 : undefined} background={background} controlsEnabled={!cameraLocked} inlineLoading={inlineLoading} loadingLabel={presentation && !inlineLoading ? SCENE_LOADING_LABEL : undefined} loadingAccent={loadingAccent} onLoadingProgress={onLoadingProgress} loadingScene={scene} showDiagnostics={showDiagnostics} viewControlsRef={viewControlsRef} onLoadingComplete={onLoadingComplete} onLoadingFinishing={onLoadingFinishing}><EditorScene key="farm-scene" scene={scene} cameraScope={presentation ? `${storyId ?? ""}:${controlProfile}` : undefined} simulation={presentation && (storySimulation || !!runtime.stage?.scene)} connectivityView={presentation ? connectivityView : undefined} hourTransitionSeconds={presentation ? profile.hourTransitionSeconds : 0} celestialBodies={presentation && profile.celestialBodies} celestialOpacity={profile.celestialOpacity} /></CanvasViewport>;
+   return <CanvasViewport initialZoomPercent={presentation ? 43 : undefined} background={background} restoreAutomaticCamera={cameraLocked} inlineLoading={inlineLoading} loadingLabel={presentation && !inlineLoading ? SCENE_LOADING_LABEL : undefined} loadingAccent={loadingAccent} onLoadingProgress={onLoadingProgress} loadingScene={scene} showDiagnostics={showDiagnostics} viewControlsRef={viewControlsRef} onLoadingComplete={onLoadingComplete} onLoadingFinishing={onLoadingFinishing}><EditorScene key="farm-scene" scene={scene} automaticCamera={!presentation || cameraLocked} cameraScope={presentation ? `${storyId ?? ""}:${controlProfile}` : undefined} simulation={presentation && (storySimulation || !!runtime.stage?.scene)} connectivityView={presentation ? connectivityView : undefined} hourTransitionSeconds={presentation ? profile.hourTransitionSeconds : 0} celestialBodies={presentation && profile.celestialBodies} celestialOpacity={profile.celestialOpacity} /></CanvasViewport>;
 }

@@ -4471,6 +4471,7 @@
         },
         "-2,4": {
           "vegetation": "tall-grass",
+          "overgrown": true,
           "growth": 0,
           "type": "grass",
           "height": 0,
@@ -4827,6 +4828,7 @@
         },
         "-2,5": {
           "vegetation": "tall-grass",
+          "overgrown": true,
           "growth": 1,
           "type": "grass",
           "height": 0,
@@ -14720,71 +14722,6 @@
           },
           "size": 1.35,
           "free": false
-        },
-        {
-          "id": "entity-shrub-0",
-          "object": "round-leaf",
-          "position": [
-            -1.9900000000000009,
-            0,
-            6.3999999999999995
-          ],
-          "rotation": 0,
-          "size": 2.8,
-          "free": true,
-          "animation": "static"
-        },
-        {
-          "id": "entity-shrub-1",
-          "object": "round-leaf",
-          "position": [
-            -0.6400000000000009,
-            0,
-            6.5
-          ],
-          "rotation": 45,
-          "size": 2.9,
-          "free": true,
-          "animation": "static"
-        },
-        {
-          "id": "entity-shrub-2",
-          "object": "round-leaf",
-          "position": [
-            -1.790000000000001,
-            0,
-            7.25
-          ],
-          "rotation": 90,
-          "size": 3,
-          "free": true,
-          "animation": "static"
-        },
-        {
-          "id": "entity-shrub-3",
-          "object": "round-leaf",
-          "position": [
-            -0.8900000000000009,
-            0,
-            7.25
-          ],
-          "rotation": 135,
-          "size": 3,
-          "free": true,
-          "animation": "static"
-        },
-        {
-          "id": "entity-shrub-4",
-          "object": "round-leaf",
-          "position": [
-            -1.290000000000001,
-            0,
-            6.0
-          ],
-          "rotation": 180,
-          "size": 2.6,
-          "free": true,
-          "animation": "static"
         }
       ]
     },

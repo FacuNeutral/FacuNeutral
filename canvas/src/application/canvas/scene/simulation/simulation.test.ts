@@ -27,6 +27,7 @@ describe("farm simulation", () => {
       const source = scenes.scenarios.find(s => s.id === "main-3") as Scenario;
       for (const [index, stage] of stages.entries()) {
          const result = applyStageEntities(source, profiles, stage, 4);
+         expect(result.objects.filter(o => o.object === "enclosure" && o.variant?.includes("gate")).every(o => !o.open)).toBe(true);
          const birds = result.objects.filter(isBird);
          expect(birds).toHaveLength(6);
          expect(birds.filter(o => entitySettings(o, profiles, stage).profile?.animation === "sleep")).toHaveLength(3);

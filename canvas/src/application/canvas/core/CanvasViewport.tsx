@@ -1,3 +1,4 @@
+/* eslint-disable react-hooks/immutability -- R3F owns mutable camera and controls instances. */
 //* @type Component
 //* @context Canvas
 //* @utility Viewport compartido: canvas de React Three Fiber con camara ortografica isometrica y controles de orbita.
@@ -9,7 +10,7 @@ import { defaultLitterZones } from "../scene/terrain/penLitter";
 import { TILE_SIZE } from "../scene/terrain/terrain.types";
 import type { Scenario } from "../data/scenarioSchema";
 import { useCanvasDebug } from "../development/debug/debugOptions";
-import { Canvas as R3FCanvas, useThree } from "@react-three/fiber";
+import { Canvas as R3FCanvas, useFrame, useThree } from "@react-three/fiber";
 import { OrbitControls, useProgress } from "@react-three/drei";
 import CanvasCaptureBridge from "./CanvasCaptureBridge";
 import FpsCounter from "./FpsCounter";
@@ -279,6 +280,7 @@ export interface CanvasViewportProps {
    background?: boolean;
    initialZoomPercent?: number;
    controlsEnabled?: boolean;
+   restoreAutomaticCamera?: boolean;
    onPointerMissed?: () => void;
    loadingScene?: Scenario;
    debugDpr?: number;
@@ -290,6 +292,26 @@ export interface CanvasViewportProps {
    onLoadingProgress?: (snapshot: LoadingSnapshot) => void;
    onLoadingComplete?: () => void;
    onLoadingFinishing?: () => void;
+}
+
+type CameraReturn = { eye: Vector3; target: Vector3; zoom: number; returning: boolean; elapsed: number };
+
+function AutomaticCameraReturn({ state }: { state: React.RefObject<CameraReturn | null> }) {
+   const { camera, controls } = useThree();
+   useFrame((_, delta) => {
+      const shot = state.current, orbit = controls as OrbitControlsImpl | null;
+      if (!shot?.returning || !orbit || !("zoom" in camera)) return;
+      shot.elapsed += delta;
+      const blend = 1 - Math.exp(-Math.min(delta, .1) * 12);
+      camera.position.lerp(shot.eye, blend);
+      orbit.target.lerp(shot.target, blend);
+      const ortho = camera as OrthographicCamera;
+      ortho.zoom += (shot.zoom - ortho.zoom) * blend;
+      ortho.updateProjectionMatrix();
+      orbit.update();
+      if (shot.elapsed >= .6 || (camera.position.distanceToSquared(shot.eye) < .0001 && orbit.target.distanceToSquared(shot.target) < .0001 && Math.abs(ortho.zoom - shot.zoom) < .01)) state.current = null;
+   });
+   return null;
 }
 
 export default function CanvasViewport(props: CanvasViewportProps) {
@@ -306,7 +328,7 @@ export default function CanvasViewport(props: CanvasViewportProps) {
    return persistent ? <div ref={host} className="relative h-full w-full" /> : <CanvasViewportRenderer {...props} />;
 }
 
-export function CanvasViewportRenderer({ children, background = false, initialZoomPercent, controlsEnabled = true, onPointerMissed, loadingScene, debugDpr, showDiagnostics = true, viewControlsRef, inlineLoading, loadingLabel, loadingAccent, onLoadingProgress, onLoadingComplete, onLoadingFinishing, active = true }: CanvasViewportProps & { active?: boolean }) {
+export function CanvasViewportRenderer({ children, background = false, initialZoomPercent, controlsEnabled = true, restoreAutomaticCamera = false, onPointerMissed, loadingScene, debugDpr, showDiagnostics = true, viewControlsRef, inlineLoading, loadingLabel, loadingAccent, onLoadingProgress, onLoadingComplete, onLoadingFinishing, active = true }: CanvasViewportProps & { active?: boolean }) {
    const [preparedId, setPreparedId] = useState<string | null>(null);
    const sessionId = loadingScene?.id ?? "preview";
    const prepared = preparedId === sessionId;
@@ -328,6 +350,16 @@ export function CanvasViewportRenderer({ children, background = false, initialZo
    const [metricsVisible, setMetricsVisible] = useState(true);
    const captureMetrics = useCallback((metrics: ViewportSample) => { metricsRef.current = metrics; }, []);
    const orbitRef = useRef<OrbitControlsImpl | null>(null);
+   const cameraReturn = useRef<CameraReturn | null>(null);
+   const beginCameraReturn = useCallback(() => {
+      const camera = cameraRef.current, orbit = orbitRef.current;
+      if (!restoreAutomaticCamera || !camera || !orbit) return;
+      if (!cameraReturn.current) cameraReturn.current = { eye: camera.position.clone(), target: orbit.target.clone(), zoom: camera.zoom, returning: false, elapsed: 0 };
+      cameraReturn.current.returning = false;
+      cameraReturn.current.elapsed = 0;
+   }, [restoreAutomaticCamera]);
+   const finishCameraReturn = useCallback(() => { if (cameraReturn.current) cameraReturn.current.returning = true; }, []);
+   useEffect(() => { if (!restoreAutomaticCamera) cameraReturn.current = null; }, [restoreAutomaticCamera]);
    useEffect(() => {
       if (!prepared) return;
       if (initialZoomPercent !== undefined && cameraRef.current) {
@@ -342,17 +374,21 @@ export function CanvasViewportRenderer({ children, background = false, initialZo
       zoom: factor => {
          const camera = cameraRef.current;
          if (!camera || !controlsEnabled) return;
+         beginCameraReturn();
          camera.zoom = Math.max(5, Math.min(600, camera.zoom * factor));
          camera.updateProjectionMatrix();
          orbitRef.current?.update();
          canvasRef.current?.dispatchEvent(new Event("canvas:refresh"));
+         finishCameraReturn();
       },
       reset: () => {
          if (!controlsEnabled) return;
+         beginCameraReturn();
          orbitRef.current?.reset();
          canvasRef.current?.dispatchEvent(new Event("canvas:refresh"));
+         finishCameraReturn();
       },
-   }), [controlsEnabled]);
+   }), [controlsEnabled, beginCameraReturn, finishCameraReturn]);
    const debug = useCanvasDebug();
    const fullScene = loadingScene;
    const paused = background && prepared;
@@ -367,8 +403,9 @@ export function CanvasViewportRenderer({ children, background = false, initialZo
             {showCounter && metricsVisible && <ViewportMetrics onSample={captureMetrics} />}
             {active && <CanvasCaptureBridge />}
             {retiredLoadingId !== sessionId && <LoadingHologramRenderer />}
-            <OrbitControls ref={orbitRef} makeDefault enabled={active && !background && controlsEnabled} />
+            <OrbitControls ref={orbitRef} makeDefault enabled={active && !background && controlsEnabled} onStart={beginCameraReturn} onEnd={finishCameraReturn} />
             <Suspense fallback={null}>{children}{!fullScene && !prepared && <PrepareInitialShaders onReady={onPrepared} />}</Suspense>
+            <AutomaticCameraReturn state={cameraReturn} />
          </R3FCanvas>
          </LoadingSession>
       </>}</CanvasResolutionBoundary>

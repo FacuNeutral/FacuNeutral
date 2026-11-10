@@ -11,6 +11,7 @@ export interface EntityRoutine {
    phase: "explore" | "approach" | "pickup" | "return" | "release" | "done";
    elapsed: number; pause: number; patrol: number;
    hiding: Point; doorway: Point; inside: Point;
+   gateVariant: string;
    beds: Map<string, Point & { y: number }>;
    routes: Map<string, Point[]>;
 }
@@ -18,7 +19,7 @@ export interface EntityRoutine {
 const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.z - b.z);
 /** Use the same front-fence vegetation pocket in every saved farm layout. */
 export function entityHidingPoint(world: CollisionWorld): Point {
-   return { x: world.bounds.maxX - (world.bounds.maxX - world.bounds.minX) * .46, z: world.bounds.maxZ - 1.65 };
+   return { x: world.bounds.maxX - (world.bounds.maxX - world.bounds.minX) * .53, z: world.bounds.maxZ - 1.65 };
 }
 
 export function initializeEntities(stage: NonNullable<Stage["entityRoutine"]>, objects: SceneObject[], birds: BirdState[], world: CollisionWorld, state: RoutineState, previous?: RoutineState) {
@@ -34,6 +35,11 @@ export function initializeEntities(stage: NonNullable<Stage["entityRoutine"]>, o
       state.entities.stage = stage;
       state.farmer = previous.farmer;
       state.gates = previous.gates;
+      if (stage === "scan" && state.farmer) {
+         state.entities.phase = "explore";
+         state.farmer.route = [];
+         state.farmer.animation = "tablet-standing";
+      }
       if (stage === "rescue") {
          state.entities.phase = state.entities.ready ? "pickup" : "approach";
          state.entities.elapsed = 0;
@@ -42,6 +48,7 @@ export function initializeEntities(stage: NonNullable<Stage["entityRoutine"]>, o
       return;
    }
    const direction = Math.sign(area.collider.x - gate.x) || -1;
+   const side = Math.sign((area.collider.x - gate.x) * Math.sin(gate.yaw) + (area.collider.z - gate.z) * Math.cos(gate.yaw)) || 1;
    const inside = projectPoint({ x: gate.x + direction * 3.4, z: gate.z }, .4, world, { gates: true, rest: true });
    const outside = birds.filter(b => b !== hidden && objects.some(o => o.id === b.id && o.object === "chicken" && o.variant !== "rooster")).slice(0, 3);
    const beds = new Map<string, Point & { y: number }>();
@@ -53,6 +60,9 @@ export function initializeEntities(stage: NonNullable<Stage["entityRoutine"]>, o
       bird.exiting.clear(); bird.departure = undefined;
       const destination = beds.get(bird.id)!;
       Object.assign(bird, { x: destination.x, z: destination.z, height: destination.y });
+      if (objects.some(o => o.id === bird.id && o.variant === "rooster")) {
+         bird.yaw = Math.atan2(Math.sin(gate.yaw) * side, Math.cos(gate.yaw) * side);
+      }
       setBirdAnimation(bird, "sleep");
    });
    const hiding = projectPoint(entityHidingPoint(world), hidden.radius, world, { gates: true });
@@ -69,8 +79,13 @@ export function initializeEntities(stage: NonNullable<Stage["entityRoutine"]>, o
       route: [], animation: "idle", remaining: 0, speed: 1.35, herdingSeconds: 0, departureSpacing: 0, radius: .25 * object.size };
    state.entities = { stage, hiddenId: hidden.id, outsideIds: outside.map(b => b.id), carried: false, ready: false,
       phase: complete ? "done" : stage === "rescue" ? "approach" : "explore", elapsed: 0, pause: 2.2, patrol: 0,
-      hiding, doorway: { x: gate.x, z: gate.z }, inside, beds, routes: new Map() };
-   if (complete) Object.assign(state.farmer, inside);
+      hiding, doorway: { x: gate.x, z: gate.z }, inside,
+      gateVariant: objects.find(o => o.id === gate.id)?.variant ?? "double-gate", beds, routes: new Map() };
+   if (complete) {
+      Object.assign(state.farmer, inside);
+      state.farmer.yaw = Math.atan2(inside.z - gate.z, gate.x - inside.x);
+   }
+   if (stage === "scan") state.farmer.animation = "tablet-standing";
 }
 
 /** A path follower retains collision-planned waypoints; gates open before actors cross them. */
@@ -93,15 +108,16 @@ export function stepEntities(birds: BirdState[], world: CollisionWorld, state: R
    const hidden = birds.find(b => b.id === e.hiddenId)!;
    const path = (from: Point, to: Point, radius: number) => findRoute(from, to, radius, world, { gates: true, rest: true });
    const gate = state.gates.get(farmer.gateId);
+   const doorway = world.gates?.find(entry => entry.id === farmer.gateId);
    if (gate) {
-      gate.requested = e.phase === "return" || e.phase === "release";
+      gate.requested = e.phase === "pickup" || e.phase === "return" || e.phase === "release";
       gate.progress = Math.max(0, Math.min(1, gate.progress + (gate.requested ? dt : -dt) / .65));
    }
    for (const bird of birds) bird.animationTime += dt;
    if (e.phase === "explore") {
-      if (e.stage === "scan" && state.time >= 8) {
-         e.phase = "approach";
-         farmer.route = path(farmer, { x: hidden.x - .65, z: hidden.z - .45 }, farmer.radius);
+      if (e.stage === "scan") {
+         farmer.route = [];
+         farmer.animation = "tablet-standing";
       } else if (!farmer.route.length) {
          farmer.animation = "idle"; e.pause -= dt;
          if (e.pause <= 0) {
@@ -135,7 +151,25 @@ export function stepEntities(birds: BirdState[], world: CollisionWorld, state: R
       e.carried = true;
       if (e.elapsed >= .4) {
          e.phase = "return"; e.elapsed = 0;
-         farmer.route = path(farmer, e.inside, farmer.radius);
+         if (doorway) {
+            const side = Math.sign((e.inside.x - doorway.x) * Math.sin(doorway.yaw) + (e.inside.z - doorway.z) * Math.cos(doorway.yaw)) || 1;
+            const normal = { x: Math.sin(doorway.yaw) * side, z: Math.cos(doorway.yaw) * side };
+            const outside = { x: doorway.x - normal.x * 1.8, z: doorway.z - normal.z * 1.8 };
+            const inside = { x: doorway.x + normal.x * 1.8, z: doorway.z + normal.z * 1.8 };
+            const size = doorway.halfX / 1.5;
+            const openWorld = { ...world, colliders: world.colliders.filter(box => box.id !== doorway.id) };
+            const double = e.gateVariant === "double-gate";
+            const leafHalfLength = (double ? .675 : 1.35) * size;
+            for (const hinge of double ? [-1.35, 1.35] : [-1.4]) {
+               const x = hinge * size, z = leafHalfLength;
+               openWorld.colliders.push({ ...doorway, id: `${doorway.id}:open:${hinge}`, kind: "solid", halfX: .17 * size, halfZ: leafHalfLength,
+                  x: doorway.x + x * Math.cos(doorway.yaw) + z * Math.sin(doorway.yaw),
+                  z: doorway.z - x * Math.sin(doorway.yaw) + z * Math.cos(doorway.yaw) });
+            }
+            const route = (from: Point, to: Point) => findRoute(from, to, farmer.radius, openWorld, { rest: true });
+            const approach = route(farmer, outside), crossing = route(outside, inside), finish = route(inside, e.inside);
+            farmer.route = approach.length && crossing.length && finish.length ? [...approach, ...crossing, ...finish] : [];
+         }
          for (const id of e.outsideIds) {
             const bird = birds.find(b => b.id === id)!;
             e.routes.set(id, path(bird, e.beds.get(id)!, bird.radius));
@@ -150,7 +184,7 @@ export function stepEntities(birds: BirdState[], world: CollisionWorld, state: R
          setBirdAnimation(bird, moving ? "walk" : "idle");
          if (!route.length) bird.height = e.beds.get(id)!.y;
       }
-      if (!farmer.route.length && e.outsideIds.every(id => !e.routes.get(id)?.length)) { e.phase = "release"; e.elapsed = 0; }
+      if (!farmer.route.length && distance(farmer, e.inside) < .1 && e.outsideIds.every(id => !e.routes.get(id)?.length)) { e.phase = "release"; e.elapsed = 0; }
    } else if (e.phase === "release") {
       farmer.animation = "idle";
       if (e.elapsed >= .25) {
@@ -158,6 +192,7 @@ export function stepEntities(birds: BirdState[], world: CollisionWorld, state: R
          const bed = e.beds.get(hidden.id)!;
          Object.assign(hidden, { x: bed.x, z: bed.z, height: bed.y });
          for (const bird of birds) setBirdAnimation(bird, "sleep");
+         farmer.yaw = Math.atan2(farmer.z - e.doorway.z, e.doorway.x - farmer.x);
          e.phase = "done";
       }
    }

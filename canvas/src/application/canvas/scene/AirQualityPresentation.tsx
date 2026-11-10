@@ -14,8 +14,8 @@ import { DEFAULT_HOUSE_ROOM, useHouseInterior } from "../state/houseInterior";
 interface Framing { eye: Vector3; target: Vector3; zoom: number }
 
 /** The response inherits the settled camera, including subsequent manual adjustments. */
-export function AirQualityCamera({ mode, corral, house, onReveal }: {
-   mode?: Stage["airQualityShot"]; corral?: CorralLayout; house?: SceneObject; onReveal: (open: boolean) => void;
+export function AirQualityCamera({ mode, corral, house, onReveal, automatic = true }: {
+   mode?: Stage["airQualityShot"]; corral?: CorralLayout; house?: SceneObject; onReveal: (open: boolean) => void; automatic?: boolean;
 }) {
    const { camera, controls, size, scene } = useThree();
    const preparing = useScenePreparing(), loading = useLoadingSession();
@@ -37,6 +37,11 @@ export function AirQualityCamera({ mode, corral, house, onReveal }: {
    }, [mode, houseInside, scene, camera, controls]);
    useFrame(() => {
       if (!(camera instanceof OrthographicCamera) || !controls) return;
+      if (!automatic) {
+         shot.current = null;
+         onReveal(!!mode && (mode === "corral" || useStages.getState().elapsed >= 6.5));
+         return;
+      }
       const orbit = controls as OrbitControls;
       const apply = (framing: Framing) => {
          camera.position.copy(framing.eye); orbit.target.copy(framing.target); camera.zoom = framing.zoom;

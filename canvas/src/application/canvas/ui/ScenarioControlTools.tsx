@@ -5,6 +5,7 @@ import { scenarioPortrait, type PortraitDatabase } from "../data/portraitAnimati
 import story from "../data/environment-story.json";
 import { type ControlId, type ControlProfile } from "../data/scenarioControls";
 import { useScenarioControls } from "../state/scenarioControlsStore";
+import { useStages } from "../state/stagesStore";
 import { WEATHER_MODES, WEATHER_SETTINGS } from "../environment/weather/weatherMode";
 import "./scenario-control-tools.css";
 import { useState } from "react";
@@ -17,6 +18,19 @@ export default function ScenarioControlTools({ portraitDatabase }: { portraitDat
    const portrait = scenarioPortrait(portraitDatabase, profile.portraitCharacter, profile.portraitAnimation);
    const tintColors = profile.portraitTintColors ?? DEFAULT_PORTRAIT_TINT_COLORS;
    const update = (value: Partial<ControlProfile>) => patch(database.selected, value);
+   const updatePortraitEvent = (portraitEvent: ControlProfile["portraitEvent"]) => {
+      update({ portraitEvent });
+      const state = useStages.getState();
+      if (state.active.scenario !== database.selected) return;
+      const stage = state.database.scenarios[database.selected].find(entry => entry.id === state.active.stage);
+      if (!stage?.scene) return;
+      const overrides = "portraitEvent" in stage.overrides ? { ...stage.overrides, portraitEvent } : stage.overrides;
+      const events = stage.events.map(event => event.kind === "environment" && event.at <= state.elapsed && "portraitEvent" in event.values
+         ? { ...event, values: { ...event.values, portraitEvent } } : event);
+      if (overrides !== stage.overrides || events.some((event, index) => event !== stage.events[index])) {
+         state.patch(database.selected, stage.id, { overrides, events });
+      }
+   };
    const minutes = Math.round(profile.hour * 60);
    const time = `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
    return <section className="scenario-tools" aria-label="Herramientas de escenarios">
@@ -36,7 +50,7 @@ export default function ScenarioControlTools({ portraitDatabase }: { portraitDat
                <option value="cycle">Ciclo completo</option><option value="none">Sin animación</option>
                {portrait.character.clips.map(clip => <option key={clip.id} value={clip.id}>{clip.name}</option>)}
             </select></label>
-            <label>Evento del chat<select aria-label="Evento del chat" value={profile.portraitEvent} onChange={event => update({ portraitEvent: event.target.value as ControlProfile["portraitEvent"] })}>{Object.entries(PORTRAIT_WEATHER).map(([id, label]) => <option key={id} value={id}>{label}</option>)}</select></label>
+            <label>Evento del chat<select aria-label="Evento del chat" value={profile.portraitEvent} onChange={event => updatePortraitEvent(event.target.value as ControlProfile["portraitEvent"])}>{Object.entries(PORTRAIT_WEATHER).map(([id, label]) => <option key={id} value={id}>{label}</option>)}</select></label>
             <label>Filtro del personaje<select aria-label="Filtro del personaje" value={profile.portraitTint} onChange={event => update({ portraitTint: event.target.value as ControlProfile["portraitTint"] })}>{Object.entries(PORTRAIT_TINTS).map(([id, label]) => <option key={id} value={id}>{label}</option>)}</select></label>
             <label>Intensidad del filtro <output>{Math.round(profile.portraitTintIntensity * 100)}%</output><input aria-label="Intensidad del filtro" type="range" min="0" max="1" step="0.05" value={profile.portraitTintIntensity} disabled={profile.portraitTint === "day"} onChange={event => update({ portraitTintIntensity: +event.target.value })} /></label>
             <p className="scenario-tools-hint">Automático sigue la hora y el clima simulados. El tono nublado también se usa con lluvia o granizo; 0% desactiva el filtro.</p>

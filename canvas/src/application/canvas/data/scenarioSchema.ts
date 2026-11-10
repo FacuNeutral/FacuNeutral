@@ -39,6 +39,7 @@ export const terrainCellSchema = z.object({
    perimeterRocks: z.boolean().optional(),
    textureVariant: z.number().int().min(0).max(31).optional(),
    vegetation: z.enum(VEGETATION_TYPES).optional(), growth: z.number().int().min(0).max(3).optional(),
+   overgrown: z.boolean().optional(),
    type: z.enum(["grass", "dirt", "stone", "soil", "straw"]).optional(), height: z.number().finite().min(-20).max(20).optional(),
    present: z.boolean().optional(), surface: z.array(z.number().finite().min(-20).max(20)).length(25).optional(),
    path: z.array(z.number().min(0).max(1)).length(25).optional(), waterLevel: z.number().finite().min(-20).max(20).optional(),

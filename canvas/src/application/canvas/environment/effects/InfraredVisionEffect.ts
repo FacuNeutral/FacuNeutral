@@ -16,6 +16,11 @@ uniform float resultExposure;
 uniform vec2 heatPixel;
 uniform float heatTime;
 uniform float resultMode;
+uniform vec2 revealCenter;
+uniform float revealRadius;
+uniform float revealAspect;
+uniform float revealPhase;
+uniform float revealPixel;
 uniform vec3 sepiaColor;
 uniform vec3 bodyColor;
 uniform vec3 bandColor;
@@ -40,6 +45,21 @@ void mainImage(const in vec4 inputColor, const in vec2 uv, out vec4 outputColor)
    if (resultMode > 0.5) {
       // Keep the scene's actual lit and textured entity colors, without recoloring scenery.
       cold = mix(cold, morningToneMap(texture2D(resultModels, uv).rgb), mask.r * (1.0 - mask.b));
+      if (revealRadius > 0.0) {
+         vec2 offset = (uv - revealCenter) * vec2(revealAspect, 1.0);
+         float distanceToCenter = length(offset);
+         float inner = 1.0 - smoothstep(revealRadius - revealPixel * 2.0, revealRadius, distanceToCenter);
+         float cycle = mod(revealPhase, 5.0);
+         float natural = smoothstep(0.0, 0.2, cycle) * (1.0 - smoothstep(2.0, 2.2, cycle));
+         float pulse = 0.5 + 0.5 * sin(revealPhase * 6.28318530718);
+         vec3 naturalColor = mix(inputColor.rgb, vec3(1.0, 0.012, 0.018), mask.r * pulse * 0.8);
+         cold = mix(cold, naturalColor, inner * natural);
+         float ring = 1.0 - smoothstep(revealPixel * 1.1, revealPixel * 3.2, abs(distanceToCenter - revealRadius));
+         float angle = fract(atan(offset.y, offset.x) / 6.28318530718 - revealPhase / 5.0 + 1.0);
+         float trail = smoothstep(0.0, 0.42, angle) * (1.0 - smoothstep(0.46, 0.5, angle));
+         cold = mix(cold, vec3(1.0, 0.008, 0.018), ring * trail);
+      }
+      // Draw annotations last so the reveal and its border never cover labels.
       // CSS composites slate-950/45 in sRGB; match that blend before returning to linear.
       vec3 displayColor = mix(cold * 12.92, 1.055 * pow(max(cold, vec3(0.0)), vec3(1.0 / 2.4)) - 0.055, step(vec3(0.0031308), cold));
       displayColor = mix(displayColor, vec3(2.0, 6.0, 23.0) / 255.0, annotation.b);
@@ -109,6 +129,9 @@ export class InfraredVisionEffect extends Effect {
    private right = new Vector3();
    private up = new Vector3();
    private point = new Vector3();
+   private revealPoint = new Vector3();
+   private revealEdge = new Vector3();
+   private resultTime = 0;
    private viewport = new Vector2();
    private labelHeight = 0.36;
    private renderWidth = 1;
@@ -127,6 +150,8 @@ export class InfraredVisionEffect extends Effect {
             ["heatMask", new Uniform(null)], ["heatAnnotations", new Uniform(null)], ["resultModels", new Uniform(null)], ["heatPixel", new Uniform(new Vector2(1, 1))],
             ["heatTime", new Uniform(0)], ["resultExposure", new Uniform(1)],
             ["resultMode", new Uniform(0)],
+            ["revealCenter", new Uniform(new Vector2())], ["revealRadius", new Uniform(0)],
+            ["revealAspect", new Uniform(1)], ["revealPhase", new Uniform(0)], ["revealPixel", new Uniform(1)],
             ...(["sepiaColor", "bodyColor", "bandColor", "glowColor", "markerColor", "laserColor"] as const)
                .map(key => [key, new Uniform(new Color(DEFAULT_INFRARED[key]))] as [string, Uniform]),
          ]),
@@ -167,6 +192,7 @@ export class InfraredVisionEffect extends Effect {
       if (modeChanged) {
          this.scanPhase = 0;
          this.scanElapsed = 0;
+         this.resultTime = 0;
          // Shuffle once per entry; all meshes of an entity share the same acquisition.
          const ids = [...this.sourceIds];
          for (let i = ids.length - 1; i > 0; i--) {
@@ -259,6 +285,7 @@ export class InfraredVisionEffect extends Effect {
       this.scene.updateMatrixWorld(true);
       this.camera.updateWorldMatrix(true, false);
       this.time += delta;
+      if (this.settings.mode === "result") this.resultTime += delta;
       this.scanPhase += delta * this.settings.scanSpeed;
       this.uniforms.get("heatTime")!.value = this.time;
       this.uniforms.get("resultExposure")!.value = renderer.toneMappingExposure;
@@ -279,6 +306,19 @@ export class InfraredVisionEffect extends Effect {
          }
       }
       renderer.getSize(this.viewport);
+      const reveal = this.settings.mode === "result" ? this.anchors.find(anchor => anchor.root.userData.infraredReveal && anchor.source.renderVisible) : undefined;
+      this.uniforms.get("revealRadius")!.value = 0;
+      if (reveal) {
+         reveal.root.getWorldPosition(this.revealPoint);
+         this.revealPoint.y += 0.45;
+         this.revealEdge.copy(this.revealPoint).addScaledVector(this.up.setFromMatrixColumn(this.camera.matrixWorld, 1), 1.0);
+         this.revealPoint.project(this.camera); this.revealEdge.project(this.camera);
+         this.uniforms.get("revealCenter")!.value.set(this.revealPoint.x * .5 + .5, this.revealPoint.y * .5 + .5);
+         this.uniforms.get("revealRadius")!.value = Math.abs(this.revealEdge.y - this.revealPoint.y) * .5;
+         this.uniforms.get("revealAspect")!.value = this.viewport.x / this.viewport.y;
+         this.uniforms.get("revealPixel")!.value = 1 / this.viewport.y;
+         this.uniforms.get("revealPhase")!.value = this.resultTime;
+      }
       this.labelHeight = 2 / this.camera.projectionMatrix.elements[5] * (40 * 0.91) / this.viewport.y;
       this.updateMarkers();
       const previousTarget = renderer.getRenderTarget(), clear = renderer.getClearColor(new Color()), alpha = renderer.getClearAlpha();

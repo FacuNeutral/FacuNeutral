@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "selected": "system",
+  "selected": "entities",
   "profiles": {
     "general": {
       "hour": 6.75,
@@ -100,7 +100,7 @@
       "cameraMotion": true,
       "portraitCharacter": "sensor-man",
       "portraitAnimation": "cycle",
-      "portraitEvent": "wind",
+      "portraitEvent": "wind-soft",
       "portraitTint": "day",
       "portraitTintIntensity": 0.1,
       "portraitTintColors": {

@@ -99,7 +99,10 @@
         "loop": false,
         "overrides": {
           "infrared": "off",
-          "hour": 21
+          "hour": 21,
+          "portraitCharacter": "farmer",
+          "portraitAnimation": "cycle",
+          "portraitEvent": "wind-soft"
         },
         "events": [],
         "entityRoutine": "search"
@@ -112,20 +115,16 @@
         "loop": false,
         "overrides": {
           "hour": 21,
-          "infrared": "off"
+          "infrared": "scanning",
+          "scanDuration": 6,
+          "portraitCharacter": "farmer",
+          "portraitAnimation": "cycle",
+          "portraitEvent": "wind-soft"
         },
         "events": [
           {
             "kind": "environment",
-            "at": 4,
-            "values": {
-              "infrared": "scanning",
-              "scanDuration": 4
-            }
-          },
-          {
-            "kind": "environment",
-            "at": 8,
+            "at": 6,
             "values": {
               "infrared": "result"
             }
@@ -141,7 +140,10 @@
         "loop": false,
         "overrides": {
           "hour": 21,
-          "infrared": "off"
+          "infrared": "result",
+          "portraitCharacter": "farmer",
+          "portraitAnimation": "cycle",
+          "portraitEvent": "wind-soft"
         },
         "events": [],
         "entityRoutine": "rescue"

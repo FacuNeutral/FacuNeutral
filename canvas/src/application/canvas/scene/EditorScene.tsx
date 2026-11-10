@@ -9,7 +9,7 @@ import { OptimizationOutlines } from "./SceneOptimization";
 import { Fragment, memo, useRef, useEffect, useLayoutEffect, useState, useCallback, useMemo } from "react";
 import type { OrbitControls } from "three-stdlib";
 import { Bounds, Edges, useBounds } from "@react-three/drei";
-import { Box3, BufferGeometry, EdgesGeometry, Float32BufferAttribute, Group, InstancedMesh, LineBasicMaterial, LineSegments, Matrix4, Mesh, Plane, Vector3 } from "three";
+import { Box3, BufferGeometry, Color, EdgesGeometry, Float32BufferAttribute, Group, InstancedMesh, LineBasicMaterial, LineSegments, Matrix4, Mesh, Plane, Vector3 } from "three";
 import { useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
 import { useEditorStore } from "@/zustand/editor/editor.store";
 import type { SceneObject, Scenario } from "../data/scenarioSchema";
@@ -78,7 +78,7 @@ import { EnvironmentalPropInstances } from "../objects/environmental/props/Envir
 import { ENVIRONMENTAL_PROP_TYPES, type EnvironmentalPropType } from "../data/scenarioSchema";
 import CorralShelter from "./assemblies/CorralShelter";
 import { type CorralSection, corralGroundScene, corralLayouts } from "./assemblies/corralLayout";
-import { Simulation, SimulatedBird, SimulatedFarmer, StormCamera, SuppliesCamera } from "./simulation/Simulation";
+import { Simulation, SimulatedBird, SimulatedFarmer, StormCamera, SuppliesCamera, EntitiesCamera } from "./simulation/Simulation";
 import { useSimulationGatePose, useSimulationSupplyLevel, useSimulationWaterValve } from "./simulation/simulationContext";
 import { isBird } from "./simulation/stageRuntime";
 
@@ -86,7 +86,7 @@ import SystemConnectivity, { ConnectivityCamera, type ConnectivityView } from ".
 import { AirQualityCamera } from "./AirQualityPresentation";
 import { useStages } from "../state/stagesStore";
 
-export const EditorModels = memo(function EditorModels({ objects, simulation = false, sheltering, lanternIntensity = 1, corralMembers, corralRooms, corralWindows, corralWindowSides, corralSections, raining, revealHouse }: { revealHouse?: string; objects: SceneObject[]; simulation?: boolean; sheltering?: boolean; lanternIntensity?: number; corralMembers?: ReadonlySet<string>; corralRooms?: ReadonlyMap<string, string>; corralWindows?: ReadonlySet<string>; corralWindowSides?: ReadonlyMap<string, number>; corralSections?: ReadonlyMap<string, CorralSection[]>; raining?: boolean }) {
+export const EditorModels = memo(function EditorModels({ objects, simulation = false, sheltering, lanternIntensity = 1, corralMembers, corralRooms, corralWindows, corralWindowSides, corralSections, raining, revealHouse, tabletLightColor }: { tabletLightColor?: string; revealHouse?: string; objects: SceneObject[]; simulation?: boolean; sheltering?: boolean; lanternIntensity?: number; corralMembers?: ReadonlySet<string>; corralRooms?: ReadonlyMap<string, string>; corralWindows?: ReadonlySet<string>; corralWindowSides?: ReadonlyMap<string, number>; corralSections?: ReadonlyMap<string, CorralSection[]>; raining?: boolean }) {
    const gatePose = useSimulationGatePose();
    const supplyLevel = useSimulationSupplyLevel();
    const waterValve = useSimulationWaterValve();
@@ -131,12 +131,12 @@ export const EditorModels = memo(function EditorModels({ objects, simulation = f
          <ObjectAppearance group="enclosure"><EnclosureInstances gatePose={simulation ? gatePose : undefined} variant={id as EnclosureVariant} sheltered={sheltered} corralRooms={corralRooms} corralWindows={corralWindows} corralWindowSides={corralWindowSides} raining={raining} open placements={placements("enclosure", id, true).filter(p => !!corralMembers?.has(p.id) === sheltered)} /></ObjectAppearance>
       </group>))}
       {simulation && objects.filter(isBird).map(o => <SceneAssetBoundary key={o.id}><ObjectAppearance group={o.object}><SimulatedBird object={o} /></ObjectAppearance></SceneAssetBoundary>)}
-      {simulation && objects.filter(o => o.object === "farmer").map(o => <SceneAssetBoundary key={o.id}><ObjectAppearance group="farmer"><SimulatedFarmer object={o} /></ObjectAppearance></SceneAssetBoundary>)}
+      {simulation && objects.filter(o => o.object === "farmer").map(o => <SceneAssetBoundary key={o.id}><ObjectAppearance group="farmer"><SimulatedFarmer object={o} tabletLightColor={tabletLightColor} /></ObjectAppearance></SceneAssetBoundary>)}
       {objects.filter((o) => ["duck", "chicken", "farmer", "cube", "supply-system", "crop-cover"].includes(o.object) && !(simulation && (isBird(o) || o.object === "farmer"))).map((o) => <group key={o.id} userData={{ sceneObjectId: o.id }} position={o.position} rotation={[0, o.rotation * Math.PI / 180, 0]} scale={sandboxScale(objectSlot(o))}>
          <SceneAssetBoundary>
             {o.object === "duck" && <ObjectAppearance group="duck"><Duck surface={o.surface} animation={resolvedAnimation(o) as DuckAnimation} /></ObjectAppearance>}
             {o.object === "chicken" && (o.variant === "rooster" ? <ObjectAppearance group="chicken"><Rooster id={o.id} scale={1} animation={resolvedAnimation(o) as ChickenAnimation} /></ObjectAppearance> : <ObjectAppearance group="chicken"><Chicken id={o.id} scale={1} variant={o.variant === "black" ? "black" : o.variant === "brown" ? "brown" : "white"} animation={resolvedAnimation(o) as ChickenAnimation} /></ObjectAppearance>)}
-            {o.object === "farmer" && <ObjectAppearance group="farmer"><Farmer id={o.id} scale={1} surface={o.surface} animation={resolvedAnimation(o) as FarmerAnimation} /></ObjectAppearance>}
+            {o.object === "farmer" && <ObjectAppearance group="farmer"><Farmer id={o.id} scale={1} surface={o.surface} tabletLightColor={tabletLightColor} animation={resolvedAnimation(o) as FarmerAnimation} /></ObjectAppearance>}
             {o.object === "cube" && <ObjectAppearance group="cube"><TestCube /></ObjectAppearance>}
             {o.object === "crop-cover" && <ObjectAppearance group="crop-cover"><CropCover id={o.id} variant={o.variant === "garden" ? "garden" : "bed"} animation={resolvedAnimation(o) as CropCoverAnimation} rollerLift={o.rollerLift} edgeLift={o.edgeLift} sheltering={sheltering} /></ObjectAppearance>}
             {o.object === "supply-system" && <ObjectAppearance group="supply-system"><SupplySystem id={o.id} variant={o.variant === "corn" ? "corn" : "water"} animation={resolvedAnimation(o) as SupplyAnimation} readLevel={() => supplyLevel(o.id)} readValve={() => waterValve(o.id)} /></ObjectAppearance>}
@@ -301,7 +301,7 @@ function SceneWeather({ scene: source, terrainScene, lightingOnly = false, effec
    </>;
 }
 
-export default function EditorScene({ scene: authoredScene, interactive = false, simulation = false, connectivityView, cameraScope, hourTransitionSeconds = 0, celestialBodies = false, celestialOpacity = .8 }: { scene: Scenario; interactive?: boolean; simulation?: boolean; connectivityView?: ConnectivityView; cameraScope?: string; hourTransitionSeconds?: number; celestialBodies?: boolean; celestialOpacity?: number }) {
+export default function EditorScene({ scene: authoredScene, interactive = false, simulation = false, connectivityView, cameraScope, automaticCamera = true, hourTransitionSeconds = 0, celestialBodies = false, celestialOpacity = .8 }: { scene: Scenario; interactive?: boolean; simulation?: boolean; connectivityView?: ConnectivityView; cameraScope?: string; automaticCamera?: boolean; hourTransitionSeconds?: number; celestialBodies?: boolean; celestialOpacity?: number }) {
    const airQualityShot = useStages(s => simulation && !interactive ? s.database.scenarios[s.active.scenario].find(stage => stage.id === s.active.stage)?.airQualityShot : undefined);
    const [airCorralOpen, setAirCorralOpen] = useState(false);
    const scene = useMemo(() => ({ ...authoredScene, lighting: resolveLighting(authoredScene.hour, authoredScene.lighting) }), [authoredScene]);
@@ -312,13 +312,14 @@ export default function EditorScene({ scene: authoredScene, interactive = false,
    useLayoutEffect(() => {
       if (!orbit || loading?.ready === false || previousCameraScope.current === cameraScope) return;
       previousCameraScope.current = cameraScope;
+      if (!automaticCamera) return;
       // Reset the shared view before the incoming story's camera captures its starting shot.
       const damping = orbit.enableDamping;
       orbit.enableDamping = false;
       orbit.update();
       orbit.reset();
       orbit.enableDamping = damping;
-   }, [orbit, loading?.ready, cameraScope]);
+   }, [orbit, loading?.ready, cameraScope, automaticCamera]);
    const authoredCorrals = useMemo(() => corralLayouts(scene, scene.objects), [scene]);
    const supportScene = useMemo(() => corralGroundScene(scene, authoredCorrals), [scene, authoredCorrals]);
    const corralBases = useMemo(() => new Map(authoredCorrals.flatMap(c => c.members.map(id => [id, c.floorY ?? 0] as const))), [authoredCorrals]);
@@ -364,6 +365,10 @@ export default function EditorScene({ scene: authoredScene, interactive = false,
    const windy = windModeSettings(atmosphere.windMode);
    // Editor interactions use the selected mode; animated values stay inside SceneWeather.
    const sky = weatherSettings(atmosphere.weather);
+   const tabletSky = resolveTimeOfDay(scene.hour);
+   const tabletLightColor = `#${new Color(tintForWeather(tabletSky.hemisphere.sky, sky))
+      .lerp(new Color(tintForWeather(tabletSky.sun.color, sky)), sky.sun * .45)
+      .lerp(new Color("#ffffff"), .45).getHexString()}`;
    const particleWind = windy?.particles ?? atmosphere.particles.wind;
    const visible = useMemo(() => displayedObjects.filter((o) => !interactive || !state.isolated || editorLayer(o) === state.layer), [displayedObjects, interactive, state.isolated, state.layer]);
    const renderDraft = state.draft && interactive && (!debug || debugObjectEnabled(debug, state.draft.object, debugGroup(state.draft))) ? state.draft : undefined;
@@ -545,7 +550,7 @@ export default function EditorScene({ scene: authoredScene, interactive = false,
          <BaseBg scene={terrainScene} offset={scene.baseBgOffset} thickness={scene.baseBgThickness} />
    </> }];
    for (const batch of batches) parts.push({ id: batch.id, stage: batch.stage, preview: previews.get(batch.id)!, node:
-      <EditorModels revealHouse={connectivityView ? networkHouse?.id : undefined} objects={batch.objects} simulation={simulation && !interactive} corralSections={corralSections} corralMembers={corralMembers} corralRooms={corralRooms} corralWindows={corralWindows} corralWindowSides={corralWindowSides} raining={sky.rain} lanternIntensity={scene.lighting?.lanternIntensity} sheltering={atmosphere.weather === "hail" || atmosphere.weather === "hailstorm"} /> });
+      <EditorModels tabletLightColor={tabletLightColor} revealHouse={connectivityView ? networkHouse?.id : undefined} objects={batch.objects} simulation={simulation && !interactive} corralSections={corralSections} corralMembers={corralMembers} corralRooms={corralRooms} corralWindows={corralWindows} corralWindowSides={corralWindowSides} raining={sky.rain} lanternIntensity={scene.lighting?.lanternIntensity} sheltering={atmosphere.weather === "hail" || atmosphere.weather === "hailstorm"} /> });
    if (!debug?.hiddenLayers.includes("structures") && !debug?.hiddenGroups.includes("enclosure")) {
       parts.push({ id: "corral-roofs", stage: "structures", preview: terrainPreview, node: <ObjectAppearance group="enclosure">
          {corrals.filter(corral => corral.members.some(id => mountedIds.has(id))).map(layout => <CorralShelter key={`${airQualityShot ? "air" : "default"}:${layout.id}`} layout={layout} previewInside={airQualityShot && layout.id === networkCorral?.id ? airQualityShot === "corral" || airCorralOpen : connectivityView === "farm" && layout.id === networkCorral?.id ? true : undefined} />)}
@@ -590,10 +595,11 @@ export default function EditorScene({ scene: authoredScene, interactive = false,
          {connectivityView && <SystemConnectivity view={connectivityView} objects={groundedObjects} corral={networkCorral} house={networkHouse} />}
       </Bounds>
       {loading?.ready !== false && <Fragment key={cameraScope}>
-         {!connectivityView && <StormCamera />}
-         <ConnectivityCamera view={connectivityView} corral={networkCorral} house={networkHouse} />
-         <AirQualityCamera mode={airQualityShot} corral={networkCorral} house={networkHouse} onReveal={setAirCorralOpen} />
-         {!connectivityView && <SuppliesCamera />}
+         {automaticCamera && !connectivityView && <StormCamera />}
+         {automaticCamera && <ConnectivityCamera view={connectivityView} corral={networkCorral} house={networkHouse} />}
+         <AirQualityCamera mode={airQualityShot} corral={networkCorral} house={networkHouse} onReveal={setAirCorralOpen} automatic={automaticCamera} />
+         {automaticCamera && !connectivityView && <SuppliesCamera />}
+         {automaticCamera && !connectivityView && <EntitiesCamera />}
       </Fragment>}
       {litterPainting && Object.entries(litterDraft ?? resolveLitterZones(scene)).filter(([, enabled]) => enabled).map(([key]) => {
          const [x, z] = key.split(",").map(Number);

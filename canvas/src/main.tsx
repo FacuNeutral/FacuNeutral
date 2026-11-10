@@ -8,10 +8,11 @@ import { BrowserRouter, useLocation } from "react-router-dom";
 import { initializeCanvasCache } from "./application/canvas/core/persistentSceneCache";
 import QuickRenderControls from "./application/canvas/ui/QuickRenderControls";
 import "./styles/index.css";
+import { loadAppearanceSettings } from "./application/canvas/state/appearanceSettings";
 
 void initializeCanvasCache();
 // eslint-disable-next-line react-refresh/only-export-components -- Entry point owns the lazy application mount.
-const App = lazy(() => import("./App.tsx"));
+const App = lazy(async () => { await loadAppearanceSettings(); return import("./App.tsx"); });
 
 // eslint-disable-next-line react-refresh/only-export-components -- Startup controls must mount before App imports.
 function DevelopmentControls() {

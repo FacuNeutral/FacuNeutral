@@ -17,8 +17,7 @@ export function vegetationPlacements({ tiles, cellAt, heightAt, includeCell, rel
    const count = Math.max(1, Math.min(MAX_TILES, Math.round(tiles))), start = -Math.floor(count / 2);
    for (let x = start; x < start + count; x++) for (let z = start; z < start + count; z++) {
       const cell = cellAt?.(x, z), type = cell?.vegetation;
-      if (!type || cell.present === false || (includeCell && !includeCell(x, z))) continue;
-      const stage = (vegetationStages(type) ? cell.growth ?? 0 : 0) as VegetationStage;
+      if (!cell || (!type && !cell.overgrown) || cell.present === false || (includeCell && !includeCell(x, z))) continue;
       const angle = (cell.orientation ?? 0) * Math.PI / 180;
       const add = (kind: TerrainVegetation, state: VegetationStage, px: number, pz: number, scale: number, spin: number) => {
          const rx = px * Math.cos(angle) + pz * Math.sin(angle), rz = -px * Math.sin(angle) + pz * Math.cos(angle);
@@ -26,6 +25,20 @@ export function vegetationPlacements({ tiles, cellAt, heightAt, includeCell, rel
          if (cell.waterLevel !== undefined && h < cell.waterLevel + 0.015) return;
          result.push({ type: kind, stage: state, position: [x * TILE_SIZE + rx, h + 0.004, z * TILE_SIZE + rz], rotationY: angle + spin, scale });
       };
+      if (cell.overgrown) {
+         const patchSeed = x * 43 + z * 113;
+         for (let row = 0; row < 6; row++) for (let col = 0; col < 6; col++) {
+            const i = patchSeed + row * 6 + col;
+            const px = (col - 2.5) * 0.19 + (noise(i) - 0.5) * 0.09;
+            const pz = (row - 2.5) * 0.19 + (noise(i + 60) - 0.5) * 0.09;
+            const edge = row === 0 || row === 5 || col === 0 || col === 5;
+            add("tall-grass", edge ? 2 : 3, px, pz, 1.55 + noise(i + 120) * 0.45, noise(i + 180) * Math.PI * 2);
+         }
+         add("seed-heads", 0, -0.25, 0.31, 1.55, noise(patchSeed) * Math.PI * 2);
+         add("flower-spikes", 0, 0.34, -0.22, 1.35, noise(patchSeed + 1) * Math.PI * 2);
+      }
+      if (!type) continue;
+      const stage = (vegetationStages(type) ? cell.growth ?? 0 : 0) as VegetationStage;
       if (type === "tomatoes") {
          add(type, stage, -0.26, 0.22, 1, 0.4); add(type, stage, 0.23, -0.24, 1.08, 2.7);
       } else if (type === "sunflowers-dirt") {

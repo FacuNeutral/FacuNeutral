@@ -34,6 +34,7 @@
 @keyframes weather-rain { 0% { transform: translate(2px, -5px); opacity: 0; } 20%, 65% { opacity: .8; } 100% { transform: translate(-6px, 21px); opacity: 0; } }
 @keyframes weather-lightning { 0%, 68%, 77%, 100% { opacity: 0; } 70%, 74% { opacity: 1; } }
 @keyframes weather-arrive { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
+.environment-designer[data-loading="true"][data-introduction="true"] .story-weather::before { background: #3de0c5; box-shadow: 0 0 16px #3de0c5; }
 .environment-designer[data-loading="true"] .story-weather > * { visibility: hidden; }
 .environment-designer[data-loading="true"] .story-weather::after { content: ""; position: absolute; inset: 12px; border-radius: 12px; background: linear-gradient(100deg, #30353b 20%, #4a5058 48%, #30353b 76%); background-size: 200% 100%; animation: weather-skeleton 1.9s ease-in-out infinite; }
 .environment-designer[data-loading="false"] .story-weather-copy { animation: weather-reveal 400ms ease-out both; }

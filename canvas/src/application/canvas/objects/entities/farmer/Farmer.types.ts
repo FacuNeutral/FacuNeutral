@@ -22,6 +22,8 @@ export interface FarmerProps {
    rotationY?: number;
    /** Uniform scale. At 1 the farmer is ~2.3 world units tall. */
    scale?: number;
+   /** Environmental tint for the light emitted by the tablet. */
+   tabletLightColor?: string;
    /** Animation clip to loop. */
    animation?: FarmerAnimation;
    /** A new stage starts directly in its authored pose. */

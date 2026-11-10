@@ -2,15 +2,16 @@
 //* @context Canvas
 //* @utility Female farmer loaded from a skinned GLB. Local origin between the feet, facing +X, Y up.
 
-import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useAnimations, useGLTF } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
 import { clone } from "three/examples/jsm/utils/SkeletonUtils.js";
-import { LoopOnce, LoopRepeat, MathUtils, Mesh, Vector3, type AnimationAction, type Group, type MeshStandardMaterial, type PointLight } from "three";
+import { Color, LoopOnce, LoopRepeat, MathUtils, Mesh, ShaderChunk, Vector3, type AnimationAction, type Group, type MeshStandardMaterial, type PointLight } from "three";
 import { farmerModelUrl } from "../../../assets/manifest";
 import { buildFarmerClips, getHerdingPose } from "./Farmer.clips";
 import { findFarmerBone, TABLET_PALM_OFFSET, TABLET_ROTATION } from "./Farmer.supplyClips";
 import { HERDING_WALK_RATE, SACK_FADE_SECONDS, type FarmerProps } from "./Farmer.types";
+import { createDashboardTexture } from "../../../shared/dashboardTexture";
 import { useSurface } from "../../../shared/surface";
 import { useFarmerBlink } from "./useFarmerBlink";
 import Chicken from "../chicken/Chicken";
@@ -22,7 +23,7 @@ const MODEL_HEIGHT = 2.3;
 const MODEL_YAW = 0;
 const TABLET_BRIGHTNESS = 1.4;
 
-export default function Farmer({ id = "farmer", position = [0, 0, 0], rotationY = 0, scale = ENTITY_GROWTH * 0.85, animation = "idle", poseCycle = 0, herdingSeconds = 1, walkRate = 1, herdingWalkRate = HERDING_WALK_RATE, interactionTime, surface, onSelect }: FarmerProps) {
+export default function Farmer({ id = "farmer", position = [0, 0, 0], rotationY = 0, scale = ENTITY_GROWTH * 0.85, animation = "idle", poseCycle = 0, herdingSeconds = 1, walkRate = 1, herdingWalkRate = HERDING_WALK_RATE, interactionTime, surface, tabletLightColor = "#e6f2ff", onSelect }: FarmerProps) {
    const { scene, animations } = useGLTF(farmerModelUrl);
    const model = useMemo(() => {
       const root = clone(scene);
@@ -40,8 +41,27 @@ export default function Farmer({ id = "farmer", position = [0, 0, 0], rotationY 
    const sack = useRef<Group>(null);
    const heldChicken = useRef<Group>(null);
    const tablet = useRef<Group>(null);
+   const dashboard = useMemo(() => {
+      const texture = createDashboardTexture(false);
+      texture.center.set(.5, .5);
+      texture.rotation = Math.PI / 2;
+      return texture;
+   }, []);
+   useEffect(() => () => dashboard.dispose(), [dashboard]);
    const tabletScreen = useRef<MeshStandardMaterial>(null);
    const tabletLight = useRef<PointLight>(null);
+   const [initialTabletLightColor] = useState(tabletLightColor);
+   const tabletLightTint = useMemo(() => new Color(tabletLightColor), [tabletLightColor]);
+   const tabletLightPosition = useMemo(() => ({ value: new Vector3(1e6, 1e6, 1e6) }), []);
+   const configureTabletScreen = useMemo(() => (shader: { uniforms: Record<string, { value: unknown }>; fragmentShader: string }) => {
+      shader.uniforms.tabletLightPosition = tabletLightPosition;
+      const lights = ShaderChunk.lights_fragment_begin.replace(
+         "getPointLightInfo( pointLight, geometryPosition, directLight );",
+         "getPointLightInfo( pointLight, geometryPosition, directLight );\n      if ( distance( pointLight.position, tabletLightPosition ) < 0.001 ) directLight.color *= 0.15;",
+      );
+      shader.fragmentShader = shader.fragmentShader.replace("void main() {", "uniform vec3 tabletLightPosition;\nvoid main() {")
+         .replace("#include <lights_fragment_begin>", lights);
+   }, [tabletLightPosition]);
    const reducedMotion = useMemo(() => typeof matchMedia !== "undefined" && matchMedia("(prefers-reduced-motion: reduce)"), []);
    const grip = useMemo(() => ({
       left: findFarmerBone(model, "LeftHand"), right: findFarmerBone(model, "RightHand"),
@@ -121,7 +141,7 @@ export default function Farmer({ id = "farmer", position = [0, 0, 0], rotationY 
       if (progress === 1) actions.walk?.setEffectiveTimeScale(1);
    });
 
-   useFrame(({ clock }) => {
+   useFrame(({ clock, camera }, delta) => {
       if (baseAnimation === "pour-corn" || baseAnimation === "press-water") {
          const time = interactionTime?.();
          const action = actions[baseAnimation];
@@ -145,7 +165,11 @@ export default function Farmer({ id = "farmer", position = [0, 0, 0], rotationY 
          tablet.current.position.add(TABLET_PALM_OFFSET);
          const glow = reducedMotion && reducedMotion.matches ? .5 : .5 + .5 * Math.sin(clock.elapsedTime * Math.PI / 2);
          if (tabletScreen.current) tabletScreen.current.emissiveIntensity = TABLET_BRIGHTNESS * (.16 + glow * .2);
-         if (tabletLight.current) tabletLight.current.intensity = TABLET_BRIGHTNESS * (.035 + glow * .055);
+         if (tabletLight.current) {
+            tabletLight.current.intensity = TABLET_BRIGHTNESS * (.035 + glow * .055);
+            tabletLight.current.color.lerp(tabletLightTint, 1 - Math.exp(-delta * 2));
+            tabletLight.current.getWorldPosition(tabletLightPosition.value).applyMatrix4(camera.matrixWorldInverse);
+         }
       }
       if (!sack.current) return;
       grip.right.getWorldPosition(grip.other);
@@ -190,21 +214,9 @@ export default function Farmer({ id = "farmer", position = [0, 0, 0], rotationY 
                </mesh>
                <mesh position={[0, .01, 0]}>
                   <boxGeometry args={[.137, .004, .207]} />
-                  <meshStandardMaterial ref={tabletScreen} color="#dec5a3" emissive="#ffab50" emissiveIntensity={TABLET_BRIGHTNESS * .26} roughness={.3} />
+                  <meshStandardMaterial ref={tabletScreen} color="#ffffff" map={dashboard} emissive="#a5fff0" emissiveMap={dashboard} emissiveIntensity={TABLET_BRIGHTNESS * .26} roughness={.8} onBeforeCompile={configureTabletScreen} />
                </mesh>
-               <pointLight ref={tabletLight} position={[0, .06, 0]} color="#ffb45e" intensity={TABLET_BRIGHTNESS * .0625} distance={1.05} />
-               <mesh position={[-.036, .013, 0]}>
-                  <boxGeometry args={[.034, .002, .18]} />
-                  <meshStandardMaterial color="#214955" />
-               </mesh>
-               <mesh position={[.022, .013, -.047]}>
-                  <boxGeometry args={[.064, .002, .07]} />
-                  <meshStandardMaterial color="#eab265" />
-               </mesh>
-               <mesh position={[.022, .013, .047]}>
-                  <boxGeometry args={[.064, .002, .07]} />
-                  <meshStandardMaterial color="#7bc2d2" />
-               </mesh>
+               <pointLight ref={tabletLight} position={[0, .06, 0]} color={initialTabletLightColor} intensity={TABLET_BRIGHTNESS * .0625} distance={1.05} />
             </group>}
             {(animation === "hold-chicken" || animation === "hold-chicken-walk") && <group ref={heldChicken} name="held-white-hen"><Chicken scale={.29} variant="white" animation="idle" rotationY={Math.PI / 2} /></group>}
             {showSack && <group ref={sack} name="burlap-corn-sack"><CornSack /></group>}

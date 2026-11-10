@@ -1,0 +1,150 @@
+{
+  "quality": "low",
+  "corralPaint": {
+    "walls": false,
+    "roof": false,
+    "floor": false
+  },
+  "tunings": {
+    "grass": {
+      "hue": 15,
+      "brightness": 0.75
+    },
+    "dirt": {
+      "hue": 4,
+      "brightness": 0.82
+    },
+    "stone": {
+      "hue": 0,
+      "brightness": 1
+    },
+    "straw": {
+      "hue": 1,
+      "brightness": 0.56
+    },
+    "water": {
+      "hue": -31,
+      "brightness": 0.63
+    },
+    "duck": {
+      "hue": 0,
+      "brightness": 1
+    },
+    "chicken": {
+      "hue": 0,
+      "brightness": 1
+    },
+    "farmer": {
+      "hue": 0,
+      "brightness": 1
+    },
+    "round-leaf": {
+      "hue": 0,
+      "brightness": 1
+    },
+    "long-leaf": {
+      "hue": -5,
+      "brightness": 1.5
+    },
+    "rock": {
+      "hue": 138,
+      "brightness": 1.26
+    },
+    "tree": {
+      "hue": -2,
+      "brightness": 1.27,
+      "darkGreenLift": 0.99,
+      "nightHue": -7,
+      "nightBrightness": 0.79,
+      "nightDarkGreenLift": 1.01
+    },
+    "flowers": {
+      "hue": 0,
+      "brightness": 1
+    },
+    "house": {
+      "hue": -3,
+      "brightness": 0.93
+    },
+    "nesting-box": {
+      "hue": 0,
+      "brightness": 1
+    },
+    "supply-system": {
+      "hue": -6,
+      "brightness": 1.03
+    },
+    "crop-cover": {
+      "hue": 0,
+      "brightness": 1
+    },
+    "enclosure": {
+      "hue": -6,
+      "brightness": 0.6
+    },
+    "cube": {
+      "hue": 0,
+      "brightness": 1
+    },
+    "bags-chest": {
+      "hue": 7,
+      "brightness": 1.15
+    },
+    "chicken-cage": {
+      "hue": 3,
+      "brightness": 1
+    },
+    "feathers-bag": {
+      "hue": 0,
+      "brightness": 1
+    },
+    "rack": {
+      "hue": 3,
+      "brightness": 1.35
+    },
+    "straw-stack": {
+      "hue": 0,
+      "brightness": 1
+    },
+    "tools": {
+      "hue": 3,
+      "brightness": 1.2
+    },
+    "fan": {
+      "hue": 0,
+      "brightness": 1
+    },
+    "path-lantern": {
+      "hue": 0,
+      "brightness": 1
+    },
+    "sensor-01": {
+      "hue": 0,
+      "brightness": 1
+    },
+    "sensor-02": {
+      "hue": 0,
+      "brightness": 1
+    },
+    "sensor-camera": {
+      "hue": 0,
+      "brightness": 1
+    },
+    "rock-moss": {
+      "hue": -18,
+      "brightness": 1.21
+    },
+    "supply-metal": {
+      "hue": 165,
+      "brightness": 0.58,
+      "metalness": 0.72,
+      "roughness": 0.31,
+      "reflection": 1.18,
+      "textureStrength": 0.83
+    },
+    "enclosure-metal": {
+      "hue": 0,
+      "brightness": 1
+    }
+  }
+}
