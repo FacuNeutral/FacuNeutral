@@ -5,12 +5,14 @@ import FarmCameraFeed from "../core/FarmCameraFeed";
 import { DEFAULT_LOADING, LOADING_STAGES, loadingObjectBatches } from "../core/loadingPolicy";
 import { objectLoadingPreview, terrainLoadingPreview } from "../core/loadingPreview";
 import { SceneAssetBoundary, useLoadingSession } from "../core/loadingContext";
-import { useSceneOptimization, useOptimizationResidency, partitionOptimizedObjects } from "./useSceneOptimization";
+import { useGeometryScene, useSceneOptimization, useOptimizationResidency, partitionOptimizedObjects } from "./useSceneOptimization";
 import { OptimizationOutlines } from "./SceneOptimization";
 import { Fragment, memo, useRef, useEffect, useLayoutEffect, useState, useCallback, useMemo } from "react";
 import type { OrbitControls } from "three-stdlib";
-import { Bounds, Edges, useBounds } from "@react-three/drei";
-import { Box3, BufferGeometry, Color, EdgesGeometry, Float32BufferAttribute, Group, InstancedMesh, LineBasicMaterial, LineSegments, Matrix4, Mesh, Plane, Vector3 } from "three";
+import { Bounds, Edges, useBounds, useGLTF } from "@react-three/drei";
+import { farmerModelUrl, henModelUrl, roosterModelUrl, duckModelUrl } from "../assets/manifest";
+import { prepareStoryLighting, prepareStoryModel } from "../core/prepareEffects";
+import { Box3, BufferGeometry, Color, EdgesGeometry, Float32BufferAttribute, Group, InstancedMesh, LineBasicMaterial, LineSegments, Material, Matrix4, Mesh, Plane, Vector3 } from "three";
 import { useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
 import { useEditorStore } from "@/zustand/editor/editor.store";
 import type { SceneObject, Scenario } from "../data/scenarioSchema";
@@ -87,6 +89,31 @@ import SystemConnectivity, { ConnectivityCamera, type ConnectivityView } from ".
 import { AirQualityCamera } from "./AirQualityPresentation";
 import { useStages } from "../state/stagesStore";
 
+function StoryModelPreload({ url }: { url: string }) {
+   // Match each model's individual useGLTF cache key; never mount a second actor.
+   const asset = useGLTF(url);
+   const { gl, scene, camera } = useThree();
+   const loading = useLoadingSession();
+   const pending = useRef<Promise<void> | null>(null);
+   const prepareLoading = useCallback(() => pending.current ??= prepareStoryModel(gl, scene, camera, asset.scene), [gl, scene, camera, asset.scene]);
+   // A persistent viewport may enter the designer after its initial loader retired.
+   useEffect(() => { if (loading?.ready) void prepareLoading().catch(error => console.error("Story model preparation failed", error)); }, [loading?.ready, prepareLoading]);
+   const preparation = useMemo(() => ({ prepareLoading }), [prepareLoading]);
+   return <group userData={preparation} />;
+}
+
+function StoryLightingPreload() {
+   const { gl, scene, camera } = useThree();
+   const loading = useLoadingSession();
+   const pending = useRef<Promise<void> | null>(null);
+   const retained = useRef<Material[]>([]);
+   useEffect(() => () => { retained.current.splice(0).forEach(material => material.dispose()); }, []);
+   const prepareLoading = useCallback(() => pending.current ??= prepareStoryLighting(gl, scene, camera, retained.current), [gl, scene, camera]);
+   useEffect(() => { if (loading?.ready) void prepareLoading().catch(error => console.error("Story lighting preparation failed", error)); }, [loading?.ready, prepareLoading]);
+   const preparation = useMemo(() => ({ prepareLoading }), [prepareLoading]);
+   return <group userData={preparation} />;
+}
+
 export const EditorModels = memo(function EditorModels({ objects, simulation = false, sheltering, lanternIntensity = 1, corralMembers, corralRooms, corralWindows, corralWindowSides, corralSections, raining, revealHouse, tabletLightColor }: { tabletLightColor?: string; revealHouse?: string; objects: SceneObject[]; simulation?: boolean; sheltering?: boolean; lanternIntensity?: number; corralMembers?: ReadonlySet<string>; corralRooms?: ReadonlyMap<string, string>; corralWindows?: ReadonlySet<string>; corralWindowSides?: ReadonlyMap<string, number>; corralSections?: ReadonlyMap<string, CorralSection[]>; raining?: boolean }) {
    const gatePose = useSimulationGatePose();
    const supplyLevel = useSimulationSupplyLevel();
@@ -144,6 +171,11 @@ export const EditorModels = memo(function EditorModels({ objects, simulation = f
          </SceneAssetBoundary>
       </group>)}
    </>;
+}, (previous, next) => {
+   const { objects: before, ...beforeOptions } = previous;
+   const { objects: after, ...afterOptions } = next;
+   return before.length === after.length && before.every((object, index) => object === after[index])
+      && Object.entries(afterOptions).every(([key, value]) => beforeOptions[key as keyof typeof beforeOptions] === value);
 });
 
 function SceneCamera({ scene, objects }: { scene: Scenario; objects: SceneObject[] }) {
@@ -322,10 +354,11 @@ export default function EditorScene({ scene: authoredScene, interactive = false,
       orbit.reset();
       orbit.enableDamping = damping;
    }, [orbit, loading?.ready, cameraScope, automaticCamera]);
-   const authoredCorrals = useMemo(() => corralLayouts(scene, scene.objects), [scene]);
-   const supportScene = useMemo(() => corralGroundScene(scene, authoredCorrals), [scene, authoredCorrals]);
+   const geometryScene = useGeometryScene(scene);
+   const authoredCorrals = useMemo(() => corralLayouts(geometryScene, geometryScene.objects), [geometryScene]);
+   const supportScene = useMemo(() => corralGroundScene(geometryScene, authoredCorrals), [geometryScene, authoredCorrals]);
    const corralBases = useMemo(() => new Map(authoredCorrals.flatMap(c => c.members.map(id => [id, c.floorY ?? 0] as const))), [authoredCorrals]);
-   const optimization = useSceneOptimization(scene);
+   const optimization = useSceneOptimization(geometryScene);
    const terrainScene = optimization.renderedScene;
    const residencyRevision = useMemo(() => [terrainScene, optimization.showOutlines, scene.objects], [terrainScene, optimization.showOutlines, scene.objects]);
    useOptimizationResidency(residencyRevision);
@@ -374,15 +407,26 @@ export default function EditorScene({ scene: authoredScene, interactive = false,
    const particleWind = windy?.particles ?? atmosphere.particles.wind;
    const visible = useMemo(() => displayedObjects.filter((o) => !interactive || !state.isolated || editorLayer(o) === state.layer), [displayedObjects, interactive, state.isolated, state.layer]);
    const renderDraft = state.draft && interactive && (!debug || debugObjectEnabled(debug, state.draft.object, debugGroup(state.draft))) ? state.draft : undefined;
-   const objects = useMemo(() => (renderDraft ? [...visible.filter((o) => o.id !== renderDraft.id), renderDraft] : visible).map(o => mountSensorOnNearbyWall(scene, o)), [visible, renderDraft, scene]);
+   const objects = useMemo(() => (renderDraft ? [...visible.filter((o) => o.id !== renderDraft.id), renderDraft] : visible).map(o => mountSensorOnNearbyWall(geometryScene, o)), [visible, renderDraft, geometryScene]);
    const objectsById = useMemo(() => new Map(objects.map(object => [object.id, object])), [objects]);
    // Ground support depends on terrain, never on the animated atmosphere.
-   const groundedObjects = useMemo(() => objects.map((o) => ({ ...o, position: [o.position[0], o.position[1] + (corralBases.get(o.id) ?? objectTerrainSupport(supportScene, o).height), o.position[2]] as SceneObject["position"] })), [objects, supportScene, corralBases]);
+   // Grounding is cached only for the current terrain and structural floor heights.
+   // eslint-disable-next-line react-hooks/exhaustive-deps
+   const groundedCache = useMemo(() => new WeakMap<SceneObject, SceneObject>(), [supportScene, corralBases]);
+   const groundObject = useCallback((object: SceneObject) => {
+      let grounded = groundedCache.get(object);
+      if (!grounded) {
+         grounded = { ...object, position: [object.position[0], object.position[1] + (corralBases.get(object.id) ?? objectTerrainSupport(supportScene, object).height), object.position[2]] };
+         groundedCache.set(object, grounded);
+      }
+      return grounded;
+   }, [groundedCache, corralBases, supportScene]);
+   const groundedObjects = useMemo(() => objects.map(groundObject), [objects, groundObject]);
    const networkHouse = groundedObjects.find(object => object.object === "house");
    const networkCorral = authoredCorrals[0];
    // eslint-disable-next-line react-hooks/exhaustive-deps
    const optimizedObjects = useMemo(() => partitionOptimizedObjects(groundedObjects, optimization), [groundedObjects, optimization.reduced, optimization.functional, optimization.renderedScene, optimization.showOutlines, optimization.keep.minX, optimization.keep.maxX, optimization.keep.minZ, optimization.keep.maxZ]);
-   const corrals = useMemo(() => corralLayouts(scene, groundedObjects), [scene, groundedObjects]);
+   const corrals = useMemo(() => corralLayouts(geometryScene, geometryScene.objects.map(groundObject)), [geometryScene, groundObject]);
    const corralSections = useMemo(() => new Map(corrals.flatMap(c => c.sections ?? [])), [corrals]);
    const corralMembers = useMemo(() => new Set(corrals.flatMap(corral => corral.members)), [corrals]);
    const corralRooms = useMemo(() => new Map(corrals.flatMap(corral => corral.members.map(id => [id, corral.id] as const))), [corrals]);
@@ -447,7 +491,7 @@ export default function EditorScene({ scene: authoredScene, interactive = false,
    };
    const litterPainting = interactive && state.mode === "global" && state.navigationTool === "edit" && state.litterPaint !== "off";
    const [litterDraft, setLitterDraft] = useState<Record<string, boolean> | null>(null);
-   const litterZones = litterDraft ?? resolveLitterZones(terrainScene);
+   const litterZones = useMemo(() => litterDraft ?? resolveLitterZones(terrainScene), [litterDraft, terrainScene]);
    const litterScene = useMemo(() => {
       const terrainCells = { ...terrainScene.terrainCells };
       for (const [key, cell] of Object.entries(supportScene.terrainCells ?? {})) {
@@ -455,6 +499,7 @@ export default function EditorScene({ scene: authoredScene, interactive = false,
       }
       return { ...terrainScene, terrainCells };
    }, [terrainScene, supportScene.terrainCells]);
+   const litterRenderScene = useMemo(() => ({ ...litterScene, penLitter: { ...(geometryScene.penLitter ?? DEFAULT_PEN_LITTER), zones: litterZones } }), [litterScene, geometryScene.penLitter, litterZones]);
 
    const litterStroke = useRef<{ scenarioId: Scenario["id"]; zones: Record<string, boolean>; settings: NonNullable<Scenario["penLitter"]> } | null>(null);
    const paintLitter = (e: ThreeEvent<PointerEvent>) => {
@@ -552,7 +597,7 @@ export default function EditorScene({ scene: authoredScene, interactive = false,
          <BaseBg scene={terrainScene} offset={scene.baseBgOffset} thickness={scene.baseBgThickness} />
    </> }];
    for (const batch of batches) parts.push({ id: batch.id, stage: batch.stage, preview: previews.get(batch.id)!, node:
-      <EditorModels tabletLightColor={tabletLightColor} revealHouse={connectivityView ? networkHouse?.id : undefined} objects={batch.objects} simulation={simulation && !interactive} corralSections={corralSections} corralMembers={corralMembers} corralRooms={corralRooms} corralWindows={corralWindows} corralWindowSides={corralWindowSides} raining={sky.rain} lanternIntensity={scene.lighting?.lanternIntensity} sheltering={atmosphere.weather === "hail" || atmosphere.weather === "hailstorm"} /> });
+      <EditorModels tabletLightColor={batch.objects.some(object => object.object === "farmer") ? tabletLightColor : undefined} revealHouse={connectivityView ? networkHouse?.id : undefined} objects={batch.objects} simulation={simulation && !interactive} corralSections={corralSections} corralMembers={corralMembers} corralRooms={corralRooms} corralWindows={corralWindows} corralWindowSides={corralWindowSides} raining={sky.rain} lanternIntensity={scene.lighting?.lanternIntensity} sheltering={atmosphere.weather === "hail" || atmosphere.weather === "hailstorm"} /> });
    if (!debug?.hiddenLayers.includes("structures") && !debug?.hiddenGroups.includes("enclosure")) {
       parts.push({ id: "corral-roofs", stage: "structures", preview: terrainPreview, node: <ObjectAppearance group="enclosure">
          {corrals.filter(corral => corral.members.some(id => mountedIds.has(id))).map(layout => <CorralShelter key={`${airQualityShot ? "air" : "default"}:${layout.id}`} layout={layout} previewInside={airQualityShot && layout.id === networkCorral?.id ? airQualityShot === "corral" || airCorralOpen : connectivityView === "farm" && layout.id === networkCorral?.id ? true : undefined} />)}
@@ -560,12 +605,14 @@ export default function EditorScene({ scene: authoredScene, interactive = false,
    }
    parts.push({ id: "decoration", stage: "environment", preview: terrainPreview, node: <>
          {scene.stoneBorder && !optimization.functional && !debug?.hideBorders && !debug?.hiddenLayers.includes("environment") && <TerrainStoneBorder scene={optimization.borderScene} />}
-         {!debug?.plainGround && !debug?.hiddenLayers.includes("environment") && !debug?.hiddenGroups.includes("pen-litter") && <PenLitter scene={{ ...litterScene, penLitter: { ...(scene.penLitter ?? DEFAULT_PEN_LITTER), zones: litterZones } }} />}
+         {!debug?.plainGround && !debug?.hiddenLayers.includes("environment") && !debug?.hiddenGroups.includes("pen-litter") && <PenLitter scene={litterRenderScene} />}
          <OptimizationOutlines objects={optimizedObjects.outlined} color={scene.loading?.color ?? DEFAULT_LOADING.color} lineWidth={optimization.lineWidth} corralMembers={corralMembers}
             corrals={optimization.showOutlines ? corrals.filter(corral => !corral.members.some(id => mountedIds.has(id))) : []} />
          <PathLantern placements={lanterns} intensity={scene.lighting?.lanternIntensity} />
    </> });
    parts.push({ id: "atmosphere", stage: "atmosphere", preview: terrainPreview, node: <>
+      {simulation && [farmerModelUrl, henModelUrl, roosterModelUrl, duckModelUrl].map(url => <SceneAssetBoundary key={url}><StoryModelPreload url={url} /></SceneAssetBoundary>)}
+      {simulation && <StoryLightingPreload />}
       <SceneWeather scene={scene} terrainScene={terrainScene} effectsOnly bloom={!connectivityView} hourTransitionSeconds={hourTransitionSeconds} lightingSource={authoredScene.lighting} cameraFeed={simulation && !interactive} />
       {effect("particles") && atmosphere.particles.enabled && atmosphere.particles.amount > 0 && <WindParticles tiles={scene.tiles} hour={scene.hour} amount={Math.min(1, atmosphere.particles.amount * (windy?.amount ?? 1))} wind={particleWind} seed={scene.seed} lighting={scene.lighting} />}
    </> });

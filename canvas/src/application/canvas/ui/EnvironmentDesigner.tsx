@@ -512,7 +512,9 @@ export default function EnvironmentDesigner({ children, production = false }: { 
    const nextScenario = scenarios.find(entry => entry.id === scenario.nextScenarioId);
    const destinationScenario = nextScenario ?? scenarios.find(entry => entry.id === story.initialScenarioId);
    useEffect(() => {
-      if (!reviewRemaining) return;
+      if (!no3D) void import("../assets/manifest").then(module => module.preloadStoryScene()).catch(error => console.error("Story asset preload failed", error));
+   }, [no3D]);
+   useEffect(() => {
       const nextScenario = step.nextStepId ? scenario : destinationScenario;
       const nextStep = nextScenario?.steps.find(entry => entry.id === (step.nextStepId ?? nextScenario.initialStepId));
       if (!nextScenario || !nextStep) return;
@@ -522,10 +524,9 @@ export default function EnvironmentDesigner({ children, production = false }: { 
       const resource = portraitResource(nextPortrait.playback, resolveReducedPortrait);
       const urls = new Set([resource.base, ...resource.clips.flatMap(clip => clip.frames.map(frame => frame.src))]);
       urls.forEach(src => { const image = new Image(); image.src = src; void image.decode().catch(() => {}); });
-      if (!no3D) void import("../assets/manifest").then(module => module.preloadStoryScene()).catch(() => {});
       // Preload once on entry without activating or advancing the destination simulation.
       // eslint-disable-next-line react-hooks/exhaustive-deps
-   }, [reviewKey, reviewRemaining > 0, no3D, stageDatabase, portraitDatabase]);
+   }, [reviewKey, no3D, stageDatabase, portraitDatabase]);
    const continuesScenario = !!step.nextStepId;
    const chooseScenario = (id: string) => {
       const next = scenarios.find(entry => entry.id === id)!;

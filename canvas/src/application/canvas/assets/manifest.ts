@@ -32,7 +32,7 @@ export const roosterModelUrl = new URL("./models/entities/rooster.glb", import.m
 // User-provided textured and animated farmer GLB.
 export const farmerModelUrl = new URL("./models/entities/farmer.glb", import.meta.url).href;
 
-/** Reuse the shared scene's loader cache during the current stage's review timer. */
+/** Start filling the shared loader cache while the introduction is visible. */
 export async function preloadStoryScene() {
    const { useGLTF } = await import("@react-three/drei");
    [farmerModelUrl, henModelUrl, roosterModelUrl, duckModelUrl]

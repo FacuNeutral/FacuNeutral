@@ -56,9 +56,13 @@ try {
    benchmarkUrl.searchParams.set("renderMode", "full");
    benchmarkUrl.searchParams.set("effectsMode", "full");
    benchmarkUrl.searchParams.set("canvasSection", "designer");
-   await page.goto(benchmarkUrl.href, { waitUntil: "networkidle", timeout: 120_000 });
+   // The application polls live sensors; scene readiness is checked explicitly below.
+   await page.goto(benchmarkUrl.href, { waitUntil: "domcontentloaded", timeout: 120_000 });
    await page.getByRole("button", { name: "Debugging", exact: true }).click({ timeout: 120_000 });
    await page.waitForFunction(() => window.__canvasDebug?.metrics, undefined, { timeout: 120_000 });
+   // Metrics start before progressive construction finishes. Measure the resident
+   // scene rather than a changing mix of terrain, objects and loading effects.
+   await page.waitForFunction(() => performance.getEntriesByName("canvas-loading-complete").length > 0, undefined, { timeout: 180_000 });
    console.log(`Warming up for ${warmupMs / 1000}s; measuring for ${durationMs / 1000}s...`);
    await page.waitForTimeout(warmupMs);
    const initialHandle = await page.evaluateHandle(() => window.__canvasDebug);

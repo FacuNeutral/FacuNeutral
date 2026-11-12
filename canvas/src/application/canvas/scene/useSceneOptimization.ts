@@ -6,6 +6,18 @@ import { sceneBounds } from "./terrain/sceneBounds";
 import { containsCell, DEFAULT_OPTIMIZATION, functionalBounds, isFunctionalObjectSupported, isProtectedObject, optimizationPolicy, protectedBounds } from "./optimization";
 import { useQuickRenderSettings } from "../state/quickRenderSettings";
 
+/** Runtime actors and lighting do not invalidate the farm's expensive static geometry. */
+export function useGeometryScene(scene: Scenario) {
+   const layout = JSON.stringify(scene.objects.filter(object => !["chicken", "duck", "farmer"].includes(object.object))
+      .map(({ id, object, variant, position, rotation, size, free }) => ({ id, object, variant, position, rotation, size, free })));
+   // Only terrain and structural edits invalidate geometry. Runtime objects still
+   // render from the live scene supplied separately to EditorModels.
+   // eslint-disable-next-line react-hooks/exhaustive-deps
+   return useMemo(() => scene, [scene.id, scene.tiles, scene.bounds, scene.terrainCells, scene.ground, scene.relief, scene.seed,
+      scene.undulation, scene.terrainStyle, scene.gap, scene.stones, scene.pathStones, scene.stoneBorder,
+      scene.baseBgOffset, scene.baseBgThickness, scene.optimization, scene.penLitter, scene.lanterns, scene.puddles, scene.hailZones, layout]);
+}
+
 /** Runs only in complete scenarios, never in isolated model previews. */
 export function useSceneOptimization(scene: Scenario) {
    const settings = scene.optimization ?? DEFAULT_OPTIMIZATION;

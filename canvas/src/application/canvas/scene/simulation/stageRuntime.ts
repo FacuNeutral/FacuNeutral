@@ -24,9 +24,10 @@ export function applyStageEntities(scene: Scenario, profiles: EntityProfiles, st
    if (!stage?.scene) return scene;
    return { ...scene, objects: scene.objects.filter(o => !isBird(o) || !stage.birdIds || stage.birdIds.includes(o.id)).map(o => {
       const settings = entitySettings(o, profiles, stage, elapsed);
-      return { ...o, position: settings.position ?? o.position,
-         open: (stage.supplyRoutine || stage.stormRoutine || stage.entityRoutine || stage.airQualityShot) && o.object === "enclosure" && o.variant?.includes("gate") ? false : o.open,
-         animation: ((o.object === "fan" || (o.object === "enclosure" && o.variant === "wall-fan")) ? ventilationAnimation(stage, elapsed) : undefined)
-            ?? settings.animation ?? (settings.profile && settings.profile.mode !== "bird" ? settings.profile.animation : o.animation) };
+      const position = settings.position ?? o.position;
+      const open = (stage.supplyRoutine || stage.stormRoutine || stage.entityRoutine || stage.airQualityShot) && o.object === "enclosure" && o.variant?.includes("gate") ? false : o.open;
+      const animation = ((o.object === "fan" || (o.object === "enclosure" && o.variant === "wall-fan")) ? ventilationAnimation(stage, elapsed) : undefined)
+         ?? settings.animation ?? (settings.profile && settings.profile.mode !== "bird" ? settings.profile.animation : o.animation);
+      return position === o.position && open === o.open && animation === o.animation ? o : { ...o, position, open, animation };
    }) };
 }
