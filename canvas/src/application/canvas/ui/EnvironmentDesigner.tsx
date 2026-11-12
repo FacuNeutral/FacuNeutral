@@ -12,6 +12,8 @@ import { useQuickRenderSettings } from "../state/quickRenderSettings";
 import DeveloperCredit from "./DeveloperCredit";
 import EnvironmentWeatherCard from "./EnvironmentWeatherCard";
 import ScenarioControlTools from "./ScenarioControlTools";
+import FarmDashboardBridge from "./FarmDashboardBridge";
+import { scenarioId as dashboardScenarioId } from "@/application/app/main/config/dashboard";
 import SensorIntroduction, { IntroductionLoadingStatus } from "./SensorIntroduction";
 import IntroductionBackdrop from "./IntroductionBackdrop";
 import { useScenarioControls } from "../state/scenarioControlsStore";
@@ -21,6 +23,7 @@ import { CONTROL_IDS, type ControlId } from "../data/scenarioControls";
 import { INITIAL } from "../core/loadingContext";
 import type { CanvasViewControls, PointerPickRequest } from "../core/CanvasViewport";
 import "./environment-designer.css";
+import "./app-preview.css";
 
 const { scenarios, stages, ui } = story;
 const Canvas = lazy(() => import("../Canvas"));
@@ -254,8 +257,11 @@ function MenuSkeleton({ layout = "row", count = 4 }: { layout?: "row" | "column"
 }
 
 /** Story navigation previews saved control profiles without rewriting the authored farm. */
-export default function EnvironmentDesigner({ children }: { children?: ReactNode }) {
+export default function EnvironmentDesigner({ children, production = false }: { children?: ReactNode; production?: boolean }) {
    const no3D = useQuickRenderSettings(state => state.sceneMode === "off");
+   const [scenarioId, setScenarioId] = useState(story.initialScenarioId);
+   const scenario = scenarios.find(entry => entry.id === scenarioId)!;
+   const dashboardScenario = dashboardScenarioId.safeParse(scenarioId).data;
    const [sceneRequested, setSceneRequested] = useState(false);
    useEffect(() => {
       // Paint the menu before evaluating the lazy 3D module and constructing its tree.
@@ -267,8 +273,8 @@ export default function EnvironmentDesigner({ children }: { children?: ReactNode
    }, []);
    const { database: portraitDatabase } = usePortraitDatabase();
    useEffect(() => { void useScenarioControls.getState().load(); void useStages.getState().load(); }, []);
-   const controlProfile = useScenarioControls(state => state.database.selected);
-   const basePortraitSettings = useScenarioControls(state => state.database.profiles[state.database.selected]);
+   const controlProfile = useScenarioControls(state => production && dashboardScenario ? dashboardScenario : state.database.selected);
+   const basePortraitSettings = useScenarioControls(state => state.database.profiles[controlProfile]);
    const { profile: portraitSettings } = useStageRuntime(basePortraitSettings, controlProfile);
    const controlsLoaded = useScenarioControls(state => state.loaded);
    const sackStowed = useStages(state => state.active.scenario === "supplies" && state.supplySackStowed);
@@ -293,8 +299,6 @@ export default function EnvironmentDesigner({ children }: { children?: ReactNode
       introductionLoadingCompleted = true;
       setLoading(false);
    }, []);
-   const [scenarioId, setScenarioId] = useState(story.initialScenarioId);
-   const scenario = scenarios.find(entry => entry.id === scenarioId)!;
    const [stepId, setCurrentStepId] = useState(scenario.initialStepId);
    const step = scenario.steps.find(entry => entry.id === stepId)!;
    const automaticAdvance = !no3D && controlProfile === scenarioId && "autoAdvance" in step && (step.autoAdvance === "farmerEnteredCorral" || step.autoAdvance === "entityFound" || step.autoAdvance === "entityRescueComplete");
@@ -401,19 +405,23 @@ export default function EnvironmentDesigner({ children }: { children?: ReactNode
       advanceOnEntry(useStages.getState());
       return unsubscribe;
    }, [automaticAdvance, scenarioId, stepId, step.nextStepId, step.autoAdvance]);
-   const [appLaunched, setAppLaunched] = useState(false);
+   const [selectedAppView, setAppView] = useState<"dashboard" | "tools">();
    const [appSize, setAppSize] = useState<"mobile" | "tablet">("mobile");
-   const [appMinimizedByUser, setAppMinimized] = useState(true);
+   const [appMinimizedByUser, setAppMinimized] = useState<boolean>();
    const appLocked = introduction;
-   const appMinimized = appLocked || appMinimizedByUser;
-   const appWidth = appSize === "tablet" ? 768 : 390;
+   const appWidth = appSize === "tablet" || (production && hostSize.width >= 768 && hostSize.width < 926) ? 768 : 390;
    // Preserve the selected preview width and at least 500px for the farm HUD.
    const appOverlay = hostSize.width < appWidth + 536 || hostSize.height < 480;
+   const appView = selectedAppView ?? (scenarioId === "system" && stepId !== "connected-apps" ? "tools" : "dashboard");
+   const showDashboard = production || appView === "dashboard";
+   const appMinimized = appLocked || (appMinimizedByUser ?? (appOverlay || (scenarioId === "system" && stepId !== "connected-apps")));
    // Match the HUD's compact breakpoint after reserving the dock and camera rail.
    const hudInset = appOverlay || appMinimized ? (hostSize.width <= 600 ? 60 : 72) : appWidth + 118;
    const hudWidth = hostSize.width - hudInset;
    const compactHud = hudWidth <= 760;
    const overlayOpen = appOverlay && !appMinimized && !loading;
+   const restoreAppLabel = production ? "Abrir aplicación de la granja" : ui.appPreview.restore;
+   const minimizeAppLabel = production ? "Minimizar aplicación" : ui.appPreview.minimize;
    useEffect(() => {
       const onKeyDown = (event: KeyboardEvent) => {
          if (event.key !== "Escape" || !cameraAutomatic || introduction || no3D || loading || overlayOpen || event.defaultPrevented) return;
@@ -495,10 +503,10 @@ export default function EnvironmentDesigner({ children }: { children?: ReactNode
       return () => animations.forEach(animation => animation?.cancel());
    }, [controlProfile]);
    useEffect(() => {
-      if (controlsLoaded && CONTROL_IDS.includes(scenarioId as ControlId) && useScenarioControls.getState().database.selected !== scenarioId) {
+      if (!production && controlsLoaded && CONTROL_IDS.includes(scenarioId as ControlId) && useScenarioControls.getState().database.selected !== scenarioId) {
          useScenarioControls.getState().select(scenarioId as ControlId);
       }
-   }, [scenarioId, controlsLoaded]);
+   }, [scenarioId, controlsLoaded, production]);
    const stepIndex = scenario.steps.indexOf(step);
    const stageIndex = stages.findIndex(entry => entry.id === step.stageId);
    const nextScenario = scenarios.find(entry => entry.id === scenario.nextScenarioId);
@@ -526,16 +534,11 @@ export default function EnvironmentDesigner({ children }: { children?: ReactNode
          // Story profiles update the mounted farm without starting a new loading session.
          setScenarioId(next.id);
          commitStepId(next.initialStepId);
-         if (CONTROL_IDS.includes(id as ControlId)) useScenarioControls.getState().select(id as ControlId);
+         if (!production && CONTROL_IDS.includes(id as ControlId) && controlProfile !== id) useScenarioControls.getState().select(id as ControlId);
       });
    };
    const advance = () => {
       if (loading || reviewRemaining > 0) return;
-      if (introduction || !appLaunched) {
-         setAppLaunched(true);
-         setAppSize("mobile");
-         setAppMinimized(scenarioId === "system");
-      }
       useStorySession.setState({ started: !!step.nextStepId || !!nextScenario, ...(!step.nextStepId && !nextScenario ? { reviewed: new Set<string>() } : {}) });
       if (step.nextStepId) setStepId(step.nextStepId);
       else chooseScenario(destinationScenario?.id ?? story.initialScenarioId);
@@ -551,13 +554,13 @@ export default function EnvironmentDesigner({ children }: { children?: ReactNode
       <div className="story-scene">
          {introduction && <IntroductionBackdrop progress={progress} complete={!loading || introductionLoadingCompleted} />}
          <div ref={sceneRef} className="story-live-scene" data-weather={portraitSettings.weather} aria-hidden={introduction || loading} inert={introduction || loading}>
-            {no3D ? <div className="canvas-ui-only" role="status">Vista de interfaz · 3D desactivado</div> : sceneRequested && <Suspense fallback={null}><Canvas background={introduction || loading} inlineLoading storySimulation storyId={scenarioId} loadingAccent={scenario.color} onLoadingProgress={setLoadingSnapshot} presentation showDiagnostics controlProfile={controlProfile} connectivityView={connectivityView} cameraLocked={cameraLocked} viewControlsRef={viewControls} onLoadingComplete={onLoadingComplete} /></Suspense>}
+            {no3D ? <div className="canvas-ui-only" role="status">Vista de interfaz · 3D desactivado</div> : sceneRequested && <Suspense fallback={null}><Canvas background={introduction || loading} inlineLoading storySimulation storyId={scenarioId} loadingAccent={scenario.color} onLoadingProgress={setLoadingSnapshot} presentation showDiagnostics={!production} controlProfile={controlProfile} connectivityView={connectivityView} cameraLocked={cameraLocked} viewControlsRef={viewControls} onLoadingComplete={onLoadingComplete} /></Suspense>}
          </div>
       </div>
       <EnvironmentWeatherCard loading={loading} controlProfile={controlProfile} />
       <nav ref={cameraToolsRef} className="story-camera-tools story-glass" aria-label={ui.viewControls.label} inert={loading} aria-hidden={loading}>
          {loading && <MenuSkeleton layout="column" count={appMinimized ? 5 : 4} />}
-         {appMinimized && <button disabled={appLocked} aria-label={ui.appPreview.restore} title={appLocked ? "Comienza el recorrido para abrir la aplicación" : ui.appPreview.restore} aria-expanded={false} aria-controls="story-app-content" onClick={() => { setAppLaunched(true); setAppMinimized(false); }}><PanelRightOpen size={18} /></button>}
+         {appMinimized && <button disabled={appLocked} aria-label={restoreAppLabel} title={appLocked ? "Comienza el recorrido para abrir la aplicación" : restoreAppLabel} aria-expanded={false} aria-controls="story-app-content" onClick={() => setAppMinimized(false)}><PanelRightOpen size={18} /></button>}
          <button disabled={cameraControlsDisabled} aria-label={ui.viewControls.zoomIn} title={ui.viewControls.zoomIn} onClick={() => { if (cameraLocked) showCameraHint(); viewControls.current?.zoom(1.2); }}><Plus size={26} /></button>
          <button disabled={cameraControlsDisabled} aria-label={ui.viewControls.zoomOut} title={ui.viewControls.zoomOut} onClick={() => { if (cameraLocked) showCameraHint(); viewControls.current?.zoom(1 / 1.2); }}><Minus size={26} /></button>
          <button disabled={cameraControlsDisabled} aria-label={ui.viewControls.reset} title={ui.viewControls.reset} onClick={() => { if (cameraLocked) showCameraHint(); viewControls.current?.reset(); }}><House size={22} /></button>
@@ -604,21 +607,32 @@ export default function EnvironmentDesigner({ children }: { children?: ReactNode
       </div>
       </div>
       <div className="story-app-backdrop" data-open={overlayOpen} aria-hidden="true" onClick={() => setAppMinimized(true)} />
-      <aside ref={appPanelRef} className="story-app-panel story-glass" role={appOverlay ? "dialog" : "complementary"} aria-modal={overlayOpen || undefined} aria-label="Herramientas de escenarios" aria-hidden={loading || appMinimized} inert={loading || appMinimized}>
+      <aside ref={appPanelRef} className="story-app-panel story-glass" role={appOverlay ? "dialog" : "complementary"} aria-modal={overlayOpen || undefined} aria-label={showDashboard ? ui.appPreview.title : "Herramientas de escenarios"} aria-hidden={loading || appMinimized} inert={loading || appMinimized}>
          {loading && <MenuSkeleton layout="app" />}
          <header className="story-app-header">
-            <div><span>MODO DE PRUEBA</span><h2>Herramientas de escenarios</h2></div>
-            <button aria-label={ui.appPreview.minimize} title={ui.appPreview.minimize} aria-expanded={!appMinimized} aria-controls="story-app-content" onClick={() => setAppMinimized(true)}><Minus size={18} /></button>
+            <div>{!production && <span>MODO DE PRUEBA</span>}<h2>{showDashboard ? ui.appPreview.title : "Herramientas de escenarios"}</h2></div>
+            <button aria-label={minimizeAppLabel} title={minimizeAppLabel} aria-expanded={!appMinimized} aria-controls="story-app-content" onClick={() => setAppMinimized(true)}><Minus size={18} /></button>
          </header>
          <div id="story-app-content" className="story-app-content" aria-hidden={appMinimized} inert={appMinimized}>
-            <div className="story-app-sizes" role="group" aria-label={ui.appPreview.sizesLabel}>
+            {!production && <div className="story-app-sizes" role="group" aria-label={ui.appPreview.sizesLabel}>
                <button aria-pressed={appSize === "mobile"} onClick={() => setAppSize("mobile")}><Smartphone size={16} />{ui.appPreview.mobile}<span>390</span></button>
                <button aria-pressed={appSize === "tablet"} onClick={() => setAppSize("tablet")}><Tablet size={16} />{ui.appPreview.tablet}<span>768</span></button>
+            </div>}
+            {!production && <div className="story-app-view" role="group" aria-label="Contenido del panel">
+               <button type="button" aria-pressed={appView === "dashboard"} onClick={() => {
+                  setAppView("dashboard");
+                  if (dashboardScenario && controlProfile !== dashboardScenario) useScenarioControls.getState().select(dashboardScenario);
+               }}>App</button>
+               <button type="button" aria-pressed={appView === "tools"} onClick={() => setAppView("tools")}>Ajustes de escenario</button>
+            </div>}
+            <div className="story-dashboard-mount" hidden={!showDashboard} data-drawer-hidden={appMinimized}>
+               {dashboardScenario && <FarmDashboardBridge scenario={dashboardScenario} step={stepId} previewOnly={no3D} visible={showDashboard && !loading && !appMinimized}
+                  onAdvance={step.nextStepId ? advance : undefined} />}
             </div>
-            {appLaunched && <ScenarioControlTools portraitDatabase={portraitDatabase} />}
+            {!showDashboard && <ScenarioControlTools portraitDatabase={portraitDatabase} />}
             <footer className="story-app-credit"><DeveloperCredit /></footer>
          </div>
       </aside>
-      <div className="story-section-navigation" inert={loading || overlayOpen} aria-hidden={loading || overlayOpen}>{children}</div>
+      {children && <div className="story-section-navigation" inert={loading || overlayOpen} aria-hidden={loading || overlayOpen}>{children}</div>}
    </div>;
 }

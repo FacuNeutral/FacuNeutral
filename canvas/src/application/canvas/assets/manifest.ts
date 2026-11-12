@@ -9,9 +9,6 @@ export const meadowTextures = {
 // User-provided galvanized metal base-color texture, 1254 x 1254 px.
 export const supplyMetalTextureUrl = new URL("./textures/metal/exec-beea8936-70d6-4678-ad41-30b0d6869e22.png", import.meta.url).href;
 
-// User-provided Tripo silo with embedded PBR maps; original bounds: 0.5984 x 1 x 0.5986 meters.
-export const siloModelUrl = new URL("./models/entities/silo.glb", import.meta.url).href;
-
 // User-provided Meshy OBJ and base-color map; original dimensions and source in the adjacent JSON.
 export const duckVertexColorsUrl = new URL("./models/entities/duck-vertex-colors.glb", import.meta.url).href;
 
@@ -38,7 +35,7 @@ export const farmerModelUrl = new URL("./models/entities/farmer.glb", import.met
 /** Reuse the shared scene's loader cache during the current stage's review timer. */
 export async function preloadStoryScene() {
    const { useGLTF } = await import("@react-three/drei");
-   [farmerModelUrl, henModelUrl, roosterModelUrl, duckModelUrl, siloModelUrl]
+   [farmerModelUrl, henModelUrl, roosterModelUrl, duckModelUrl]
       .forEach(url => useGLTF.preload(url));
 }
 

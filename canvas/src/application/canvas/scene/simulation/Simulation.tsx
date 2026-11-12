@@ -141,6 +141,14 @@ export function Simulation({ objects, enabled, children }: { objects: SceneObjec
             }
          }
       }
+      const supplies = state.routine.supplies;
+      if (supplies) {
+         const corn = Math.round(supplies.cornLevel * 100);
+         const water = Math.round(supplies.waterLevel * 100);
+         if (settings.supplyLevels?.corn !== corn || settings.supplyLevels?.water !== water) {
+            useStages.setState({ supplyLevels: { corn, water } });
+         }
+      }
       accumulator.current += dt;
       if (accumulator.current >= .1) { advanceStage(accumulator.current); accumulator.current = 0; }
       if (state.routine.storm === "herd" && !settings.farmerEnteredCorral && farmerInsideCorral(state.routine, state.world)) {

@@ -9,6 +9,9 @@ import { supplyMetalTextureUrl } from "../../../assets/manifest";
 import { SUPPLY_TANK_SCALE, SUPPLY_PIPE_RADIUS, SUPPLY_REFERENCE_SCALE, SUPPLY_TANK_X, SUPPLY_CONTAINER_X, SUPPLY_CONTAINER_SCALE, SUPPLY_CONTAINER_EXTENSION } from "./SupplySystem.types";
 
 const wood = ENCLOSURE_WOOD_COLOR, metal = "#f0f2f5";
+export const SILO_BASE_Y = 1.57;
+export const SILO_RADIUS = 0.72;
+export const VISOR_HALF_ANGLE = Math.PI / 6;
 
 /** Project the metal sheet onto each flat face at a consistent local scale. */
 function metalUVs(geometry: BufferGeometry) {
@@ -38,23 +41,8 @@ for (const x of [-0.65, 0.65]) for (const z of [-0.65, 0.65]) {
 for (const z of [-0.65, 0.65]) for (const y of [0.45, 1.4]) tank.box(`cross-rail-x-${z}-${y}`, [1.52, 0.22, 0.2], [0, y, z], wood);
 for (const x of [-0.65, 0.65]) for (const y of [0.45, 1.4]) tank.box(`cross-rail-z-${x}-${y}`, [0.2, 0.22, 1.52], [x, y, 0], wood);
 
-// Leave a real 60-degree opening facing +Z; glass never covers an opaque body.
-const shell = new CylinderGeometry(0.72, 0.72, 1.76, 10, 3, true, Math.PI / 6, Math.PI * 5 / 3);
-shell.translate(0, 2.48, 0); tank.add("metal-shell", shell, metal, 0.02);
-for (const y of [1.61, 3.35]) {
-   const band = new CylinderGeometry(0.736, 0.736, 0.08, 12);
-   band.translate(0, y, 0); tank.add(`rim-${y}`, band, "#e6e7e9");
-}
-const roof = new CylinderGeometry(0.15, 0.735, 0.48, 12);
-roof.translate(0, 3.63, 0); tank.add("conical-roof", roof, "#e5e8ed", 0.1);
-const cap = new CylinderGeometry(0.165, 0.165, 0.14, 12);
-cap.translate(0, 3.94, 0); tank.add("roof-cap", cap, "#dce1e7");
 for (const x of [-0.36, 0.36]) tank.box(`visor-upright-${x}`, [0.055, 1.69, 0.045], [x, 2.48, 0.635], "#ddd3c6");
 for (const y of [1.68, 3.28]) tank.box(`visor-crossbar-${y}`, [0.76, 0.055, 0.045], [0, y, 0.635], "#ddd3c6");
-for (let i = 1; i < 12; i++) {
-   const theta = i * Math.PI / 6;
-   tank.box(`panel-seam-${i}`, [0.014, 1.67, 0.014], [Math.sin(theta) * 0.723, 2.48, Math.cos(theta) * 0.723], "#bdc5ce");
-}
 // Outlet has its own world-size geometry; resizing the reservoir cannot thicken the pipe.
 const collar = new CylinderGeometry(0.125 * SUPPLY_REFERENCE_SCALE, 0.125 * SUPPLY_REFERENCE_SCALE, 0.25 * SUPPLY_REFERENCE_SCALE, 8);
 const outletHeight = 1.6 * SUPPLY_TANK_SCALE;
@@ -123,11 +111,10 @@ function surfaceGeometry(model: EnvironmentModel, isMetal: (name: string) => boo
 const tankMetal = (name: string) => !name.startsWith("leg-") && !name.startsWith("cross-rail-");
 const containerMetal = (name: string) => name.startsWith("container-bolt-");
 export const TANK_WOOD_GEOMETRY = surfaceGeometry(TANK_MODEL, tankMetal, false);
-export const TANK_METAL_GEOMETRY = surfaceGeometry(TANK_MODEL, name => tankMetal(name) && !name.startsWith("support-bolt-"), true);
 export const TANK_SUPPORT_METAL_GEOMETRY = surfaceGeometry(TANK_MODEL, name => name.startsWith("support-bolt-"), true);
 export const TANK_VISOR_FRAME_GEOMETRY = surfaceGeometry(TANK_MODEL, name => name.startsWith("visor-"), true);
 // Seat the reservoir's lower rim directly on the top of the timber rails.
-export const TANK_REST_OFFSET = TANK_WOOD_GEOMETRY.boundingBox!.max.y - TANK_METAL_GEOMETRY.boundingBox!.min.y;
+export const TANK_REST_OFFSET = TANK_WOOD_GEOMETRY.boundingBox!.max.y - SILO_BASE_Y;
 export const CONTAINER_WOOD_GEOMETRY = surfaceGeometry(CONTAINER_MODEL, containerMetal, false);
 export const CONTAINER_METAL_GEOMETRY = surfaceGeometry(CONTAINER_MODEL, containerMetal, true);
 export const SUPPLY_METAL_MATERIAL = new MeshPhysicalMaterial({ vertexColors: true, flatShading: true,
@@ -199,7 +186,8 @@ export const SUPPLY_WOOD_MATERIAL = new MeshPhysicalMaterial({ ...paintedWoodMap
    roughness: 0.95, metalness: 0, clearcoat: 0, bumpScale: 0.006, side: DoubleSide });
 SUPPLY_WOOD_MATERIAL.userData.woodSurface = "all";
 
-export const VISOR_GEOMETRY = new CylinderGeometry(0.721, 0.721, 1.57, 2, 1, true, -Math.PI / 6, Math.PI / 3);
+export const VISOR_GEOMETRY = new CylinderGeometry(SILO_RADIUS + 0.001, SILO_RADIUS + 0.001,
+   1.57, 8, 1, true, -VISOR_HALF_ANGLE, 2 * VISOR_HALF_ANGLE);
 export const VISOR_MATERIAL = new MeshPhysicalMaterial({ color: "#e2f4ff", transparent: true, opacity: 0.1, depthWrite: false,
    roughness: 0.035, metalness: 0, ior: 1.5, specularIntensity: 1.8, clearcoat: 1, clearcoatRoughness: 0.02, side: DoubleSide });
 

@@ -1,6 +1,5 @@
 import { setWaterTime } from "../../../shared/waterMaterial";
 import { useEffect, useMemo, useRef } from "react";
-import { SceneAssetBoundary } from "../../../core/loadingContext";
 import { useFrame } from "@react-three/fiber";
 import { Color, CubicBezierCurve3, InstancedMesh, MathUtils, Mesh, Object3D, TubeGeometry, Vector3, type Group } from "three";
 import { seededNoise } from "../primaryGeometry";
@@ -212,7 +211,7 @@ export function TankAndBase({ variant, level, animation, readLevel, readValve, p
       <instancedMesh name="tank-support-bolts" args={[TANK_SUPPORT_METAL_GEOMETRY, SUPPLY_METAL_MATERIAL, 1]} castShadow receiveShadow />
       {/* Face the fixed isometric view while keeping the support and outlet aligned with the trough. */}
       <group name="reservoir" position={[0, TANK_REST_OFFSET, 0]} rotation={[0, Math.PI / 4, 0]}>
-      <SceneAssetBoundary><SiloReservoir /></SceneAssetBoundary>
+      <SiloReservoir />
       <instancedMesh name="silo-visor-frame" args={[TANK_VISOR_FRAME_GEOMETRY, SUPPLY_METAL_MATERIAL, 1]} castShadow receiveShadow />
       <SupplyContent round variant={variant} level={level} animation={animation} readLevel={readLevel} />
       <mesh name="transparent-visor" geometry={VISOR_GEOMETRY} material={VISOR_MATERIAL} position={[0, 2.48, 0]} renderOrder={2} />

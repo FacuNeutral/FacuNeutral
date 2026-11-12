@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { createPortal } from "react-dom";
 import type { AtmosphereSettings } from "../data/scenarioSchema";
@@ -78,7 +78,6 @@ function ResolvedLoadingSession({ settings = DEFAULT_LOADING, atmosphere, childr
 
 /** Unmounted after its exit fade; no loader UI or animations remain in the scene. */
 function LoadingOverlay({ settings, snapshot, label, accent, hologramCanvas, onFadeComplete }: { settings: LoadingSettings; snapshot: LoadingSnapshot; label?: string; accent?: string; hologramCanvas: RefObject<HTMLCanvasElement | null>; onFadeComplete: () => void }) {
-   const eggFilterId = useId();
    const tasks: LoadingTask[] = snapshot.tasks ?? [{ id: "prepare", label: snapshot.label, state: "active" }];
    const previous = tasks.filter(task => task.state === "complete").slice(-1)[0];
    const active = tasks.find(task => task.state === "active");
@@ -106,11 +105,6 @@ function LoadingOverlay({ settings, snapshot, label, accent, hologramCanvas, onF
          </div>
          <div className="scenario-loading-frame">
          <section className={`scenario-loading-card${snapshot.complete ? " scenario-loading-card--complete" : ""}`} aria-label="Carga del escenario" aria-busy={!snapshot.error && !snapshot.complete}>
-            <svg width="0" height="0" aria-hidden="true" className="scenario-loading-filter"><defs>
-               <filter id={eggFilterId} colorInterpolationFilters="sRGB" x="0" y="0" width="100%" height="100%">
-                  <feColorMatrix type="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  6 6 6 0 -0.1" />
-               </filter>
-            </defs></svg>
             {snapshot.error && <h2>Carga interrumpida</h2>}
             <canvas ref={hologramCanvas} width={480} height={400} className="scenario-loading-hologram" role="img" aria-label={snapshot.complete ? "Gallina con texturas, picoteando en el centro" : `Gallina holográfica 3D, construida al ${snapshot.progress}%`} />
             {label ? <p className="scenario-loading-tasks" role="status">{label}</p> : <ol className="scenario-loading-tasks" aria-label="Tareas de carga">
@@ -125,7 +119,7 @@ function LoadingOverlay({ settings, snapshot, label, accent, hologramCanvas, onF
                   INICIANDO<span className="scenario-loading-dots" aria-hidden="true"><span>.</span><span>.</span><span>.</span></span>
                </motion.p> : <div role="progressbar" aria-label="Progreso del escenario" aria-valuemin={0} aria-valuemax={100} aria-valuenow={snapshot.progress} className="scenario-loading-track">
                   <div className="scenario-loading-fill" />
-                  <div className="scenario-loading-egg-travel" aria-hidden="true"><span className="scenario-loading-egg-position"><img src={`${import.meta.env.BASE_URL}favicon.png`} className="scenario-loading-egg" style={{ filter: `url(#${eggFilterId})` }} alt="" draggable={false} /></span></div>
+                  <div className="scenario-loading-brand-travel" aria-hidden="true"><span className="scenario-loading-brand-position"><img src={`${import.meta.env.BASE_URL}brand/poultry-track-white-small.png`} className="scenario-loading-brand" width={38} height={38} alt="" draggable={false} /></span></div>
                </div>}
             </div>
             {snapshot.error && <div className="scenario-loading-error"><p>{snapshot.error}</p><button onClick={() => location.reload()}>Reintentar carga</button></div>}

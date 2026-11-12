@@ -2,6 +2,10 @@
 //* @context Canvas
 //* @utility Shared handle to the active 3D canvas element so tools (clipboard snapshot, lab test runner) can read its pixels. copyCanvasSnapshot is the single clipboard path for Ctrl + Alt + C and the dock capture button.
 
+import { create } from "zustand";
+
+export const useFarmCameraCapture = create<{ request: { id: string; canvas: HTMLCanvasElement } | null }>(() => ({ request: null }));
+
 let active: HTMLCanvasElement | null = null;
 
 export function registerCanvas(canvas: HTMLCanvasElement | null) {

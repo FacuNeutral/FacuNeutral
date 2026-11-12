@@ -1,0 +1,132 @@
+{
+  "schemaVersion": 1,
+  "initial": { "scenario": "system", "theme": "dark", "locale": "es-AR", "clockMinute": 614, "historyHours": 24, "reportPeriod": "day" },
+  "farm": { "name": "Poultry Track", "site": "Galpón 01", "flockSize": 4 },
+  "operator": { "name": "Marina López", "initials": "ML", "role": "Operadora de granja" },
+  "appearance": {
+    "dark": { "surface": "#141415", "raised": "#1d1d20", "line": "#343437", "text": "#f1f1f2", "muted": "#aeafb5", "accent": "#40b998", "warning": "#f0cc91" },
+    "light": { "surface": "#f6faf8", "raised": "#eaf2ef", "line": "#c9d9d2", "text": "#1c2924", "muted": "#4b6157", "accent": "#167b64", "warning": "#885512" },
+    "motionMs": 320
+  },
+  "sensors": {
+    "online": { "label": "Sensores en línea", "unit": "sensores", "baseline": [24, 24, 23, 24, 24] },
+    "signal": { "label": "Señal del punto de acceso", "unit": "dBm", "baseline": [-60, -59, -61, -57, -58] },
+    "latency": { "label": "Latencia", "unit": "ms", "baseline": [25, 26, 24, 25, 23] },
+    "water": { "label": "Agua", "unit": "%", "baseline": [78, 64, 47, 25, 9] },
+    "corn": { "label": "Maíz", "unit": "%", "baseline": [66, 56, 36, 18, 6] },
+    "temperature": { "label": "Temperatura exterior", "unit": "°C", "baseline": [17, 19, 22, 21, 20] },
+    "humidity": { "label": "Humedad exterior", "unit": "%", "baseline": [65, 72, 69, 61, 66] },
+    "wind": { "label": "Viento", "unit": "km/h", "baseline": [10, 9, 14, 19, 26] },
+    "gusts": { "label": "Ráfagas", "unit": "km/h", "baseline": [16, 15, 22, 30, 35] },
+    "rain": { "label": "Lluvia en 1 h", "unit": "mm", "baseline": [0, 0, 0, 0, 0] },
+    "ammonia": { "label": "Amoníaco", "unit": "ppm", "baseline": [13, 16, 19, 24, 31] },
+    "particles": { "label": "Partículas", "unit": "µg/m³", "baseline": [31, 35, 39, 56, 64] },
+    "oxygen": { "label": "Oxígeno · O₂", "unit": "% vol", "baseline": [20.9, 20.9, 20.8, 20.8, 20.7] },
+    "carbonDioxide": { "label": "Dióxido de carbono · CO₂", "unit": "% vol", "baseline": [0.056, 0.069, 0.081, 0.098, 0.114] },
+    "carbonMonoxide": { "label": "Monóxido de carbono · CO", "unit": "ppm", "baseline": [1, 1, 2, 2, 2] },
+    "airSpeed": { "label": "Velocidad del aire", "unit": "m/s", "baseline": [0.32, 0.26, 0.22, 0.2, 0.18] },
+    "birds": { "label": "Aves en el corral", "unit": "aves", "baseline": [4, 4, 4, 4, 4] },
+    "waterUse": { "label": "Consumo de agua", "unit": "L", "baseline": [0.9, 0.7, 1.1, 0.8, 1] },
+    "feedUse": { "label": "Consumo de maíz", "unit": "kg", "baseline": [0.4, 0.4, 0.5, 0.4, 0.5] },
+    "eggs": { "label": "Recolección de huevos", "unit": "huevos", "baseline": [3, 4, 3, 3, 4] }
+  },
+  "scenarios": {
+    "system": { "title": "Red de monitoreo", "zone": "Punto de acceso · Granja", "metrics": ["online", "signal", "latency"] },
+    "supplies": { "title": "Suministros", "zone": "Tanque y silo · Corral", "metrics": ["water", "corn"] },
+    "storm": { "title": "Clima exterior", "zone": "Estación de la granja", "metrics": ["temperature", "humidity", "wind", "gusts", "rain"] },
+    "air-quality": { "title": "Calidad del aire", "zone": "Sensor ambiental · Galpón 01", "metrics": ["ammonia", "oxygen", "carbonDioxide", "carbonMonoxide", "particles", "airSpeed"] },
+    "entities": { "title": "Cámara del corral", "zone": "Cámara 01 · Galpón 01", "metrics": ["birds"] }
+  },
+  "stageFocus": {
+    "system": {
+      "introduction": { "page": "overview", "label": "Panel de la granja" },
+      "running": { "page": "devices", "label": "Sensores conectados" },
+      "connected-apps": { "page": "monitor", "label": "Red de monitoreo" }
+    },
+    "supplies": {
+      "detect": { "page": "alerts", "label": "Aviso de reservas bajas" },
+      "respond": { "page": "monitor", "label": "Reposición de agua y maíz" }
+    },
+    "storm": {
+      "detect": { "page": "alerts", "label": "Aviso de tormenta" },
+      "understand": { "page": "monitor", "label": "Lecturas de la estación exterior" },
+      "respond": { "page": "monitor", "label": "Seguimiento de la tormenta" }
+    },
+    "air-quality": {
+      "detect": { "page": "alerts", "label": "Aviso de amoníaco elevado" },
+      "respond": { "page": "monitor", "label": "Estado de la ventilación" }
+    },
+    "entities": {
+      "detect": { "page": "monitor", "label": "Escaneo infrarrojo" },
+      "understand": { "page": "monitor", "label": "Resultado del escaneo" },
+      "respond": { "page": "monitor", "label": "Recuento en el corral" }
+    }
+  },
+  "overview": [
+    { "scenario": "storm", "metric": "temperature", "label": "Temperatura" },
+    { "scenario": "supplies", "metric": "water", "label": "Reserva de agua" },
+    { "scenario": "air-quality", "metric": "ammonia", "label": "Amoníaco" },
+    { "scenario": "entities", "metric": "birds", "label": "Aves en corral" }
+  ],
+  "devices": {
+    "refreshMs": 2400,
+    "types": {
+      "weather": { "name": "Estación meteorológica", "group": "Clima exterior", "scenario": "storm", "metric": "temperature", "signal": -59 },
+      "air": { "name": "Sensor ambiental", "group": "Calidad del aire", "scenario": "air-quality", "metric": "ammonia", "signal": -56 },
+      "camera": { "name": "Cámara", "group": "Cámaras infrarrojas", "scenario": "entities", "metric": "birds", "signal": -53 },
+      "water": { "name": "Nivel de agua", "group": "Suministros", "scenario": "supplies", "metric": "water", "signal": -60 },
+      "corn": { "name": "Nivel de maíz", "group": "Suministros", "scenario": "supplies", "metric": "corn", "signal": -62 }
+    }
+  },
+  "alerts": {
+    "categories": {
+      "system": { "label": "Conectividad", "enabled": true },
+      "storm": { "label": "Clima", "enabled": true },
+      "supplies": { "label": "Suministros", "enabled": true },
+      "air-quality": { "label": "Calidad del aire", "enabled": true },
+      "entities": { "label": "Presencia de aves", "enabled": true }
+    },
+    "current": {
+      "system": "Revisá la conectividad y la recepción de datos del punto de acceso.",
+      "storm": "Consultá viento y lluvia en la estación exterior. Durante la tormenta, verificá el refugio de las aves.",
+      "supplies": "El tanque o el silo está por debajo de la reserva mínima. Verificá el nivel durante la reposición.",
+      "air-quality": "La lectura alcanzó el umbral del galpón. Verificá la respuesta de la ventilación.",
+      "entities": "El recuento del refugio es menor al esperado. Consultá el resultado de la cámara."
+    },
+    "history": [
+      { "id": "weather-check", "title": "Chequeo de la estación exterior", "detail": "Se registró una prueba de los sensores de viento y lluvia al inicio del turno.", "scenario": "storm", "severity": "info", "minute": 565, "seen": false },
+      { "id": "air-check", "title": "Lecturas de aire normalizadas", "detail": "El sensor confirmó que el amoníaco volvió por debajo del umbral.", "scenario": "air-quality", "severity": "info", "minute": 553, "seen": true },
+      { "id": "flock-count", "title": "Recuento confirmado", "detail": "La cámara registró a todas las aves del lote en el corral.", "scenario": "entities", "severity": "info", "minute": 532, "seen": true },
+      { "id": "tank-inspected", "title": "Tanque inspeccionado", "detail": "La revisión del flotante y el sensor de nivel quedó registrada en el turno.", "scenario": "supplies", "severity": "info", "minute": 510, "seen": true },
+      { "id": "network-restored", "title": "Conexión recuperada", "detail": "El punto de acceso volvió a recibir lecturas después de una interrupción breve.", "scenario": "system", "severity": "warning", "minute": 482, "seen": true }
+    ]
+  },
+  "reports": [
+    { "metric": "temperature", "week": [18, 21, 19, 22, 21, 20, 22] },
+    { "metric": "humidity", "week": [62, 66, 71, 67, 64, 72, 66] },
+    { "metric": "ammonia", "week": [11, 14, 12, 16, 14, 16, 19] },
+    { "metric": "water", "week": [95, 82, 68, 56, 90, 80, 72] },
+    { "metric": "corn", "week": [88, 77, 69, 61, 90, 73, 64] },
+    { "metric": "birds", "week": [4, 4, 4, 4, 4, 4, 4] },
+    { "metric": "waterUse", "week": [0.8, 1, 0.9, 1.1, 0.8, 0.9, 1] },
+    { "metric": "feedUse", "week": [0.4, 0.4, 0.5, 0.4, 0.5, 0.4, 0.4] },
+    { "metric": "eggs", "week": [3, 4, 3, 4, 4, 3, 3] }
+  ],
+  "simulation": {
+    "network": { "online": 24, "signal": -58, "latency": 24 },
+    "air": { "ammonia": 35, "threshold": 25, "particles": 68, "oxygen": 20.7, "carbonDioxide": 0.12, "carbonMonoxide": 2, "airSpeed": { "off": 0.18, "idle": 0.24, "manual": 0.86, "automatic": 1.12 } },
+    "supplyWarningPercent": 15,
+    "weather": {
+      "clear": { "label": "Cielo despejado", "temperature": 22.4, "rain": 0, "humidity": 64 },
+      "overcast": { "label": "Cielo cubierto", "temperature": 20, "rain": 0, "humidity": 72 },
+      "drizzle": { "label": "Llovizna", "temperature": 19, "rain": 0.8, "humidity": 86 },
+      "rainy": { "label": "Lluvia", "temperature": 18, "rain": 3.2, "humidity": 94 },
+      "hail": { "label": "Granizo", "temperature": 17, "rain": 1.8, "humidity": 89 },
+      "hailstorm": { "label": "Lluvia y granizo", "temperature": 17, "rain": 5.2, "humidity": 96 }
+    },
+    "wind": { "off": [4, 8], "windy": [24, 36], "gale": [42, 56] },
+    "reference": { "weather": "clear", "wind": "off", "water": 72, "corn": 64, "ammonia": 16 },
+    "production": { "waterUse": 1.1, "feedUse": 0.5, "eggs": 3 },
+    "preview": { "tickMs": 200, "cornRefillAt": 3, "waterRefillAt": 8, "refillSeconds": 3, "rescueCompleteAt": 9 }
+  }
+}

@@ -208,10 +208,9 @@
    animation: loading-tide-wave 3.4s ease-in-out infinite alternate;
 }
 .scenario-loading-fill::after { top: -260%; background: color-mix(in srgb, var(--loading-primary) 10%, transparent); animation-duration: 4.6s; animation-delay: -2s; animation-direction: alternate-reverse; }
-.scenario-loading-egg-travel { position: absolute; inset: 0; pointer-events: none; }
-.scenario-loading-filter { position: absolute; pointer-events: none; }
-.scenario-loading-egg-position { position: absolute; left: var(--loading-progress); top: 50%; transform: translate(-50%, -50%); transition: left 350ms; }
-.scenario-loading-egg { display: block; width: 38px; height: 38px; max-width: none; object-fit: contain; }
+.scenario-loading-brand-travel { position: absolute; inset: 0; pointer-events: none; }
+.scenario-loading-brand-position { position: absolute; left: var(--loading-progress); top: 50%; transform: translate(-50%, -50%); transition: left 350ms; }
+.scenario-loading-brand { display: block; width: 38px; height: 38px; max-width: none; object-fit: contain; }
 .scenario-loading-tasks { position: relative; list-style: none; padding: 0; margin: 0 0 14px; height: 64px; overflow: hidden; font-size: clamp(16px, 2.5vw, 18px); font-weight: 500; }
 .scenario-loading-tasks li { display: flex; justify-content: center; gap: 10px; align-items: center; height: 32px; }
 .scenario-loading-tasks li > span { color: color-mix(in srgb, var(--loading-primary) 75%, white); width: 16px; flex-shrink: 0; font-weight: 700; filter: drop-shadow(0 0 4px var(--loading-primary)); }

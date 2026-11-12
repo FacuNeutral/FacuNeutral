@@ -63,3 +63,7 @@ With `VITE_PRODUCTION=TRUE`, the controls are hidden and the simulator uses Gene
 ## Documento del entorno
 
 Consultar [README del entorno 3D](README-entorno-3D.md) para el listado de escenario, entidades, objetos fundamentales y extras.
+
+## App preview
+
+See the [App preview README](README-app.md) for the mobile and tablet development workspace.

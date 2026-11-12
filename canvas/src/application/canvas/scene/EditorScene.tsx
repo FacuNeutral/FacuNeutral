@@ -1,6 +1,7 @@
 import { useCanvasDebug, debugEffectEnabled, debugObjectEnabled, debugGroup, debugScenario, debugAtmosphere } from "../development/debug/debugOptions";
 import ObjectAppearance from "../shared/ObjectAppearance";
 import ProgressiveScene, { type LoadingPart } from "../core/ProgressiveScene";
+import FarmCameraFeed from "../core/FarmCameraFeed";
 import { DEFAULT_LOADING, LOADING_STAGES, loadingObjectBatches } from "../core/loadingPolicy";
 import { objectLoadingPreview, terrainLoadingPreview } from "../core/loadingPreview";
 import { SceneAssetBoundary, useLoadingSession } from "../core/loadingContext";
@@ -255,7 +256,7 @@ function SelectedModelOutline({ id, color }: { id: string; color: string }) {
 }
 
 /** Keep weather animation renders local: terrain and model placement must not rebuild every frame. */
-function SceneWeather({ scene: source, terrainScene, lightingOnly = false, effectsOnly = false, bloom = true, hourTransitionSeconds = 0, celestialBodies = false, celestialOpacity = .8, lightingSource }: { scene: Scenario; terrainScene: Scenario; lightingOnly?: boolean; effectsOnly?: boolean; bloom?: boolean; hourTransitionSeconds?: number; celestialBodies?: boolean; celestialOpacity?: number; lightingSource?: Scenario["lighting"] }) {
+function SceneWeather({ scene: source, terrainScene, lightingOnly = false, effectsOnly = false, bloom = true, hourTransitionSeconds = 0, celestialBodies = false, celestialOpacity = .8, lightingSource, cameraFeed = false }: { scene: Scenario; terrainScene: Scenario; lightingOnly?: boolean; effectsOnly?: boolean; bloom?: boolean; hourTransitionSeconds?: number; celestialBodies?: boolean; celestialOpacity?: number; lightingSource?: Scenario["lighting"]; cameraFeed?: boolean }) {
    const hour = useTransitionHour(source.hour, hourTransitionSeconds);
    const scene = useMemo(() => ({ ...source, hour, lighting: resolveLighting(hour, lightingSource) }), [source, hour, lightingSource]);
    const infraredCorrals = useMemo(() => corralLayouts(source, source.objects), [source]);
@@ -288,6 +289,7 @@ function SceneWeather({ scene: source, terrainScene, lightingOnly = false, effec
          shadowCenter={[(lightBounds.minX + lightBounds.maxX) * TILE_SIZE / 2, (lightBounds.minZ + lightBounds.maxZ) * TILE_SIZE / 2]} /> : <><color attach="background" args={["#7d8b96"]} /><ambientLight intensity={2} /></>)}
       {!effectsOnly && celestialBodies && atmosphere.weather !== "overcast" && effect("lighting") && <CelestialBodies hour={hour} opacity={celestialOpacity} bounds={[lightBounds.minX * TILE_SIZE, lightBounds.maxX * TILE_SIZE, lightBounds.minZ * TILE_SIZE, lightBounds.maxZ * TILE_SIZE]} extent={shadowExtent} center={[(lightBounds.minX + lightBounds.maxX) * TILE_SIZE / 2, (lightBounds.minZ + lightBounds.maxZ) * TILE_SIZE / 2]} />}
       {!lightingOnly && <>
+      {cameraFeed && <FarmCameraFeed settings={infraredSettings} subjects={infraredLabels} corrals={infraredCorrals} />}
       {effect("rain") && <Rain weather={sky} tiles={scene.tiles} seed={scene.seed} wind={particleWind} amount={sky.rainAmount} density={sky.rainDensity} />}
       {effect("hail") && <Hail weather={sky} scene={terrainScene} amount={sky.hailAmount} />}
       {effect("puddles") && !debug?.dryWater && <Puddles weather={sky} scene={terrainScene} puddles={visiblePuddles} amount={sky.rainAmount} />}
@@ -564,7 +566,7 @@ export default function EditorScene({ scene: authoredScene, interactive = false,
          <PathLantern placements={lanterns} intensity={scene.lighting?.lanternIntensity} />
    </> });
    parts.push({ id: "atmosphere", stage: "atmosphere", preview: terrainPreview, node: <>
-      <SceneWeather scene={scene} terrainScene={terrainScene} effectsOnly bloom={!connectivityView} hourTransitionSeconds={hourTransitionSeconds} lightingSource={authoredScene.lighting} />
+      <SceneWeather scene={scene} terrainScene={terrainScene} effectsOnly bloom={!connectivityView} hourTransitionSeconds={hourTransitionSeconds} lightingSource={authoredScene.lighting} cameraFeed={simulation && !interactive} />
       {effect("particles") && atmosphere.particles.enabled && atmosphere.particles.amount > 0 && <WindParticles tiles={scene.tiles} hour={scene.hour} amount={Math.min(1, atmosphere.particles.amount * (windy?.amount ?? 1))} wind={particleWind} seed={scene.seed} lighting={scene.lighting} />}
    </> });
    parts.sort((a, b) => LOADING_STAGES.indexOf(a.stage) - LOADING_STAGES.indexOf(b.stage));

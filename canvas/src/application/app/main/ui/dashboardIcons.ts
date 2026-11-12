@@ -1,0 +1,10 @@
+import { Activity, Bird, CloudRain, Droplet, Droplets, Egg, Fan, Gauge, Radio, Thermometer, Wheat, Wind } from "lucide-react";
+
+export const metricIcons = {
+   online: Radio, signal: Activity, latency: Gauge, water: Droplet, corn: Wheat,
+   temperature: Thermometer, humidity: Droplets, wind: Wind, gusts: Wind, rain: CloudRain,
+   ammonia: Fan, particles: Activity, oxygen: Wind, carbonDioxide: CloudRain, carbonMonoxide: Gauge, airSpeed: Wind,
+   birds: Bird, waterUse: Droplet, feedUse: Wheat, eggs: Egg,
+};
+
+export const scenarioIcons = { system: Radio, supplies: Droplet, storm: CloudRain, "air-quality": Fan, entities: Bird };

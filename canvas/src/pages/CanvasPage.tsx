@@ -5,13 +5,13 @@
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import CanvasDebugSettingsProvider from "@/application/canvas/development/debug/CanvasDebugSettingsProvider";
 import EnvironmentDesigner from "@/application/canvas/ui/EnvironmentDesigner";
+import AppPreview from "@/application/canvas/ui/AppPreview";
 import CanvasSectionMenu, { type CanvasSection } from "@/application/canvas/ui/CanvasSectionMenu";
 import { useEditorStore } from "@/zustand/editor/editor.store";
 import PersistentCanvasProvider from "@/application/canvas/core/PersistentCanvasProvider";
 import { PersistentViewportContext } from "@/application/canvas/core/persistentViewportContext";
 import { useQuickRenderSettings } from "@/application/canvas/state/quickRenderSettings";
 
-const Canvas = lazy(() => import("@/application/canvas/Canvas"));
 const CanvasSandBox = lazy(() => import("@/application/canvas/development/CanvasSandBox"));
 const CanvasDebugMode = lazy(() => import("@/application/canvas/development/debug/CanvasDebugMode"));
 const ModelTestLab = lazy(() => import("@/application/canvas/development/ModelTestLab"));
@@ -27,10 +27,10 @@ export default function CanvasPage() {
       if (new URLSearchParams(window.location.search).has("portraitLab")) return "portraits";
       if (new URLSearchParams(window.location.search).has("labModel")) return "lab";
       const requested = new URLSearchParams(window.location.search).get("canvasSection");
-      if (["designer", "editor", "sandbox", "lab", "debug", "portraits"].includes(requested)) return requested as CanvasSection;
+      if (["designer", "editor", "sandbox", "lab", "debug", "portraits", "app"].includes(requested)) return requested as CanvasSection;
       try {
          const saved = localStorage.getItem("poultry-track:canvas-section");
-         if (saved === "editor" || saved === "sandbox" || saved === "lab" || saved === "debug" || saved === "portraits") return saved;
+         if (saved === "editor" || saved === "sandbox" || saved === "lab" || saved === "debug" || saved === "portraits" || saved === "app") return saved;
       } catch { /* Storage may be unavailable. */ }
       return "designer";
    });
@@ -46,8 +46,9 @@ export default function CanvasPage() {
    const sectionMenu = <CanvasSectionMenu section={section === "editor" && !editing ? "designer" : section} onChange={next => { if (next === "debug") previousSection.current = section; useEditorStore.getState().set({ editing: next === "editor" }); setSection(next); }} />;
    return (
       <main data-canvas-page data-canvas-section={section} className="relative h-dvh w-full overflow-hidden bg-canvas" aria-label={IS_PRODUCTION ? "Simulador de entorno" : undefined}>
+         {section === "app" && <AppPreview>{sectionMenu}</AppPreview>}
          <Suspense fallback={<p role="status">Cargando vista…</p>}><CanvasDebugSettingsProvider>
-            {IS_PRODUCTION ? <Canvas presentation inlineLoading /> : <PersistentCanvasProvider>
+            {IS_PRODUCTION ? <EnvironmentDesigner production /> : <PersistentCanvasProvider renderEnabled={section !== "app"}>
                {section === "designer" && <EnvironmentDesigner>{sectionMenu}</EnvironmentDesigner>}
                {section === "editor" && (editing ? (no3D ? <div className="canvas-ui-only">3D desactivado · Actívalo desde Escena para editar el terreno.</div> : <ScenarioEditor />) : <EnvironmentDesigner>{sectionMenu}</EnvironmentDesigner>)}
                {section === "sandbox" && (no3D ? <div className="canvas-ui-only">3D desactivado · Actívalo desde Escena para probar objetos.</div> : <PersistentViewportContext.Provider value={null}><CanvasSandBox standalone /></PersistentViewportContext.Provider>)}

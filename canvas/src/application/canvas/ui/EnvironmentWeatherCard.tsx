@@ -1,7 +1,7 @@
 import { useId } from "react";
 import { useTransitionHour } from "@/components/useTransitionHour";
 import { useEditorStore } from "@/zustand/editor/editor.store";
-import { WEATHER_SETTINGS } from "../environment/weather/weatherMode";
+import { WEATHER_SETTINGS, type WeatherMode } from "../environment/weather/weatherMode";
 import { useScenarioControls } from "../state/scenarioControlsStore";
 import { useStageRuntime } from "../state/useStageRuntime";
 import type { ControlId } from "../data/scenarioControls";
@@ -12,11 +12,22 @@ export default function EnvironmentWeatherCard({ loading, controlProfile = "gene
    const scene = useEditorStore(state => state.db.scenarios.find(entry => entry.id === "main-3"));
    const base = useScenarioControls(state => state.database.profiles[controlProfile]);
    const { profile } = useStageRuntime(base, controlProfile);
-   const id = useId().replace(/:/g, "");
    const hour = useTransitionHour(profile.hour ?? scene?.hour ?? 12, profile.hourTransitionSeconds);
+   return <WeatherCardVisual hour={hour} weather={profile.weather} loading={loading} />;
+}
+
+export function WeatherCardVisual({ hour, weather, loading = false, variant = "hud", temperature, humidity, wind }: {
+   hour: number;
+   weather: WeatherMode;
+   loading?: boolean;
+   variant?: "hud" | "app" | "header";
+   temperature?: number;
+   humidity?: number;
+   wind?: number;
+}) {
+   const id = useId().replace(/:/g, "");
    const minutes = Math.floor(hour * 60);
    const time = `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
-   const weather = profile.weather;
    const rainy = WEATHER_SETTINGS[weather].rain;
    const cloudy = weather !== "clear";
    const phase = hour < 5 || hour >= 20 ? "night" : hour < 9 ? "dawn" : hour >= 16.5 ? "sunset" : "day";
@@ -24,10 +35,14 @@ export default function EnvironmentWeatherCard({ loading, controlProfile = "gene
    const phaseLabel = { night: "Noche", dawn: "Amanecer", sunset: "Atardecer", day: "Día" }[phase];
    const label = weather === "clear" ? phase === "day" ? "Soleado" : phase === "night" ? "Despejado" : phaseLabel : WEATHER_SETTINGS[weather].label;
 
-   return <section className="story-weather" data-tone={tone} aria-label={`Hora y clima del entorno simulado: ${time}, ${label}`} aria-hidden={loading}>
+   return <section className={variant === "hud" ? "story-weather" : variant === "header" ? "farm-weather-card farm-header-weather" : "farm-weather-card"} data-tone={tone} data-phase={phase} aria-label={`${variant === "header" ? "Clima del entorno" : `Hora y clima del entorno: ${time}`}: ${label}${wind === undefined ? "" : `, viento ${wind} kilómetros por hora`}${humidity === undefined ? "" : `, humedad ${humidity} por ciento`}${temperature === undefined ? "" : `, ${temperature} grados`}`} aria-hidden={loading}>
       <div className="story-weather-copy">
-         <time dateTime={time}>{time}</time>
-         <span className="story-weather-label">{label}</span>
+         {variant !== "header" && <time dateTime={time}>{time}</time>}
+         {variant === "header" ? <span className="farm-header-weather-cycle" aria-hidden="true">
+            <span className="farm-header-weather-readings">{wind !== undefined && <span className="farm-header-weather-secondary">{wind} km/h</span>}{humidity !== undefined && <span className="farm-header-weather-secondary">{humidity} %</span>}{temperature !== undefined && <span>{temperature} °C</span>}</span>
+            <span className="farm-header-weather-condition">{label}</span>
+         </span> : <span className="story-weather-label">{label}</span>}
+         {variant === "app" && <span className="farm-weather-phase">{phaseLabel} · Hora del entorno</span>}
       </div>
       <svg key={`${phase}-${weather}`} className="story-weather-art" viewBox="0 0 150 130" fill="none" aria-hidden="true">
          <defs>

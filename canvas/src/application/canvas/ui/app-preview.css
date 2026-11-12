@@ -1,0 +1,56 @@
+.app-preview {
+   --overlay-gap: 18px;
+   --app-offset: var(--overlay-gap);
+   --app-width: 390px;
+   --app-panel-top: var(--overlay-gap);
+   --app-panel-bottom: var(--overlay-gap);
+   position: relative;
+   width: 100%;
+   height: 100%;
+   color: #d0d5de;
+   font-family: "Inter", system-ui, sans-serif;
+   background: #1e292f url("@/assets/images/app-preview-farm.png") center / cover no-repeat;
+}
+
+.app-preview[data-size="tablet"] { --app-width: 768px; }
+
+.app-preview .story-app-panel {
+   top: var(--app-panel-top);
+   width: min(var(--app-width), calc(100% - var(--overlay-gap) * 2));
+   height: calc(100% - var(--app-panel-top) - var(--app-panel-bottom));
+   max-height: none;
+}
+
+.app-preview .story-app-panel[data-minimized="true"] { width: auto; height: auto; }
+.app-preview [data-minimized="true"] .story-app-header { padding: 10px; border: 0; }
+.app-preview .story-app-content[hidden] { display: none; }
+.app-preview .story-app-header span { display: inline; }
+.app-preview .story-app-sizes button[aria-pressed="true"] { color: #8be9db; background: #193837; box-shadow: inset 0 0 0 1px #2adbc8; }
+.app-preview .story-app-panel button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+
+.app-preview-timeline { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 10px; }
+.app-preview-timeline label { display: grid; gap: 3px; min-width: 0; font-size: 11px; }
+.app-preview-timeline select { min-width: 0; min-height: 34px; padding-inline: 6px; border: 1px solid #4a5057; border-radius: 8px; background: #202425; color: #e2e8e5; }
+
+.app-preview-mount, .story-dashboard-mount {
+   flex: 1;
+   min-height: 0;
+   overflow: auto;
+   margin-top: 16px;
+   border: 1px solid #454050;
+   border-radius: 16px;
+   background: var(--ui-card-bg);
+}
+.app-preview-mount { margin-top: 10px; }
+.story-app-view { display: flex; gap: 4px; margin-top: 8px; }
+.story-app-view button { flex: 1; min-height: 34px; border: 1px solid #4a5057; border-radius: 8px; font-size: 12px; cursor: pointer; }
+.story-app-view button[aria-pressed="true"] { color: #8be9db; background: #193837; border-color: #39867b; }
+.story-dashboard-mount[data-drawer-hidden="true"] .farm-sensor-art * { animation-play-state: paused; }
+
+@media (max-width: 880px) {
+   .app-preview { --overlay-gap: 12px; --app-panel-top: 76px; --app-panel-bottom: 76px; }
+   .app-preview .canvas-section-menu { top: var(--overlay-gap); left: 50%; transform: translateX(-50%); flex-direction: row; gap: 4px; }
+   .app-preview .canvas-section-menu button { width: clamp(26px, 10vw, 42px); height: clamp(26px, 10vw, 42px); }
+   .app-preview .canvas-section-menu button:hover { transform: none; }
+   .app-preview .canvas-section-menu button span { left: 50%; top: calc(100% + 10px); transform: translateX(-50%); }
+}

@@ -143,7 +143,7 @@ export class InfraredVisionEffect extends Effect {
    /** EffectPass updates this when the full compositor changes its active camera. */
    override set mainCamera(camera: Camera) { this.camera = camera; }
 
-   constructor(private scene: Scene, private camera: Camera, private sourceIds: ReadonlySet<string>, private classifications?: ReadonlyMap<string, "ave" | "humano">) {
+   constructor(private scene: Scene, private camera: Camera, private sourceIds: ReadonlySet<string>, private classifications?: ReadonlyMap<string, "ave" | "humano">, private secondaryView = false) {
       super("InfraredVisionEffect", fragment, {
          blendFunction: BlendFunction.NORMAL,
          uniforms: new Map<string, Uniform>([
@@ -255,7 +255,7 @@ export class InfraredVisionEffect extends Effect {
       });
       for (const [mesh, entry] of this.sources) if (!present.has(mesh)) {
          if (entry.laser) {
-            mesh.visible = entry.originalVisible;
+            if (!this.secondaryView) mesh.visible = entry.originalVisible;
             entry.material.dispose();
          }
          this.sources.delete(mesh);
@@ -297,7 +297,7 @@ export class InfraredVisionEffect extends Effect {
          const { mesh } = entry;
          // Use the acquisition timer for both the original beams and the infrared pass.
          // The camera's parent group keeps flashing until this shared deadline.
-         if (entry.laser) mesh.visible = entry.originalVisible && scanActive;
+         if (entry.laser && !this.secondaryView) mesh.visible = entry.originalVisible && scanActive;
          entry.renderVisible = this.visible(entry) && (!entry.laser || scanActive);
          if (this.settings.mode === "scanning" && entry.root && !entry.laser) {
             entry.renderVisible &&= infraredAcquisition(this.scanElapsed,
@@ -305,7 +305,8 @@ export class InfraredVisionEffect extends Effect {
                this.detectionRanks.size, this.settings.scanDuration);
          }
       }
-      renderer.getSize(this.viewport);
+      if (this.secondaryView) this.viewport.set(this.renderWidth, this.renderHeight);
+      else renderer.getSize(this.viewport);
       const reveal = this.settings.mode === "result" ? this.anchors.find(anchor => anchor.root.userData.infraredReveal && anchor.source.renderVisible) : undefined;
       this.uniforms.get("revealRadius")!.value = 0;
       if (reveal) {
@@ -442,6 +443,10 @@ export class InfraredVisionEffect extends Effect {
       this.up.setFromMatrixColumn(this.camera.matrixWorld, 1);
       const points: number[] = [];
       const colors: number[] = [];
+      const compact = this.secondaryView && this.settings.mode === "result";
+      const labelSpots: Vector3[] = [];
+      const anchors = compact ? [...this.anchors].sort((a, b) =>
+         Number(Boolean(b.root.userData.infraredReveal)) - Number(Boolean(a.root.userData.infraredReveal))) : this.anchors;
       let encodedRed = 0;
       const segment = (a: Vector3, b: Vector3, thickness: number) => {
          const normal = b.clone().sub(a).normalize();
@@ -451,7 +456,7 @@ export class InfraredVisionEffect extends Effect {
          points.push(...p.toArray(), ...q.toArray(), ...r.toArray(), ...r.toArray(), ...q.toArray(), ...s.toArray());
          for (let i = 0; i < 6; i++) colors.push(encodedRed, 1, 1);
       };
-      for (const anchor of this.anchors) {
+      for (const anchor of anchors) {
          const existingLabel = this.labels.get(anchor.root);
          if (existingLabel) existingLabel.visible = false;
          if (!anchor.source.renderVisible) continue;
@@ -465,15 +470,25 @@ export class InfraredVisionEffect extends Effect {
             encodedRed = this.classifications?.get(anchor.root.userData.sceneObjectId) === "humano" ? 1 : inside ? 0 : 0.5;
             const depth = this.camera.projectionMatrix.elements[15] === 0
                ? -center.clone().applyMatrix4(this.camera.matrixWorldInverse).z : 1;
-            const height = this.labelHeight * depth;
+            if (depth <= 0) continue;
+            const height = this.labelHeight * depth * (compact ? .55 : 1);
             const pointer = height * 0.12;
             const tip = center.clone().addScaledVector(this.up, -pointer);
             segment(center.clone().addScaledVector(this.right, -pointer).addScaledVector(this.up, pointer * 0.4), tip, pointer * 0.35);
             segment(tip, center.clone().addScaledVector(this.right, pointer).addScaledVector(this.up, pointer * 0.4), pointer * 0.35);
+            const position = center.clone().addScaledVector(this.up, height * 0.65);
+            if (compact) {
+               const projected = position.clone().project(this.camera);
+               const halfHeight = 40 * .91 * .55 / this.viewport.y;
+               const halfWidth = halfHeight * 4.1 * this.viewport.y / this.viewport.x;
+               if (Math.abs(projected.x) + halfWidth > 1 || Math.abs(projected.y) + halfHeight > 1 || Math.abs(projected.z) > 1 ||
+                  labelSpots.some(spot => Math.abs(spot.x - projected.x) < 2 * halfWidth && Math.abs(spot.y - projected.y) < 2 * halfHeight)) continue;
+               labelSpots.push(projected);
+            }
             const label = this.label(anchor.root, inside);
             label.visible = true;
             label.scale.set(height * 4.1, height, 1);
-            label.position.copy(center).addScaledVector(this.up, height * 0.65);
+            label.position.copy(position);
          } else {
             // Stable per-entity randomness avoids React updates or flickering RNG each frame.
             const id = String(anchor.root.userData.sceneObjectId);
@@ -514,7 +529,7 @@ export class InfraredVisionEffect extends Effect {
       this.markerGeometry.dispose(); this.markerMaterial.dispose();
       for (const entry of this.sources.values()) {
          if (entry.laser) {
-            entry.mesh.visible = entry.originalVisible;
+            if (!this.secondaryView) entry.mesh.visible = entry.originalVisible;
             entry.material.dispose();
          }
       }

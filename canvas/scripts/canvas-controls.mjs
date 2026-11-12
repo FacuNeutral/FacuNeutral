@@ -16,12 +16,12 @@ const { values } = parseArgs({ options: {
    help: { type: "boolean", default: false },
 } });
 if (values.help) {
-   console.log("Usage: npm run canvas:control -- [--url http://localhost:8080] [--scene off|functional|full] [--effects full|performance] [--section designer|editor|sandbox|lab|debug|portraits] [--screenshot file.png] [--width 390 --height 844] [--timeout 120000] [--headed] [--print-url]");
+   console.log("Usage: npm run canvas:control -- [--url http://localhost:8080] [--scene off|functional|full] [--effects full|performance] [--section designer|editor|sandbox|lab|debug|portraits|app] [--screenshot file.png] [--width 390 --height 844] [--timeout 120000] [--headed] [--print-url]");
    process.exit(0);
 }
 if (!["off", "functional", "full"].includes(values.scene)) throw new Error("Unknown scene mode.");
 if (!["full", "performance"].includes(values.effects)) throw new Error("Unknown effects mode.");
-if (!["designer", "editor", "sandbox", "lab", "debug", "portraits"].includes(values.section)) throw new Error("Unknown canvas section.");
+if (!["designer", "editor", "sandbox", "lab", "debug", "portraits", "app"].includes(values.section)) throw new Error("Unknown canvas section.");
 const timeout = Number(values.timeout), width = Number(values.width), height = Number(values.height);
 if (!Number.isInteger(timeout) || timeout < 1000 || timeout > 600000) throw new Error("Timeout must be 1000..600000 ms.");
 if (![width, height].every(size => Number.isInteger(size) && size >= 240 && size <= 7680)) throw new Error("Viewport dimensions must be 240..7680 pixels.");
@@ -53,6 +53,7 @@ try {
    await page.locator(`[data-canvas-page][data-canvas-section="${values.section}"]`).waitFor();
    if (values.section === "designer") await page.locator('.environment-designer[data-loading="false"]').waitFor();
    else if (values.section === "portraits") await page.locator('.portrait-lab[data-ready="true"]').waitFor();
+   else if (values.section === "app") await page.locator("[data-app-mount]").waitFor();
    else if (values.scene === "off") await page.locator(".canvas-ui-only").waitFor();
    else if (values.section === "debug") await page.waitForFunction(() => window.__canvasDebug?.metrics, undefined, { timeout });
    else await page.locator("canvas").first().waitFor();
@@ -68,5 +69,5 @@ try {
    }));
    console.log(JSON.stringify({ url: url.href, ...result, modelRequests, errors, screenshot: values.screenshot ? path.resolve(values.screenshot) : null }, null, 2));
    if (errors.length) throw new Error("Browser errors occurred; see the JSON report.");
-   if (values.scene === "off" && (result.canvases || modelRequests.length)) throw new Error("UI-only check unexpectedly loaded 3D resources.");
+   if ((values.scene === "off" || values.section === "app") && (result.canvases || modelRequests.length)) throw new Error("UI-only check unexpectedly loaded 3D resources.");
 } finally { await browser.close(); }

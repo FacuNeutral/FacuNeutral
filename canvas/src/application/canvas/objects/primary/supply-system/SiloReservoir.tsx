@@ -1,96 +1,82 @@
-import { useMemo } from "react";
-import { useGLTF } from "@react-three/drei";
-import { Box3, BufferGeometry, DoubleSide, Float32BufferAttribute, Mesh, MeshStandardMaterial, Vector3, type Object3D } from "three";
-import { siloModelUrl } from "../../../assets/manifest";
-import { SUPPLY_TEXTURED_METAL_MATERIAL } from "./supplyGeometry";
+import {
+   CylinderGeometry, DataTexture, DoubleSide, LatheGeometry, LinearFilter,
+   LinearMipmapLinearFilter, MeshPhysicalMaterial, RGBAFormat, SRGBColorSpace, Vector2,
+} from "three";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { seededNoise } from "../primaryGeometry";
+import { SILO_BASE_Y, SILO_RADIUS, SUPPLY_TEXTURED_METAL_MATERIAL, VISOR_HALF_ANGLE } from "./supplyGeometry";
 
-const prepared = new WeakMap<Object3D, { geometry: Mesh["geometry"]; material: MeshStandardMaterial }[]>();
+const BAY_COUNT = 10;
+const SEGMENTS_PER_BAY = 4;
+const RADIAL_SEGMENTS = (BAY_COUNT + 2) * SEGMENTS_PER_BAY;
+const BODY_ARC = Math.PI * 2 - 2 * VISOR_HALF_ANGLE;
+const BODY_BOTTOM = 1.65;
+const BODY_TOP = 3.33;
 
-/** Subtract the viewing aperture while interpolating the original atlas UVs and normals. */
-function openVisor(source: BufferGeometry) {
-   const geometry = source.index ? source.toNonIndexed() : source.clone();
-   const attributes = Object.entries(geometry.attributes);
-   const offsets = attributes.map(([, attribute], i) => attributes.slice(0, i).reduce((sum, [, previous]) => sum + previous.itemSize, 0));
-   const stride = attributes.reduce((sum, [, attribute]) => sum + attribute.itemSize, 0);
-   const positionOffset = offsets[attributes.findIndex(([name]) => name === "position")];
-   const output: number[] = [];
-   const emit = (polygon: number[][]) => {
-      for (let i = 1; i + 1 < polygon.length; i++) output.push(...polygon[0], ...polygon[i], ...polygon[i + 1]);
-   };
-   // The timber and frame keep their old dimensions; only the front metal is opened.
-   const planes = [[0, 1, 0.34], [0, -1, 0.34], [1, 1, -1.7], [1, -1, 3.26], [2, 1, -0.5]];
-   const readVertex = (index: number) => attributes.flatMap(([, attribute]) =>
-      Array.from({ length: attribute.itemSize }, (_, component) => attribute.getComponent(index, component)));
-   for (let i = 0; i < geometry.getAttribute("position").count; i += 3) {
-      let remaining = [readVertex(i), readVertex(i + 1), readVertex(i + 2)];
-      for (const [axis, sign, offset] of planes) {
-         const inside: number[][] = [], outside: number[][] = [];
-         for (let j = 0; j < remaining.length; j++) {
-            const a = remaining[j], b = remaining[(j + 1) % remaining.length];
-            const da = a[positionOffset + axis] * sign + offset;
-            const db = b[positionOffset + axis] * sign + offset;
-            (da >= 0 ? inside : outside).push(a);
-            if ((da >= 0) !== (db >= 0)) {
-               const t = da / (da - db);
-               const intersection = a.map((value, component) => value + (b[component] - value) * t);
-               inside.push(intersection); outside.push(intersection);
-            }
-         }
-         emit(outside);
-         remaining = inside;
-         if (remaining.length < 3) break;
+function rolledProfile(profile: [radius: number, height: number][]) {
+   return new LatheGeometry(profile.map(([radius, height]) => new Vector2(radius, height)), RADIAL_SEGMENTS);
+}
+
+// Leave two bay widths open for the sight glass and animated contents.
+const shell = new CylinderGeometry(SILO_RADIUS, SILO_RADIUS, BODY_TOP - BODY_BOTTOM,
+   BAY_COUNT * SEGMENTS_PER_BAY, 1, true, VISOR_HALF_ANGLE, BODY_ARC);
+shell.translate(0, (BODY_TOP + BODY_BOTTOM) / 2, 0);
+
+const roof = new CylinderGeometry(0.15, 0.73, 0.49, RADIAL_SEGMENTS, 1, true);
+roof.translate(0, 3.61, 0);
+
+const rims = [
+   rolledProfile([[0, SILO_BASE_Y], [0.719, SILO_BASE_Y], [0.733, 1.582], [0.733, 1.659], [0.721, 1.675], [0, 1.675]]),
+   rolledProfile([[0, 3.30], [0.721, 3.30], [0.736, 3.315], [0.736, 3.357], [0.728, 3.371], [0, 3.371]]),
+   rolledProfile([[0, 3.839], [0.156, 3.839], [0.168, 3.851], [0.168, 3.951], [0.15, 3.97], [0, 3.97]]),
+];
+const rings = mergeGeometries(rims)!;
+rims.forEach((rim) => rim.dispose());
+
+const seams = Array.from({ length: BAY_COUNT - 1 }, (_, index) => {
+   const angle = VISOR_HALF_ANGLE + (index + 1) * BODY_ARC / BAY_COUNT;
+   const radius = SILO_RADIUS - 0.003;
+   return new CylinderGeometry(0.011, 0.011, 1.65, 8)
+      .translate(radius * Math.sin(angle), 2.485, radius * Math.cos(angle));
+});
+const panelSeams = mergeGeometries(seams)!;
+seams.forEach((seam) => seam.dispose());
+
+/** A subtle, directional grain remains visible at any selected metal roughness. */
+function brushedAluminumMap() {
+   const size = 128;
+   const pixels = new Uint8Array(size * size * 4);
+   for (let y = 0; y < size; y++) {
+      const streak = 237 + 16 * seededNoise(y + 1);
+      for (let x = 0; x < size; x++) {
+         const offset = (y * size + x) * 4;
+         const value = Math.round(streak + 2 * seededNoise(offset));
+         pixels.set([value, value, value, 255], offset);
       }
    }
-   const result = new BufferGeometry();
-   attributes.forEach(([name, attribute], index) => {
-      const values: number[] = [];
-      for (let i = offsets[index]; i < output.length; i += stride) values.push(...output.slice(i, i + attribute.itemSize));
-      result.setAttribute(name, new Float32BufferAttribute(values, attribute.itemSize));
-   });
-   result.normalizeNormals();
-   result.computeBoundingBox(); result.computeBoundingSphere();
-   geometry.dispose();
-   return result;
+   const texture = new DataTexture(pixels, size, size, RGBAFormat);
+   texture.colorSpace = SRGBColorSpace;
+   texture.magFilter = LinearFilter;
+   texture.minFilter = LinearMipmapLinearFilter;
+   texture.generateMipmaps = true;
+   texture.needsUpdate = true;
+   return texture;
 }
 
-/** Keep the embedded UVs and PBR maps, seating the imported reservoir on the existing timber. */
+const aluminum = new MeshPhysicalMaterial({
+   color: "#dce2e8", metalness: 0.9, roughness: 0.36, map: brushedAluminumMap(),
+   envMap: SUPPLY_TEXTURED_METAL_MATERIAL.envMap, envMapIntensity: 0.95, side: DoubleSide,
+});
+aluminum.userData.textureGroup = "supply-metal";
+const trim = aluminum.clone();
+trim.color.set("#b8c2ca");
+trim.roughness = 0.31;
+
 export default function SiloReservoir() {
-   const { scene } = useGLTF(siloModelUrl);
-   const parts = useMemo(() => {
-      const cached = prepared.get(scene);
-      if (cached) return cached;
-      scene.updateMatrixWorld(true);
-      const bounds = new Box3().setFromObject(scene);
-      const center = bounds.getCenter(new Vector3());
-      const scale = 2.4 / (bounds.max.y - bounds.min.y);
-      const models: { geometry: Mesh["geometry"]; material: MeshStandardMaterial }[] = [];
-      scene.traverse((node) => {
-         if (!(node instanceof Mesh)) return;
-         const geometry = node.geometry.clone();
-         geometry.applyMatrix4(node.matrixWorld);
-         geometry.translate(-center.x, -bounds.min.y, -center.z);
-         geometry.scale(scale, scale, scale);
-         // The GLB's existing opening faces +X; the animated visor faces +Z.
-         geometry.rotateY(-Math.PI / 2);
-         geometry.translate(0, 1.6, 0);
-         const source = node.material as MeshStandardMaterial;
-         const material = source.clone();
-         material.envMap = SUPPLY_TEXTURED_METAL_MATERIAL.envMap;
-         material.envMapIntensity = 0.8;
-         material.metalness = 0.8;
-         material.roughness = 0.42;
-         // Interior faces remain visible through the visor instead of exposing the sky.
-         material.side = DoubleSide;
-         material.userData.textureGroup = "supply-metal";
-         models.push({ geometry: openVisor(geometry), material });
-         geometry.dispose();
-      });
-      prepared.set(scene, models);
-      return models;
-   }, [scene]);
-   return <group name="imported-silo" dispose={null}>{parts.map(({ geometry, material }, index) => (
-      <instancedMesh key={index} name={`silo-shell-${index}`} args={[geometry, material, 1]} castShadow receiveShadow dispose={null} />
-   ))}</group>;
+   return <group name="procedural-silo" dispose={null}>
+      <instancedMesh name="silo-shell" args={[shell, aluminum, 1]} castShadow receiveShadow />
+      <instancedMesh name="silo-roof" args={[roof, aluminum, 1]} castShadow receiveShadow />
+      <instancedMesh name="silo-rims-and-cap" args={[rings, trim, 1]} castShadow receiveShadow />
+      <instancedMesh name="silo-panel-seams" args={[panelSeams, trim, 1]} castShadow receiveShadow />
+   </group>;
 }
-
-useGLTF.preload(siloModelUrl);
