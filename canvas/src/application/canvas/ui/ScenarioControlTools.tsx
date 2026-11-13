@@ -42,6 +42,10 @@ export default function ScenarioControlTools({ portraitDatabase }: { portraitDat
          <div className="stage-tabs" role="tablist" aria-label="Modo de control"><button role="tab" aria-selected={section === "scenario"} onClick={() => setSection("scenario")}>Escenario</button><button role="tab" aria-selected={section === "stage"} onClick={() => setSection("stage")}>Edición de etapa</button></div>
          <p className="scenario-tools-hint">{section === "scenario" ? "Propiedades generales que heredan las etapas." : "Sucesos y ajustes de la etapa seleccionada."}</p>
          {section === "scenario" ? <>
+         <div className="scenario-tools-group"><h4>Pantalla de la app</h4>
+            <label>Reflejo de pantalla <output>{Math.round(profile.screenReflection * 100)}%</output><input aria-label="Reflejo de pantalla" type="range" min="0" max="1" step="0.05" value={profile.screenReflection} onChange={event => update({ screenReflection: +event.target.value })} /></label>
+            <p className="scenario-tools-hint">Se adapta a la hora y el clima. 0% desactiva el reflejo.</p>
+         </div>
          <div className="scenario-tools-group"><h4><MessageCircle size={16} />Personaje del chat</h4>
             <p className="scenario-tools-hint">Se aplica al perfil seleccionado y se guarda automáticamente para este escenario.</p>
             <label>Personaje<select aria-label="Personaje" value={portrait.character.id} onChange={event => update({ portraitCharacter: event.target.value, portraitAnimation: "cycle" })}>{portraitDatabase.characters.map(character => <option key={character.id} value={character.id}>{character.name}</option>)}</select></label>

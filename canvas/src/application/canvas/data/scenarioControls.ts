@@ -16,6 +16,7 @@ export const controlProfileSchema = z.object({
    scanSpeed: z.number().min(0.25).max(4),
    scanDuration: z.number().min(0.5).max(20),
    cameraMotion: z.boolean(),
+   screenReflection: z.number().min(0).max(1).default(0.25),
    portraitCharacter: z.string().regex(/^[a-z0-9-]+$/).max(80).default("farmer"),
    portraitAnimation: z.string().regex(/^[a-z0-9-]+$/).max(80).default("cycle"),
    portraitEvent: z.enum(["none", "rain", "hail", "wind", "wind-soft", "straw", "feathers"]).default("none"),

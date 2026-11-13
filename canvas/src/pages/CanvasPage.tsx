@@ -46,18 +46,18 @@ export default function CanvasPage() {
    const sectionMenu = <CanvasSectionMenu section={section === "editor" && !editing ? "designer" : section} onChange={next => { if (next === "debug") previousSection.current = section; useEditorStore.getState().set({ editing: next === "editor" }); setSection(next); }} />;
    return (
       <main data-canvas-page data-canvas-section={section} className="relative h-dvh w-full overflow-hidden bg-canvas" aria-label={IS_PRODUCTION ? "Simulador de entorno" : undefined}>
-         {section === "app" && <AppPreview>{sectionMenu}</AppPreview>}
+         {section === "app" && <AppPreview />}
          <Suspense fallback={<p role="status">Cargando vista…</p>}><CanvasDebugSettingsProvider>
             {IS_PRODUCTION ? <EnvironmentDesigner production /> : <PersistentCanvasProvider renderEnabled={section !== "app"}>
-               {section === "designer" && <EnvironmentDesigner>{sectionMenu}</EnvironmentDesigner>}
-               {section === "editor" && (editing ? (no3D ? <div className="canvas-ui-only">3D desactivado · Actívalo desde Escena para editar el terreno.</div> : <ScenarioEditor />) : <EnvironmentDesigner>{sectionMenu}</EnvironmentDesigner>)}
+               {section === "designer" && <EnvironmentDesigner />}
+               {section === "editor" && (editing ? (no3D ? <div className="canvas-ui-only">3D desactivado · Actívalo desde Escena para editar el terreno.</div> : <ScenarioEditor />) : <EnvironmentDesigner />)}
                {section === "sandbox" && (no3D ? <div className="canvas-ui-only">3D desactivado · Actívalo desde Escena para probar objetos.</div> : <PersistentViewportContext.Provider value={null}><CanvasSandBox standalone /></PersistentViewportContext.Provider>)}
                {section === "portraits" && <Suspense fallback={<p>Cargando editor de animaciones…</p>}><PortraitAnimationLab /></Suspense>}
                {section === "debug" && (no3D ? <div className="canvas-ui-only">3D desactivado · Actívalo desde Escena para medir el renderizado.</div> : <CanvasDebugMode source={scene} onExit={() => setSection(previousSection.current)} />)}
                {section === "lab" && (no3D ? <div className="canvas-ui-only">3D desactivado · Actívalo desde Escena para probar modelos.</div> : <PersistentViewportContext.Provider value={null}><ModelTestLab sectionNavigation={false} onSandbox={() => setSection("sandbox")} onEditor={() => setSection("editor")} /></PersistentViewportContext.Provider>)}
-               {(section === "sandbox" || section === "lab" || section === "portraits" || (section === "debug" && no3D) || (section === "editor" && editing)) && sectionMenu}
             </PersistentCanvasProvider>}
          </CanvasDebugSettingsProvider></Suspense>
+         {!IS_PRODUCTION && sectionMenu}
       </main>
    );
 }

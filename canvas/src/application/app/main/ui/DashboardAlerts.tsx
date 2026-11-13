@@ -65,7 +65,7 @@ function AlertEntry({ alert, visible, onSeen, onOpenMonitor }: {
       };
    }, [id, onSeen, seen, visible]);
 
-   return <li className="farm-event" data-warning={alert.severity !== "info"}>
+   return <li className="farm-event" data-warning={alert.severity !== "info"} data-severity={alert.severity}>
       <span className="farm-icon-tile">{alert.severity !== "info" ? <TriangleAlert size={18} aria-hidden="true" /> : <Bell size={18} aria-hidden="true" />}</span>
       <div className="farm-event-content">
          <div className="farm-event-meta"><span>{dashboard.alerts.categories[alert.scenario].label}</span><span>{formatSampleTime(alert.minute)}</span></div>

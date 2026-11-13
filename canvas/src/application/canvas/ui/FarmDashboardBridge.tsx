@@ -135,7 +135,7 @@ export default function FarmDashboardBridge({ scenario, step, previewOnly = fals
          : scenario === "air-quality" ? { label: "Activar ventilación", onClick: onAdvance } : undefined
       : undefined;
    const raining = profile.weather !== "clear" && profile.weather !== "overcast";
-   return <FarmDashboard snapshot={snapshot} action={action} scenario={scenario} step={step} visible={visible} devices={devices}
+   return <FarmDashboard snapshot={snapshot} telemetry={telemetry} action={action} scenario={scenario} step={step} visible={visible} devices={devices}
       weatherSnapshot={{ ...weatherSnapshot, alert: undefined, detail: "Lecturas de la estación exterior del entorno simulado." }}
       weatherCondition={profile.weather} weatherWind={profile.windMode} weatherHour={profile.hour ?? scene?.hour ?? 12} portraitEvent={profile.portraitEvent}
       headerWeather={<AppWeather header hour={profile.hour ?? scene?.hour ?? dashboard.initial.clockMinute / 60} seconds={profile.hourTransitionSeconds} weather={profile.weather} temperature={weatherSnapshot.readings.find(reading => reading.id === "temperature")?.value} humidity={weatherSnapshot.readings.find(reading => reading.id === "humidity")?.value} wind={weatherSnapshot.readings.find(reading => reading.id === "wind")?.value} />}

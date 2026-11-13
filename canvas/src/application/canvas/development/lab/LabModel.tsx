@@ -1,3 +1,5 @@
+import { PhoneStudio } from "../../ui/PhoneRenderer";
+import PhoneModel from "../../objects/primary/phone/PhoneModel";
 import { useCanvasDebug, debugObjectEnabled } from "../debug/debugOptions";
 import { EditorModels } from "../../scene/EditorScene";
 import { corralGroundScene, corralLayouts } from "../../scene/assemblies/corralLayout";
@@ -153,6 +155,7 @@ const LabModel = forwardRef<Group, { slot: SandboxSlot; terrain?: LabModelDefini
 
    return (
       <group ref={ref}>
+         {(terrain === "phone" || terrain === "phone-tablet") && <><PhoneStudio /><group position={[0, 2.05, 0]} scale={.5}><PhoneModel width={terrain === "phone-tablet" ? 7.68 : 3.9} height={8.2} /></group></>}
          {terrain === "sky-sun" && <group position={[0, 1.7, 0]}><CelestialBody kind="sun" /></group>}
          {terrain === "sky-moon" && <group position={[0, 1.7, 0]}><CelestialBody kind="moon" /></group>}
          {terrain === "corral-ground" && <CorralGroundLab />}

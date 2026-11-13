@@ -106,15 +106,40 @@ export function farmSnapshots(active: DashboardScenario, snapshot: DashboardSnap
    return { ...referenceSnapshots, ...(weather ? { storm: weather } : {}), [active]: snapshot };
 }
 
-export function farmAlerts(scenario: DashboardScenario, snapshot: DashboardSnapshot) {
-   const current = snapshot.alert ? [{
-      id: `active:${scenario}:${snapshot.alert}`, title: snapshot.alert, detail: dashboard.alerts.current[scenario],
-      scenario, severity: "warning" as const, minute: snapshot.sampleMinute, seen: false, active: true,
-   }] : [];
-   return [...current, ...dashboard.alerts.history.map(alert => ({ ...alert, active: false }))];
-}
+export type FarmAlert = (typeof dashboard.alerts.history)[number] & { active: boolean; conditionId?: string };
 
-export type FarmAlert = ReturnType<typeof farmAlerts>[number];
+/** Stable condition IDs allow the dashboard to notify once per occurrence, including recurrences. */
+export function farmAlerts(scenario: DashboardScenario, snapshot: DashboardSnapshot, telemetry: DashboardTelemetry, step: string): FarmAlert[] {
+   const events: FarmAlert[] = [];
+   const add = (id: string, title: string, severity: FarmAlert["severity"], category: DashboardScenario = scenario, detail = dashboard.alerts.current[category]) => {
+      events.push({ id, title, detail, scenario: category, severity, minute: snapshot.sampleMinute, seen: false, active: true });
+   };
+   const storm = telemetry.weather === "hail" || telemetry.weather === "hailstorm";
+   if (storm) add("weather:hail", "Tormenta con granizo en curso", "critical", "storm");
+   else if (telemetry.weather === "rainy") add("weather:rain", "Tormenta en curso", "warning", "storm");
+   else if (scenario === "storm") add("weather:forecast", "Tormenta prevista en la próxima hora", "warning", "storm");
+   else if (telemetry.weather === "drizzle") add("weather:drizzle", "Lluvia leve en la granja", "info", "storm");
+   if (telemetry.wind === "gale") add("weather:wind", "Ráfagas fuertes en la granja", "warning", "storm");
+   if (scenario === "supplies") {
+      const level = Math.min(telemetry.supply.water, telemetry.supply.corn);
+      if (level <= 0) add("supplies:empty", "Suministros agotados", "critical");
+      else if (level < simulation.supplyWarningPercent) add("supplies:low", "Reservas de suministros bajas", "warning");
+      else add("supplies:ready", "Suministros recuperados", "info");
+   }
+   const ventilation = telemetry.ventilation;
+   if (ventilation) {
+      if (ventilation.ammonia >= ventilation.threshold) add("air:high", "Amoníaco elevado", ventilation.ammonia >= ventilation.threshold * 1.5 ? "critical" : "warning", "air-quality");
+      if (ventilation.mode === "manual" || ventilation.mode === "automatic") add(`air:${ventilation.mode}`, "Ventilación activada", "info", "air-quality");
+   }
+   if (scenario === "entities") {
+      if (telemetry.rescued) add("entities:rescued", "Todas las aves están en el corral", "info");
+      else if (telemetry.carried) add("entities:carried", "Ave en traslado al refugio", "info");
+      else if (telemetry.thermal === "scanning") add("entities:scan", "Escaneo de aves iniciado", "info");
+      else add("entities:outside", "Un ave fuera del refugio", storm ? "critical" : "warning");
+   }
+   if (scenario === "system") add(`system:${step === "connected-apps" ? "connected" : "online"}`, step === "connected-apps" ? "Lecturas disponibles en la app" : "Red de sensores operativa", "info");
+   return events;
+}
 
 export function readingHistory(reading: DashboardReading, minute: number, hours = initial.historyHours, baseline = reading.baseline) {
    const values = [...baseline, reading.value];

@@ -54,3 +54,15 @@
    .app-preview .canvas-section-menu button:hover { transform: none; }
    .app-preview .canvas-section-menu button span { left: 50%; top: calc(100% + 10px); transform: translateX(-50%); }
 }
+
+/* The App section is a production presentation; editing stays in the designer. */
+[data-canvas-page] > .canvas-section-menu { z-index: 90; background: #14201db3; backdrop-filter: blur(20px); }
+@media (max-width: 880px) {
+   [data-canvas-page] > .canvas-section-menu { top: 12px; left: 50%; transform: translateX(-50%); flex-direction: row; gap: 4px; }
+   [data-canvas-page] > .canvas-section-menu button { width: clamp(26px, 10vw, 42px); height: clamp(26px, 10vw, 42px); }
+   [data-canvas-page] > .canvas-section-menu button:hover { transform: none; }
+   [data-canvas-page] > .canvas-section-menu button span { left: 50%; top: calc(100% + 10px); transform: translateX(-50%); }
+}
+
+/* Keep the same viewport bounds as the designer and its attribution overlay. */
+.app-preview { --overlay-gap: 24px; width: 100%; height: 100%; margin: 0; }

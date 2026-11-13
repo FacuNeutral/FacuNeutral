@@ -1,5 +1,5 @@
 import { startTransition, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { Camera, ChevronLeft, ChevronRight, Minus, Plus, House, Smartphone, Tablet, PanelRightOpen } from "lucide-react";
+import { Eye, EyeOff, Camera, ChevronLeft, ChevronRight, Minus, Plus, House, Smartphone, Tablet, PanelRightOpen } from "lucide-react";
 import { create } from "zustand";
 import { PrimaryButton } from "@/components/ui/primary-button";
 import ScenarioPortrait from "./ScenarioPortrait";
@@ -9,6 +9,7 @@ import { usePortraitDatabase } from "../state/portraitAnimations";
 import story from "../data/environment-story.json";
 import { lazy, Suspense } from "react";
 import { useQuickRenderSettings } from "../state/quickRenderSettings";
+import DevicePreview from "./DevicePreview";
 import DeveloperCredit from "./DeveloperCredit";
 import EnvironmentWeatherCard from "./EnvironmentWeatherCard";
 import ScenarioControlTools from "./ScenarioControlTools";
@@ -408,18 +409,30 @@ export default function EnvironmentDesigner({ children, production = false }: { 
    const [selectedAppView, setAppView] = useState<"dashboard" | "tools">();
    const [appSize, setAppSize] = useState<"mobile" | "tablet">("mobile");
    const [appMinimizedByUser, setAppMinimized] = useState<boolean>();
-   const appLocked = introduction;
+   const [previewPreference, setPreviewPreference] = useState(() => {
+      try { return localStorage.getItem("poultry-track:designer-preview") === "true"; } catch { return false; }
+   });
+   const [leavingPreview, setLeavingPreview] = useState(false);
+   const devicePreview = production || previewPreference || leavingPreview;
+   const togglePreview = () => {
+      const next = !previewPreference;
+      setPreviewPreference(next);
+      setLeavingPreview(!next);
+      setAppMinimized(!next);
+      try { localStorage.setItem("poultry-track:designer-preview", String(next)); } catch { /* Storage may be unavailable. */ }
+   };
+   const appLocked = introduction && !devicePreview;
    const appWidth = appSize === "tablet" || (production && hostSize.width >= 768 && hostSize.width < 926) ? 768 : 390;
    // Preserve the selected preview width and at least 500px for the farm HUD.
    const appOverlay = hostSize.width < appWidth + 536 || hostSize.height < 480;
    const appView = selectedAppView ?? (scenarioId === "system" && stepId !== "connected-apps" ? "tools" : "dashboard");
-   const showDashboard = production || appView === "dashboard";
-   const appMinimized = appLocked || (appMinimizedByUser ?? (appOverlay || (scenarioId === "system" && stepId !== "connected-apps")));
+   const showDashboard = devicePreview || appView === "dashboard";
+   const appMinimized = appLocked || (appMinimizedByUser ?? (!devicePreview && (appOverlay || (scenarioId === "system" && stepId !== "connected-apps"))));
    // Match the HUD's compact breakpoint after reserving the dock and camera rail.
    const hudInset = appOverlay || appMinimized ? (hostSize.width <= 600 ? 60 : 72) : appWidth + 118;
    const hudWidth = hostSize.width - hudInset;
    const compactHud = hudWidth <= 760;
-   const overlayOpen = appOverlay && !appMinimized && !loading;
+   const overlayOpen = appOverlay && !appMinimized && !loading && !devicePreview;
    const restoreAppLabel = production ? "Abrir aplicación de la granja" : ui.appPreview.restore;
    const minimizeAppLabel = production ? "Minimizar aplicación" : ui.appPreview.minimize;
    useEffect(() => {
@@ -549,7 +562,7 @@ export default function EnvironmentDesigner({ children, production = false }: { 
       : continuesScenario ? ui.nextLabel : destinationLabel;
    const progress = loading ? Math.max(0, Math.min(100, loadingSnapshot.progress)) : 100;
 
-   return <div ref={hostRef} className="environment-designer" data-introduction={introduction} data-scenario={scenario.id} data-hud-layout={compactHud ? "compact" : "regular"} data-loading={loading} aria-busy={loading} data-app-size={appSize} data-app-layout={appOverlay ? "overlay" : "docked"} data-app-minimized={appMinimized} style={{ "--app-preview-width": `${appWidth}px`, "--story-hud-inset": `${hudInset}px` } as CSSProperties}>
+   return <div ref={hostRef} className="environment-designer" data-device-preview={devicePreview} data-introduction={introduction} data-scenario={scenario.id} data-hud-layout={compactHud ? "compact" : "regular"} data-loading={loading} aria-busy={loading} data-app-size={appSize} data-app-layout={appOverlay ? "overlay" : "docked"} data-app-minimized={appMinimized} style={{ "--app-preview-width": `${appWidth}px`, "--story-hud-inset": `${hudInset}px` } as CSSProperties}>
       <ScenarioPointer />
       <div className="story-workspace" inert={overlayOpen}>
       <div className="story-scene">
@@ -608,7 +621,11 @@ export default function EnvironmentDesigner({ children, production = false }: { 
       </div>
       </div>
       <div className="story-app-backdrop" data-open={overlayOpen} aria-hidden="true" onClick={() => setAppMinimized(true)} />
-      <aside ref={appPanelRef} className="story-app-panel story-glass" role={appOverlay ? "dialog" : "complementary"} aria-modal={overlayOpen || undefined} aria-label={showDashboard ? ui.appPreview.title : "Herramientas de escenarios"} aria-hidden={loading || appMinimized} inert={loading || appMinimized}>
+      {!production && <button className="story-preview-toggle" type="button" aria-label={previewPreference ? "Editar app" : "Preview final 3D"} title={previewPreference ? "Editar app" : "Preview final 3D"} aria-pressed={previewPreference} onClick={togglePreview}>{previewPreference ? <EyeOff size={18} /> : <Eye size={18} />}<span>{previewPreference ? "Editar app" : "Preview final 3D"}</span></button>}
+      {devicePreview && <DevicePreview size={appSize} onSizeChange={setAppSize} minimized={appMinimized} onMinimize={setAppMinimized} onHidden={leavingPreview ? () => { setLeavingPreview(false); setAppMinimized(false); } : undefined} environment={portraitSettings} sceneKey={`${scenarioId}:${stepId}`}>
+         {dashboardScenario && <FarmDashboardBridge scenario={dashboardScenario} step={stepId} previewOnly={no3D} visible={!loading && !appMinimized} onAdvance={step.nextStepId ? advance : undefined} />}
+      </DevicePreview>}
+      {!devicePreview && <aside ref={appPanelRef} className="story-app-panel story-glass" role={appOverlay ? "dialog" : "complementary"} aria-modal={overlayOpen || undefined} aria-label={showDashboard ? ui.appPreview.title : "Herramientas de escenarios"} aria-hidden={loading || appMinimized} inert={loading || appMinimized}>
          {loading && <MenuSkeleton layout="app" />}
          <header className="story-app-header">
             <div>{!production && <span>MODO DE PRUEBA</span>}<h2>{showDashboard ? ui.appPreview.title : "Herramientas de escenarios"}</h2></div>
@@ -631,9 +648,9 @@ export default function EnvironmentDesigner({ children, production = false }: { 
                   onAdvance={step.nextStepId ? advance : undefined} />}
             </div>
             {!showDashboard && <ScenarioControlTools portraitDatabase={portraitDatabase} />}
-            <footer className="story-app-credit"><DeveloperCredit /></footer>
          </div>
-      </aside>
-      {children && <div className="story-section-navigation" inert={loading || overlayOpen} aria-hidden={loading || overlayOpen}>{children}</div>}
+      </aside>}
+      <footer className="story-page-credit"><DeveloperCredit /></footer>
+      {children && <div className="story-section-navigation">{children}</div>}
    </div>;
 }
