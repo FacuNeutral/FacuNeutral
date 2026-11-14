@@ -4,8 +4,8 @@
   "farm": { "name": "Poultry Track", "site": "Galpón 01", "flockSize": 4 },
   "operator": { "name": "Marina López", "initials": "ML", "role": "Operadora de granja" },
   "appearance": {
-    "dark": { "surface": "#141415", "raised": "#1d1d20", "line": "#343437", "text": "#f1f1f2", "muted": "#aeafb5", "accent": "#40b998", "warning": "#f0cc91" },
-    "light": { "surface": "#f6faf8", "raised": "#eaf2ef", "line": "#c9d9d2", "text": "#1c2924", "muted": "#4b6157", "accent": "#167b64", "warning": "#885512" },
+    "dark": { "surface": "#141415", "raised": "#1d1d20", "line": "#343437", "text": "#f1f1f2", "muted": "#aeafb5", "accent": "#38b090", "warning": "#f0cc91" },
+    "light": { "surface": "#f6faf8", "raised": "#eaf2ef", "line": "#c9d9d2", "text": "#1c2924", "muted": "#4b6157", "accent": "#38b090", "warning": "#885512" },
     "motionMs": 320
   },
   "sensors": {

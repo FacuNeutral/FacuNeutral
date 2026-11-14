@@ -39,7 +39,11 @@ export function WeatherCardVisual({ hour, weather, loading = false, variant = "h
       <div className="story-weather-copy">
          {variant !== "header" && <time dateTime={time}>{time}</time>}
          {variant === "header" ? <span className="farm-header-weather-cycle" aria-hidden="true">
-            <span className="farm-header-weather-readings">{wind !== undefined && <span className="farm-header-weather-secondary">{wind} km/h</span>}{humidity !== undefined && <span className="farm-header-weather-secondary">{humidity} %</span>}{temperature !== undefined && <span>{temperature} °C</span>}</span>
+            <span className="farm-header-weather-readings">
+               {temperature !== undefined && <span className="farm-header-temperature">{temperature} °C</span>}
+               {humidity !== undefined && <span className="farm-header-weather-secondary">H {humidity}%</span>}
+               {wind !== undefined && <span className="farm-header-weather-secondary">V {wind} km/h</span>}
+            </span>
             <span className="farm-header-weather-condition">{label}</span>
          </span> : <span className="story-weather-label">{label}</span>}
          {variant === "app" && <span className="farm-weather-phase">{phaseLabel} · Hora del entorno</span>}

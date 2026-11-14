@@ -106,7 +106,17 @@ export function farmSnapshots(active: DashboardScenario, snapshot: DashboardSnap
    return { ...referenceSnapshots, ...(weather ? { storm: weather } : {}), [active]: snapshot };
 }
 
-export type FarmAlert = (typeof dashboard.alerts.history)[number] & { active: boolean; conditionId?: string };
+export type FarmAlert = (typeof dashboard.alerts.history)[number] & { active: boolean; conditionId?: string; resolved?: boolean };
+
+/** Only direct measurements in the relevant scenario can confirm automatic recovery. */
+export function recoveredAlertScenarios(scenario: DashboardScenario, telemetry: DashboardTelemetry): DashboardScenario[] {
+   if (scenario === "supplies" && [telemetry.supply.water, telemetry.supply.corn].every(value =>
+      Number.isFinite(value) && value >= simulation.supplyWarningPercent)) return ["supplies"];
+   const air = telemetry.ventilation;
+   if (scenario === "air-quality" && air && Number.isFinite(air.ammonia) && Number.isFinite(air.threshold) &&
+      air.ammonia >= 0 && air.threshold > 0 && air.ammonia < air.threshold) return ["air-quality"];
+   return [];
+}
 
 /** Stable condition IDs allow the dashboard to notify once per occurrence, including recurrences. */
 export function farmAlerts(scenario: DashboardScenario, snapshot: DashboardSnapshot, telemetry: DashboardTelemetry, step: string): FarmAlert[] {

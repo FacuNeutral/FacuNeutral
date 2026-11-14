@@ -165,7 +165,6 @@ export default function DevicePreview({ children, size, onSizeChange, minimized,
             <div className="device-screen">
                <StatusBar />
                <div ref={content} className="device-app-content" data-app-mount>{shown.sceneKey === sceneKey ? children : shown.children}</div>
-               <div className="device-home" aria-hidden="true"><i /></div>
                <div className="device-reflection" data-active={environment.screenReflection > 0} aria-hidden="true" />
                <div ref={blackout} className="device-blackout" aria-hidden="true" />
             </div>

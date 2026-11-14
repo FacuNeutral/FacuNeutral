@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { dashboard } from "../config/dashboard";
-import { dashboardSnapshot, farmAlerts, type DashboardTelemetry } from "./dashboardSnapshot";
+import { dashboardSnapshot, farmAlerts, recoveredAlertScenarios, type DashboardTelemetry } from "./dashboardSnapshot";
 
 const normal: DashboardTelemetry = {
    weather: "clear", wind: "off", thermal: "off", carried: false, rescued: true,
@@ -13,6 +13,30 @@ function events(scenario: Parameters<typeof dashboardSnapshot>[0], changes: Part
 }
 
 describe("canvas notifications", () => {
+   it("confirms supply recovery only when both measured reserves reach the safe threshold", () => {
+      const threshold = dashboard.simulation.supplyWarningPercent;
+      expect(recoveredAlertScenarios("supplies", { ...normal, supply: { water: threshold, corn: threshold } })).toEqual(["supplies"]);
+      for (const supply of [{ water: 100, corn: threshold - 1 }, { water: threshold - 1, corn: 100 }, { water: NaN, corn: 100 }]) {
+         expect(recoveredAlertScenarios("supplies", { ...normal, supply })).toEqual([]);
+      }
+      expect(recoveredAlertScenarios("system", normal)).toEqual([]);
+   });
+
+   it("requires a valid ammonia reading below the threshold to confirm air recovery", () => {
+      const ventilation = { ammonia: 24, threshold: 25, mode: "idle" as const };
+      expect(recoveredAlertScenarios("air-quality", { ...normal, ventilation })).toEqual(["air-quality"]);
+      expect(recoveredAlertScenarios("air-quality", normal)).toEqual([]);
+      for (const changes of [{ ammonia: 25 }, { ammonia: NaN }, { ammonia: -1 }, { threshold: 0 }]) {
+         expect(recoveredAlertScenarios("air-quality", { ...normal, ventilation: { ...ventilation, ...changes } })).toEqual([]);
+      }
+      expect(recoveredAlertScenarios("system", { ...normal, ventilation })).toEqual([]);
+   });
+
+   it("keeps weather and bird alerts subject to manual review even after conditions appear normal", () => {
+      expect(recoveredAlertScenarios("storm", normal)).toEqual([]);
+      expect(recoveredAlertScenarios("entities", { ...normal, rescued: true })).toEqual([]);
+   });
+
    it("warns about the forecast and escalates actual hail, including outside the weather scenario", () => {
       expect(events("storm")[0]).toMatchObject({ severity: "warning", id: "weather:forecast" });
       expect(events("system", { weather: "hailstorm" })).toContainEqual(expect.objectContaining({ scenario: "storm", severity: "critical" }));

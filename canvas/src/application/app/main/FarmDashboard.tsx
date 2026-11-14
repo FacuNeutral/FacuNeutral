@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { Activity, Bell, ChartNoAxesCombined, ChevronRight, LayoutDashboard, Moon, RadioTower, ScanLine, Settings, Sun } from "lucide-react";
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { Activity, Bell, ChartNoAxesCombined, ChevronRight, Moon, RadioTower, ScanLine, Settings, Sun } from "lucide-react";
 import { dashboard, scenarioId, type DashboardScenario, type DashboardTheme } from "./config/dashboard";
-import { dashboardScenarios, farmAlerts, farmSnapshots, type DashboardSnapshot, type DashboardTelemetry, type FarmAlert, type FarmDevice } from "./data/dashboardSnapshot";
+import { dashboardScenarios, farmAlerts, farmSnapshots, recoveredAlertScenarios, type DashboardSnapshot, type DashboardTelemetry, type FarmAlert, type FarmDevice } from "./data/dashboardSnapshot";
 import DashboardAlerts, { type AlertCategory, type AlertFilter } from "./ui/DashboardAlerts";
 import DashboardDevices from "./ui/DashboardDevices";
 import DashboardOverview from "./ui/DashboardOverview";
@@ -14,11 +14,11 @@ import farmerPortrait from "../../../assets/images/chat/farmer-profile-front-v1.
 import "./styles/dashboard.css";
 
 const navigation = [
-   { id: "overview", label: "Inicio", icon: LayoutDashboard },
-   { id: "monitor", label: "Monitoreo", icon: Activity },
    { id: "devices", label: "Dispositivos", icon: RadioTower },
+   { id: "monitor", label: "Monitoreo", icon: Activity },
+   { id: "overview", label: "Mi Granja", icon: null },
    { id: "reports", label: "Reportes", icon: ChartNoAxesCombined },
-   { id: "settings", label: "Configuración", icon: Settings },
+   { id: "settings", label: "Ajustes", icon: Settings },
 ] as const;
 type Page = (typeof navigation)[number]["id"] | "profile" | "alerts";
 
@@ -87,7 +87,80 @@ function HeaderGust({ path }: { path: string }) {
    return <g style={timing}><path className="portrait-weather-gust portrait-weather-gust-trail" d={path} pathLength="1" /><path className="portrait-weather-gust portrait-weather-gust-head" d={path} pathLength="1" /></g>;
 }
 
-export default function FarmDashboard({ snapshot, telemetry, scenario, step, visible, illustration, devices, weatherSnapshot, weather, weatherCondition, weatherWind, weatherHour, portraitEvent, renderCamera, action }: FarmDashboardProps) {
+function NavigationIndicator({ page }: { page: Page }) {
+   const indicator = useRef<HTMLSpanElement>(null);
+   const [position, setPosition] = useState({ left: 0, visible: false });
+   useLayoutEffect(() => {
+      const nav = indicator.current?.parentElement;
+      if (!nav) return;
+      let preview: HTMLButtonElement | null = null;
+      const update = () => {
+         const active = preview ?? nav.querySelector<HTMLButtonElement>('button[aria-current="page"]');
+         setPosition(previous => active
+            ? { left: active.offsetLeft + active.offsetWidth / 2 - 16, visible: true }
+            : { ...previous, visible: false });
+      };
+      const onPointerOver = (event: PointerEvent) => {
+         if (event.pointerType !== "mouse") return;
+         preview = (event.target as Element).closest("button");
+         update();
+      };
+      const reset = () => { preview = null; update(); };
+      nav.addEventListener("pointerover", onPointerOver);
+      nav.addEventListener("pointerleave", reset);
+      update();
+      const observer = new ResizeObserver(update);
+      observer.observe(nav);
+      return () => {
+         observer.disconnect();
+         nav.removeEventListener("pointerover", onPointerOver);
+         nav.removeEventListener("pointerleave", reset);
+      };
+   }, [page]);
+   return <span ref={indicator} className="farm-nav-indicator" aria-hidden="true"
+      style={{ transform: `translateX(${position.left}px)`, opacity: position.visible ? 1 : 0 }} />;
+}
+
+function NavigationSurface() {
+   const id = useId();
+   const surface = useRef<HTMLDivElement>(null);
+   const [size, setSize] = useState({ width: 0, height: 0 });
+   useEffect(() => {
+      const element = surface.current;
+      if (!element) return;
+      const observer = new ResizeObserver(([entry]) => {
+         setSize({ width: entry.contentRect.width, height: entry.contentRect.height });
+      });
+      observer.observe(element);
+      return () => observer.disconnect();
+   }, []);
+   const { width: w, height: h } = size;
+   const c = w / 2;
+   // The 31.2px arc is concentric with the 25.2px home circle, with a 6px rim.
+   const arcX = Math.sqrt(31.2 ** 2 - 19.2 ** 2);
+   const topEdge = `M0 28 H${c - 44} C${c - 34} 28 ${c - arcX - 6} 22 ${c - arcX} 14 A31.2 31.2 0 0 1 ${c + arcX} 14 C${c + arcX + 6} 22 ${c + 34} 28 ${c + 44} 28 H${w}`;
+   const path = `${topEdge} V${h} H0 Z`;
+   const mask = `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><path d="${path}" fill="white"/></svg>`)}")`;
+   return <div className="farm-nav-surface" ref={surface} aria-hidden="true">
+      {w > 0 && <>
+         <span style={{ clipPath: `path("${path}")`, maskImage: mask, WebkitMaskImage: mask }} />
+         <svg width="100%" height="100%">
+            <defs>
+               <linearGradient id={`${id}-rim`} x1="0%" y1="0%" x2="100%" y2="0%">
+                  <stop stopColor="white" stopOpacity=".1" />
+                  <stop offset=".25" stopColor="white" stopOpacity=".22" />
+                  <stop offset=".5" stopColor="white" stopOpacity=".48" />
+                  <stop offset=".75" stopColor="white" stopOpacity=".22" />
+                  <stop offset="1" stopColor="white" stopOpacity=".1" />
+               </linearGradient>
+            </defs>
+            <path d={topEdge} fill="none" stroke={`url(#${id}-rim)`} />
+         </svg>
+      </>}
+   </div>;
+}
+
+export default function FarmDashboard({ snapshot, telemetry, scenario, step, visible, illustration, devices, weatherSnapshot, weather, headerWeather, weatherCondition, weatherWind, weatherHour, portraitEvent, renderCamera, action }: FarmDashboardProps) {
    const id = useId();
    const content = useRef<HTMLDivElement>(null);
    const headerEffects = useRef<HTMLDivElement>(null);
@@ -107,13 +180,13 @@ export default function FarmDashboard({ snapshot, telemetry, scenario, step, vis
    const [recoveryAction, setRecoveryAction] = useState<"password" | "pin" | null>(null);
    const [recoveryStatus, setRecoveryStatus] = useState("");
    const [page, setPage] = useState<Page>("overview");
-   const [hiddenAlerts, setHiddenAlerts] = useState("");
    const [seen, setSeen] = useState(savedSeen);
    const [enabled, setEnabled] = useState(savedNotificationSettings);
    const [alertCategory, setAlertCategory] = useState<AlertCategory>("all");
    const [alertFilter, setAlertFilter] = useState<AlertFilter>("all");
-   const [observed, setObserved] = useState<FarmAlert[]>([]);
+   const [observed, setObserved] = useState<FarmAlert[]>(() => dashboard.alerts.history.map(alert => ({ ...alert, active: false })));
    const previousConditions = useRef<string[]>([]);
+   const previousScenario = useRef(scenario);
    const eventSequence = useRef(0);
    const [monitor, setMonitor] = useState<{ selection: DashboardScenario; scope: string; cameraId?: string }>();
    const [reportMetric, setReportMetric] = useState(dashboard.reports[0].metric);
@@ -123,22 +196,28 @@ export default function FarmDashboard({ snapshot, telemetry, scenario, step, vis
    const monitorSelection = monitor?.scope === scope ? monitor : undefined;
    const selected = monitorSelection?.selection ?? scenario;
    const eventSignature = JSON.stringify(farmAlerts(scenario, snapshot, telemetry, step));
+   const recoverySignature = JSON.stringify(recoveredAlertScenarios(scenario, telemetry));
    useEffect(() => {
+      const scenarioChanged = previousScenario.current !== scenario;
+      previousScenario.current = scenario;
+      const recovered = JSON.parse(recoverySignature) as DashboardScenario[];
       const conditions: FarmAlert[] = (JSON.parse(eventSignature) as FarmAlert[]).map(event => ({ ...event, id: `${event.id}:${event.severity}` }));
       const currentIds = conditions.map(event => event.id);
-      const incoming = conditions.filter(event => !previousConditions.current.includes(event.id));
+      const incoming = conditions.filter(event => scenarioChanged || !previousConditions.current.includes(event.id));
       previousConditions.current = currentIds;
       const priority = { info: 0, warning: 1, critical: 2 };
       const additions = incoming.sort((a, b) => priority[a.severity] - priority[b.severity]).map(event => ({ ...event, conditionId: event.id, id: `event:${sampleStart}:${++eventSequence.current}` }));
-      setObserved(current => [...additions.reverse(), ...current.map(event => ({ ...event, active: event.active && currentIds.includes(event.conditionId!) }))]);
-   }, [eventSignature, sampleStart]);
-   const alerts = [
-      ...observed,
-      ...dashboard.alerts.history.map(alert => ({ ...alert, active: false })),
-   ].map(alert => ({ ...alert, seen: alert.seen || seen.includes(alert.id) }));
-   const unreadAlerts = alerts.filter(alert => !alert.seen && enabled[alert.scenario]);
-   const latestAlert = alerts.find(alert => enabled[alert.scenario]);
+      setObserved(current => [...additions.reverse(), ...current.map(event => scenarioChanged ? { ...event, seen: true, active: false } : event)].map(event => {
+         const resolved = event.resolved || (event.severity !== "info" && recovered.includes(event.scenario));
+         return { ...event, resolved, active: !resolved && event.active && currentIds.includes(event.conditionId!) };
+      }));
+   }, [eventSignature, recoverySignature, sampleStart, scenario]);
+   const alerts = observed.map(alert => ({ ...alert, seen: alert.seen || seen.includes(alert.id) }));
+   const unreadAlerts = alerts.filter(alert => !alert.seen && !alert.resolved && enabled[alert.scenario]);
+   const latestAlert = unreadAlerts[0];
+   const recentAlert = alerts.find(alert => !alert.resolved);
    const urgentAlert = unreadAlerts.find(alert => alert.severity === "critical") ?? unreadAlerts.find(alert => alert.severity === "warning");
+   const pendingProblems = unreadAlerts.filter(alert => alert.severity === "warning" || alert.severity === "critical");
    const weatherTone = weatherCondition !== "clear" ? "rain" : weatherHour < 5 || weatherHour >= 20 ? "night" : weatherHour < 9 ? "dawn" : weatherHour >= 16.5 ? "sunset" : "day";
    const headerWind = weatherWind === "off" && scenario === "storm" ? "windy" : weatherWind;
    const style = {
@@ -179,6 +258,12 @@ export default function FarmDashboard({ snapshot, telemetry, scenario, step, vis
    function openMonitor(selection: DashboardScenario, cameraId?: string) {
       selectMonitor(selection, cameraId);
       navigate("monitor");
+   }
+
+   function reviewPanel(selection: DashboardScenario) {
+      const reviewed = pendingProblems.filter(alert => alert.scenario === selection).map(alert => alert.id);
+      setSeen(current => [...new Set([...current, ...reviewed])]);
+      openMonitor(selection);
    }
 
    function openAlerts(category: AlertCategory = "all", focusContent = true) {
@@ -226,10 +311,7 @@ export default function FarmDashboard({ snapshot, telemetry, scenario, step, vis
             </svg>}
          </div>
          <span className="farm-header-gradient" key={`${weatherTone}:${weatherCondition}:${headerWind}`} aria-hidden="true" />
-         <span className="farm-brand">
-            <span className="farm-brand-mark"><img className="farm-brand-icon" src={`${import.meta.env.BASE_URL}brand/poultry-track-${theme === "dark" ? "white" : "black"}-small.png`} alt="" width={42} height={42} /></span>
-            <span className="farm-brand-name">{dashboard.farm.name}</span>
-         </span>
+         {headerWeather}
          <div className="farm-header-actions">
             <button type="button" className="farm-notifications" data-severity={unreadAlerts.length ? urgentAlert?.severity ?? "info" : undefined} aria-label={`Notificaciones${unreadAlerts.length ? `: ${unreadAlerts.length} sin leer` : ""}`} aria-current={page === "alerts" ? "page" : undefined} onClick={() => openAlerts()}>
                <Bell size={21} aria-hidden="true" />
@@ -238,25 +320,33 @@ export default function FarmDashboard({ snapshot, telemetry, scenario, step, vis
             <button type="button" className="farm-avatar" aria-label="Abrir perfil de la operadora" aria-current={page === "profile" ? "page" : undefined} onClick={() => navigate("profile")}><img src={farmerPortrait} alt="" /><span className="farm-profile-trail" aria-hidden="true" /></button>
          </div>
       </header>
-      {latestAlert && !latestAlert.seen && hiddenAlerts !== latestAlert.id && <div className="farm-alert-bar" data-severity={latestAlert.severity}>
+      {page === "overview" && latestAlert && !latestAlert.seen && <div className="farm-alert-bar" data-severity={latestAlert.severity}>
          <button type="button" className="farm-alert-summary" onClick={() => openAlerts(latestAlert.scenario)}><Bell size={15} aria-hidden="true" /><span role="status">{latestAlert.title}</span></button>
-         <button type="button" className="farm-alert-hide" onClick={() => setHiddenAlerts(latestAlert.id)}>Cerrar</button>
+         <button type="button" className="farm-alert-hide" onClick={() => markSeen(latestAlert.id)}>Cerrar</button>
       </div>}
       <div className="farm-layout">
-         <nav className="farm-nav" aria-label="Navegación de la granja">
+         <nav className="farm-nav" data-severity={urgentAlert?.severity} aria-label="Navegación de la granja">
+            <NavigationSurface />
             {navigation.map(({ id, label, icon: Icon }) => <button type="button" key={id} aria-current={page === id ? "page" : undefined}
+               className={id === "overview" ? "farm-nav-home" : undefined} aria-label={id === "overview" ? label : undefined}
                data-stage-focus={stageFocus?.page === id} onClick={() => navigate(id, false)}>
-               <span className="farm-nav-icon"><Icon size={18} aria-hidden="true" /></span>
-               <span>{label}</span>
+               {id === "overview" ? <>
+                  <span className="farm-nav-home-circle"><img src={`${import.meta.env.BASE_URL}brand/poultry-track-${theme === "dark" ? "white" : "black"}-small.png`} alt="" width={36} height={36} /><span className="farm-profile-trail" aria-hidden="true" /></span>
+                  <span className="farm-nav-home-label">{label}</span>
+               </> : <>
+                  <span className="farm-nav-icon">{Icon && <Icon size={18} aria-hidden="true" />}</span>
+                  <span>{label}</span>
+               </>}
             </button>)}
+            <NavigationIndicator page={page} />
          </nav>
          {stageFocus && <button type="button" className="farm-stage-focus" onClick={openStageFocus}>
             <ScanLine size={15} aria-hidden="true" /><span>En esta etapa</span><strong>{stageFocus.label}</strong><ChevronRight size={15} aria-hidden="true" />
          </button>}
          <div className="farm-scroll" ref={content} tabIndex={0} role="region" aria-label="Contenido de la aplicación">
             <div className="farm-content">
-               {page === "overview" && <DashboardOverview active={scenario} snapshots={snapshots} recent={alerts[0]}
-                  onOpenMonitor={openMonitor} onOpenAlerts={() => openAlerts()} onOpenReports={openReports} />}
+               {page === "overview" && <DashboardOverview active={scenario} snapshots={snapshots} recent={recentAlert} problems={pendingProblems}
+                  onOpenMonitor={reviewPanel} onOpenAlerts={() => { if (recentAlert) markSeen(recentAlert.id); openAlerts(); }} onOpenReports={openReports} />}
                {page === "monitor" && <SensorMonitor active={scenario} snapshots={snapshots} selected={selected} onSelect={selectMonitor}
                   illustration={illustration} weather={weather} camera={selected === "entities" ? renderCamera(monitorSelection?.cameraId) : undefined} action={action} />}
                {page === "devices" && <DashboardDevices devices={devices} snapshots={snapshots} sampleStart={sampleStart} onOpenMonitor={openMonitor} />}

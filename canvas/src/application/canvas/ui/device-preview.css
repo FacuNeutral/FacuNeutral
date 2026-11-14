@@ -35,10 +35,8 @@
 .device-app-content > .farm-dashboard { height: 100%; background: #111b22a8; }
 .device-app-content .farm-dashboard[data-theme="dark"] { --farm-surface: #141e25a6 !important; --farm-raised: #263039a1 !important; }
 .device-app-content .farm-dashboard[data-theme="light"] { --farm-surface: #edf4eece !important; --farm-raised: #f8fff8b3 !important; background: #edf4eece; }
-.device-home { position: absolute; z-index: 2; inset: auto 0 0; height: 20px; display: grid; place-items: center; pointer-events: none; }
 .device-app-content .farm-nav { padding-bottom: 28px; }
 .device-app-content .farm-scroll { padding-bottom: 96px; }
-.device-home i { width: 32%; max-width: 140px; height: 4px; background: #ecf2ef; border-radius: 4px; }
 .device-renderer { position: absolute; inset: -100dvh -160px; pointer-events: none; }
 .device-renderer canvas { display: block; }
 .device-fallback-back { transform: rotateY(180deg) translateZ(9px); background: repeating-linear-gradient(90deg, #ffffff04 0 1px, transparent 1px 3px), linear-gradient(125deg, #a8ada2, #3b443e 28%, #7f897b 55%, #303b35); border: 3px solid #adb7aa; box-shadow: inset 0 0 0 2px #1b2720, 0 25px 55px #0007; }
