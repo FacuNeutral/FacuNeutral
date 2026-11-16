@@ -57,35 +57,35 @@ export default function DashboardOverview({ active, snapshots, recent, onOpenMon
                </span>
             </span>
          </button>
-         <section className="farm-operation-card farm-reserves-overview" aria-label="Reservas de agua y alimento">
-            <div className="farm-operation-top"><h3 className="farm-operation-title"><Container size={19} aria-hidden="true" />Reservas</h3><small className="farm-operation-context">Silos con menos recursos</small></div>
-            <div className="farm-reserve-grid">
+         <button type="button" className="farm-operation-card farm-reserves-overview" onClick={() => onOpenMonitor("supplies")}>
+            <span className="farm-operation-top"><span className="farm-operation-title"><Container size={19} aria-hidden="true" />Reservas</span><small className="farm-operation-context">Silos con menos recursos</small></span>
+            <span className="farm-reserve-grid">
                {reserves.map(reading => {
                   const level = Math.max(0, Math.min(100, reading.value));
                   const kind = reading.id === "water" ? "water" : "corn";
-                  return <button type="button" key={reading.id} className="farm-reserve" data-kind={kind}
-                     style={{ "--reserve-level": `${level}%`, "--reserve-fill-offset": `${51 * (1 - level / 100)}px` } as CSSProperties}
-                     onClick={() => onOpenMonitor("supplies")} aria-label={`${reading.label}: ${formatReading(reading.value)}%. Abrir suministros`}>
+                  return <span key={reading.id} className="farm-reserve" data-kind={kind}
+                     style={{ "--reserve-level": `${level}%`, "--reserve-fill-offset": `${51 * (1 - level / 100)}px` } as CSSProperties}>
                      <OverviewSculpture kind={kind} />
                      <span className="farm-reserve-label">{reading.label}<ArrowUpRight size={13} aria-hidden="true" /></span>
                      <span className="farm-reserve-value">{formatReading(reading.value)}<small>%</small></span>
                      <span className="farm-reserve-track" aria-hidden="true"><span /></span>
-                  </button>;
+                  </span>;
                })}
-            </div>
-         </section>
-         <section className="farm-operation-card farm-forecast" aria-label="Pronóstico">
-            <div className="farm-operation-top"><h3><CloudSun size={19} aria-hidden="true" />Próximas horas</h3><small className="farm-operation-context">Temperatura y probabilidad de lluvia</small></div>
-            <div className="farm-forecast-hours">{dashboard.simulation.forecast.map(item => {
+            </span>
+         </button>
+         <button type="button" className="farm-operation-card farm-forecast" onClick={() => onOpenMonitor("storm")}>
+            <span className="farm-operation-top"><span className="farm-operation-title"><CloudSun size={19} aria-hidden="true" />Próximas horas</span><small className="farm-operation-context">Temperatura y probabilidad de lluvia</small></span>
+            <span className="farm-forecast-hours">{dashboard.simulation.forecast.map(item => {
                const forecastHour = (hour + item.afterHours) % 24;
                const displayHour = Math.floor(forecastHour);
                const forecastTemperature = formatReading(temperature.value + item.temperatureOffset);
-               return <button type="button" key={item.afterHours} onClick={() => onOpenMonitor("storm")} aria-label={`Pronóstico a las ${displayHour} horas: ${WEATHER_SETTINGS[item.condition].label}, ${forecastTemperature} grados, ${item.rainChance}% de probabilidad de lluvia`}>
+               return <span className="farm-forecast-hour" key={item.afterHours}>
                   <span>{displayHour} h</span><WeatherIllustration hour={forecastHour} weather={item.condition} />
                   <strong>{forecastTemperature}°</strong><small>{item.rainChance}% lluvia</small>
-               </button>;
-            })}</div>
-         </section>
+                  <span className="sr-only">{WEATHER_SETTINGS[item.condition].label}</span>
+               </span>;
+            })}</span>
+         </button>
       </div>
       <div className="farm-overview-footnote"><time>{formatSampleTime(snapshots[active].sampleMinute)}</time><button type="button" onClick={onOpenReports}>Ver tendencias <ArrowUpRight size={12} aria-hidden="true" /></button></div>
          <div className="farm-stack farm-overview-links" role="group" aria-label="Alertas rápidas">

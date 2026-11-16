@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
+import { positionPointerGlow } from "@/components/ui/pointer-glow";
 import { Bell, ChartNoAxesCombined, ChevronRight, Moon, RadioTower, ScanLine, Settings, SlidersHorizontal, Sun } from "lucide-react";
 import { dashboard, scenarioId, type DashboardScenario, type DashboardTheme } from "./config/dashboard";
 import { dashboardScenarios, dashboardSnapshot, farmAlerts, farmSnapshots, recoveredAlertScenarios, type DashboardSnapshot, type DashboardTelemetry, type FarmAlert, type FarmDevice } from "./data/dashboardSnapshot";
@@ -85,6 +86,13 @@ interface FarmDashboardProps {
 
 type DashboardTelemetryWeather = "clear" | "overcast" | "drizzle" | "rainy" | "hail" | "hailstorm";
 
+function moveDashboardGlow(event: ReactPointerEvent<HTMLElement>) {
+   if (event.pointerType !== "mouse" || !(event.target instanceof Element)) return;
+   const control = event.target.closest<HTMLElement>("button:enabled, .farm-setting");
+   if (!control || !event.currentTarget.contains(control) || control.closest(".farm-nav")) return;
+   positionPointerGlow(control, control.getBoundingClientRect(), event.clientX, event.clientY);
+}
+
 function HeaderGust({ path }: { path: string }) {
    const [timing] = useState(() => ({ "--gust-duration": `${7 + Math.random() * 7}s`, "--gust-delay": `${-Math.random() * 12}s` }) as CSSProperties);
    return <g style={timing}><path className="portrait-weather-gust portrait-weather-gust-trail" d={path} pathLength="1" /><path className="portrait-weather-gust portrait-weather-gust-head" d={path} pathLength="1" /></g>;
@@ -166,6 +174,41 @@ function NavigationSurface() {
 export default function FarmDashboard({ snapshot, telemetry, scenario, step, visible, illustration, devices, weatherSnapshot, weather, headerWeather, weatherCondition, weatherWind, weatherHour, portraitEvent, renderCamera, startCameraScan, action }: FarmDashboardProps) {
    const id = useId();
    const content = useRef<HTMLDivElement>(null);
+   const scrollIndicator = useRef<HTMLSpanElement>(null);
+   useLayoutEffect(() => {
+      const scroll = content.current;
+      const indicator = scrollIndicator.current;
+      const body = scroll?.firstElementChild;
+      if (!scroll || !indicator || !body) return;
+
+      let hideTimeout: number | undefined;
+      const updateIndicator = () => {
+         const range = scroll.scrollHeight - scroll.clientHeight;
+         const progress = range > 0 ? Math.max(0, Math.min(1, scroll.scrollTop / range)) : 0;
+         indicator.hidden = range <= 0;
+         indicator.style.setProperty("--farm-scroll-progress", `${progress * 100}%`);
+      };
+      const onScroll = () => {
+         updateIndicator();
+         if (indicator.hidden) return;
+         indicator.dataset.visible = "true";
+         window.clearTimeout(hideTimeout);
+         hideTimeout = window.setTimeout(() => {
+            delete indicator.dataset.visible;
+         }, 1000);
+      };
+      const observer = new ResizeObserver(updateIndicator);
+      observer.observe(scroll);
+      observer.observe(body);
+      scroll.addEventListener("scroll", onScroll, { passive: true });
+      updateIndicator();
+
+      return () => {
+         observer.disconnect();
+         scroll.removeEventListener("scroll", onScroll);
+         window.clearTimeout(hideTimeout);
+      };
+   }, []);
    const headerEffects = useRef<HTMLDivElement>(null);
    const [weatherTiles, setWeatherTiles] = useState(1);
    const [headerSize, setHeaderSize] = useState({ width: 1, height: 1 });
@@ -308,7 +351,8 @@ export default function FarmDashboard({ snapshot, telemetry, scenario, step, vis
       savePreference(settingsKey, JSON.stringify(next));
    }
 
-   return <section className="farm-dashboard" style={style} data-theme={theme} data-farm-scenario={scenario} data-weather-tone={weatherTone} aria-label={dashboard.farm.name}>
+   return <section className="farm-dashboard" style={style} data-theme={theme} data-farm-scenario={scenario} data-weather-tone={weatherTone} aria-label={dashboard.farm.name}
+      onPointerOver={moveDashboardGlow} onPointerMove={moveDashboardGlow}>
       <header className="farm-header" data-alert={urgentAlert?.severity} data-weather={weatherCondition}>
          <div className="farm-header-effects" ref={headerEffects} data-wind={headerWind} aria-hidden="true">
             {Array.from({ length: weatherTiles }, (_, index) => <div className="farm-header-effect-tile" key={index}>
@@ -419,6 +463,7 @@ export default function FarmDashboard({ snapshot, telemetry, scenario, step, vis
                </section>}
             </div>
          </div>
+         <span className="farm-scroll-indicator" ref={scrollIndicator} aria-hidden="true" />
       </div>
    </section>;
 }

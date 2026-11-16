@@ -22,9 +22,9 @@
  transition: border-color 180ms ease, box-shadow 180ms ease;
 }
 .sensor-card::before, .sensor-card::after { content: ""; position: absolute; inset: -1px; border-radius: inherit; opacity: 0; pointer-events: none; transition: opacity 200ms ease; }
-.sensor-card::before { background: radial-gradient(180px circle at var(--sensor-mouse-x, 50%) var(--sensor-mouse-y, 50%), #3de0c51c, transparent 80%); }
+.sensor-card::before { background: radial-gradient(180px circle at var(--pointer-glow-x, 50%) var(--pointer-glow-y, 50%), #3de0c51c, transparent 80%); }
 .sensor-card::after {
- padding: 1px; background: radial-gradient(120px circle at var(--sensor-mouse-x, 50%) var(--sensor-mouse-y, 50%), #b3fff2, transparent 85%), conic-gradient(from var(--sensor-mouse-angle, 0deg), transparent 0deg 230deg, #3de0c515 275deg, #3de0c5b3 345deg, #c6fff7 359deg, transparent 360deg);
+ padding: 1px; background: radial-gradient(120px circle at var(--pointer-glow-x, 50%) var(--pointer-glow-y, 50%), #b3fff2, transparent 85%), conic-gradient(from var(--pointer-glow-angle, 0deg), transparent 0deg 230deg, #3de0c515 275deg, #3de0c5b3 345deg, #c6fff7 359deg, transparent 360deg);
  mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0); mask-composite: exclude;
 }
 .sensor-card:is(:hover, :focus-visible) { border-color: #3de0c566; box-shadow: inset 0 1px 1px #ffffff12, 0 0 26px #3de0c50c; }

@@ -1,6 +1,7 @@
 import { memo, useEffect, useId, useMemo, useRef, useState, type CSSProperties, type PointerEvent, type FocusEvent } from "react";
 import { Activity, Bird, ChevronLeft, ChevronRight, CircleDot, CloudRain, Droplets, FlaskConical, PersonStanding, Scale, Signal, Thermometer, Timer, Wheat, Wifi, Wind, type LucideIcon } from "lucide-react";
 import type { LoadingSnapshot } from "../core/loadingContext";
+import { positionPointerGlow } from "@/components/ui/pointer-glow";
 import SensorIllustration from "./SensorIllustration";
 import "./sensor-introduction.css";
 
@@ -189,10 +190,7 @@ export default function SensorIntroduction() {
       pointerFrame.current = requestAnimationFrame(() => {
          const rect = pointerBounds.current?.card === card ? pointerBounds.current.rect : card.getBoundingClientRect();
          pointerBounds.current = { card, rect };
-         const x = clientX - rect.left, y = clientY - rect.top;
-         card.style.setProperty("--sensor-mouse-x", `${x}px`);
-         card.style.setProperty("--sensor-mouse-y", `${y}px`);
-         card.style.setProperty("--sensor-mouse-angle", `${Math.atan2(y - rect.height / 2, x - rect.width / 2) * 180 / Math.PI + 90}deg`);
+         positionPointerGlow(card, rect, clientX, clientY);
       });
    };
    const blur = (event: FocusEvent<HTMLElement>) => {
