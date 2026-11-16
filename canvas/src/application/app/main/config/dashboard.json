@@ -13,7 +13,7 @@
     "signal": { "label": "Señal del punto de acceso", "unit": "dBm", "baseline": [-60, -59, -61, -57, -58] },
     "latency": { "label": "Latencia", "unit": "ms", "baseline": [25, 26, 24, 25, 23] },
     "water": { "label": "Agua", "unit": "%", "baseline": [78, 64, 47, 25, 9] },
-    "corn": { "label": "Maíz", "unit": "%", "baseline": [66, 56, 36, 18, 6] },
+    "corn": { "label": "Alimento", "unit": "%", "baseline": [66, 56, 36, 18, 6] },
     "temperature": { "label": "Temperatura exterior", "unit": "°C", "baseline": [17, 19, 22, 21, 20] },
     "humidity": { "label": "Humedad exterior", "unit": "%", "baseline": [65, 72, 69, 61, 66] },
     "wind": { "label": "Viento", "unit": "km/h", "baseline": [10, 9, 14, 19, 26] },
@@ -27,7 +27,7 @@
     "airSpeed": { "label": "Velocidad del aire", "unit": "m/s", "baseline": [0.32, 0.26, 0.22, 0.2, 0.18] },
     "birds": { "label": "Aves en el corral", "unit": "aves", "baseline": [4, 4, 4, 4, 4] },
     "waterUse": { "label": "Consumo de agua", "unit": "L", "baseline": [0.9, 0.7, 1.1, 0.8, 1] },
-    "feedUse": { "label": "Consumo de maíz", "unit": "kg", "baseline": [0.4, 0.4, 0.5, 0.4, 0.5] },
+    "feedUse": { "label": "Consumo de alimento", "unit": "kg", "baseline": [0.4, 0.4, 0.5, 0.4, 0.5] },
     "eggs": { "label": "Recolección de huevos", "unit": "huevos", "baseline": [3, 4, 3, 3, 4] }
   },
   "scenarios": {
@@ -45,7 +45,7 @@
     },
     "supplies": {
       "detect": { "page": "alerts", "label": "Aviso de reservas bajas" },
-      "respond": { "page": "monitor", "label": "Reposición de agua y maíz" }
+      "respond": { "page": "monitor", "label": "Reposición de agua y alimento" }
     },
     "storm": {
       "detect": { "page": "alerts", "label": "Aviso de tormenta" },
@@ -75,7 +75,7 @@
       "air": { "name": "Sensor ambiental", "group": "Calidad del aire", "scenario": "air-quality", "metric": "ammonia", "signal": -56 },
       "camera": { "name": "Cámara", "group": "Cámaras infrarrojas", "scenario": "entities", "metric": "birds", "signal": -53 },
       "water": { "name": "Nivel de agua", "group": "Suministros", "scenario": "supplies", "metric": "water", "signal": -60 },
-      "corn": { "name": "Nivel de maíz", "group": "Suministros", "scenario": "supplies", "metric": "corn", "signal": -62 }
+      "corn": { "name": "Nivel de alimento", "group": "Suministros", "scenario": "supplies", "metric": "corn", "signal": -62 }
     }
   },
   "alerts": {
@@ -113,6 +113,17 @@
     { "metric": "eggs", "week": [3, 4, 3, 4, 4, 3, 3] }
   ],
   "simulation": {
+    "overviewAirBands": {
+      "oxygen": { "warningBelow": 20, "criticalBelow": 19.5 },
+      "carbonDioxide": { "warningAt": 0.2, "criticalAt": 0.5 },
+      "ammoniaCriticalMultiplier": 1.5,
+      "temperature": { "warningBelow": 18, "criticalBelow": 12, "warningAbove": 28, "criticalAbove": 34 }
+    },
+    "forecast": [
+      { "afterHours": 2, "temperatureOffset": 2, "rainChance": 10, "condition": "clear" },
+      { "afterHours": 4, "temperatureOffset": 1, "rainChance": 30, "condition": "overcast" },
+      { "afterHours": 6, "temperatureOffset": -2, "rainChance": 70, "condition": "rainy" }
+    ],
     "network": { "online": 24, "signal": -58, "latency": 24 },
     "air": { "ammonia": 35, "threshold": 25, "particles": 68, "oxygen": 20.7, "carbonDioxide": 0.12, "carbonMonoxide": 2, "airSpeed": { "off": 0.18, "idle": 0.24, "manual": 0.86, "automatic": 1.12 } },
     "supplyWarningPercent": 15,

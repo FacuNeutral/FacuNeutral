@@ -4,8 +4,8 @@ import { useCanvasDebug, debugEffectEnabled } from "../../development/debug/debu
 //* @utility Sky gradient background plus sun and hemisphere lights for the selected time of day.
 
 import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
-import { useFrame } from "@react-three/fiber";
-import { CanvasTexture, DirectionalLight, HemisphereLight, Object3D, ShaderChunk, SRGBColorSpace } from "three";
+import { useFrame, useThree } from "@react-three/fiber";
+import { CanvasTexture, Color, DirectionalLight, HemisphereLight, Object3D, ShaderChunk, SRGBColorSpace, type Texture } from "three";
 import { resolveLighting, resolveTimeOfDay } from "./timeOfDay";
 import { setProfileGrassHue, setTreeNightWeight } from "../../state/terrainTextureTuning";
 import { type WeatherMode, type WeatherSettings, tintForWeather, weatherSettings } from "../weather/weatherMode";
@@ -57,6 +57,22 @@ interface LightingProps {
    shadowCenter?: [number, number];
 }
 
+function useSceneBackground(background: Color | Texture) {
+   const scene = useThree(state => state.scene);
+   useLayoutEffect(() => {
+      const previous = scene.background;
+      // eslint-disable-next-line react-hooks/immutability -- Bind to the Three.js scene even inside a group.
+      scene.background = background;
+      return () => { scene.background = previous; };
+   }, [scene, background]);
+}
+
+export function UnlitLighting() {
+   const background = useMemo(() => new Color("#7d8b96"), []);
+   useSceneBackground(background);
+   return <ambientLight intensity={2} />;
+}
+
 export default function TimeOfDayLighting(props: LightingProps) {
    const debug = useCanvasDebug();
    const grassHue = props.settings?.grassHue ?? resolveLighting(props.hour).grassHue;
@@ -73,7 +89,7 @@ export default function TimeOfDayLighting(props: LightingProps) {
    }, [nightWeight]);
    // Disabled lighting never constructs a sky texture or subscribes to frames.
    return debugEffectEnabled(debug, "lighting") ? <ActiveLighting {...props} />
-      : <><color attach="background" args={["#7d8b96"]} /><ambientLight intensity={2} /></>;
+      : <UnlitLighting />;
 }
 
 function ActiveLighting({ hour, settings, weather, shadowExtent = 12, shadowCenter = [0, 0] }: LightingProps) {
@@ -98,6 +114,7 @@ function ActiveLighting({ hour, settings, weather, shadowExtent = 12, shadowCent
       result.colorSpace = SRGBColorSpace;
       return result;
    }, [starsLevel]);
+   useSceneBackground(texture);
    useLayoutEffect(() => {
       drawSky(texture.image, skyKey.split(","), starsLevel);
       // eslint-disable-next-line react-hooks/immutability -- Upload the painted sky.
@@ -160,7 +177,6 @@ function ActiveLighting({ hour, settings, weather, shadowExtent = 12, shadowCent
 
    return (
       <>
-         <primitive object={texture} attach="background" />
          <primitive object={target} />
          <hemisphereLight ref={hemisphere} color={preset.hemisphere.sky} groundColor={preset.hemisphere.ground} intensity={preset.hemisphere.intensity * (settings?.ambient ?? 1) * sky.ambient} />
          <directionalLight ref={sun}

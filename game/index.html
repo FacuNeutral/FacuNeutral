@@ -1,0 +1,2302 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Odisea Galáctica 3D - Super Mario Galaxy Edition</title>
+  
+  <!-- Tailwind CSS via CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  
+  <!-- Google Fonts: Fredoka & Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  
+  <!-- Three.js r128 via CDN -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+
+  <style>
+    * {
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: manipulation;
+    }
+    body, html {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #020617;
+      font-family: 'Fredoka', cursive, sans-serif;
+      cursor: none; /* Custom Mario Galaxy Star Pointer */
+    }
+    .font-galaxy {
+      font-family: 'Fredoka', cursive, sans-serif;
+    }
+    
+    /* Authentic Super Mario Galaxy Text Shadow & Outlines */
+    .galaxy-stroke {
+      text-shadow: 
+        -2px -2px 0 #000,  
+         2px -2px 0 #000,
+        -2px  2px 0 #000,
+         2px  2px 0 #000,
+         0px  3px 8px rgba(0,0,0,0.8);
+    }
+    .galaxy-stroke-sm {
+      text-shadow: 
+        -1.5px -1.5px 0 #000,  
+         1.5px -1.5px 0 #000,
+        -1.5px  1.5px 0 #000,
+         1.5px  1.5px 0 #000,
+         0px  2px 5px rgba(0,0,0,0.7);
+    }
+
+    /* Star Pointer (Wii Cursor) */
+    #star-pointer {
+      position: fixed;
+      pointer-events: none;
+      z-index: 9999;
+      transform: translate(-50%, -50%);
+      transition: transform 0.05s ease-out;
+      filter: drop-shadow(0 0 10px #38bdf8);
+    }
+
+    /* Glassmorphism Navigation Dock */
+    .hud-dock {
+      background: rgba(15, 23, 42, 0.78);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 2px solid rgba(255, 255, 255, 0.2);
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+    }
+    .planet-btn {
+      transition: all 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+    .planet-btn:hover {
+      transform: translateY(-5px) scale(1.08);
+    }
+    .planet-btn.active {
+      border-color: #38bdf8;
+      box-shadow: 0 0 20px #0284c7;
+      background: rgba(14, 165, 233, 0.4);
+    }
+
+    /* Life Meter Wheel Styling */
+    .life-meter-border {
+      filter: drop-shadow(0 0 12px rgba(6, 182, 212, 0.6));
+    }
+
+    /* Touch Controls */
+    .touch-btn {
+      transition: transform 0.1s ease, filter 0.1s ease;
+    }
+    .touch-btn:active {
+      transform: scale(0.9);
+      filter: brightness(1.2);
+    }
+  </style>
+</head>
+<body class="relative w-full h-full text-white overflow-hidden">
+
+  <!-- 3D Canvas Container -->
+  <div id="canvas-container" class="absolute inset-0 z-0"></div>
+
+  <!-- Custom Mario Galaxy Star Pointer (1P Cursor) -->
+  <div id="star-pointer" class="flex flex-col items-center">
+    <svg class="w-10 h-10 animate-spin" style="animation-duration: 8s;" viewBox="0 0 24 24" fill="none">
+      <path d="M12 2L14.7 8.5L21.7 9.3L16.5 14L18 21L12 17.5L6 21L7.5 14L2.3 9.3L9.3 8.5L12 2Z" fill="#38bdf8" stroke="#ffffff" stroke-width="1.8" stroke-linejoin="round"/>
+    </svg>
+    <span class="text-[11px] font-galaxy font-black text-cyan-200 galaxy-stroke px-1.5 py-0.2 rounded-full bg-slate-900/80 -mt-1 border border-cyan-400/50">1P</span>
+  </div>
+
+  <!-- ============================================== -->
+  <!-- HUD INTERFACE: AUTHENTIC SUPER MARIO GALAXY     -->
+  <!-- ============================================== -->
+  <div id="hud-layer" class="absolute inset-0 z-10 pointer-events-none flex flex-col justify-between p-4 md:p-8">
+    
+    <!-- TOP ROW -->
+    <div class="flex items-start justify-between w-full">
+      
+      <!-- Top Left: Power Stars Count & Galaxy Icon -->
+      <div class="flex items-center space-x-3 pointer-events-auto">
+        <div class="flex items-center space-x-2">
+          <!-- Big Galaxy Power Star -->
+          <div class="relative w-12 h-12 flex items-center justify-center filter drop-shadow(0 0 10px rgba(250, 204, 21, 0.8))">
+            <svg class="w-12 h-12" viewBox="0 0 24 24">
+              <path d="M12 1.5L15.2 8.3L22.5 9.1L17.1 14.1L18.7 21.5L12 17.7L5.3 21.5L6.9 14.1L1.5 9.1L8.8 8.3L12 1.5Z" fill="#facc15" stroke="#78350f" stroke-width="1.5" stroke-linejoin="round"/>
+              <ellipse cx="10" cy="10" rx="1" ry="2" fill="#000000"/>
+              <ellipse cx="14" cy="10" rx="1" ry="2" fill="#000000"/>
+              <circle cx="9.6" cy="9.2" r="0.4" fill="#ffffff"/>
+              <circle cx="13.6" cy="9.2" r="0.4" fill="#ffffff"/>
+            </svg>
+          </div>
+          <span class="text-2xl font-black text-white galaxy-stroke tracking-wider">x</span>
+          <span id="stars-count" class="text-3xl font-black text-yellow-300 galaxy-stroke">0</span>
+        </div>
+      </div>
+
+      <!-- Top Center: Planet Name Banner -->
+      <div id="planet-banner" class="hud-dock rounded-full px-7 py-2.5 flex items-center space-x-3 pointer-events-auto shadow-2xl border-amber-400/50 transition-all duration-500">
+        <span id="planet-badge-icon" class="text-2xl">🌱</span>
+        <div>
+          <div class="text-[9px] uppercase font-bold tracking-widest text-cyan-300">Galaxia Actual</div>
+          <div id="current-planet-name" class="text-lg md:text-xl font-bold text-yellow-200 galaxy-stroke tracking-wide">Gateway Galaxy (La Tierra)</div>
+        </div>
+        <div class="text-xs px-2.5 py-1 rounded-full bg-cyan-500/30 text-cyan-200 font-mono font-bold" id="planet-gravity-badge">1.0G</div>
+      </div>
+
+      <!-- Top Right: Super Mario Galaxy Circular LIFE Wheel -->
+      <div class="flex items-center space-x-3 pointer-events-auto">
+        
+        <!-- Controls & Sound Quick Buttons -->
+        <div class="flex flex-col space-y-1.5 mr-2">
+          <button id="btn-audio-toggle" class="hud-dock p-2.5 rounded-full hover:bg-white/20 transition" title="Alternar Sonido (M)">
+            <span id="audio-icon" class="text-base">🔊</span>
+          </button>
+          <button id="btn-help-toggle" class="hud-dock p-2.5 rounded-full hover:bg-white/20 transition" title="Guía y Controles (H)">
+            <span class="text-base font-black">?</span>
+          </button>
+        </div>
+
+        <!-- Authentic Mario Galaxy LIFE Gauge -->
+        <div class="relative w-24 h-24 flex items-center justify-center life-meter-border">
+          <!-- Background & Bezel SVG -->
+          <svg class="w-full h-full transform -rotate-90" viewBox="0 0 100 100">
+            <!-- Thick Outer Black Bezel -->
+            <circle cx="50" cy="50" r="44" stroke="#0f172a" stroke-width="11" fill="#020617"/>
+            <!-- Outer Cyan Glow Line -->
+            <circle cx="50" cy="50" r="49" stroke="#06b6d4" stroke-width="2.5" fill="none" opacity="0.9"/>
+            
+            <!-- Wedge Backgrounds (3 Segments for 3 HP max default, expandable to 6) -->
+            <circle id="life-wedge-bg" cx="50" cy="50" r="38" stroke="rgba(255,255,255,0.15)" stroke-width="8" fill="none"/>
+            <!-- Active Health Arc Fill -->
+            <circle id="life-wedge-fill" cx="50" cy="50" r="38" stroke="#10b981" stroke-width="8" stroke-dasharray="238.76" stroke-dashoffset="0" stroke-linecap="round" fill="none" class="transition-all duration-300"/>
+          </svg>
+
+          <!-- Inner Label and Number -->
+          <div class="absolute inset-0 flex flex-col items-center justify-center text-center pointer-events-none">
+            <span class="text-[11px] font-black tracking-widest text-cyan-300 galaxy-stroke leading-none mt-1">LIFE</span>
+            <span id="life-number" class="text-3xl font-black text-amber-300 galaxy-stroke leading-tight">3</span>
+          </div>
+        </div>
+
+      </div>
+
+    </div>
+
+    <!-- MIDDLE: Boss Health Bar (Ignis the Magma Colossus) -->
+    <div id="boss-hud" class="w-full max-w-xl mx-auto pointer-events-auto transition-all duration-500 opacity-0 transform -translate-y-4">
+      <div class="hud-dock rounded-3xl p-4 border-red-500/50 shadow-2xl shadow-red-950/90">
+        <div class="flex justify-between items-center mb-1.5">
+          <div class="flex items-center space-x-2">
+            <span class="text-2xl animate-bounce">🔥</span>
+            <span class="font-black text-red-200 text-lg md:text-xl galaxy-stroke">Rey Ignis · Coloso de Magma</span>
+          </div>
+          <div id="boss-phase-badge" class="text-xs font-mono font-black px-3 py-1 rounded-full bg-red-950 text-red-300 border border-red-500/60 uppercase">Fase 1: Sísmico</div>
+        </div>
+        <div class="w-full bg-slate-950 rounded-full h-5 p-1 border-2 border-red-800 relative overflow-hidden">
+          <div id="boss-hp-bar" class="h-full bg-gradient-to-r from-yellow-400 via-orange-500 to-red-600 rounded-full transition-all duration-300 shadow-lg" style="width: 100%;"></div>
+          <div class="absolute inset-0 flex items-center justify-center text-xs font-black text-white galaxy-stroke">
+            <span id="boss-hp-text">12 / 12 HP</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- NOTIFICATION TOAST -->
+    <div id="toast-container" class="w-full flex justify-center pointer-events-none">
+      <div id="toast-msg" class="hud-dock px-8 py-3 rounded-full text-yellow-200 text-base md:text-lg galaxy-stroke shadow-2xl transform translate-y-8 opacity-0 transition-all duration-300 flex items-center space-x-3 border-amber-400/40">
+        <span id="toast-icon" class="text-2xl">🌟</span>
+        <span id="toast-text">¡Bienvenido a Gateway Galaxy!</span>
+      </div>
+    </div>
+
+    <!-- BOTTOM ROW: Lives (Left), Planet Dock (Center), Coins & Star Bits (Right) -->
+    <div class="flex items-end justify-between w-full pointer-events-none">
+      
+      <!-- Bottom Left: Mario Head Icon & Lives Counter -->
+      <div class="flex items-center space-x-2 pointer-events-auto">
+        <div class="relative w-14 h-14 flex items-center justify-center filter drop-shadow(0 4px 8px rgba(0,0,0,0.8))">
+          <!-- Stylized Mario Cap / Face Icon -->
+          <svg class="w-14 h-14" viewBox="0 0 40 40">
+            <!-- Red Cap -->
+            <path d="M6 22 C6 10, 34 10, 34 22 Z" fill="#ef4444" stroke="#7f1d1d" stroke-width="2"/>
+            <ellipse cx="28" cy="22" rx="9" ry="3" fill="#dc2626"/>
+            <!-- White Emblem -->
+            <circle cx="16" cy="16" r="5" fill="#ffffff" stroke="#991b1b" stroke-width="1"/>
+            <text x="16" y="19" font-family="Fredoka" font-size="7" font-weight="900" fill="#dc2626" text-anchor="middle">M</text>
+            <!-- Face & Nose -->
+            <ellipse cx="20" cy="26" rx="10" ry="7" fill="#fed7aa"/>
+            <circle cx="25" cy="25" r="4.2" fill="#fdba74" stroke="#c2410c" stroke-width="1"/>
+            <!-- Big Mustache -->
+            <path d="M12 28 C16 26, 22 28, 26 28 C28 28, 31 27, 32 30 C30 32, 24 31, 20 31 C15 31, 13 30, 12 28 Z" fill="#451a03"/>
+          </svg>
+        </div>
+        <span class="text-2xl font-black text-white galaxy-stroke">x</span>
+        <span id="lives-count" class="text-3xl font-black text-amber-300 galaxy-stroke">4</span>
+      </div>
+
+      <!-- Bottom Center: 7 Galaxy Dock (Travel Navigation) -->
+      <div class="pointer-events-auto hidden md:block max-w-2xl w-full mx-4">
+        <div class="hud-dock rounded-3xl p-2 px-4 flex items-center justify-between space-x-2 shadow-2xl">
+          <button data-planet="0" class="planet-btn active flex items-center space-x-1.5 px-3 py-1.5 rounded-2xl border border-white/20 bg-slate-800/80 text-xs font-bold whitespace-nowrap">
+            <span>🌱</span>
+            <span>Gateway</span>
+          </button>
+          <button data-planet="1" class="planet-btn flex items-center space-x-1.5 px-3 py-1.5 rounded-2xl border border-white/20 bg-slate-800/80 text-xs font-bold whitespace-nowrap">
+            <span>🌕</span>
+            <span>Luna</span>
+          </button>
+          <button data-planet="2" class="planet-btn flex items-center space-x-1.5 px-3 py-1.5 rounded-2xl border border-white/20 bg-slate-800/80 text-xs font-bold whitespace-nowrap">
+            <span>🌋</span>
+            <span>Ígneo</span>
+          </button>
+          <button data-planet="3" class="planet-btn flex items-center space-x-1.5 px-3 py-1.5 rounded-2xl border border-white/20 bg-slate-800/80 text-xs font-bold whitespace-nowrap">
+            <span>❄️</span>
+            <span>Glaciar</span>
+          </button>
+          <button data-planet="4" class="planet-btn flex items-center space-x-1.5 px-3 py-1.5 rounded-2xl border border-white/20 bg-slate-800/80 text-xs font-bold whitespace-nowrap">
+            <span>🪐</span>
+            <span>Aurelia</span>
+          </button>
+          <button data-planet="5" class="planet-btn flex items-center space-x-1.5 px-3 py-1.5 rounded-2xl border border-white/20 bg-slate-800/80 text-xs font-bold whitespace-nowrap">
+            <span>🍄</span>
+            <span>Xenón</span>
+          </button>
+          <button data-planet="6" class="planet-btn flex items-center space-x-1.5 px-3 py-1.5 rounded-2xl border border-red-500/40 bg-red-950/60 text-red-200 text-xs font-bold whitespace-nowrap">
+            <span>👑</span>
+            <span>Citadela</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Bottom Right: Coins & Star Bits (Identical to Screenshot) -->
+      <div class="flex flex-col items-end space-y-2 pointer-events-auto">
+        <!-- Coin Counter -->
+        <div class="flex items-center space-x-2 filter drop-shadow(0 3px 6px rgba(0,0,0,0.8))">
+          <div class="w-10 h-10 rounded-full bg-gradient-to-tr from-amber-500 to-yellow-300 border-2 border-yellow-100 flex items-center justify-center text-amber-950 font-black text-xl shadow-lg animate-pulse">
+            ★
+          </div>
+          <span class="text-2xl font-black text-white galaxy-stroke">x</span>
+          <span id="coins-count" class="text-3xl font-black text-yellow-300 galaxy-stroke min-w-[28px]">0</span>
+        </div>
+
+        <!-- Star Bit Counter -->
+        <div class="flex items-center space-x-2 filter drop-shadow(0 3px 6px rgba(0,0,0,0.8))">
+          <!-- Translucent Star Bit Jewel SVG -->
+          <svg class="w-10 h-10 animate-spin" style="animation-duration: 9s;" viewBox="0 0 24 24">
+            <polygon points="12,2 19,8 19,16 12,22 5,16 5,8" fill="#c084fc" stroke="#fdf4ff" stroke-width="1.8"/>
+            <polygon points="12,5 16,9 16,15 12,19 8,15 8,9" fill="#a855f7"/>
+          </svg>
+          <span class="text-2xl font-black text-white galaxy-stroke">x</span>
+          <span id="starbits-count" class="text-3xl font-black text-purple-300 galaxy-stroke min-w-[28px]">0</span>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- Mobile Touch Controls -->
+    <div id="mobile-controls" class="flex md:hidden justify-between items-end w-full pointer-events-none mt-2">
+      <div id="joystick-zone" class="pointer-events-auto relative w-32 h-32 rounded-full hud-dock border-cyan-400/40 flex items-center justify-center">
+        <div id="joystick-thumb" class="w-12 h-12 rounded-full bg-cyan-400/80 border-2 border-white shadow-xl pointer-events-none transform transition-transform"></div>
+      </div>
+      <div class="pointer-events-auto flex space-x-3 items-end">
+        <button id="touch-fire-btn" class="touch-btn w-16 h-16 rounded-full hud-dock border-orange-400/70 bg-orange-600/60 text-orange-100 flex flex-col items-center justify-center shadow-2xl font-black">
+          <span class="text-2xl">🔥</span>
+          <span class="text-[9px]">FUEGO</span>
+        </button>
+        <button id="touch-jump-btn" class="touch-btn w-20 h-20 rounded-full hud-dock border-emerald-400/70 bg-emerald-600/60 text-emerald-100 flex flex-col items-center justify-center shadow-2xl font-black">
+          <span class="text-3xl">⬆️</span>
+          <span class="text-[10px]">SALTAR</span>
+        </button>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- HELP & CONTROLS MODAL -->
+  <div id="help-modal" class="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-md p-4 opacity-0 pointer-events-none transition-opacity duration-300">
+    <div class="hud-dock rounded-3xl max-w-lg w-full p-6 border-yellow-400/40 shadow-2xl relative text-left">
+      <button id="btn-close-help" class="absolute top-4 right-4 text-slate-400 hover:text-white text-2xl font-black">&times;</button>
+      
+      <div class="flex items-center space-x-3 mb-4">
+        <div class="w-12 h-12 rounded-2xl bg-yellow-400 text-amber-950 font-black flex items-center justify-center text-2xl shadow-xl">★</div>
+        <div>
+          <h2 class="text-2xl font-black text-yellow-300 galaxy-stroke">Odisea Galáctica 3D</h2>
+          <p class="text-xs text-slate-300">Inspirado fielmente en Super Mario Galaxy</p>
+        </div>
+      </div>
+
+      <div class="space-y-3 text-sm text-slate-200">
+        <div class="p-3 rounded-2xl bg-slate-900/80 border border-white/10">
+          <div class="font-bold text-cyan-300 text-xs uppercase mb-1">🎮 Controles Principales</div>
+          <ul class="text-xs text-slate-300 space-y-1">
+            <li><strong class="text-white">W A S D / Flechas:</strong> Correr en 360° sobre la esfera.</li>
+            <li><strong class="text-white">Espacio:</strong> Saltar / Doble Salto acrobático.</li>
+            <li><strong class="text-white">Q / Clic Izquierdo:</strong> Lanzar Bola de Fuego.</li>
+            <li><strong class="text-white">Puntero Estelar (Mouse):</strong> ¡Mueve el cursor azul sobre los Star Bits para recolectarlos magnéticamente!</li>
+            <li><strong class="text-white">E / Pararse en Anillo:</strong> Lanzamiento interplanetario.</li>
+          </ul>
+        </div>
+
+        <div class="p-3 rounded-2xl bg-slate-900/80 border border-white/10">
+          <div class="font-bold text-yellow-300 text-xs uppercase mb-1">⭐ Detalles de Gateway Galaxy</div>
+          <p class="text-xs text-slate-300 leading-relaxed">
+            Explora el gran faro de madera blanca, camina por el sendero de tierra, salta sobre los Goombas y Koopas, admira los canteros de flores violetas y amarillas y viaja entre los 7 mundos.
+          </p>
+        </div>
+      </div>
+
+      <div class="mt-6 flex justify-end">
+        <button id="btn-start-playing" class="px-7 py-3 rounded-2xl bg-gradient-to-r from-yellow-400 via-amber-500 to-orange-500 text-slate-950 font-black text-sm shadow-xl hover:scale-105 transition">
+          ¡A Volar por la Galaxia!
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- VICTORY / GAME OVER MODAL -->
+  <div id="endgame-modal" class="fixed inset-0 z-50 flex items-center justify-center bg-black/90 backdrop-blur-lg p-4 opacity-0 pointer-events-none transition-opacity duration-500">
+    <div class="hud-dock rounded-3xl max-w-md w-full p-8 text-center border-yellow-400/50 shadow-2xl relative">
+      <div id="endgame-icon" class="text-6xl mb-3 animate-bounce">🏆</div>
+      <h2 id="endgame-title" class="text-3xl font-black text-yellow-300 galaxy-stroke mb-2">¡Gran Superestrella Obtenida!</h2>
+      <p id="endgame-desc" class="text-sm text-slate-300 mb-6">Has derrotado al Rey Ignis y conquistado el cosmos.</p>
+      
+      <div class="flex justify-center space-x-6 mb-6">
+        <div>
+          <div class="text-slate-400 text-xs">Star Bits</div>
+          <div id="endgame-starbits" class="text-2xl font-black text-purple-300 galaxy-stroke">0</div>
+        </div>
+        <div>
+          <div class="text-slate-400 text-xs">Monedas</div>
+          <div id="endgame-coins" class="text-2xl font-black text-yellow-300 galaxy-stroke">0</div>
+        </div>
+      </div>
+
+      <button id="btn-restart-game" class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-yellow-400 via-amber-500 to-orange-500 text-slate-950 font-black text-base shadow-2xl hover:scale-105 transition">
+        Jugar de Nuevo
+      </button>
+    </div>
+  </div>
+
+  <!-- ============================================== -->
+  <!-- THREE.JS 3D ENGINE & SUPER MARIO GALAXY WORLD  -->
+  <!-- ============================================== -->
+  <script>
+  (function() {
+    'use strict';
+
+    // ----------------------------------------------------
+    // 1. WEB AUDIO API SYNTHESIZER
+    // ----------------------------------------------------
+    const SoundEngine = (function() {
+      let ctx = null;
+      let muted = false;
+      let bgmTimer = null;
+
+      function init() {
+        if (!ctx) {
+          const AudioContext = window.AudioContext || window.webkitAudioContext;
+          if (AudioContext) ctx = new AudioContext();
+        }
+        if (ctx && ctx.state === 'suspended') ctx.resume();
+      }
+
+      function toggleMute() {
+        muted = !muted;
+        return muted;
+      }
+
+      function playJump() {
+        if (muted || !ctx) return;
+        const now = ctx.currentTime;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(180, now);
+        osc.frequency.exponentialRampToValueAtTime(520, now + 0.18);
+        gain.gain.setValueAtTime(0.28, now);
+        gain.gain.linearRampToValueAtTime(0.01, now + 0.2);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.22);
+      }
+
+      function playFireball() {
+        if (muted || !ctx) return;
+        const now = ctx.currentTime;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(750, now);
+        osc.frequency.exponentialRampToValueAtTime(120, now + 0.24);
+        gain.gain.setValueAtTime(0.22, now);
+        gain.gain.linearRampToValueAtTime(0.01, now + 0.24);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.25);
+      }
+
+      function playStarBit() {
+        if (muted || !ctx) return;
+        const now = ctx.currentTime;
+        const freqs = [1046.5, 1318.5, 1567.98, 2093.0, 2637.0];
+        const note = freqs[Math.floor(Math.random() * freqs.length)];
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(note, now);
+        gain.gain.setValueAtTime(0.3, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.36);
+      }
+
+      function playCoin() {
+        if (muted || !ctx) return;
+        const now = ctx.currentTime;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(987.77, now);
+        osc.frequency.setValueAtTime(1318.51, now + 0.08);
+        gain.gain.setValueAtTime(0.25, now);
+        gain.gain.setValueAtTime(0.25, now + 0.08);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.36);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.38);
+      }
+
+      function playStomp() {
+        if (muted || !ctx) return;
+        const now = ctx.currentTime;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(280, now);
+        osc.frequency.exponentialRampToValueAtTime(50, now + 0.16);
+        gain.gain.setValueAtTime(0.4, now);
+        gain.gain.linearRampToValueAtTime(0.01, now + 0.18);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.2);
+      }
+
+      function playLaunchStar() {
+        if (muted || !ctx) return;
+        const now = ctx.currentTime;
+        const notes = [523.25, 659.25, 783.99, 1046.5, 1318.5, 1567.98, 2093.0];
+        notes.forEach((f, i) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(f, now + i * 0.06);
+          gain.gain.setValueAtTime(0.22, now + i * 0.06);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.06 + 0.32);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now + i * 0.06);
+          osc.stop(now + i * 0.06 + 0.35);
+        });
+      }
+
+      function playBossHurt() {
+        if (muted || !ctx) return;
+        const now = ctx.currentTime;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(220, now);
+        osc.frequency.linearRampToValueAtTime(40, now + 0.4);
+        gain.gain.setValueAtTime(0.45, now);
+        gain.gain.linearRampToValueAtTime(0.01, now + 0.42);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.45);
+      }
+
+      function playVictory() {
+        if (muted || !ctx) return;
+        const now = ctx.currentTime;
+        const notes = [523.25, 659.25, 783.99, 1046.5, 880, 1046.5];
+        notes.forEach((f, i) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(f, now + i * 0.16);
+          gain.gain.setValueAtTime(0.3, now + i * 0.16);
+          gain.gain.exponentialRampToValueAtTime(0.01, now + i * 0.16 + 0.4);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now + i * 0.16);
+          osc.stop(now + i * 0.16 + 0.45);
+        });
+      }
+
+      // Atmospheric Cosmic Arpeggio (Super Mario Galaxy vibe)
+      function startCosmicBgm() {
+        if (!ctx || bgmTimer) return;
+        const scale = [261.63, 329.63, 392.00, 523.25, 659.25, 783.99, 1046.5];
+        let step = 0;
+        bgmTimer = setInterval(() => {
+          if (muted || !ctx || ctx.state !== 'running') return;
+          const now = ctx.currentTime;
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          const note = scale[step % scale.length];
+          step = (step + 1) % scale.length;
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(note, now);
+          gain.gain.setValueAtTime(0.03, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.8);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.85);
+        }, 360);
+      }
+
+      return {
+        init,
+        toggleMute,
+        playJump,
+        playFireball,
+        playStarBit,
+        playCoin,
+        playStomp,
+        playLaunchStar,
+        playBossHurt,
+        playVictory,
+        startCosmicBgm
+      };
+    })();
+
+    // ----------------------------------------------------
+    // 2. PROCEDURAL TEXTURE GENERATION (SINGLE-FILE MANDATE)
+    // ----------------------------------------------------
+    // Creates rich, painted canvas textures without external image downloads
+    function createGrassCanvas() {
+      const c = document.createElement('canvas');
+      c.width = 512;
+      c.height = 512;
+      const ctx = c.getContext('2d');
+
+      // Vibrant Mario Galaxy Green gradient
+      const grad = ctx.createLinearGradient(0, 0, 512, 512);
+      grad.addColorStop(0, '#4ade80'); // Bright sunny lime-green
+      grad.addColorStop(0.5, '#22c55e');
+      grad.addColorStop(1, '#16a34a'); // Deep lush green
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, 512, 512);
+
+      // Painted grass blade tufts
+      ctx.fillStyle = '#86efac';
+      for (let i = 0; i < 900; i++) {
+        const x = Math.random() * 512;
+        const y = Math.random() * 512;
+        const h = 4 + Math.random() * 8;
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.lineTo(x + 2, y - h);
+        ctx.lineTo(x + 4, y);
+        ctx.fill();
+      }
+
+      // Clover patches & soft circles
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.12)';
+      for (let i = 0; i < 40; i++) {
+        ctx.beginPath();
+        ctx.arc(Math.random() * 512, Math.random() * 512, 12 + Math.random() * 18, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(8, 4);
+      return tex;
+    }
+
+    function createDirtRoadCanvas() {
+      const c = document.createElement('canvas');
+      c.width = 512;
+      c.height = 512;
+      const ctx = c.getContext('2d');
+
+      // Warm Golden-Brown Earth Road
+      ctx.fillStyle = '#ca8a04';
+      ctx.fillRect(0, 0, 512, 512);
+
+      // Road dirt variation
+      ctx.fillStyle = '#a16207';
+      for (let i = 0; i < 1500; i++) {
+        ctx.fillRect(Math.random() * 512, Math.random() * 512, 3, 3);
+      }
+      // Small rounded pebbles
+      ctx.fillStyle = '#78350f';
+      for (let i = 0; i < 180; i++) {
+        ctx.beginPath();
+        ctx.arc(Math.random() * 512, Math.random() * 512, 2.5 + Math.random() * 3.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+      return tex;
+    }
+
+    function createWhitePlankCanvas() {
+      const c = document.createElement('canvas');
+      c.width = 512;
+      c.height = 512;
+      const ctx = c.getContext('2d');
+
+      // Painted White Wood Panels (as seen on the Tower in Image#2)
+      ctx.fillStyle = '#f8fafc';
+      ctx.fillRect(0, 0, 512, 512);
+
+      // Vertical plank grooves
+      const plankWidth = 512 / 8;
+      for (let i = 0; i < 8; i++) {
+        const x = i * plankWidth;
+        // Shadow groove
+        ctx.fillStyle = '#cbd5e1';
+        ctx.fillRect(x, 0, 4, 512);
+        // Highlight bevel
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(x + 4, 0, 2, 512);
+      }
+
+      // Subtle wood grain
+      ctx.fillStyle = 'rgba(203, 213, 225, 0.35)';
+      for (let i = 0; i < 200; i++) {
+        ctx.fillRect(Math.random() * 512, Math.random() * 512, 1.5, 20 + Math.random() * 30);
+      }
+
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(4, 1);
+      return tex;
+    }
+
+    function createMarioCapEmblemCanvas() {
+      const c = document.createElement('canvas');
+      c.width = 256;
+      c.height = 256;
+      const ctx = c.getContext('2d');
+
+      // White Circle
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(128, 128, 118, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.lineWidth = 10;
+      ctx.strokeStyle = '#b91c1c';
+      ctx.stroke();
+
+      // Bold Red "M"
+      ctx.fillStyle = '#dc2626';
+      ctx.font = 'bold 150px Fredoka, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('M', 128, 138);
+
+      return new THREE.CanvasTexture(c);
+    }
+
+    // ----------------------------------------------------
+    // 3. THREE.JS ENGINE SETUP & COSMIC SKY
+    // ----------------------------------------------------
+    const container = document.getElementById('canvas-container');
+    const scene = new THREE.Scene();
+    scene.fog = new THREE.FogExp2(0x020617, 0.0012);
+
+    const camera = new THREE.PerspectiveCamera(55, window.innerWidth / window.innerHeight, 0.1, 4000);
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.25;
+    container.appendChild(renderer.domElement);
+
+    // Warm Mario Galaxy Sun & Atmospheric Lighting
+    const ambientLight = new THREE.AmbientLight(0x38bdf8, 0.7); // Sky blue bounce
+    scene.add(ambientLight);
+
+    const hemiLight = new THREE.HemisphereLight(0xfef08a, 0x1e293b, 0.65); // Warm sun from above, cool ground
+    scene.add(hemiLight);
+
+    const sunLight = new THREE.DirectionalLight(0xfffbeb, 1.8);
+    sunLight.position.set(220, 360, 240);
+    sunLight.castShadow = true;
+    sunLight.shadow.mapSize.width = 2048;
+    sunLight.shadow.mapSize.height = 2048;
+    sunLight.shadow.camera.near = 10;
+    sunLight.shadow.camera.far = 1400;
+    const d = 180;
+    sunLight.shadow.camera.left = -d;
+    sunLight.shadow.camera.right = d;
+    sunLight.shadow.camera.top = d;
+    sunLight.shadow.camera.bottom = -d;
+    sunLight.shadow.bias = -0.0004;
+    scene.add(sunLight);
+
+    // Deep Blue Cosmic Starfield (Matching Image#2 background)
+    (function createCosmicSpace() {
+      const starGeo = new THREE.BufferGeometry();
+      const count = 4200;
+      const positions = new Float32Array(count * 3);
+      const colors = new Float32Array(count * 3);
+      const palette = [
+        new THREE.Color(0xffffff),
+        new THREE.Color(0x38bdf8), // Cyan
+        new THREE.Color(0xfde047), // Yellow
+        new THREE.Color(0xf472b6), // Soft Pink
+        new THREE.Color(0x818cf8)  // Blue
+      ];
+      for (let i = 0; i < count; i++) {
+        const u = Math.random();
+        const v = Math.random();
+        const theta = u * 2.0 * Math.PI;
+        const phi = Math.acos(2.0 * v - 1.0);
+        const r = 1800 + Math.random() * 900;
+        const sinPhi = Math.sin(phi);
+        positions[i * 3] = r * sinPhi * Math.cos(theta);
+        positions[i * 3 + 1] = r * sinPhi * Math.sin(theta);
+        positions[i * 3 + 2] = r * Math.cos(phi);
+
+        const col = palette[Math.floor(Math.random() * palette.length)];
+        colors[i * 3] = col.r;
+        colors[i * 3 + 1] = col.g;
+        colors[i * 3 + 2] = col.b;
+      }
+      starGeo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+      starGeo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+      const starMat = new THREE.PointsMaterial({
+        size: 3.5,
+        vertexColors: true,
+        transparent: true,
+        opacity: 0.95
+      });
+      const stars = new THREE.Points(starGeo, starMat);
+      scene.add(stars);
+    })();
+
+    // ----------------------------------------------------
+    // 4. HIGH-POLY MARIO CHARACTER MODEL & RIG
+    // ----------------------------------------------------
+    const Player = (function() {
+      const group = new THREE.Group();
+      scene.add(group);
+
+      // High-Gloss Mario Materials
+      const skinMat = new THREE.MeshStandardMaterial({ color: 0xfed7aa, roughness: 0.6, flatShading: false });
+      const redShirtMat = new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.5, flatShading: false });
+      const blueOverallsMat = new THREE.MeshStandardMaterial({ color: 0x1d4ed8, roughness: 0.7, flatShading: false });
+      const whiteGloveMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.4, flatShading: false });
+      const brownShoeMat = new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.5, flatShading: false });
+      const mustacheMat = new THREE.MeshStandardMaterial({ color: 0x1c1917, roughness: 0.6, flatShading: false });
+      const yellowButtonMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.8, roughness: 0.2 });
+
+      // Torso & Overalls
+      const torso = new THREE.Group();
+      torso.position.y = 1.35;
+      group.add(torso);
+
+      // Inner Red Shirt Body
+      const shirt = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.75, 1.3, 16), redShirtMat);
+      shirt.castShadow = true;
+      torso.add(shirt);
+
+      // Denim Blue Overalls Front & Back Bibs
+      const bib = new THREE.Mesh(new THREE.CylinderGeometry(0.72, 0.77, 1.0, 16), blueOverallsMat);
+      bib.position.y = -0.15;
+      bib.castShadow = true;
+      torso.add(bib);
+
+      // Overalls Yellow Brass Buttons
+      const btnGeo = new THREE.CylinderGeometry(0.12, 0.12, 0.08, 12);
+      btnGeo.rotateX(Math.PI / 2);
+      const btnL = new THREE.Mesh(btnGeo, yellowButtonMat);
+      btnL.position.set(-0.35, 0.25, 0.73);
+      torso.add(btnL);
+      const btnR = new THREE.Mesh(btnGeo, yellowButtonMat);
+      btnR.position.set(0.35, 0.25, 0.73);
+      torso.add(btnR);
+
+      // Head & Face Group
+      const headGroup = new THREE.Group();
+      headGroup.position.y = 2.45;
+      group.add(headGroup);
+
+      // Round Chubby Face Sphere
+      const headSphere = new THREE.Mesh(new THREE.SphereGeometry(0.85, 24, 20), skinMat);
+      headSphere.castShadow = true;
+      headGroup.add(headSphere);
+
+      // Mario's Iconic Nose
+      const nose = new THREE.Mesh(new THREE.SphereGeometry(0.38, 16, 14), skinMat);
+      nose.position.set(0, 0.05, 0.85);
+      nose.castShadow = true;
+      headGroup.add(nose);
+
+      // Cartoon Mustache with 6 rounded scallops
+      const mustacheGroup = new THREE.Group();
+      mustacheGroup.position.set(0, -0.18, 0.75);
+      const mCenter = new THREE.Mesh(new THREE.SphereGeometry(0.24, 12, 10), mustacheMat);
+      mCenter.scale.set(1.4, 0.7, 0.7);
+      mustacheGroup.add(mCenter);
+      const mLobe1 = new THREE.Mesh(new THREE.SphereGeometry(0.18, 10, 8), mustacheMat);
+      mLobe1.position.set(-0.32, -0.04, 0);
+      mustacheGroup.add(mLobe1);
+      const mLobe2 = new THREE.Mesh(new THREE.SphereGeometry(0.14, 10, 8), mustacheMat);
+      mLobe2.position.set(-0.52, -0.1, -0.08);
+      mustacheGroup.add(mLobe2);
+      const mRobe1 = mLobe1.clone();
+      mRobe1.position.x = 0.32;
+      mustacheGroup.add(mRobe1);
+      const mRobe2 = mLobe2.clone();
+      mRobe2.position.x = 0.52;
+      mustacheGroup.add(mRobe2);
+      headGroup.add(mustacheGroup);
+
+      // Expressive Stylized Eyes
+      function createEye(isRight) {
+        const eyeGroup = new THREE.Group();
+        const sclera = new THREE.Mesh(new THREE.SphereGeometry(0.2, 12, 10), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+        sclera.scale.set(0.7, 1.2, 0.4);
+        eyeGroup.add(sclera);
+
+        const iris = new THREE.Mesh(new THREE.SphereGeometry(0.12, 10, 8), new THREE.MeshBasicMaterial({ color: 0x0284c7 }));
+        iris.scale.set(0.7, 1.1, 0.3);
+        iris.position.set(0, 0, 0.08);
+        eyeGroup.add(iris);
+
+        const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.07, 8, 8), new THREE.MeshBasicMaterial({ color: 0x000000 }));
+        pupil.scale.set(0.7, 1.1, 0.3);
+        pupil.position.set(0, 0, 0.12);
+        eyeGroup.add(pupil);
+
+        const glint = new THREE.Mesh(new THREE.SphereGeometry(0.035, 6, 6), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+        glint.position.set(-0.02, 0.04, 0.14);
+        eyeGroup.add(glint);
+
+        eyeGroup.position.set(isRight ? 0.3 : -0.3, 0.22, 0.72);
+        return eyeGroup;
+      }
+      headGroup.add(createEye(false));
+      headGroup.add(createEye(true));
+
+      // Mario's Classic Red Cap
+      const capGroup = new THREE.Group();
+      capGroup.position.set(0, 0.35, 0);
+      const capDome = new THREE.Mesh(new THREE.SphereGeometry(0.92, 24, 16, 0, Math.PI * 2, 0, Math.PI * 0.58), redShirtMat);
+      capDome.castShadow = true;
+      capGroup.add(capDome);
+
+      // Cap Brim / Visor
+      const visorGeo = new THREE.CylinderGeometry(0.95, 1.0, 0.12, 20, 1, false, -Math.PI * 0.35, Math.PI * 0.7);
+      visorGeo.rotateX(0.25);
+      const capVisor = new THREE.Mesh(visorGeo, redShirtMat);
+      capVisor.position.set(0, 0.05, 0.45);
+      capVisor.castShadow = true;
+      capGroup.add(capVisor);
+
+      // White Medallion with "M" Logo
+      const capBadge = new THREE.Mesh(
+        new THREE.CircleGeometry(0.28, 16),
+        new THREE.MeshBasicMaterial({ map: createMarioCapEmblemCanvas(), transparent: true })
+      );
+      capBadge.position.set(0, 0.5, 0.88);
+      capBadge.rotation.x = -0.2;
+      capGroup.add(capBadge);
+      headGroup.add(capGroup);
+
+      // Brown Hair Sideburns & Back Hair
+      const hairMat = new THREE.MeshStandardMaterial({ color: 0x451a03, roughness: 0.7 });
+      const backHair = new THREE.Mesh(new THREE.SphereGeometry(0.88, 16, 12, 0, Math.PI * 2, Math.PI * 0.4, Math.PI * 0.6), hairMat);
+      backHair.position.set(0, -0.05, -0.15);
+      headGroup.add(backHair);
+
+      // Jointed Arms & White Gloves
+      const leftArm = new THREE.Group();
+      leftArm.position.set(-0.85, 1.75, 0);
+      const lArmMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.28, 0.85, 12), redShirtMat);
+      lArmMesh.position.y = -0.42;
+      lArmMesh.castShadow = true;
+      leftArm.add(lArmMesh);
+      const lGlove = new THREE.Mesh(new THREE.SphereGeometry(0.38, 16, 12), whiteGloveMat);
+      lGlove.position.y = -0.95;
+      lGlove.castShadow = true;
+      leftArm.add(lGlove);
+      group.add(leftArm);
+
+      const rightArm = new THREE.Group();
+      rightArm.position.set(0.85, 1.75, 0);
+      const rArmMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.28, 0.85, 12), redShirtMat);
+      rArmMesh.position.y = -0.42;
+      rArmMesh.castShadow = true;
+      rightArm.add(rArmMesh);
+      const rGlove = new THREE.Mesh(new THREE.SphereGeometry(0.38, 16, 12), whiteGloveMat);
+      rGlove.position.y = -0.95;
+      rGlove.castShadow = true;
+      rightArm.add(rGlove);
+      group.add(rightArm);
+
+      // Jointed Legs & Rounded Brown Shoes
+      const leftLeg = new THREE.Group();
+      leftLeg.position.set(-0.4, 0.85, 0);
+      const lPant = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.35, 0.75, 12), blueOverallsMat);
+      lPant.position.y = -0.37;
+      lPant.castShadow = true;
+      leftLeg.add(lPant);
+      const lShoe = new THREE.Mesh(new THREE.SphereGeometry(0.42, 14, 10), brownShoeMat);
+      lShoe.scale.set(0.85, 0.75, 1.35);
+      lShoe.position.set(0, -0.75, 0.15);
+      lShoe.castShadow = true;
+      leftLeg.add(lShoe);
+      group.add(leftLeg);
+
+      const rightLeg = new THREE.Group();
+      rightLeg.position.set(0.4, 0.85, 0);
+      const rPant = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.35, 0.75, 12), blueOverallsMat);
+      rPant.position.y = -0.37;
+      rPant.castShadow = true;
+      rightLeg.add(rPant);
+      const rShoe = new THREE.Mesh(new THREE.SphereGeometry(0.42, 14, 10), brownShoeMat);
+      rShoe.scale.set(0.85, 0.75, 1.35);
+      rShoe.position.set(0, -0.75, 0.15);
+      rShoe.castShadow = true;
+      rightLeg.add(rShoe);
+      group.add(rightLeg);
+
+      // Realistic Soft Mario Galaxy Drop Shadow
+      const shadowMat = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.5 });
+      const shadowDecal = new THREE.Mesh(new THREE.CircleGeometry(1.2, 18), shadowMat);
+      shadowDecal.rotation.x = -Math.PI / 2;
+      scene.add(shadowDecal);
+
+      // State Object
+      const state = {
+        hp: 3,
+        maxHp: 3,
+        lives: 4,
+        starBits: 0,
+        coins: 0,
+        stars: 0,
+        currentPlanet: null,
+        surfaceNormal: new THREE.Vector3(0, 1, 0),
+        forward: new THREE.Vector3(0, 0, 1),
+        right: new THREE.Vector3(1, 0, 0),
+        velocity: new THREE.Vector3(),
+        verticalVelocity: 0,
+        isGrounded: true,
+        jumpCount: 0,
+        speed: 17.5,
+        invulnerableTime: 0,
+        isLaunching: false,
+        launchProgress: 0,
+        launchCurve: null
+      };
+
+      return {
+        group,
+        state,
+        leftArm,
+        rightArm,
+        leftLeg,
+        rightLeg,
+        headGroup,
+        shadowDecal
+      };
+    })();
+
+    // ----------------------------------------------------
+    // 5. LUMA (DESTELLO) COMPANION
+    // ----------------------------------------------------
+    // Glowing star child hovering near Mario (as seen in Image#2)
+    const Luma = (function() {
+      const group = new THREE.Group();
+      scene.add(group);
+
+      // Teardrop star body
+      const lumaMat = new THREE.MeshStandardMaterial({
+        color: 0xfacc15,
+        emissive: 0xeab308,
+        emissiveIntensity: 0.9,
+        roughness: 0.2
+      });
+      const body = new THREE.Mesh(new THREE.SphereGeometry(0.7, 18, 14), lumaMat);
+      body.scale.set(1.0, 1.3, 0.9);
+      group.add(body);
+
+      // Luma Pointed Tip
+      const tip = new THREE.Mesh(new THREE.ConeGeometry(0.35, 0.7, 12), lumaMat);
+      tip.position.y = 0.9;
+      group.add(tip);
+
+      // Cute Oval Eyes
+      const eyeMat = new THREE.MeshBasicMaterial({ color: 0x000000 });
+      const eyeL = new THREE.Mesh(new THREE.SphereGeometry(0.12, 8, 8), eyeMat);
+      eyeL.scale.set(0.6, 1.4, 0.4);
+      eyeL.position.set(-0.24, 0.1, 0.58);
+      group.add(eyeL);
+      const eyeR = eyeL.clone();
+      eyeR.position.x = 0.24;
+      group.add(eyeR);
+
+      // Soft Golden Halo Glow Light
+      const glowLight = new THREE.PointLight(0xfde047, 1.5, 12);
+      group.add(glowLight);
+
+      let floatTimer = 0;
+
+      function update(delta) {
+        floatTimer += delta * 3.5;
+        // Hover around Mario smoothly
+        const pPos = Player.group.position;
+        const norm = Player.state.surfaceNormal;
+        const right = Player.state.right;
+
+        const targetPos = pPos.clone()
+          .add(norm.clone().multiplyScalar(3.2 + Math.sin(floatTimer) * 0.4))
+          .add(right.clone().multiplyScalar(2.2 + Math.cos(floatTimer * 0.7) * 0.3));
+
+        group.position.lerp(targetPos, 0.14);
+        group.rotation.y += delta * 2.0;
+      }
+
+      return { group, update };
+    })();
+
+    // ----------------------------------------------------
+    // 6. PLANETARY WORLDS & GATEWAY GALAXY LANDMARKS
+    // ----------------------------------------------------
+    const planets = [];
+    let currentPlanetIndex = 0;
+
+    // Helper: Orient props perpendicular to planet surface
+    function orientToPlanet(object, planetCenter, surfacePoint) {
+      object.position.copy(surfacePoint);
+      const normal = surfacePoint.clone().sub(planetCenter).normalize();
+      const up = new THREE.Vector3(0, 1, 0);
+      const quat = new THREE.Quaternion().setFromUnitVectors(up, normal);
+      object.quaternion.copy(quat);
+    }
+
+    // A. Create Gateway Lighthouse / Windmill Tower (as seen in Image#2)
+    function createGatewayTower() {
+      const towerGroup = new THREE.Group();
+
+      // Stone Platform Steps at Base
+      const stoneMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.85, flatShading: true });
+      const step1 = new THREE.Mesh(new THREE.CylinderGeometry(8.5, 9.0, 1.2, 24), stoneMat);
+      step1.position.y = 0.6;
+      step1.receiveShadow = true;
+      towerGroup.add(step1);
+
+      const step2 = new THREE.Mesh(new THREE.CylinderGeometry(7.2, 7.5, 1.0, 24), stoneMat);
+      step2.position.y = 1.7;
+      step2.receiveShadow = true;
+      towerGroup.add(step2);
+
+      // White Painted Wooden Cylindrical Tower
+      const plankTex = createWhitePlankCanvas();
+      const woodMat = new THREE.MeshStandardMaterial({
+        map: plankTex,
+        roughness: 0.5,
+        color: 0xffffff
+      });
+      const towerBody = new THREE.Mesh(new THREE.CylinderGeometry(6.0, 6.6, 16.0, 32), woodMat);
+      towerBody.position.y = 9.7;
+      towerBody.castShadow = true;
+      towerBody.receiveShadow = true;
+      towerGroup.add(towerBody);
+
+      // Decorative Cornice / Molding Rings
+      const trimMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.5 });
+      const trimBase = new THREE.Mesh(new THREE.TorusGeometry(6.6, 0.4, 12, 32), trimMat);
+      trimBase.rotation.x = Math.PI / 2;
+      trimBase.position.y = 2.2;
+      towerGroup.add(trimBase);
+
+      const trimTop = new THREE.Mesh(new THREE.TorusGeometry(6.1, 0.4, 12, 32), trimMat);
+      trimTop.rotation.x = Math.PI / 2;
+      trimTop.position.y = 17.7;
+      towerGroup.add(trimTop);
+
+      // Windows with Panes
+      const windowMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.3 });
+      for (let w = 0; w < 4; w++) {
+        const angle = (w / 4) * Math.PI * 2;
+        const win = new THREE.Mesh(new THREE.BoxGeometry(1.6, 2.4, 0.4), windowMat);
+        win.position.set(Math.cos(angle) * 6.1, 10.5, Math.sin(angle) * 6.1);
+        win.lookAt(towerGroup.position.clone().add(new THREE.Vector3(Math.cos(angle) * 10, 10.5, Math.sin(angle) * 10)));
+        towerGroup.add(win);
+      }
+
+      // Wooden Roof Dome
+      const roofMat = new THREE.MeshStandardMaterial({ color: 0xb45309, roughness: 0.6 });
+      const roof = new THREE.Mesh(new THREE.ConeGeometry(7.2, 5.5, 24), roofMat);
+      roof.position.y = 20.4;
+      roof.castShadow = true;
+      towerGroup.add(roof);
+
+      // Golden Spire on Top
+      const spire = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.4, 3.5, 12), new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.8, roughness: 0.2 }));
+      spire.position.y = 24.5;
+      towerGroup.add(spire);
+
+      return towerGroup;
+    }
+
+    // B. Create Tropical Palm-Like Bushes (as seen in Image#2 foreground)
+    function createTropicalBush() {
+      const bushGroup = new THREE.Group();
+      const leafMat = new THREE.MeshStandardMaterial({
+        color: 0x22c55e,
+        roughness: 0.4,
+        side: THREE.DoubleSide
+      });
+      const darkLeafMat = new THREE.MeshStandardMaterial({
+        color: 0x15803d,
+        roughness: 0.5,
+        side: THREE.DoubleSide
+      });
+
+      // Layered curved palm leaves fan
+      const leafCount = 14;
+      for (let i = 0; i < leafCount; i++) {
+        const angle = (i / leafCount) * Math.PI * 2;
+        const leafGeo = new THREE.ConeGeometry(0.7, 3.2, 5);
+        leafGeo.rotateX(Math.PI * 0.4);
+        const leaf = new THREE.Mesh(leafGeo, i % 2 === 0 ? leafMat : darkLeafMat);
+        leaf.position.set(Math.cos(angle) * 0.4, 0.4, Math.sin(angle) * 0.4);
+        leaf.rotation.y = angle;
+        leaf.scale.set(1.0, 1.0, 1.4);
+        leaf.castShadow = true;
+        bushGroup.add(leaf);
+      }
+      return bushGroup;
+    }
+
+    // C. Create Pansy Flower Beds (Yellow with Purple centers, as in Image#2)
+    function createFlowerBed() {
+      const bedGroup = new THREE.Group();
+      const petalMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.4, side: THREE.DoubleSide });
+      const centerMat = new THREE.MeshStandardMaterial({ color: 0x7e22ce, roughness: 0.5 });
+      const stemMat = new THREE.MeshStandardMaterial({ color: 0x16a34a });
+
+      for (let f = 0; f < 6; f++) {
+        const flower = new THREE.Group();
+        const ox = (Math.random() - 0.5) * 2.2;
+        const oz = (Math.random() - 0.5) * 2.2;
+        flower.position.set(ox, 0, oz);
+
+        // Green Stem
+        const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 0.9, 6), stemMat);
+        stem.position.y = 0.45;
+        flower.add(stem);
+
+        // Flower Head (Tilted)
+        const head = new THREE.Group();
+        head.position.y = 0.9;
+        head.rotation.x = 0.3;
+
+        // 5 Yellow Petals
+        for (let p = 0; p < 5; p++) {
+          const pAngle = (p / 5) * Math.PI * 2;
+          const petal = new THREE.Mesh(new THREE.CircleGeometry(0.32, 8), petalMat);
+          petal.position.set(Math.cos(pAngle) * 0.28, Math.sin(pAngle) * 0.28, 0);
+          head.add(petal);
+        }
+        // Purple/Black Center
+        const center = new THREE.Mesh(new THREE.CircleGeometry(0.18, 8), centerMat);
+        center.position.z = 0.02;
+        head.add(center);
+
+        flower.add(head);
+        bedGroup.add(flower);
+      }
+      return bedGroup;
+    }
+
+    // World Data Configuration
+    const PLANET_DATA = [
+      {
+        id: 0,
+        name: "Gateway Galaxy",
+        icon: "🌱",
+        center: new THREE.Vector3(0, 0, 0),
+        radius: 46,
+        gravity: 28,
+        gravityLabel: "1.0G",
+        color: 0x22c55e
+      },
+      {
+        id: 1,
+        name: "Luna Plateada",
+        icon: "🌕",
+        center: new THREE.Vector3(200, 50, -80),
+        radius: 28,
+        gravity: 16.8, // 0.6G
+        gravityLabel: "0.6G",
+        color: 0x94a3b8
+      },
+      {
+        id: 2,
+        name: "Ígneo Volcánico",
+        icon: "🌋",
+        center: new THREE.Vector3(-190, 90, 160),
+        radius: 35,
+        gravity: 27,
+        gravityLabel: "1.0G",
+        color: 0x1c1917
+      },
+      {
+        id: 3,
+        name: "Glaciar Cristalis",
+        icon: "❄️",
+        center: new THREE.Vector3(-250, -80, -200),
+        radius: 32,
+        gravity: 25,
+        gravityLabel: "0.9G",
+        color: 0xe0f2fe
+      },
+      {
+        id: 4,
+        name: "Aurelia Anillada",
+        icon: "🪐",
+        center: new THREE.Vector3(280, -100, 210),
+        radius: 48,
+        gravity: 30,
+        gravityLabel: "1.1G",
+        color: 0xf59e0b
+      },
+      {
+        id: 5,
+        name: "Xenón Bioluminiscente",
+        icon: "🍄",
+        center: new THREE.Vector3(140, 190, -260),
+        radius: 38,
+        gravity: 26,
+        gravityLabel: "0.95G",
+        color: 0x3b0764
+      },
+      {
+        id: 6,
+        name: "Citadela del Rey Magma",
+        icon: "👑",
+        center: new THREE.Vector3(0, -300, 360),
+        radius: 56,
+        gravity: 32,
+        gravityLabel: "1.2G",
+        color: 0x0f172a
+      }
+    ];
+
+    // Build the 7 Worlds with High Polycount & Shading
+    PLANET_DATA.forEach(data => {
+      const pGroup = new THREE.Group();
+      pGroup.position.copy(data.center);
+      scene.add(pGroup);
+
+      // Planet Sphere Geometry with High Tessellation & Smooth Shading
+      let pMat;
+      if (data.id === 0) {
+        // Gateway Galaxy Planet with Painted Grass Texture
+        const grassTex = createGrassCanvas();
+        pMat = new THREE.MeshStandardMaterial({
+          map: grassTex,
+          roughness: 0.8,
+          metalness: 0.05,
+          flatShading: false
+        });
+      } else if (data.id === 2 || data.id === 6) {
+        // Magma Worlds with Emissive Veins
+        pMat = new THREE.MeshStandardMaterial({
+          color: data.color,
+          emissive: 0xff3b00,
+          emissiveIntensity: 0.35,
+          roughness: 0.9,
+          flatShading: false
+        });
+      } else if (data.id === 3) {
+        // Glaciar Cristalis Ice Sphere
+        pMat = new THREE.MeshStandardMaterial({
+          color: 0xbae6fd,
+          emissive: 0x0284c7,
+          emissiveIntensity: 0.2,
+          roughness: 0.15,
+          metalness: 0.6,
+          flatShading: false
+        });
+      } else {
+        pMat = new THREE.MeshStandardMaterial({
+          color: data.color,
+          roughness: 0.75,
+          flatShading: false
+        });
+      }
+
+      const pMesh = new THREE.Mesh(new THREE.SphereGeometry(data.radius, 64, 48), pMat);
+      pMesh.receiveShadow = true;
+      pMesh.castShadow = true;
+      pGroup.add(pMesh);
+
+      const planetObj = {
+        data: data,
+        group: pGroup,
+        mesh: pMesh,
+        radius: data.radius,
+        center: data.center,
+        gravity: data.gravity,
+        clouds: null,
+        rings: null,
+        asteroids: [],
+        launchRing: null
+      };
+
+      // Customized Details for Gateway Galaxy (La Tierra) matching Image#2
+      if (data.id === 0) {
+        // 1. Add Gateway Lighthouse Landmark at North Pole
+        const tower = createGatewayTower();
+        tower.position.set(0, data.radius, 0);
+        pGroup.add(tower);
+
+        // 2. Winding Dirt Path Around the Tower (as seen in Image#2)
+        const roadTex = createDirtRoadCanvas();
+        const roadGeo = new THREE.RingGeometry(10.5, 14.5, 48);
+        const roadMat = new THREE.MeshStandardMaterial({
+          map: roadTex,
+          side: THREE.DoubleSide,
+          roughness: 0.9
+        });
+        const roadMesh = new THREE.Mesh(roadGeo, roadMat);
+        roadMesh.rotation.x = Math.PI / 2;
+        roadMesh.position.y = data.radius + 0.05;
+        pGroup.add(roadMesh);
+
+        // 3. Flower Beds around the tower and path
+        for (let fb = 0; fb < 16; fb++) {
+          const fAngle = (fb / 16) * Math.PI * 2;
+          const bed = createFlowerBed();
+          const rDist = 9.2 + (fb % 2) * 6.2;
+          bed.position.set(Math.cos(fAngle) * rDist, data.radius + 0.1, Math.sin(fAngle) * rDist);
+          pGroup.add(bed);
+        }
+
+        // 4. Lush Tropical Bushes in Foreground & Perimeter
+        for (let b = 0; b < 24; b++) {
+          const bAngle = (b / 24) * Math.PI * 2;
+          const bush = createTropicalBush();
+          const bDist = 16.5 + (b % 3) * 3.5;
+          bush.position.set(Math.cos(bAngle) * bDist, data.radius, Math.sin(bAngle) * bDist);
+          pGroup.add(bush);
+        }
+
+        // 5. Classic Green Warp Pipe
+        const pipeGroup = new THREE.Group();
+        const pipeMat = new THREE.MeshStandardMaterial({ color: 0x16a34a, metalness: 0.3, roughness: 0.4 });
+        const pipeBody = new THREE.Mesh(new THREE.CylinderGeometry(1.8, 1.8, 3.2, 20), pipeMat);
+        pipeBody.position.y = 1.6;
+        pipeBody.castShadow = true;
+        pipeGroup.add(pipeBody);
+        const pipeRim = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 2.2, 0.8, 20), pipeMat);
+        pipeRim.position.y = 3.2;
+        pipeRim.castShadow = true;
+        pipeGroup.add(pipeRim);
+        // Black entrance hole
+        const pipeHole = new THREE.Mesh(new THREE.CircleGeometry(1.7, 18), new THREE.MeshBasicMaterial({ color: 0x000000 }));
+        pipeHole.rotation.x = -Math.PI / 2;
+        pipeHole.position.y = 3.61;
+        pipeGroup.add(pipeHole);
+        pipeGroup.position.set(-18, data.radius - 0.2, -8);
+        pGroup.add(pipeGroup);
+
+        // 6. Orbiting Fluffy White Clouds
+        const cloudsGroup = new THREE.Group();
+        const cloudMat = new THREE.MeshStandardMaterial({
+          color: 0xffffff,
+          roughness: 0.3,
+          transparent: true,
+          opacity: 0.92
+        });
+        for (let c = 0; c < 18; c++) {
+          const cPuff = new THREE.Group();
+          for (let p = 0; p < 5; p++) {
+            const sphere = new THREE.Mesh(new THREE.SphereGeometry(2.4 - p * 0.3, 14, 10), cloudMat);
+            sphere.position.set(p * 1.5, Math.sin(p) * 0.6, 0);
+            cPuff.add(sphere);
+          }
+          const theta = Math.random() * Math.PI * 2;
+          const phi = Math.acos(Math.random() * 2 - 1);
+          const cR = data.radius + 6.5;
+          cPuff.position.set(cR * Math.sin(phi) * Math.cos(theta), cR * Math.sin(phi) * Math.sin(theta), cR * Math.cos(phi));
+          cloudsGroup.add(cPuff);
+        }
+        pGroup.add(cloudsGroup);
+        planetObj.clouds = cloudsGroup;
+
+      } else if (data.id === 4) { // Aurelia Rings
+        const ringGeo = new THREE.RingGeometry(data.radius + 14, data.radius + 36, 64);
+        const ringMat = new THREE.MeshStandardMaterial({
+          color: 0xfbbf24,
+          emissive: 0xd97706,
+          emissiveIntensity: 0.3,
+          side: THREE.DoubleSide,
+          transparent: true,
+          opacity: 0.85
+        });
+        const rings = new THREE.Mesh(ringGeo, ringMat);
+        rings.rotation.x = Math.PI * 0.35;
+        pGroup.add(rings);
+        planetObj.rings = rings;
+      }
+
+      // Golden Launch Star on Every Planet
+      (function addLaunchStar() {
+        const launchGroup = new THREE.Group();
+        const base = new THREE.Mesh(
+          new THREE.CylinderGeometry(3.6, 4.2, 0.8, 16),
+          new THREE.MeshStandardMaterial({ color: 0xf59e0b, metalness: 0.8, roughness: 0.2 })
+        );
+        launchGroup.add(base);
+
+        const ringGeo = new THREE.TorusGeometry(3.4, 0.6, 14, 24);
+        const ringMat = new THREE.MeshStandardMaterial({
+          color: 0xfde047,
+          emissive: 0xeab308,
+          emissiveIntensity: 0.9
+        });
+        const starRing = new THREE.Mesh(ringGeo, ringMat);
+        starRing.position.y = 3.4;
+        launchGroup.add(starRing);
+
+        // Position on surface equator
+        const surfPos = new THREE.Vector3(data.radius + 0.4, 0, 0);
+        orientToPlanet(launchGroup, new THREE.Vector3(0, 0, 0), surfPos);
+        pGroup.add(launchGroup);
+
+        planetObj.launchRing = {
+          group: launchGroup,
+          ring: starRing
+        };
+      })();
+
+      planets.push(planetObj);
+    });
+
+    // Set Initial Planet to Gateway Galaxy
+    Player.state.currentPlanet = planets[0];
+    Player.group.position.set(12.5, planets[0].radius, 0); // On the dirt path!
+
+    // ----------------------------------------------------
+    // 7. COLLECTIBLES: COINS & STAR BITS (MATCHING IMAGE#2)
+    // ----------------------------------------------------
+    const coins = [];
+    const starBits = [];
+
+    // A. High-Poly Spinning Gold Coins (with Star center & Drop Shadow)
+    function createDetailedCoin(pos) {
+      const coinGroup = new THREE.Group();
+      coinGroup.position.copy(pos);
+
+      const coinMat = new THREE.MeshStandardMaterial({
+        color: 0xfacc15,
+        emissive: 0xb45309,
+        emissiveIntensity: 0.3,
+        metalness: 0.9,
+        roughness: 0.2
+      });
+
+      // Coin Cylinder & Rim
+      const coinMesh = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 1.2, 0.22, 24), coinMat);
+      coinMesh.rotation.z = Math.PI / 2;
+      coinMesh.castShadow = true;
+      coinGroup.add(coinMesh);
+
+      // Drop shadow on ground
+      const shadow = new THREE.Mesh(
+        new THREE.CircleGeometry(0.85, 14),
+        new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.45 })
+      );
+      shadow.rotation.x = -Math.PI / 2;
+      shadow.position.y = -1.2;
+      coinGroup.add(shadow);
+
+      scene.add(coinGroup);
+      coins.push({ group: coinGroup, mesh: coinMesh });
+    }
+
+    // B. Multi-Colored Translucent Star Bits (Ruby, Sapphire, Emerald, Topaz, Amethyst, Silver)
+    const starBitPalette = [
+      { col: 0x38bdf8, em: 0x0284c7 }, // Sapphire Blue (in screenshot)
+      { col: 0xef4444, em: 0xb91c1c }, // Ruby Red / Orange (in screenshot)
+      { col: 0x22c55e, em: 0x15803d }, // Emerald Green (in screenshot)
+      { col: 0xfacc15, em: 0xd97706 }, // Topaz Yellow (in screenshot)
+      { col: 0xa855f7, em: 0x7e22ce }, // Amethyst Purple (in screenshot)
+      { col: 0xf8fafc, em: 0x94a3b8 }  // Silver White (in screenshot)
+    ];
+
+    function createDetailedStarBit(pos, colorData) {
+      const sbGroup = new THREE.Group();
+      sbGroup.position.copy(pos);
+
+      const mat = new THREE.MeshStandardMaterial({
+        color: colorData.col,
+        emissive: colorData.em,
+        emissiveIntensity: 0.85,
+        roughness: 0.1,
+        metalness: 0.5,
+        transparent: true,
+        opacity: 0.9
+      });
+
+      // Faceted Star Bit Gem (Octahedron with Bevel)
+      const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.75, 0), mat);
+      gem.castShadow = true;
+      sbGroup.add(gem);
+
+      // Star-shaped sparkling aura light
+      const pLight = new THREE.PointLight(colorData.col, 1.2, 8);
+      sbGroup.add(pLight);
+
+      // Drop shadow
+      const shadow = new THREE.Mesh(
+        new THREE.CircleGeometry(0.55, 12),
+        new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.4 })
+      );
+      shadow.rotation.x = -Math.PI / 2;
+      shadow.position.y = -1.0;
+      sbGroup.add(shadow);
+
+      scene.add(sbGroup);
+      starBits.push({ group: sbGroup, gem, colorData });
+    }
+
+    // Spawn Arc of Coins and Star Bits on Gateway Galaxy dirt path (like Image#2!)
+    (function spawnInitialItems() {
+      // Coins arc along the dirt road
+      for (let c = 0; c < 7; c++) {
+        const angle = 0.2 + (c * 0.14);
+        const rDist = 12.5;
+        const pos = new THREE.Vector3(Math.cos(angle) * rDist, planets[0].radius + 1.4, Math.sin(angle) * rDist);
+        createDetailedCoin(pos);
+      }
+
+      // Star Bits scattered alongside flowers
+      for (let s = 0; s < 18; s++) {
+        const angle = 1.3 + (s * 0.26);
+        const rDist = 13.0 + (s % 2) * 2.5;
+        const pos = new THREE.Vector3(Math.cos(angle) * rDist, planets[0].radius + 1.2, Math.sin(angle) * rDist);
+        const col = starBitPalette[s % starBitPalette.length];
+        createDetailedStarBit(pos, col);
+      }
+    })();
+
+    // ----------------------------------------------------
+    // 8. HIGH-POLY DETAILED ENEMIES (GOOMBAS & KOOPAS)
+    // ----------------------------------------------------
+    const enemies = [];
+
+    // Detailed Goomba Model (Matching Image#2 background)
+    class DetailedGoomba {
+      constructor(planet, surfDir) {
+        this.planet = planet;
+        this.surfDir = surfDir.clone().normalize();
+        this.group = new THREE.Group();
+        this.isDead = false;
+        this.walkAngle = Math.random() * Math.PI * 2;
+
+        const capMat = new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.6 });
+        const stemMat = new THREE.MeshStandardMaterial({ color: 0xfef08a, roughness: 0.5 });
+        const footMat = new THREE.MeshStandardMaterial({ color: 0x451a03, roughness: 0.5 });
+
+        // Bell-shaped mushroom cap
+        const cap = new THREE.Mesh(new THREE.ConeGeometry(1.3, 1.2, 16), capMat);
+        cap.position.y = 1.4;
+        cap.scale.set(1.2, 1.0, 1.2);
+        cap.castShadow = true;
+        this.group.add(cap);
+
+        // Underbelly & Stalk
+        const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.85, 0.9, 14), stemMat);
+        stem.position.y = 0.6;
+        stem.castShadow = true;
+        this.group.add(stem);
+
+        // Big Goomba Eyes with Angry Eyebrows
+        const eyeMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+        const pupilMat = new THREE.MeshBasicMaterial({ color: 0x000000 });
+        for (let side = -1; side <= 1; side += 2) {
+          const eye = new THREE.Mesh(new THREE.SphereGeometry(0.18, 10, 8), eyeMat);
+          eye.scale.set(0.6, 1.2, 0.4);
+          eye.position.set(side * 0.32, 1.15, 0.85);
+          this.group.add(eye);
+          const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.08, 8, 8), pupilMat);
+          pupil.position.set(side * 0.32, 1.15, 0.94);
+          this.group.add(pupil);
+          // Angry Eyebrow
+          const brow = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.08, 0.1), pupilMat);
+          brow.position.set(side * 0.32, 1.35, 0.9);
+          brow.rotation.z = side * 0.35;
+          this.group.add(brow);
+        }
+
+        // Two Little White Fangs
+        const fangMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+        const fangL = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.16, 6), fangMat);
+        fangL.position.set(-0.25, 0.85, 0.8);
+        this.group.add(fangL);
+        const fangR = fangL.clone();
+        fangR.position.x = 0.25;
+        this.group.add(fangR);
+
+        // Round Feet
+        this.footL = new THREE.Mesh(new THREE.SphereGeometry(0.32, 10, 8), footMat);
+        this.footL.scale.set(1.0, 0.6, 1.3);
+        this.footL.position.set(-0.45, 0.2, 0.1);
+        this.footL.castShadow = true;
+        this.group.add(this.footL);
+        this.footR = this.footL.clone();
+        this.footR.position.x = 0.45;
+        this.group.add(this.footR);
+
+        scene.add(this.group);
+        this.updatePosition();
+      }
+
+      updatePosition() {
+        const surfPos = this.surfDir.clone().multiplyScalar(this.planet.radius);
+        this.group.position.copy(this.planet.center).add(surfPos);
+        this.group.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), this.surfDir);
+      }
+
+      update(delta) {
+        if (this.isDead) return;
+        this.walkAngle += delta * 0.7;
+        // Waddle feet animation
+        const waddle = Math.sin(this.walkAngle * 8.0) * 0.25;
+        this.footL.position.y = 0.2 + waddle;
+        this.footR.position.y = 0.2 - waddle;
+
+        const tangent = new THREE.Vector3(Math.cos(this.walkAngle), 0, Math.sin(this.walkAngle));
+        tangent.projectOnPlane(this.surfDir).normalize();
+        this.surfDir.add(tangent.multiplyScalar(delta * 0.12)).normalize();
+        this.updatePosition();
+      }
+
+      takeDamage() {
+        if (this.isDead) return;
+        this.isDead = true;
+        SoundEngine.playStomp();
+        // Squish animation
+        this.group.scale.set(1.4, 0.2, 1.4);
+        setTimeout(() => scene.remove(this.group), 250);
+        showToast('¡Goomba aplastado!');
+        Player.state.starBits += 3;
+        document.getElementById('starbits-count').innerText = Player.state.starBits;
+      }
+    }
+
+    // Spawn Goombas around the Gateway Planet
+    for (let g = 0; g < 4; g++) {
+      const gAngle = 2.4 + g * 0.8;
+      const dir = new THREE.Vector3(Math.cos(gAngle), 0.2, Math.sin(gAngle)).normalize();
+      enemies.push(new DetailedGoomba(planets[0], dir));
+    }
+
+    // ----------------------------------------------------
+    // 9. BOSS: REY IGNIS (COLOSO DE MAGMA)
+    // ----------------------------------------------------
+    const Boss = (function() {
+      const group = new THREE.Group();
+      scene.add(group);
+      let hp = 12;
+      const maxHp = 12;
+      let active = false;
+
+      // Colossal Basalt Body with Magma Emissive
+      const magmaMat = new THREE.MeshStandardMaterial({
+        color: 0x1c1917,
+        emissive: 0xff3b00,
+        emissiveIntensity: 0.9,
+        roughness: 0.8
+      });
+      const body = new THREE.Mesh(new THREE.DodecahedronGeometry(4.6, 2), magmaMat);
+      body.position.y = 5.8;
+      body.castShadow = true;
+      group.add(body);
+
+      // Horns
+      const hornMat = new THREE.MeshStandardMaterial({ color: 0x09090b });
+      const hornL = new THREE.Mesh(new THREE.ConeGeometry(1.0, 3.8, 8), hornMat);
+      hornL.position.set(-2.4, 10.2, 0.4);
+      hornL.rotation.z = 0.4;
+      group.add(hornL);
+      const hornR = hornL.clone();
+      hornR.position.x = 2.4;
+      hornR.rotation.z = -0.4;
+      group.add(hornR);
+
+      // Position on Citadel
+      const cit = planets[6];
+      group.position.copy(cit.center).add(new THREE.Vector3(0, cit.radius, 0));
+
+      function update(delta) {
+        if (!active || hp <= 0) return;
+        body.rotation.y += delta * 0.4;
+      }
+
+      function takeDamage(amt) {
+        if (!active || hp <= 0) return;
+        hp = Math.max(0, hp - amt);
+        SoundEngine.playBossHurt();
+        document.getElementById('boss-hp-bar').style.width = (hp / maxHp) * 100 + '%';
+        document.getElementById('boss-hp-text').innerText = `${hp} / ${maxHp} HP`;
+        if (hp <= 0) {
+          active = false;
+          SoundEngine.playVictory();
+          document.getElementById('endgame-modal').classList.remove('opacity-0', 'pointer-events-none');
+        }
+      }
+
+      return {
+        group,
+        get active() { return active; },
+        set active(val) {
+          active = val;
+          const hud = document.getElementById('boss-hud');
+          if (val) hud.classList.remove('opacity-0', '-translate-y-4');
+          else hud.classList.add('opacity-0', '-translate-y-4');
+        },
+        update,
+        takeDamage
+      };
+    })();
+
+    // ----------------------------------------------------
+    // 10. INTERACTIVE STAR POINTER (WII MOUSE RETICLE)
+    // ----------------------------------------------------
+    const pointerEl = document.getElementById('star-pointer');
+    const mouse = new THREE.Vector2();
+    const raycaster = new THREE.Raycaster();
+
+    window.addEventListener('pointermove', e => {
+      pointerEl.style.left = e.clientX + 'px';
+      pointerEl.style.top = e.clientY + 'px';
+
+      mouse.x = (e.clientX / window.innerWidth) * 2 - 1;
+      mouse.y = -(e.clientY / window.innerHeight) * 2 + 1;
+
+      // Raycast to collect Star Bits with the Pointer!
+      raycaster.setFromCamera(mouse, camera);
+      for (let i = starBits.length - 1; i >= 0; i--) {
+        const sb = starBits[i];
+        const dist = sb.group.position.distanceTo(raycaster.ray.origin);
+        if (raycaster.ray.distanceToPoint(sb.group.position) < 2.5) {
+          // Magnetically suck into pointer / collect!
+          SoundEngine.playStarBit();
+          Player.state.starBits++;
+          document.getElementById('starbits-count').innerText = Player.state.starBits;
+          scene.remove(sb.group);
+          starBits.splice(i, 1);
+        }
+      }
+    });
+
+    // ----------------------------------------------------
+    // 11. CONTROLS, KEYBOARD & TOUCH INPUT
+    // ----------------------------------------------------
+    const keys = {};
+    const Input = { forward: 0, turn: 0, jump: false, fire: false, launch: false };
+
+    window.addEventListener('keydown', e => {
+      SoundEngine.init();
+      keys[e.code] = true;
+      if (e.code === 'Space' && !e.repeat) Input.jump = true;
+      if ((e.code === 'KeyQ' || e.code === 'KeyF') && !e.repeat) Input.fire = true;
+      if (e.code === 'KeyE' && !e.repeat) Input.launch = true;
+      if (e.code === 'KeyM') toggleSound();
+      if (e.code === 'KeyH') toggleHelpModal();
+    });
+    window.addEventListener('keyup', e => { keys[e.code] = false; });
+
+    // Pointer Click = Fireball
+    window.addEventListener('pointerdown', e => {
+      if (e.target.closest('#hud-layer') || e.target.closest('#help-modal')) return;
+      SoundEngine.init();
+      Input.fire = true;
+    });
+
+    // Mobile Joystick
+    (function setupMobile() {
+      const zone = document.getElementById('joystick-zone');
+      const thumb = document.getElementById('joystick-thumb');
+      let activeId = null;
+      let center = { x: 0, y: 0 };
+      const maxR = 45;
+
+      zone.addEventListener('touchstart', e => {
+        SoundEngine.init();
+        e.preventDefault();
+        const t = e.changedTouches[0];
+        activeId = t.identifier;
+        const rect = zone.getBoundingClientRect();
+        center = { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+      }, { passive: false });
+
+      window.addEventListener('touchmove', e => {
+        if (activeId === null) return;
+        for (let i = 0; i < e.changedTouches.length; i++) {
+          const t = e.changedTouches[i];
+          if (t.identifier === activeId) {
+            let dx = t.clientX - center.x;
+            let dy = t.clientY - center.y;
+            const dist = Math.hypot(dx, dy);
+            if (dist > maxR) {
+              dx = (dx / dist) * maxR;
+              dy = (dy / dist) * maxR;
+            }
+            thumb.style.transform = `translate(${dx}px, ${dy}px)`;
+            Input.turn = dx / maxR;
+            Input.forward = -dy / maxR;
+            break;
+          }
+        }
+      }, { passive: false });
+
+      function endTouch() {
+        activeId = null;
+        thumb.style.transform = 'translate(0px, 0px)';
+        Input.turn = 0;
+        Input.forward = 0;
+      }
+      window.addEventListener('touchend', endTouch);
+      window.addEventListener('touchcancel', endTouch);
+
+      document.getElementById('touch-jump-btn').addEventListener('touchstart', e => {
+        e.preventDefault();
+        SoundEngine.init();
+        Input.jump = true;
+      });
+      document.getElementById('touch-fire-btn').addEventListener('touchstart', e => {
+        e.preventDefault();
+        SoundEngine.init();
+        Input.fire = true;
+      });
+    })();
+
+    // ----------------------------------------------------
+    // 12. PROJECTILES (FIREBALLS)
+    // ----------------------------------------------------
+    const fireballs = [];
+    const fbGeo = new THREE.SphereGeometry(0.55, 12, 10);
+    const fbMat = new THREE.MeshStandardMaterial({
+      color: 0xff3b00,
+      emissive: 0xff7700,
+      emissiveIntensity: 1.6
+    });
+
+    function spawnFireball() {
+      SoundEngine.playFireball();
+      const p = Player.group.position;
+      const fwd = Player.state.forward;
+      const norm = Player.state.surfaceNormal;
+
+      const mesh = new THREE.Mesh(fbGeo, fbMat);
+      mesh.position.copy(p).add(norm.clone().multiplyScalar(1.4)).add(fwd.clone().multiplyScalar(1.6));
+      scene.add(mesh);
+
+      fireballs.push({
+        mesh,
+        velocity: fwd.clone().multiplyScalar(40.0).add(norm.clone().multiplyScalar(4.0)),
+        planet: Player.state.currentPlanet,
+        life: 2.5
+      });
+    }
+
+    function updateFireballs(delta) {
+      for (let i = fireballs.length - 1; i >= 0; i--) {
+        const fb = fireballs[i];
+        fb.life -= delta;
+
+        // Spherical Gravity
+        const toCenter = fb.planet.center.clone().sub(fb.mesh.position);
+        const norm = toCenter.clone().negate().normalize();
+        fb.velocity.add(norm.clone().multiplyScalar(-fb.planet.gravity * 0.9 * delta));
+        fb.mesh.position.add(fb.velocity.clone().multiplyScalar(delta));
+
+        // Bounce on surface
+        if (toCenter.length() <= fb.planet.radius + 0.4) {
+          fb.mesh.position.copy(fb.planet.center).add(norm.clone().multiplyScalar(fb.planet.radius + 0.4));
+          fb.velocity.reflect(norm).multiplyScalar(0.7);
+        }
+
+        // Enemy Collision
+        for (let e of enemies) {
+          if (!e.isDead && fb.mesh.position.distanceTo(e.group.position) < 2.0) {
+            e.takeDamage();
+            fb.life = 0;
+            break;
+          }
+        }
+        if (Boss.active && fb.mesh.position.distanceTo(Boss.group.position) < 8.0) {
+          Boss.takeDamage(1);
+          fb.life = 0;
+        }
+
+        if (fb.life <= 0) {
+          scene.remove(fb.mesh);
+          fireballs.splice(i, 1);
+        }
+      }
+    }
+
+    // ----------------------------------------------------
+    // 13. SPHERICAL GRAVITY & PLAYER PHYSICS
+    // ----------------------------------------------------
+    const clock = new THREE.Clock();
+
+    function updatePhysics(delta) {
+      if (Player.state.isLaunching) {
+        updateLaunchFlight(delta);
+        return;
+      }
+
+      const pGroup = Player.group;
+      const planet = Player.state.currentPlanet;
+
+      // Surface Normal Vector
+      const toCenter = pGroup.position.clone().sub(planet.center);
+      const currentRadius = toCenter.length();
+      const normal = toCenter.clone().normalize();
+      Player.state.surfaceNormal.copy(normal);
+
+      // Movement Input
+      let moveFwd = Input.forward;
+      let moveTurn = Input.turn;
+      if (keys['KeyW'] || keys['ArrowUp']) moveFwd += 1.0;
+      if (keys['KeyS'] || keys['ArrowDown']) moveFwd -= 1.0;
+      if (keys['KeyA'] || keys['ArrowLeft']) moveTurn -= 1.0;
+      if (keys['KeyD'] || keys['ArrowRight']) moveTurn += 1.0;
+      moveFwd = Math.max(-1.0, Math.min(1.0, moveFwd));
+      moveTurn = Math.max(-1.0, Math.min(1.0, moveTurn));
+
+      // Rotate forward on tangent plane
+      if (Math.abs(moveTurn) > 0.05) {
+        const turnQuat = new THREE.Quaternion().setFromAxisAngle(normal, -moveTurn * delta * 4.0);
+        Player.state.forward.applyQuaternion(turnQuat).normalize();
+      }
+      Player.state.forward.projectOnPlane(normal).normalize();
+      Player.state.right.crossVectors(normal, Player.state.forward).normalize();
+
+      // Running translation
+      const moveDelta = Player.state.forward.clone().multiplyScalar(moveFwd * Player.state.speed * delta);
+      pGroup.position.add(moveDelta);
+
+      // Mario Limb Running Animations
+      const isMoving = Math.abs(moveFwd) > 0.1 || Math.abs(moveTurn) > 0.1;
+      if (isMoving && Player.state.isGrounded) {
+        const runCycle = clock.getElapsedTime() * 14.0;
+        Player.leftArm.rotation.x = Math.sin(runCycle) * 0.8;
+        Player.rightArm.rotation.x = -Math.sin(runCycle) * 0.8;
+        Player.leftLeg.rotation.x = -Math.sin(runCycle) * 0.9;
+        Player.rightLeg.rotation.x = Math.sin(runCycle) * 0.9;
+      } else {
+        Player.leftArm.rotation.x = 0;
+        Player.rightArm.rotation.x = 0;
+        Player.leftLeg.rotation.x = 0;
+        Player.rightLeg.rotation.x = 0;
+      }
+
+      // Jump & Gravity
+      if (Input.jump) {
+        Input.jump = false;
+        if (Player.state.isGrounded) {
+          Player.state.verticalVelocity = (planet.data.id === 1) ? 22.0 : 17.5;
+          Player.state.isGrounded = false;
+          Player.state.jumpCount = 1;
+          SoundEngine.playJump();
+        } else if (Player.state.jumpCount === 1) {
+          // Mario Double Jump Flip
+          Player.state.verticalVelocity = 15.5;
+          Player.state.jumpCount = 2;
+          SoundEngine.playJump();
+        }
+      }
+
+      // Vertical Fall
+      Player.state.verticalVelocity -= planet.gravity * delta;
+      pGroup.position.add(normal.clone().multiplyScalar(Player.state.verticalVelocity * delta));
+
+      // Ground Collision
+      const newRadius = pGroup.position.clone().sub(planet.center).length();
+      if (newRadius <= planet.radius) {
+        pGroup.position.copy(planet.center).add(normal.clone().multiplyScalar(planet.radius));
+        Player.state.verticalVelocity = 0;
+        Player.state.isGrounded = true;
+        Player.state.jumpCount = 0;
+      } else {
+        Player.state.isGrounded = false;
+      }
+
+      // 360-Degree Orthonormal Orientation Matrix
+      const basisMatrix = new THREE.Matrix4().makeBasis(
+        Player.state.right,
+        normal,
+        Player.state.forward
+      );
+      pGroup.quaternion.setFromRotationMatrix(basisMatrix);
+
+      // Drop Shadow Position & Scale
+      const shadowPos = planet.center.clone().add(normal.clone().multiplyScalar(planet.radius + 0.05));
+      Player.shadowDecal.position.copy(shadowPos);
+      Player.shadowDecal.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), normal);
+      const h = newRadius - planet.radius;
+      Player.shadowDecal.material.opacity = Math.max(0.1, 0.5 - h * 0.05);
+
+      // Fireball Action
+      if (Input.fire) {
+        Input.fire = false;
+        spawnFireball();
+      }
+
+      // Collect Coin & Star Bit Overlaps
+      for (let i = coins.length - 1; i >= 0; i--) {
+        const c = coins[i];
+        if (pGroup.position.distanceTo(c.group.position) < 2.0) {
+          SoundEngine.playCoin();
+          Player.state.coins++;
+          document.getElementById('coins-count').innerText = Player.state.coins;
+          scene.remove(c.group);
+          coins.splice(i, 1);
+        }
+      }
+
+      // Stomp Enemies
+      for (let e of enemies) {
+        if (!e.isDead && pGroup.position.distanceTo(e.group.position) < 2.4) {
+          if (Player.state.verticalVelocity < -1.0) {
+            e.takeDamage();
+            Player.state.verticalVelocity = 16.0; // Stomp bounce!
+          } else {
+            takeDamage(1);
+          }
+        }
+      }
+    }
+
+    // ----------------------------------------------------
+    // 14. INTERPLANETARY LAUNCH STARS
+    // ----------------------------------------------------
+    function triggerLaunchStarTravel(targetIndex) {
+      if (Player.state.isLaunching) return;
+      SoundEngine.playLaunchStar();
+      Player.state.isLaunching = true;
+      Player.state.launchProgress = 0;
+
+      const p1 = Player.group.position.clone();
+      const targetP = planets[targetIndex];
+      const p4 = targetP.center.clone().add(new THREE.Vector3(0, targetP.radius + 2, 0));
+
+      const mid = p1.clone().add(p4).multiplyScalar(0.5);
+      const arcH = p1.distanceTo(p4) * 0.45;
+      const p2 = p1.clone().add(Player.state.surfaceNormal.clone().multiplyScalar(arcH));
+      const p3 = p4.clone().add(new THREE.Vector3(0, 1, 0).multiplyScalar(arcH));
+
+      Player.state.launchCurve = new THREE.CubicBezierCurve3(p1, p2, p3, p4);
+      setCurrentPlanet(targetIndex, false);
+      showToast(`🚀 ¡Lanzamiento estelar hacia ${targetP.data.name}!`);
+    }
+
+    function updateLaunchFlight(delta) {
+      Player.state.launchProgress += delta * 0.7;
+      const t = Math.min(1.0, Player.state.launchProgress);
+      Player.group.position.copy(Player.state.launchCurve.getPoint(t));
+      Player.group.rotation.y += delta * 18.0;
+
+      if (t >= 1.0) {
+        Player.state.isLaunching = false;
+        Player.state.isGrounded = true;
+        Player.state.verticalVelocity = 0;
+        SoundEngine.playJump();
+        showToast(`📍 Aterrizaje en ${Player.state.currentPlanet.data.name}`);
+      }
+    }
+
+    function setCurrentPlanet(idx, immediate = true) {
+      currentPlanetIndex = idx;
+      const p = planets[idx];
+      Player.state.currentPlanet = p;
+
+      document.getElementById('current-planet-name').innerText = p.data.name;
+      document.getElementById('planet-badge-icon').innerText = p.data.icon;
+      document.getElementById('planet-gravity-badge').innerText = p.data.gravityLabel;
+
+      document.querySelectorAll('.planet-btn').forEach(btn => {
+        btn.classList.toggle('active', parseInt(btn.getAttribute('data-planet')) === idx);
+      });
+
+      if (idx === 6) {
+        Boss.active = true;
+        showToast('⚔️ ¡Enfrentando al Rey Ignis!');
+      } else {
+        Boss.active = false;
+      }
+
+      if (immediate) triggerLaunchStarTravel(idx);
+    }
+
+    document.querySelectorAll('.planet-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        SoundEngine.init();
+        const idx = parseInt(btn.getAttribute('data-planet'));
+        if (idx !== currentPlanetIndex) setCurrentPlanet(idx, true);
+      });
+    });
+
+    // ----------------------------------------------------
+    // 15. HEALTH & DAMAGE
+    // ----------------------------------------------------
+    function takeDamage(amt) {
+      if (Player.state.invulnerableTime > 0) return;
+      Player.state.hp = Math.max(0, Player.state.hp - amt);
+      Player.state.invulnerableTime = 1.5;
+      SoundEngine.playBossHurt();
+
+      // Update Authentic Mario Galaxy LIFE gauge
+      document.getElementById('life-number').innerText = Player.state.hp;
+      const pct = Player.state.hp / Player.state.maxHp;
+      // 238.76 is circumference of r=38 circle
+      const offset = 238.76 - pct * 238.76;
+      const fill = document.getElementById('life-wedge-fill');
+      fill.style.strokeDashoffset = offset;
+      fill.setAttribute('stroke', Player.state.hp === 1 ? '#ef4444' : (Player.state.hp === 2 ? '#facc15' : '#10b981'));
+
+      if (Player.state.hp <= 0) {
+        Player.state.lives--;
+        document.getElementById('lives-count').innerText = Player.state.lives;
+        if (Player.state.lives < 0) {
+          document.getElementById('endgame-icon').innerText = '💀';
+          document.getElementById('endgame-title').innerText = 'Fin del Viaje';
+          document.getElementById('endgame-modal').classList.remove('opacity-0', 'pointer-events-none');
+        } else {
+          showToast('💔 ¡Has caído! Reapareciendo...');
+          Player.state.hp = Player.state.maxHp;
+          takeDamage(0); // Refresh UI
+          Player.group.position.set(12.5, planets[0].radius, 0);
+        }
+      }
+    }
+
+    function showToast(msg) {
+      const toast = document.getElementById('toast-msg');
+      document.getElementById('toast-text').innerText = msg;
+      toast.classList.remove('opacity-0', 'translate-y-8');
+      clearTimeout(toast._t);
+      toast._t = setTimeout(() => toast.classList.add('opacity-0', 'translate-y-8'), 3000);
+    }
+
+    // Modal & Audio Toggles
+    function toggleSound() {
+      const isMuted = SoundEngine.toggleMute();
+      document.getElementById('audio-icon').innerText = isMuted ? '🔇' : '🔊';
+    }
+    document.getElementById('btn-audio-toggle').addEventListener('click', toggleSound);
+
+    function toggleHelpModal() {
+      const m = document.getElementById('help-modal');
+      m.classList.toggle('opacity-0');
+      m.classList.toggle('pointer-events-none');
+    }
+    document.getElementById('btn-help-toggle').addEventListener('click', toggleHelpModal);
+    document.getElementById('btn-close-help').addEventListener('click', toggleHelpModal);
+    document.getElementById('btn-start-playing').addEventListener('click', toggleHelpModal);
+    document.getElementById('btn-restart-game').addEventListener('click', () => window.location.reload());
+
+    // ----------------------------------------------------
+    // 16. CAMERA CONTROLLER & RENDER LOOP
+    // ----------------------------------------------------
+    const targetCamPos = new THREE.Vector3();
+    const currentLookAt = new THREE.Vector3();
+
+    function updateCamera() {
+      if (Player.state.isLaunching) {
+        camera.position.lerp(Player.group.position.clone().add(new THREE.Vector3(0, 30, 40)), 0.08);
+        camera.lookAt(Player.group.position);
+        return;
+      }
+
+      const p = Player.group.position;
+      const norm = Player.state.surfaceNormal;
+      const fwd = Player.state.forward;
+
+      targetCamPos.copy(p)
+        .sub(fwd.clone().multiplyScalar(15.0))
+        .add(norm.clone().multiplyScalar(7.2));
+
+      camera.position.lerp(targetCamPos, 0.12);
+      camera.up.lerp(norm, 0.15);
+
+      const lookTarget = p.clone().add(norm.clone().multiplyScalar(2.2));
+      currentLookAt.lerp(lookTarget, 0.2);
+      camera.lookAt(currentLookAt);
+    }
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const delta = Math.min(0.06, clock.getDelta());
+
+      // Rotate Coins and Planet Clouds
+      coins.forEach(c => c.mesh.rotation.x += delta * 3.5);
+      starBits.forEach(sb => sb.gem.rotation.y += delta * 2.5);
+      planets.forEach(p => {
+        if (p.clouds) p.clouds.rotation.y += delta * 0.03;
+        if (p.rings) p.rings.rotation.z += delta * 0.02;
+        if (p.launchRing) p.launchRing.ring.rotation.z += delta * 2.0;
+      });
+
+      // Update Systems
+      updatePhysics(delta);
+      Luma.update(delta);
+      enemies.forEach(e => e.update(delta));
+      if (Boss.active) Boss.update(delta);
+      updateFireballs(delta);
+      updateCamera();
+
+      renderer.render(scene, camera);
+    }
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    animate();
+    setTimeout(() => {
+      SoundEngine.startCosmicBgm();
+      showToast('🌟 ¡Explora Gateway Galaxy y el gran faro!');
+    }, 500);
+
+  })();
+  </script>
+</body>
+</html>

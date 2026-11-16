@@ -13,6 +13,27 @@ function events(scenario: Parameters<typeof dashboardSnapshot>[0], changes: Part
 }
 
 describe("canvas notifications", () => {
+   it("applies independent saved supply thresholds to alerts, recovery and displayed readings", () => {
+      const thresholds = { water: 40, corn: 20, ammonia: 25 };
+      const telemetry = { ...normal, supply: { water: 35, corn: 25 } };
+      const snapshot = dashboardSnapshot("supplies", "detect", telemetry, thresholds);
+      expect(snapshot.alert).toBe("Faltan suministros");
+      expect(snapshot.readings.find(item => item.id === "water")?.threshold).toBe(40);
+      expect(farmAlerts("supplies", snapshot, telemetry, "detect", thresholds)[0].severity).toBe("warning");
+      expect(recoveredAlertScenarios("supplies", telemetry, thresholds)).toEqual([]);
+      expect(recoveredAlertScenarios("supplies", { ...normal, supply: { water: 40, corn: 20 } }, thresholds)).toEqual(["supplies"]);
+   });
+
+   it("uses the notification setpoint without changing automatic fan activation", () => {
+      const thresholds = { water: 15, corn: 15, ammonia: 40 };
+      const telemetry = { ...normal, ventilation: { ammonia: 35, threshold: 25, mode: "automatic" as const } };
+      const snapshot = dashboardSnapshot("air-quality", "respond", telemetry, thresholds);
+      expect(snapshot.alert).toBeUndefined();
+      expect(snapshot.detail).toContain("25 ppm");
+      expect(farmAlerts("air-quality", snapshot, telemetry, "respond", thresholds).some(event => event.id === "air:high")).toBe(false);
+      expect(recoveredAlertScenarios("air-quality", telemetry, thresholds)).toEqual(["air-quality"]);
+      expect(farmAlerts("air-quality", snapshot, { ...telemetry, ventilation: { ...telemetry.ventilation, ammonia: 40 } }, "respond", thresholds)).toContainEqual(expect.objectContaining({ id: "air:high", severity: "warning" }));
+   });
    it("confirms supply recovery only when both measured reserves reach the safe threshold", () => {
       const threshold = dashboard.simulation.supplyWarningPercent;
       expect(recoveredAlertScenarios("supplies", { ...normal, supply: { water: threshold, corn: threshold } })).toEqual(["supplies"]);

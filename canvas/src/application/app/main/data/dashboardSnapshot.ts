@@ -1,4 +1,5 @@
 import { dashboard, type DashboardScenario, type DeviceKind, type MetricId, type WeatherCondition, type WindCondition } from "../config/dashboard";
+import { defaultAlertThresholds, type AlertThresholds } from "./farmControls";
 
 export interface FarmDevice { id: string; kind: DeviceKind; name: string }
 
@@ -10,7 +11,7 @@ export interface DashboardTelemetry {
    carried: boolean;
    rescued: boolean;
    supply: { water: number; corn: number };
-   ventilation?: { ammonia: number; threshold: number; mode: "manual" | "automatic" | "idle" };
+   ventilation?: { ammonia: number; threshold: number; mode: "off" | "manual" | "automatic" | "idle" };
 }
 
 const { simulation, farm, initial } = dashboard;
@@ -28,7 +29,7 @@ export function readingUnit(reading: DashboardReading) {
    return reading.total === undefined ? reading.unit : `de ${reading.total} ${reading.unit}`;
 }
 
-export function dashboardSnapshot(scenario: DashboardScenario, step: string, telemetry: DashboardTelemetry) {
+export function dashboardSnapshot(scenario: DashboardScenario, step: string, telemetry: DashboardTelemetry, thresholds: AlertThresholds = defaultAlertThresholds) {
    const weather = simulation.weather[telemetry.weather];
    const [wind, gusts] = simulation.wind[telemetry.wind];
    const ammonia = telemetry.ventilation?.ammonia ?? simulation.air.ammonia;
@@ -41,7 +42,7 @@ export function dashboardSnapshot(scenario: DashboardScenario, step: string, tel
       airSpeed: simulation.air.airSpeed[telemetry.ventilation?.mode ?? "off"],
       birds: telemetry.rescued ? farm.flockSize : farm.flockSize - 1,
    };
-   const lowSupplies = Math.min(values.water, values.corn) < simulation.supplyWarningPercent;
+   const lowSupplies = values.water < thresholds.water || values.corn < thresholds.corn;
    const refilling = step === "respond" && Math.min(values.water, values.corn) < 100;
    const summaries = {
       system: {
@@ -51,7 +52,7 @@ export function dashboardSnapshot(scenario: DashboardScenario, step: string, tel
       },
       supplies: {
          status: refilling ? "Reposición en curso" : lowSupplies ? "Reservas bajas" : "Niveles recuperados",
-         detail: "Niveles medidos en el tanque de agua y el silo de maíz.",
+         detail: "Niveles medidos en el tanque de agua y el silo de alimento.",
          alert: lowSupplies ? "Faltan suministros" : undefined,
       },
       storm: {
@@ -66,14 +67,14 @@ export function dashboardSnapshot(scenario: DashboardScenario, step: string, tel
             idle: "Ventilación en espera · automática",
             off: "Ventilación apagada",
          }[telemetry.ventilation?.mode ?? "off"],
-         detail: `Umbral de la simulación · ${formatReading(threshold)} ppm`,
-         alert: ammonia >= threshold ? "Amoníaco elevado" : undefined,
+         detail: `Encendido automático de ventilación · ${formatReading(threshold)} ppm`,
+         alert: ammonia >= thresholds.ammonia ? "Amoníaco elevado" : undefined,
       },
       entities: {
          status: telemetry.rescued ? "Todas las aves en el corral" : telemetry.carried ? "Traslado al corral"
             : telemetry.thermal === "scanning" ? "Escaneo infrarrojo en curso"
             : telemetry.thermal === "result" ? "Ave localizada fuera del refugio" : "Cámara disponible",
-         detail: telemetry.rescued ? "Recuento confirmado por la simulación." : "Control de presencia en el refugio.",
+         detail: "Control de presencia en el refugio.",
          alert: telemetry.rescued ? undefined : "Un ave fuera del refugio",
       },
    };
@@ -82,13 +83,51 @@ export function dashboardSnapshot(scenario: DashboardScenario, step: string, tel
       id, value: values[id], ...dashboard.sensors[id],
       total: id === "birds" ? farm.flockSize : id === "online" ? values.online : undefined,
       baseline: id === "online" && telemetry.deviceCount !== undefined ? dashboard.sensors[id].baseline.map(value => Math.min(value, values.online)) : dashboard.sensors[id].baseline,
-      threshold: id === "ammonia" ? threshold : id === "corn" || id === "water" ? simulation.supplyWarningPercent : undefined,
+      threshold: id === "ammonia" ? thresholds.ammonia : id === "corn" || id === "water" ? thresholds[id] : undefined,
    }));
    return { ...setup, ...summaries[scenario], readings, sampleMinute: initial.clockMinute };
 }
 
 export type DashboardSnapshot = ReturnType<typeof dashboardSnapshot>;
 export type DashboardReading = DashboardSnapshot["readings"][number];
+
+export type AirState = "normal" | "warning" | "critical";
+export const airStateLabels: Record<AirState, string> = { normal: "Normal", warning: "Alerta", critical: "Crítico" };
+
+export function airState(level: number): AirState {
+   return level >= 67 ? "critical" : level >= 33 ? "warning" : "normal";
+}
+
+/** Align configured warning and critical limits to the colored track boundaries. */
+function airRisk(value: number, warning: number, critical: number) {
+   return 33 + (value - warning) * 34 / (critical - warning);
+}
+
+export function airReadingLevel(reading: DashboardReading): { level: number; banded: boolean } {
+   const { oxygen, carbonDioxide, ammoniaCriticalMultiplier, temperature } = simulation.overviewAirBands;
+   const { value, id } = reading;
+   switch (id) {
+      case "oxygen":
+         return { level: airRisk(-value, -oxygen.warningBelow, -oxygen.criticalBelow), banded: true };
+      case "carbonDioxide":
+         return { level: airRisk(value, carbonDioxide.warningAt, carbonDioxide.criticalAt), banded: true };
+      case "ammonia": {
+         const threshold = reading.threshold ?? defaultAlertThresholds.ammonia;
+         return { level: airRisk(value, threshold, threshold * ammoniaCriticalMultiplier), banded: true };
+      }
+      case "temperature": {
+         const midpoint = (temperature.warningBelow + temperature.warningAbove) / 2;
+         const level = value < midpoint ? airRisk(-value, -temperature.warningBelow, -temperature.criticalBelow)
+            : airRisk(value, temperature.warningAbove, temperature.criticalAbove);
+         return { level, banded: true };
+      }
+      default: {
+         const min = Math.min(...reading.baseline);
+         const max = Math.max(...reading.baseline);
+         return { level: 50 + (value - (min + max) / 2) * 60 / (max - min || 1), banded: false };
+      }
+   }
+}
 
 const reference = simulation.reference;
 const referenceTelemetry: DashboardTelemetry = {
@@ -99,27 +138,34 @@ const referenceTelemetry: DashboardTelemetry = {
 export const dashboardScenarios = Object.keys(dashboard.scenarios) as DashboardScenario[];
 const referenceSnapshots = Object.fromEntries(dashboardScenarios.map(scenario => {
    const snapshot = dashboardSnapshot(scenario, "", referenceTelemetry);
-   return [scenario, { ...snapshot, alert: undefined, detail: "Lecturas de referencia del turno simulado." }];
+   return [scenario, { ...snapshot, alert: undefined, detail: "" }];
 })) as Record<DashboardScenario, DashboardSnapshot>;
 
-export function farmSnapshots(active: DashboardScenario, snapshot: DashboardSnapshot, weather?: DashboardSnapshot) {
-   return { ...referenceSnapshots, ...(weather ? { storm: weather } : {}), [active]: snapshot };
+export function farmSnapshots(active: DashboardScenario, snapshot: DashboardSnapshot, weather?: DashboardSnapshot, thresholds: AlertThresholds = defaultAlertThresholds) {
+   const snapshots = { ...referenceSnapshots, ...(weather ? { storm: weather } : {}), [active]: snapshot };
+   for (const area of ["supplies", "air-quality"] as const) {
+      snapshots[area] = { ...snapshots[area], readings: snapshots[area].readings.map(reading => ({
+         ...reading, threshold: reading.id === "water" || reading.id === "corn" ? thresholds[reading.id]
+            : reading.id === "ammonia" ? thresholds.ammonia : reading.threshold,
+      })) };
+   }
+   return snapshots;
 }
 
-export type FarmAlert = (typeof dashboard.alerts.history)[number] & { active: boolean; conditionId?: string; resolved?: boolean };
+export type FarmAlert = (typeof dashboard.alerts.history)[number] & { active: boolean; conditionId?: string; resolved?: boolean; recordedAt?: number };
 
 /** Only direct measurements in the relevant scenario can confirm automatic recovery. */
-export function recoveredAlertScenarios(scenario: DashboardScenario, telemetry: DashboardTelemetry): DashboardScenario[] {
-   if (scenario === "supplies" && [telemetry.supply.water, telemetry.supply.corn].every(value =>
-      Number.isFinite(value) && value >= simulation.supplyWarningPercent)) return ["supplies"];
+export function recoveredAlertScenarios(scenario: DashboardScenario, telemetry: DashboardTelemetry, thresholds: AlertThresholds = defaultAlertThresholds): DashboardScenario[] {
+   if (scenario === "supplies" && (["water", "corn"] as const).every(key =>
+      Number.isFinite(telemetry.supply[key]) && telemetry.supply[key] >= thresholds[key])) return ["supplies"];
    const air = telemetry.ventilation;
    if (scenario === "air-quality" && air && Number.isFinite(air.ammonia) && Number.isFinite(air.threshold) &&
-      air.ammonia >= 0 && air.threshold > 0 && air.ammonia < air.threshold) return ["air-quality"];
+      air.ammonia >= 0 && air.threshold > 0 && air.ammonia < thresholds.ammonia) return ["air-quality"];
    return [];
 }
 
 /** Stable condition IDs allow the dashboard to notify once per occurrence, including recurrences. */
-export function farmAlerts(scenario: DashboardScenario, snapshot: DashboardSnapshot, telemetry: DashboardTelemetry, step: string): FarmAlert[] {
+export function farmAlerts(scenario: DashboardScenario, snapshot: DashboardSnapshot, telemetry: DashboardTelemetry, step: string, thresholds: AlertThresholds = defaultAlertThresholds): FarmAlert[] {
    const events: FarmAlert[] = [];
    const add = (id: string, title: string, severity: FarmAlert["severity"], category: DashboardScenario = scenario, detail = dashboard.alerts.current[category]) => {
       events.push({ id, title, detail, scenario: category, severity, minute: snapshot.sampleMinute, seen: false, active: true });
@@ -133,12 +179,12 @@ export function farmAlerts(scenario: DashboardScenario, snapshot: DashboardSnaps
    if (scenario === "supplies") {
       const level = Math.min(telemetry.supply.water, telemetry.supply.corn);
       if (level <= 0) add("supplies:empty", "Suministros agotados", "critical");
-      else if (level < simulation.supplyWarningPercent) add("supplies:low", "Reservas de suministros bajas", "warning");
+      else if (telemetry.supply.water < thresholds.water || telemetry.supply.corn < thresholds.corn) add("supplies:low", "Reservas de suministros bajas", "warning");
       else add("supplies:ready", "Suministros recuperados", "info");
    }
    const ventilation = telemetry.ventilation;
    if (ventilation) {
-      if (ventilation.ammonia >= ventilation.threshold) add("air:high", "Amoníaco elevado", ventilation.ammonia >= ventilation.threshold * 1.5 ? "critical" : "warning", "air-quality");
+      if (ventilation.ammonia >= thresholds.ammonia) add("air:high", "Amoníaco elevado", ventilation.ammonia >= thresholds.ammonia * 1.5 ? "critical" : "warning", "air-quality");
       if (ventilation.mode === "manual" || ventilation.mode === "automatic") add(`air:${ventilation.mode}`, "Ventilación activada", "info", "air-quality");
    }
    if (scenario === "entities") {

@@ -40,6 +40,14 @@ const dashboardSchema = z.object({
    }),
    reports: z.tuple([report]).rest(report),
    simulation: z.object({
+      overviewAirBands: z.object({
+         oxygen: z.object({ warningBelow: nonnegative, criticalBelow: nonnegative }).refine(bands => bands.criticalBelow < bands.warningBelow),
+         carbonDioxide: z.object({ warningAt: nonnegative, criticalAt: nonnegative }).refine(bands => bands.criticalAt > bands.warningAt),
+         ammoniaCriticalMultiplier: z.number().gt(1),
+         temperature: z.object({ warningBelow: z.number(), criticalBelow: z.number(), warningAbove: z.number(), criticalAbove: z.number() })
+            .refine(bands => bands.criticalBelow < bands.warningBelow && bands.warningBelow < bands.warningAbove && bands.warningAbove < bands.criticalAbove),
+      }),
+      forecast: z.array(z.object({ afterHours: z.number().positive(), temperatureOffset: z.number(), rainChance: z.number().min(0).max(100), condition })).min(1),
       network: z.object({ online: z.number().int().nonnegative(), signal: z.number(), latency: nonnegative }),
       air: z.object({
          ammonia: nonnegative, threshold: z.number().positive(), particles: nonnegative,

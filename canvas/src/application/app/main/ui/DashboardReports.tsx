@@ -58,7 +58,6 @@ export default function DashboardReports({ active, snapshots, initialMetric }: D
       </div>
       <Suspense fallback={<p role="status">Cargando historial…</p>}><ReadingHistory reading={reading} minute={minute} hours={hours} baseline={baseline} /></Suspense>
       <div className="farm-report-footer">
-         <p>{followsCanvas ? "La última lectura sigue el escenario activo." : "Serie de referencia con datos simulados."}</p>
          <button type="button" className="farm-button farm-button-primary" onClick={download}><Download size={16} aria-hidden="true" />Descargar CSV</button>
       </div>
       {downloadMessage && <p className="farm-caption" role="status">{downloadMessage}</p>}

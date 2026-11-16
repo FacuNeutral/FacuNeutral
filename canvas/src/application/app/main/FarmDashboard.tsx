@@ -1,13 +1,15 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { Activity, Bell, ChartNoAxesCombined, ChevronRight, Moon, RadioTower, ScanLine, Settings, Sun } from "lucide-react";
+import { Bell, ChartNoAxesCombined, ChevronRight, Moon, RadioTower, ScanLine, Settings, SlidersHorizontal, Sun } from "lucide-react";
 import { dashboard, scenarioId, type DashboardScenario, type DashboardTheme } from "./config/dashboard";
-import { dashboardScenarios, farmAlerts, farmSnapshots, recoveredAlertScenarios, type DashboardSnapshot, type DashboardTelemetry, type FarmAlert, type FarmDevice } from "./data/dashboardSnapshot";
+import { dashboardScenarios, dashboardSnapshot, farmAlerts, farmSnapshots, recoveredAlertScenarios, type DashboardSnapshot, type DashboardTelemetry, type FarmAlert, type FarmDevice } from "./data/dashboardSnapshot";
 import DashboardAlerts, { type AlertCategory, type AlertFilter } from "./ui/DashboardAlerts";
 import DashboardDevices from "./ui/DashboardDevices";
 import DashboardOverview from "./ui/DashboardOverview";
 import DashboardReports from "./ui/DashboardReports";
 import DashboardSettings from "./ui/DashboardSettings";
-import SensorMonitor, { type ScenarioAction } from "./ui/SensorMonitor";
+import DashboardControl from "./ui/DashboardControl";
+import { useFarmControls } from "./data/farmControls";
+import SensorMonitor, { DashboardAreas, type ScenarioAction } from "./ui/SensorMonitor";
 import PortraitWeather from "@/components/PortraitWeather";
 import type { PortraitWeatherEvent } from "@/components/portraitWeatherEvents";
 import farmerPortrait from "../../../assets/images/chat/farmer-profile-front-v1.png";
@@ -15,7 +17,7 @@ import "./styles/dashboard.css";
 
 const navigation = [
    { id: "devices", label: "Dispositivos", icon: RadioTower },
-   { id: "monitor", label: "Monitoreo", icon: Activity },
+   { id: "monitor", label: "Control", icon: SlidersHorizontal },
    { id: "overview", label: "Mi Granja", icon: null },
    { id: "reports", label: "Reportes", icon: ChartNoAxesCombined },
    { id: "settings", label: "Ajustes", icon: Settings },
@@ -77,6 +79,7 @@ interface FarmDashboardProps {
    weatherHour: number;
    portraitEvent: PortraitWeatherEvent;
    renderCamera: (id?: string) => ReactNode;
+   startCameraScan?: () => void;
    action?: ScenarioAction;
 }
 
@@ -160,7 +163,7 @@ function NavigationSurface() {
    </div>;
 }
 
-export default function FarmDashboard({ snapshot, telemetry, scenario, step, visible, illustration, devices, weatherSnapshot, weather, headerWeather, weatherCondition, weatherWind, weatherHour, portraitEvent, renderCamera, action }: FarmDashboardProps) {
+export default function FarmDashboard({ snapshot, telemetry, scenario, step, visible, illustration, devices, weatherSnapshot, weather, headerWeather, weatherCondition, weatherWind, weatherHour, portraitEvent, renderCamera, startCameraScan, action }: FarmDashboardProps) {
    const id = useId();
    const content = useRef<HTMLDivElement>(null);
    const headerEffects = useRef<HTMLDivElement>(null);
@@ -190,13 +193,17 @@ export default function FarmDashboard({ snapshot, telemetry, scenario, step, vis
    const eventSequence = useRef(0);
    const [monitor, setMonitor] = useState<{ selection: DashboardScenario; scope: string; cameraId?: string }>();
    const [reportMetric, setReportMetric] = useState(dashboard.reports[0].metric);
+   const thresholds = useFarmControls(state => state.thresholds);
+   const manualVentilation = useFarmControls(state => state.ventilation);
+   const motionAlerts = useFarmControls(state => state.motionAlerts);
    const scope = scenario;
    const stageFocus = dashboard.stageFocus[scenario][step];
-   const snapshots = farmSnapshots(scenario, snapshot, weatherSnapshot);
+   const snapshots = farmSnapshots(scenario, snapshot, weatherSnapshot, thresholds);
+   if (manualVentilation !== null && scenario !== "air-quality") snapshots["air-quality"] = dashboardSnapshot("air-quality", step, telemetry, thresholds);
    const monitorSelection = monitor?.scope === scope ? monitor : undefined;
-   const selected = monitorSelection?.selection ?? scenario;
-   const eventSignature = JSON.stringify(farmAlerts(scenario, snapshot, telemetry, step));
-   const recoverySignature = JSON.stringify(recoveredAlertScenarios(scenario, telemetry));
+   const selected = monitorSelection?.selection ?? "system";
+   const eventSignature = JSON.stringify(farmAlerts(scenario, snapshot, telemetry, step, thresholds));
+   const recoverySignature = JSON.stringify(recoveredAlertScenarios(scenario, telemetry, thresholds));
    useEffect(() => {
       const scenarioChanged = previousScenario.current !== scenario;
       previousScenario.current = scenario;
@@ -206,16 +213,20 @@ export default function FarmDashboard({ snapshot, telemetry, scenario, step, vis
       const incoming = conditions.filter(event => scenarioChanged || !previousConditions.current.includes(event.id));
       previousConditions.current = currentIds;
       const priority = { info: 0, warning: 1, critical: 2 };
-      const additions = incoming.sort((a, b) => priority[a.severity] - priority[b.severity]).map(event => ({ ...event, conditionId: event.id, id: `event:${sampleStart}:${++eventSequence.current}` }));
+      const recordedAt = Date.now();
+      const additions = incoming.sort((a, b) => priority[a.severity] - priority[b.severity]).map(event => ({
+         ...event, conditionId: event.id, id: `event:${sampleStart}:${++eventSequence.current}`, recordedAt,
+      }));
       setObserved(current => [...additions.reverse(), ...current.map(event => scenarioChanged ? { ...event, seen: true, active: false } : event)].map(event => {
          const resolved = event.resolved || (event.severity !== "info" && recovered.includes(event.scenario));
          return { ...event, resolved, active: !resolved && event.active && currentIds.includes(event.conditionId!) };
       }));
    }, [eventSignature, recoverySignature, sampleStart, scenario]);
-   const alerts = observed.map(alert => ({ ...alert, seen: alert.seen || seen.includes(alert.id) }));
+   const alerts: FarmAlert[] = [...motionAlerts, ...observed].map(alert => ({ ...alert, seen: alert.seen || seen.includes(alert.id) }));
+   alerts.sort((a, b) => (b.recordedAt ?? 0) - (a.recordedAt ?? 0));
    const unreadAlerts = alerts.filter(alert => !alert.seen && !alert.resolved && enabled[alert.scenario]);
    const latestAlert = unreadAlerts[0];
-   const recentAlert = alerts.find(alert => !alert.resolved);
+   const recentAlerts = alerts.filter(alert => !alert.resolved).slice(0, 4);
    const urgentAlert = unreadAlerts.find(alert => alert.severity === "critical") ?? unreadAlerts.find(alert => alert.severity === "warning");
    const pendingProblems = unreadAlerts.filter(alert => alert.severity === "warning" || alert.severity === "critical");
    const weatherTone = weatherCondition !== "clear" ? "rain" : weatherHour < 5 || weatherHour >= 20 ? "night" : weatherHour < 9 ? "dawn" : weatherHour >= 16.5 ? "sunset" : "day";
@@ -257,7 +268,7 @@ export default function FarmDashboard({ snapshot, telemetry, scenario, step, vis
 
    function openMonitor(selection: DashboardScenario, cameraId?: string) {
       selectMonitor(selection, cameraId);
-      navigate("monitor");
+      navigate("overview");
    }
 
    function reviewPanel(selection: DashboardScenario) {
@@ -329,7 +340,7 @@ export default function FarmDashboard({ snapshot, telemetry, scenario, step, vis
             <NavigationSurface />
             {navigation.map(({ id, label, icon: Icon }) => <button type="button" key={id} aria-current={page === id ? "page" : undefined}
                className={id === "overview" ? "farm-nav-home" : undefined} aria-label={id === "overview" ? label : undefined}
-               data-stage-focus={stageFocus?.page === id} onClick={() => navigate(id, false)}>
+               data-stage-focus={(stageFocus?.page === "monitor" ? "overview" : stageFocus?.page) === id} onClick={() => { if (id === "overview") selectMonitor("system"); navigate(id, false); }}>
                {id === "overview" ? <>
                   <span className="farm-nav-home-circle"><img src={`${import.meta.env.BASE_URL}brand/poultry-track-${theme === "dark" ? "white" : "black"}-small.png`} alt="" width={36} height={36} /><span className="farm-profile-trail" aria-hidden="true" /></span>
                   <span className="farm-nav-home-label">{label}</span>
@@ -345,10 +356,16 @@ export default function FarmDashboard({ snapshot, telemetry, scenario, step, vis
          </button>}
          <div className="farm-scroll" ref={content} tabIndex={0} role="region" aria-label="Contenido de la aplicación">
             <div className="farm-content">
-               {page === "overview" && <DashboardOverview active={scenario} snapshots={snapshots} recent={recentAlert} problems={pendingProblems}
-                  onOpenMonitor={reviewPanel} onOpenAlerts={() => { if (recentAlert) markSeen(recentAlert.id); openAlerts(); }} onOpenReports={openReports} />}
-               {page === "monitor" && <SensorMonitor active={scenario} snapshots={snapshots} selected={selected} onSelect={selectMonitor}
-                  illustration={illustration} weather={weather} camera={selected === "entities" ? renderCamera(monitorSelection?.cameraId) : undefined} action={action} />}
+               {page === "overview" && <>
+                  <DashboardAreas selected={selected} onSelect={selection => { selectMonitor(selection); }} />
+                  {selected === "system" ? <DashboardOverview active={scenario} snapshots={snapshots} recent={recentAlerts} hour={weatherHour}
+                     onOpenMonitor={reviewPanel} onOpenAlert={alert => { markSeen(alert.id); openAlerts(alert.scenario); }} onOpenReports={openReports} />
+                     : selected === "entities" ? renderCamera(monitorSelection?.cameraId)
+                     : <SensorMonitor active={scenario} snapshots={snapshots} selected={selected}
+                        illustration={illustration} weather={weather} action={action} />}
+               </>}
+               {page === "monitor" && <DashboardControl ventilating={telemetry.ventilation?.mode === "manual" || telemetry.ventilation?.mode === "automatic"}
+                  onScan={startCameraScan && (() => { openMonitor("entities"); startCameraScan(); })} />}
                {page === "devices" && <DashboardDevices devices={devices} snapshots={snapshots} sampleStart={sampleStart} onOpenMonitor={openMonitor} />}
                {page === "alerts" && <DashboardAlerts alerts={alerts} category={alertCategory} filter={alertFilter} visible={visible}
                   onCategory={setAlertCategory} onFilter={setAlertFilter} onSeen={markSeen} onOpenMonitor={openMonitor} />}

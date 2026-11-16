@@ -38,7 +38,7 @@ export default function DashboardDevices({ devices, snapshots, sampleStart, onOp
 
    return <>
       <header className="farm-page-heading">
-         <span className="farm-kicker">Infraestructura · Telemetría simulada</span>
+         <span className="farm-kicker">Infraestructura</span>
          <h2>Dispositivos conectados</h2>
          <p>{devices.length} sensores en línea.</p>
       </header>

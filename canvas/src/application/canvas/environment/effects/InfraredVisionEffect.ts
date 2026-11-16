@@ -229,6 +229,7 @@ export class InfraredVisionEffect extends Effect {
             if (this.sourceIds.has(parent.userData.sceneObjectId)) root = parent;
          }
          const laser = !!node.geometry.getAttribute("laserAxis");
+         if (laser && this.secondaryView) return;
          if (!root && !laser) return;
          // Decorative dust and status labels are not thermal surfaces.
          if (root && (node instanceof InstancedMesh || node.name.toLowerCase().includes("dust"))) return;

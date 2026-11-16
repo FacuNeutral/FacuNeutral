@@ -1,6 +1,8 @@
 import { useId, type CSSProperties } from "react";
+import { airDetailMeter } from "../data/airReferences";
 import { formatReading, type DashboardReading } from "../data/dashboardSnapshot";
 import { metricIcons } from "./dashboardIcons";
+import AirMeter from "./AirMeter";
 
 interface MetricVisualProps {
    reading: DashboardReading;
@@ -13,9 +15,6 @@ interface MetricVisualProps {
 export default function MetricVisual({ reading, gauge, expanded, controls, onClick }: MetricVisualProps) {
    const id = useId();
    const Icon = metricIcons[reading.id];
-   const values = [...reading.baseline, reading.value];
-   const min = Math.min(...values), range = Math.max(...values) - min || 1;
-   const points = values.map((value, index) => `${index * 76 / (values.length - 1)},${22 - (value - min) * 20 / range}`).join(" ");
    const level = Math.max(0, Math.min(reading.value, 100));
    const style = { "--metric-level": level, "--metric-empty": `${35 - level * .35}px` } as CSSProperties;
    return <button type="button" className="farm-metric-visual" data-metric={reading.id} data-gauge={gauge} style={style}
@@ -35,8 +34,6 @@ export default function MetricVisual({ reading, gauge, expanded, controls, onCli
       </span>}
       <span className="farm-metric-number"><strong>{formatReading(reading.value)}</strong><small>{reading.unit}</small></span>
       {reading.id === "carbonDioxide" && <small className="farm-metric-equivalent">{formatReading(reading.value * 10000)} ppm</small>}
-      {!gauge && <svg className="farm-metric-trend" viewBox="-1 0 78 24" aria-hidden="true">
-         <polyline points={points} pathLength="1" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
-      </svg>}
+      {!gauge && <AirMeter {...airDetailMeter(reading)} />}
    </button>;
 }

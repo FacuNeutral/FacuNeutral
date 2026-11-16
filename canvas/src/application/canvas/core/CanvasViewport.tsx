@@ -13,6 +13,7 @@ import { useCanvasDebug } from "../development/debug/debugOptions";
 import { Canvas as R3FCanvas, useFrame, useThree } from "@react-three/fiber";
 import { OrbitControls, useProgress } from "@react-three/drei";
 import CanvasCaptureBridge from "./CanvasCaptureBridge";
+import { useFarmCameraCapture } from "./canvasCapture";
 import FpsCounter from "./FpsCounter";
 import ViewportMetrics, { type ViewportSample } from "./ViewportMetrics";
 import { LoadingSession } from "./loadingSession";
@@ -185,13 +186,15 @@ function ScenarioPointerPicking({ scenario }: { scenario?: Scenario }) {
    return null;
 }
 
-/** Prepare at normal speed, then pause the hidden scene until the introduction ends. */
+/** Pause the prepared background unless the camera panel needs live frames. */
 export function CappedFrameLoop({ active, background = false, prepared = false }: { active: boolean; background?: boolean; prepared?: boolean }) {
    const advance = useThree(state => state.advance);
    const clock = useThree(state => state.clock);
    const gl = useThree(state => state.gl);
    const size = useThree(state => state.size);
    const dpr = useThree(state => state.viewport.dpr);
+   const cameraRequested = useFarmCameraCapture(state => state.request !== null);
+   const canPause = background && prepared && !cameraRequested;
    useEffect(() => {
       if (!active) return;
       const interval = 1000 / 60;
@@ -211,24 +214,24 @@ export function CappedFrameLoop({ active, background = false, prepared = false }
          // Retain fractional cadence on high-refresh displays without catch-up renders.
          budget = (budget + 0.000001) % interval;
          advance(elapsed, true);
-         if (background && prepared && ++finalFrames >= 2) {
+         if (canPause && ++finalFrames >= 2) {
             cancelAnimationFrame(request);
             request = 0;
             gl.domElement.dataset.renderState = "paused";
          }
       };
       const refresh = () => {
-         if (!background || !prepared || request) return;
+         if (!canPause || request) return;
          finalFrames = 0;
          previous = performance.now();
          gl.domElement.dataset.renderState = "settling";
          request = requestAnimationFrame(frame);
       };
-      gl.domElement.dataset.renderState = background ? prepared ? "settling" : "background" : "running";
+      gl.domElement.dataset.renderState = canPause ? "settling" : background ? "background" : "running";
       request = requestAnimationFrame(frame);
       gl.domElement.addEventListener("canvas:refresh", refresh);
       return () => { cancelAnimationFrame(request); gl.domElement.removeEventListener("canvas:refresh", refresh); };
-   }, [active, advance, clock, gl, background, prepared, size, dpr]);
+   }, [active, advance, clock, gl, background, canPause, size, dpr]);
    return null;
 }
 

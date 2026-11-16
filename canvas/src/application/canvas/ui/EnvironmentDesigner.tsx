@@ -623,7 +623,8 @@ export default function EnvironmentDesigner({ children, production = false }: { 
       <div className="story-app-backdrop" data-open={overlayOpen} aria-hidden="true" onClick={() => setAppMinimized(true)} />
       {!production && <button className="story-preview-toggle" type="button" aria-label={previewPreference ? "Editar app" : "Preview final 3D"} title={previewPreference ? "Editar app" : "Preview final 3D"} aria-pressed={previewPreference} onClick={togglePreview}>{previewPreference ? <EyeOff size={18} /> : <Eye size={18} />}<span>{previewPreference ? "Editar app" : "Preview final 3D"}</span></button>}
       {devicePreview && <DevicePreview size={appSize} onSizeChange={setAppSize} minimized={appMinimized} onMinimize={setAppMinimized} onHidden={leavingPreview ? () => { setLeavingPreview(false); setAppMinimized(false); } : undefined} environment={portraitSettings} sceneKey={`${scenarioId}:${stepId}`}>
-         {dashboardScenario && <FarmDashboardBridge scenario={dashboardScenario} step={stepId} previewOnly={no3D} visible={!loading && !appMinimized} onAdvance={step.nextStepId ? advance : undefined} />}
+         {dashboardScenario && <FarmDashboardBridge scenario={dashboardScenario} step={stepId} previewOnly={no3D} visible={!loading && !appMinimized}
+            cameraLighting={portraitSettings} onAdvance={step.nextStepId ? advance : undefined} />}
       </DevicePreview>}
       {!devicePreview && <aside ref={appPanelRef} className="story-app-panel story-glass" role={appOverlay ? "dialog" : "complementary"} aria-modal={overlayOpen || undefined} aria-label={showDashboard ? ui.appPreview.title : "Herramientas de escenarios"} aria-hidden={loading || appMinimized} inert={loading || appMinimized}>
          {loading && <MenuSkeleton layout="app" />}
@@ -645,7 +646,7 @@ export default function EnvironmentDesigner({ children, production = false }: { 
             </div>}
             <div className="story-dashboard-mount" hidden={!showDashboard} data-drawer-hidden={appMinimized}>
                {dashboardScenario && <FarmDashboardBridge scenario={dashboardScenario} step={stepId} previewOnly={no3D} visible={showDashboard && !loading && !appMinimized}
-                  onAdvance={step.nextStepId ? advance : undefined} />}
+                  cameraLighting={portraitSettings} onAdvance={step.nextStepId ? advance : undefined} />}
             </div>
             {!showDashboard && <ScenarioControlTools portraitDatabase={portraitDatabase} />}
          </div>

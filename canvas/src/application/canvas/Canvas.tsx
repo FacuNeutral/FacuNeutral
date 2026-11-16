@@ -14,6 +14,7 @@ import { useStageRuntime } from "./state/useStageRuntime";
 import { applyStageEntities } from "./scene/simulation/stageRuntime";
 import { DEFAULT_LOADING, SCENE_LOADING_LABEL } from "./core/loadingPolicy";
 import type { ConnectivityView } from "./scene/SystemConnectivity";
+import { useFarmControls } from "@/application/app/main/data/farmControls";
 
 const ScenarioEditor = lazy(() => import("./ui/ScenarioEditor"));
 
@@ -21,6 +22,7 @@ export default function Canvas({ presentation = false, background = false, showD
    const editing = useEditorStore(s => s.editing);
    const source = useEditorStore(s => s.db.scenarios.find(p => p.id === "main-3")!);
    const database = useScenarioControls(s => s.database);
+   const manualVentilation = useFarmControls(state => state.ventilation);
    const runtime = useStageRuntime(database.profiles[controlProfile], controlProfile);
    const entityCarried = useStages(s => controlProfile === "entities" && s.active.scenario === "entities" && s.entityCarried);
    const profile = entityCarried ? { ...runtime.profile, infrared: "off" as const } : runtime.profile;
@@ -33,10 +35,13 @@ export default function Canvas({ presentation = false, background = false, showD
       if (!presentation) return source;
       const configured = applyStageEntities(applyScenarioControls(source, { ...database, profiles: { ...database.profiles, [controlProfile]: profile } }, controlProfile), runtime.profiles, runtime.stage, runtime.elapsed);
       // Start the showcase as soon as its resources are ready.
-      return { ...configured, loading: { ...(configured.loading ?? DEFAULT_LOADING), enabled: false, points: false, showScreen: true } };
+      const objects = manualVentilation === null ? configured.objects : configured.objects.map(object =>
+         object.object === "fan" || (object.object === "enclosure" && object.variant === "wall-fan")
+            ? { ...object, animation: manualVentilation ? "high" as const : "off" as const } : object);
+      return { ...configured, objects, loading: { ...(configured.loading ?? DEFAULT_LOADING), enabled: false, points: false, showScreen: true } };
       // Reuse terrain and placement inputs across dialogue and animation-only stage changes.
       // eslint-disable-next-line react-hooks/exhaustive-deps
-   }, [source, presentation, controlProfile, runtime.profiles, entityStageKey, profile.hour, profile.weather, profile.windMode, profile.fog,
+   }, [source, presentation, controlProfile, runtime.profiles, manualVentilation, entityStageKey, profile.hour, profile.weather, profile.windMode, profile.fog,
       profile.infrared, profile.scanSpeed, profile.scanDuration, profile.cameraMotion]);
    const [loaded, setLoaded] = useState(false);
    useEffect(() => {

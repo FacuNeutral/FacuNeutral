@@ -21,7 +21,7 @@ import { mountSensorOnNearbyWall } from "./config/sensorPlacement";
 import { mountLanternOnNearbyPost } from "./config/lanternPlacement";
 import { sandboxScale, sandboxDimensions } from "./config/sandboxSizing";
 import { mainGroundType } from "./config/mainScene";
-import TimeOfDayLighting from "../environment/lighting/TimeOfDayLighting";
+import TimeOfDayLighting, { UnlitLighting } from "../environment/lighting/TimeOfDayLighting";
 import CelestialBodies from "../environment/lighting/CelestialBodies";
 import { useTransitionHour } from "@/components/useTransitionHour";
 import SceneEffects from "../environment/effects/SceneEffects";
@@ -317,11 +317,11 @@ function SceneWeather({ scene: source, terrainScene, lightingOnly = false, effec
    const shadowExtent = Math.max(lightBounds.maxX - lightBounds.minX + 1, lightBounds.maxZ - lightBounds.minZ + 1) * TILE_SIZE * 0.78;
    // Weather meshes stay mounted and warm invisibly once, then skip rendering while idle.
    return <>
-      {!effectsOnly && (effect("lighting") ? <TimeOfDayLighting hour={scene.hour} settings={effect("shadows") ? scene.lighting : { ...scene.lighting, ambient: scene.lighting?.ambient ?? 1, sun: scene.lighting?.sun ?? 1, color: scene.lighting?.color ?? "#ffffff", shadows: false }} weather={sky} shadowExtent={shadowExtent}
-         shadowCenter={[(lightBounds.minX + lightBounds.maxX) * TILE_SIZE / 2, (lightBounds.minZ + lightBounds.maxZ) * TILE_SIZE / 2]} /> : <><color attach="background" args={["#7d8b96"]} /><ambientLight intensity={2} /></>)}
+      {!effectsOnly && (effect("lighting") ? <TimeOfDayLighting hour={scene.hour} settings={scene.lighting} weather={sky} shadowExtent={shadowExtent}
+         shadowCenter={[(lightBounds.minX + lightBounds.maxX) * TILE_SIZE / 2, (lightBounds.minZ + lightBounds.maxZ) * TILE_SIZE / 2]} /> : <UnlitLighting />)}
       {!effectsOnly && celestialBodies && atmosphere.weather !== "overcast" && effect("lighting") && <CelestialBodies hour={hour} opacity={celestialOpacity} bounds={[lightBounds.minX * TILE_SIZE, lightBounds.maxX * TILE_SIZE, lightBounds.minZ * TILE_SIZE, lightBounds.maxZ * TILE_SIZE]} extent={shadowExtent} center={[(lightBounds.minX + lightBounds.maxX) * TILE_SIZE / 2, (lightBounds.minZ + lightBounds.maxZ) * TILE_SIZE / 2]} />}
       {!lightingOnly && <>
-      {cameraFeed && <FarmCameraFeed settings={infraredSettings} subjects={infraredLabels} corrals={infraredCorrals} />}
+      {cameraFeed && <FarmCameraFeed settings={infraredSettings} subjects={infraredLabels} corrals={infraredCorrals} infraredAvailable={infraredEnabled} />}
       {effect("rain") && <Rain weather={sky} tiles={scene.tiles} seed={scene.seed} wind={particleWind} amount={sky.rainAmount} density={sky.rainDensity} />}
       {effect("hail") && <Hail weather={sky} scene={terrainScene} amount={sky.hailAmount} />}
       {effect("puddles") && !debug?.dryWater && <Puddles weather={sky} scene={terrainScene} puddles={visiblePuddles} amount={sky.rainAmount} />}

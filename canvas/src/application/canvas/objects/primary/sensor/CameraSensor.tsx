@@ -85,7 +85,7 @@ function CameraDevice({ placement }: { placement: SensorPlacement }) {
          <mesh geometry={CAMERA_HEAD.geometry} material={CAMERA_HEAD.material} castShadow receiveShadow />
          <mesh geometry={SENSOR_LED_GEOMETRY} material={led} position={[0, .18, .31]} scale={[.026, .025, .026]} />
          {scanning && <group ref={cone} position={CAMERA_LENS}>
-            <mesh geometry={geometry} material={laser} frustumCulled={false} raycast={() => null} />
+            <mesh name="camera-scan-rays" geometry={geometry} material={laser} frustumCulled={false} raycast={() => null} />
          </group>}
       </group>
    </group>;

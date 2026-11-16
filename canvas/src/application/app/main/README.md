@@ -1,6 +1,6 @@
 # Poultry Track dashboard
 
-The mobile and tablet app follows the simulated poultry farm. An operator can identify what needs attention, trace a reading to equipment in the Canvas, and verify the response. The dashboard labels the active scenario and marks supplemental readings as reference data.
+The mobile and tablet app follows the simulated poultry farm. An operator can identify what needs attention, trace a reading to equipment in the Canvas, and verify the response.
 
 ## Start here
 
@@ -10,8 +10,9 @@ The mobile and tablet app follows the simulated poultry farm. An operator can id
 
 ## Dashboard scope
 
-- **Inicio** shows four key indicators with trends and shortcuts to recent alerts and historical readings.
-- **Monitoreo** groups sensors by area. Select a sensor to see its chart and threshold. The active area's readings update as the walkthrough advances. Other areas show a reference snapshot. Scenario actions are available here when the walkthrough allows them.
+- **Mi Granja** opens with General, Reservas, Clima, Aire and Cámaras. General shows the air status and its meter under the animated sensor SVG, with compact numeric readings beside it. Air meters drift by one percent of their reference position, capped at 0.65 percentage points, while numeric readings stay fixed. Range changes transition smoothly. `simulation.overviewAirBands` supplies the display ranges and NH₃ follows the configured notification threshold. Water and feed levels appear directly below the air card, followed by the forecast and up to four recent alerts.
+- **Control** replaces the former Monitoreo destination. Its manual ventilation switch updates the simulated fan animation and dashboard state for the current session; returning to the scenario restores scripted behavior. Water and maize notification thresholds are independent, and the ammonia notification threshold does not change automatic fan activation. Validated thresholds persist in browser storage and drive alerts, recovery checks and sensor chart thresholds. Category notification toggles remain in Ajustes. No physical equipment is connected.
+- **Cámaras** shows the selected camera feed, with optical and infrared views and an entity scan. Camera names are numbered independently by placement inside or outside the corral. **Control** can open the camera view and start the same scan. Its outdoor motion rule uses local browser time, supports overnight windows, and saves alerts in browser storage while the 3D scene is running.
 - **Dispositivos** groups the sensors installed in the farm by type and preserves their scene IDs. Each row shows simulated connection status, signal in dBm and received packets. Network infrastructure stays outside this inventory.
 - **Alertas** combines active conditions, events recorded during the walkthrough and a sample activity log. Filter by category and status. An event stops contributing to the notification badge when its title is visible in the alert center.
 - **Reportes** compares the last 24 hours or 7 days for environmental, inventory and production indicators. The summary, chart and downloadable CSV use the same samples. Production data such as feed consumption and egg collection is illustrative.
@@ -49,7 +50,7 @@ app/main/
     └── dashboard.css           # Scoped theme variables, layout and motion
 ```
 
-The dashboard receives a typed snapshot from the Canvas adapter. The App section drives the same snapshot with fixture timing. The live walkthrough derives weather, infrared and fan state from stage boundaries, then reads rounded supply levels and rescue confirmation from the stage store. It renders one selected camera into a small offscreen target using the existing WebGL renderer. [Dashboard adapter](../../canvas/ui/FarmDashboardBridge.tsx) · [Camera feed](../../canvas/core/FarmCameraFeed.tsx)
+The dashboard receives a typed snapshot from the Canvas adapter. The App section drives the same snapshot with fixture timing. The live walkthrough derives weather, infrared and fan state from stage boundaries, then reads rounded supply levels and rescue confirmation from the stage store. `data/farmControls.ts` shares the transient manual fan override with the Canvas adapter and presentation, and validates persisted notification thresholds. It never rewrites the authored scene or stage databases. The camera view renders one selected camera into a small offscreen target using the existing WebGL renderer. [Dashboard adapter](../../canvas/ui/FarmDashboardBridge.tsx) · [Camera feed](../../canvas/core/FarmCameraFeed.tsx)
 
 ## Initial settings
 
@@ -71,6 +72,7 @@ The 24-hour history combines configured samples with the current simulated readi
 
 - The dashboard uses the Canvas panel's dark surfaces and muted mint accents. Components consume scoped variables such as `--farm-surface`, `--farm-accent`, `--farm-warning` and `--farm-motion`. Use the header switch for the light theme.
 - The weather card reuses the Canvas SVG and its time-of-day palette. The circular supply meters follow the refill and the air cards show historical trends. Motion respects `prefers-reduced-motion`.
+- General uses an animated air-sensor card with chemical readings instead of a trend chart, lightweight SVG reserve illustrations and a forecast configured in `simulation.forecast`. Display ranges, forecast offsets and rain probabilities are demonstration data, not a live weather feed or certified air-quality standard. Reduced motion keeps the sensor streams visible without animation.
 - Adapt to the panel width. Use a compact layout around 390 px and a multi-column layout when the 768 px tablet panel can accommodate it. Keep priority readings above the fold, the dashboard in one scroll area, and tap targets accessible. Give the chart a text summary and support keyboard interaction with the same details available by touch.
 
 ## Tablet layout exploration

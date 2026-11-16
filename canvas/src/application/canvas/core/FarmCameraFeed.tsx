@@ -5,7 +5,9 @@ import { Color, PerspectiveCamera, Quaternion, SRGBColorSpace, Vector3, WebGLRen
 import type { Object3D, Scene, WebGLRenderer } from "three";
 import { InfraredVisionEffect } from "../environment/effects/InfraredVisionEffect";
 import type { InfraredSettings } from "../environment/effects/infraredVision";
-import type { CorralLayout } from "../scene/assemblies/corralLayout";
+import { insideCorral, type CorralLayout } from "../scene/assemblies/corralLayout";
+import { motionScheduleIncludes, useFarmControls } from "@/application/app/main/data/farmControls";
+import { useStages } from "../state/stagesStore";
 import { useFarmCameraCapture } from "./canvasCapture";
 
 const width = 384, height = 216, frameInterval = 1 / 8;
@@ -14,11 +16,69 @@ interface FarmCameraFeedProps {
    settings: InfraredSettings;
    subjects: ReadonlyMap<string, "ave" | "humano">;
    corrals: readonly CorralLayout[];
+   infraredAvailable: boolean;
 }
 
 export default function FarmCameraFeed(props: FarmCameraFeedProps) {
    const request = useFarmCameraCapture(state => state.request);
-   return request && <CameraCapture key={request.id} request={request} {...props} />;
+   const cameraMode = useFarmControls(state => state.cameraMode);
+   const watchMotion = useFarmControls(state => state.motionSchedule.enabled);
+   const mode = props.infraredAvailable ? cameraMode ?? props.settings.mode : "off";
+   return <>
+      {request && <CameraCapture key={request.id} request={request} {...props} settings={{ ...props.settings, mode }} />}
+      {watchMotion && <OutdoorMotionMonitor subjects={props.subjects} corrals={props.corrals} />}
+   </>;
+}
+
+function OutdoorMotionMonitor({ subjects, corrals }: Pick<FarmCameraFeedProps, "subjects" | "corrals">) {
+   const sample = useRef({
+      elapsed: 0, quiet: 0, active: false, cycle: -1,
+      position: new Vector3(), positions: new Map<string, Vector3>(),
+   });
+   useFrame(({ scene }, delta) => {
+      const state = sample.current;
+      state.elapsed += delta;
+      if (state.elapsed < .5) return;
+      const elapsed = state.elapsed;
+      state.elapsed = 0;
+      const controls = useFarmControls.getState();
+      const now = new Date();
+      const cycle = useStages.getState().cycle;
+      const scheduled = motionScheduleIncludes(controls.motionSchedule, now);
+      if (state.cycle !== cycle || !scheduled) {
+         state.positions.clear();
+         state.active = false;
+         state.quiet = 0;
+         state.cycle = cycle;
+      }
+      if (!scheduled) return;
+      let movement = false;
+      const sampled = new Set<string>();
+      scene.traverseVisible(object => {
+         const id = object.userData.sceneObjectId as string | undefined;
+         if (!id || !subjects.has(id) || sampled.has(id)) return;
+         sampled.add(id);
+         const position = object.getWorldPosition(state.position);
+         const previous = state.positions.get(id);
+         if (previous) {
+            const distance = Math.hypot(position.x - previous.x, position.z - previous.z);
+            if (distance >= .12 && distance <= 4 && !insideCorral(position.x, position.z, corrals)) movement = true;
+            previous.copy(position);
+         } else state.positions.set(id, position.clone());
+      });
+      for (const id of state.positions.keys()) {
+         if (!sampled.has(id)) state.positions.delete(id);
+      }
+      if (movement) {
+         if (!state.active) controls.recordOutdoorMotion(now);
+         state.active = true;
+         state.quiet = 0;
+      } else {
+         state.quiet += elapsed;
+         if (state.quiet >= 3) state.active = false;
+      }
+   });
+   return null;
 }
 
 function CameraCapture({ request, settings, subjects, corrals }: FarmCameraFeedProps & { request: NonNullable<ReturnType<typeof useFarmCameraCapture.getState>["request"]> }) {
@@ -65,7 +125,9 @@ function CameraCapture({ request, settings, subjects, corrals }: FarmCameraFeedP
 
       const target = gl.getRenderTarget(), alpha = gl.getClearAlpha(), autoClear = gl.autoClear, shadows = gl.shadowMap.autoUpdate;
       gl.getClearColor(view.clear);
+      const rays = scene.getObjectsByProperty("name", "camera-scan-rays").filter(object => object.visible);
       try {
+         rays.forEach(ray => { ray.visible = false; });
          gl.autoClear = !view.composer;
          gl.shadowMap.autoUpdate = false;
          gl.setClearColor(0x202023, 1);
@@ -75,6 +137,7 @@ function CameraCapture({ request, settings, subjects, corrals }: FarmCameraFeedP
             gl.render(scene, view.camera);
          }
       } finally {
+         rays.forEach(ray => { ray.visible = true; });
          gl.autoClear = autoClear;
          gl.shadowMap.autoUpdate = shadows;
          gl.setClearColor(view.clear, alpha);
