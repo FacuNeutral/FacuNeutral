@@ -8,6 +8,8 @@
 
 /* Shared translucent card surface. Change these values to tune every canvas UI card. */
 :root {
+   --farm-seafoam: #82d6ae;
+   --farm-logo-lime: #b4da10;
    --ui-card-color: 24 24 24;
    --ui-card-opacity: 0.84;
    --ui-card-bg: rgb(var(--ui-card-color) / var(--ui-card-opacity));

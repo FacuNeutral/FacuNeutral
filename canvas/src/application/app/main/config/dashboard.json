@@ -2,11 +2,17 @@
   "schemaVersion": 1,
   "initial": { "scenario": "system", "theme": "dark", "locale": "es-AR", "clockMinute": 614, "historyHours": 24, "reportPeriod": "day" },
   "farm": { "name": "Poultry Track", "site": "Galpón 01", "flockSize": 4 },
+  "corrals": [
+    { "id": "main", "name": "Corral A", "cameraThumbnail": "corral-01", "image": "corral-a-painted.webp" },
+    { "id": "north", "name": "Corral B", "image": "corral-b.webp" },
+    { "id": "ducks-and-rheas", "name": "Corral C", "image": "corral-ducks-and-rheas.webp" }
+  ],
   "operator": { "name": "Marina López", "initials": "ML", "role": "Operadora de granja" },
   "appearance": {
     "dark": { "surface": "#141415", "raised": "#1d1d20", "line": "#343437", "text": "#f1f1f2", "muted": "#aeafb5", "accent": "#38b090", "warning": "#f0cc91" },
     "light": { "surface": "#f6faf8", "raised": "#eaf2ef", "line": "#c9d9d2", "text": "#1c2924", "muted": "#4b6157", "accent": "#38b090", "warning": "#885512" },
-    "motionMs": 320
+    "motionMs": 320,
+    "dataMotionMs": 2000
   },
   "sensors": {
     "online": { "label": "Sensores en línea", "unit": "sensores", "baseline": [24, 24, 23, 24, 24] },
@@ -32,7 +38,7 @@
   },
   "scenarios": {
     "system": { "title": "Red de monitoreo", "zone": "Punto de acceso · Granja", "metrics": ["online", "signal", "latency"] },
-    "supplies": { "title": "Suministros", "zone": "Tanque y silo · Corral", "metrics": ["water", "corn"] },
+    "supplies": { "title": "Suministros", "zone": "Silos · Granja", "metrics": ["water", "corn"] },
     "storm": { "title": "Clima exterior", "zone": "Estación de la granja", "metrics": ["temperature", "humidity", "wind", "gusts", "rain"] },
     "air-quality": { "title": "Calidad del aire", "zone": "Sensor ambiental · Galpón 01", "metrics": ["ammonia", "oxygen", "carbonDioxide", "carbonMonoxide", "particles", "airSpeed"] },
     "entities": { "title": "Cámara del corral", "zone": "Cámara 01 · Galpón 01", "metrics": ["birds"] }
@@ -89,7 +95,7 @@
     "current": {
       "system": "Revisá la conectividad y la recepción de datos del punto de acceso.",
       "storm": "Consultá viento y lluvia en la estación exterior. Durante la tormenta, verificá el refugio de las aves.",
-      "supplies": "El tanque o el silo está por debajo de la reserva mínima. Verificá el nivel durante la reposición.",
+      "supplies": "Hay silos por debajo de la reserva mínima. Verificá los niveles durante la reposición.",
       "air-quality": "La lectura alcanzó el umbral del galpón. Verificá la respuesta de la ventilación.",
       "entities": "El recuento del refugio es menor al esperado. Consultá el resultado de la cámara."
     },

@@ -3,6 +3,8 @@ import { ArrowUpRight, Bell, CircleCheck, TriangleAlert } from "lucide-react";
 import { dashboard, type DashboardScenario } from "../config/dashboard";
 import { dashboardScenarios, formatSampleTime, type FarmAlert } from "../data/dashboardSnapshot";
 
+import LiveValue from "./LiveValue";
+
 const filters = [["all", "Todas"], ["active", "Activas"], ["history", "Historial"]] as const;
 export type AlertCategory = "all" | DashboardScenario;
 export type AlertFilter = (typeof filters)[number][0];
@@ -70,9 +72,9 @@ function AlertEntry({ alert, visible, onSeen, onOpenMonitor }: {
       <div className="farm-event-content">
          <div className="farm-event-meta"><span>{dashboard.alerts.categories[alert.scenario].label}</span><span>{formatSampleTime(alert.minute)}</span></div>
          <h3 ref={title}>{alert.title}</h3>
-         <p>{alert.detail}</p>
+         <p><LiveValue value={alert.detail} /></p>
          <div className="farm-event-tags">
-            <span className="farm-badge" data-warning={alert.active}>{alert.active ? "Condición activa" : "Historial"}</span>
+            <span className="farm-badge" data-warning={alert.active}><LiveValue value={alert.active ? "Condición activa" : "Historial"} /></span>
          </div>
          <button type="button" className="farm-button" onClick={() => onOpenMonitor(alert.scenario)}>Ver monitor <ArrowUpRight size={14} aria-hidden="true" /></button>
       </div>

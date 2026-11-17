@@ -3,6 +3,8 @@ import { Area, CartesianGrid, ComposedChart, Line, ReferenceLine, ResponsiveCont
 import { dashboard } from "../config/dashboard";
 import { formatHistoryTime, formatReading, readingHistory, type DashboardReading } from "../data/dashboardSnapshot";
 
+import LiveValue from "./LiveValue";
+
 const axisFormat = new Intl.NumberFormat(dashboard.initial.locale, { maximumFractionDigits: 3 });
 
 interface ReadingHistoryProps {
@@ -25,7 +27,7 @@ export default function ReadingHistory({ reading, minute, hours = dashboard.init
    const data = readingHistory(reading, minute, hours, baseline).map((point, index) => ({ ...point, comparison: comparisonData[index]?.value }));
    const discrete = metric === "birds" || metric === "online";
    return <div className="farm-history" ref={container}>
-      <div className="farm-history-heading"><strong>{reading.label}</strong><span>{hours === 168 ? "Últimos 7 días" : `Últimas ${hours} h`} · {reading.unit}</span></div>
+      <div className="farm-history-heading"><strong>{reading.silo?.name ?? reading.label}</strong><span>{hours === 168 ? "Últimos 7 días" : `Últimas ${hours} h`} · {reading.unit}</span></div>
       {comparison && <div className="farm-history-legend"><span>{reading.label} ({reading.unit})</span><span>{comparison.label} ({comparison.unit})</span></div>}
       <ResponsiveContainer width="100%" height={180}>
          <ComposedChart data={data} margin={{ top: 12, right: comparison ? 0 : 16, bottom: 4, left: 0 }}>
@@ -41,10 +43,10 @@ export default function ReadingHistory({ reading, minute, hours = dashboard.init
                contentStyle={{ background: "var(--farm-raised)", borderColor: "var(--farm-line)", color: "var(--farm-text)" }} />
             {reading.threshold !== undefined && <ReferenceLine yAxisId="reading" y={reading.threshold} stroke="var(--farm-warning)" strokeDasharray="4 4" ifOverflow="extendDomain" />}
             <Area yAxisId="reading" dataKey="value" name={reading.label} stroke="var(--farm-accent)" strokeWidth={2} dot={{ r: 2.5 }}
-               fill={`url(#${gradient})`} baseValue="dataMin" type={discrete ? "stepAfter" : "monotone"} isAnimationActive={false} />
-            {comparison && <Line yAxisId="comparison" dataKey="comparison" name={comparison.label} stroke="var(--farm-cool)" strokeWidth={1.5} dot={false} type="monotone" isAnimationActive={false} />}
+               fill={`url(#${gradient})`} baseValue="dataMin" type={discrete ? "stepAfter" : "monotone"} isAnimationActive="auto" animationDuration={dashboard.appearance.dataMotionMs} />
+            {comparison && <Line yAxisId="comparison" dataKey="comparison" name={comparison.label} stroke="var(--farm-cool)" strokeWidth={1.5} dot={false} type="monotone" isAnimationActive="auto" animationDuration={dashboard.appearance.dataMotionMs} />}
          </ComposedChart>
       </ResponsiveContainer>
-      <p>Primera lectura {formatReading(data[0].value)} · Última lectura {formatReading(reading.value)} {reading.unit}</p>
+      <p>Primera lectura <LiveValue key={metric + "-first"} value={data[0].value} /> · Última lectura <LiveValue key={metric} value={reading.value} /> {reading.unit}</p>
    </div>;
 }

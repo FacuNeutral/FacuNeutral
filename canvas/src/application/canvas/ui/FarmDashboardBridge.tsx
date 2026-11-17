@@ -1,16 +1,15 @@
-import { useEffect, useId, useMemo, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { Video } from "lucide-react";
 import { useShallow } from "zustand/react/shallow";
 import { useTransitionHour } from "@/components/useTransitionHour";
 import { useEditorStore } from "@/zustand/editor/editor.store";
 import FarmDashboard from "@/application/app/main/FarmDashboard";
+import CameraThumbnail, { useCameraThumbnailLighting, type CameraLighting } from "@/application/app/main/ui/CameraThumbnail";
 import { dashboard, type DashboardScenario, type DeviceKind } from "@/application/app/main/config/dashboard";
 import { dashboardSnapshot, type DashboardTelemetry, type FarmDevice } from "@/application/app/main/data/dashboardSnapshot";
 import { useFarmControls } from "@/application/app/main/data/farmControls";
 import { useFarmCameraCapture } from "../core/canvasCapture";
-import type { ControlProfile } from "../data/scenarioControls";
 import { stageBoundary, stageControls } from "../data/stageSchema";
-import { resolveTimeOfDay } from "../environment/lighting/timeOfDay";
 import { ventilationAnimation } from "../scene/simulation/stageRuntime";
 import { corralLayouts, insideCorral } from "../scene/assemblies/corralLayout";
 import { useScenarioControls } from "../state/scenarioControlsStore";
@@ -28,7 +27,6 @@ const cameraThumbnails: Readonly<Record<string, string>> = {
    "pen-camera-3": "exterior-01",
    "pen-camera-4": "exterior-02",
 };
-type CameraLighting = Pick<ControlProfile, "hour" | "hourTransitionSeconds">;
 
 function AppWeather({ hour, seconds, weather, header = false, temperature, humidity, wind }: { hour: number; seconds: number; weather: DashboardTelemetry["weather"]; header?: boolean; temperature?: number; humidity?: number; wind?: number }) {
    return <WeatherCardVisual variant={header ? "header" : "app"} hour={useTransitionHour(hour, seconds)} weather={weather} temperature={temperature} humidity={humidity} wind={wind} />;
@@ -54,18 +52,13 @@ function CameraMonitor({ devices, selected, previewOnly, visible, thermal, light
 }) {
    const cameras = devices.filter(device => device.kind === "camera");
    const feedId = useId();
+   const extraCamerasId = useId();
    const [choice, setChoice] = useState(selected);
+   const [showAll, setShowAll] = useState(false);
+   const [, ...otherCorrals] = dashboard.corrals;
    const mode = useFarmControls(state => state.cameraMode) ?? thermal;
    const setInfrared = useFarmControls(state => state.setInfrared);
-   const hour = useTransitionHour(lighting.hour, lighting.hourTransitionSeconds);
-   const { sun, stars } = resolveTimeOfDay(hour);
-   const lowSun = Math.max(0, (12 - sun.position[1]) / 5) * (1 - stars);
-   const thumbnailLight = {
-      "--camera-exposure": 1 - lowSun * .10,
-      "--camera-tint": sun.color,
-      "--camera-tint-strength": .12 + lowSun * .32,
-      "--camera-night-opacity": stars,
-   } as CSSProperties;
+   const thumbnailLight = useCameraThumbnailLighting(lighting);
    const camera = cameras.find(device => device.id === choice) ?? cameras[0];
    if (!camera) return <p className="farm-empty">La escena no tiene cámaras instaladas.</p>;
    const status = mode === "scanning" ? "Escaneo en curso" : mode === "result" ? "Vista infrarroja" : "Vista óptica";
@@ -73,18 +66,30 @@ function CameraMonitor({ devices, selected, previewOnly, visible, thermal, light
       <div className="farm-camera-picker" role="group" aria-label="Seleccionar cámara" style={thumbnailLight}>
          {cameras.map(device => {
             const thumbnail = cameraThumbnails[device.id];
-            const imageBase = `${import.meta.env.BASE_URL}illustrations/cameras/${thumbnail}`;
             return <button key={device.id} type="button" aria-pressed={camera.id === device.id}
                aria-controls={feedId} onClick={() => setChoice(device.id)}>
-               {thumbnail ? <span className="farm-camera-thumbnail" aria-hidden="true">
-                  <img className="farm-camera-day" src={`${imageBase}-painted.webp`} alt="" width={384} height={216} />
-                  <img className="farm-camera-night" src={`${imageBase}-night.webp`} alt="" width={384} height={216} />
-               </span>
+               {thumbnail ? <CameraThumbnail name={thumbnail} />
                   : <Video size={20} aria-hidden="true" />}
                <span className="farm-camera-name">{device.name}</span>
             </button>;
          })}
       </div>
+      {otherCorrals.length > 0 && <>
+         <div id={extraCamerasId} hidden={!showAll}>
+            {showAll && <div className="farm-camera-picker farm-camera-extra" role="group" aria-label="Cámaras desactivadas">
+               {otherCorrals.map(corral => <button key={corral.id} type="button" disabled>
+                  <span className="farm-camera-thumbnail" aria-hidden="true">
+                     <img src={`${import.meta.env.BASE_URL}illustrations/${corral.image}`} alt="" width={384} height={216} />
+                  </span>
+                  <span className="farm-camera-name">{corral.name} 01</span>
+               </button>)}
+            </div>}
+         </div>
+         <button type="button" className="farm-camera-show-all" aria-expanded={showAll}
+            aria-controls={extraCamerasId} onClick={() => setShowAll(previous => !previous)}>
+            {showAll ? "Cerrar" : "Ver todas"}
+         </button>
+      </>}
       <div id={feedId} className="farm-camera-screen">
          {!previewOnly && visible && <CameraImage key={camera.id} id={camera.id} />}
          <div className="farm-camera-placeholder"><Video size={24} aria-hidden="true" /><span>{previewOnly ? "Disponible en el recorrido con 3D activo" : "Esperando imagen de la cámara"}</span></div>
@@ -137,7 +142,8 @@ export default function FarmDashboardBridge({ scenario, step, previewOnly = fals
          if (!kind) return [];
          if (kind === "camera") {
             const area = insideCorral(object.position[0], object.position[2], corrals) ? "Corral" : "Exterior";
-            return [{ id: object.id, kind, name: `${area} ${String(++cameraCounts[area]).padStart(2, "0")}` }];
+            const label = area === "Corral" ? dashboard.corrals[0].name : area;
+            return [{ id: object.id, kind, name: `${label} ${String(++cameraCounts[area]).padStart(2, "0")}` }];
          }
          return [{ id: object.id, kind, name: dashboard.devices.types[kind].name }];
       });
@@ -187,6 +193,7 @@ export default function FarmDashboardBridge({ scenario, step, previewOnly = fals
    } : undefined;
    const raining = profile.weather !== "clear" && profile.weather !== "overcast";
    return <FarmDashboard snapshot={snapshot} telemetry={telemetry} action={action} scenario={scenario} step={step} visible={visible} devices={devices}
+      cameraLighting={cameraLighting ?? profile}
       weatherSnapshot={{ ...weatherSnapshot, alert: undefined, detail: "Estación exterior" }}
       weatherCondition={profile.weather} weatherWind={profile.windMode} weatherHour={profile.hour ?? scene?.hour ?? 12} portraitEvent={profile.portraitEvent}
       headerWeather={<AppWeather header hour={profile.hour ?? scene?.hour ?? dashboard.initial.clockMinute / 60} seconds={profile.hourTransitionSeconds} weather={profile.weather} temperature={weatherSnapshot.readings.find(reading => reading.id === "temperature")?.value} humidity={weatherSnapshot.readings.find(reading => reading.id === "humidity")?.value} wind={weatherSnapshot.readings.find(reading => reading.id === "wind")?.value} />}

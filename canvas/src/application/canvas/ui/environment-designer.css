@@ -592,7 +592,6 @@
 .environment-designer[data-hud-layout] .story-camera-tools button svg { width: 18px; height: 18px; }
 
 /* A single sliding surface keeps scenario changes continuous. */
-@property --story-gradient-angle { syntax: "<angle>"; inherits: false; initial-value: 140deg; }
 .environment-designer .story-scenarios { --scenario-padding: 0px; --scenario-edge-radius: 26.2px; padding: 0; }
 .environment-designer .story-scenarios button {
  z-index: 1; height: 100%; justify-content: center; border-radius: 0; color: #fff; transition: color 320ms ease, transform 320ms ease, background 320ms ease;
@@ -612,19 +611,17 @@
 }
 .story-scenario-highlight::before {
  content: ""; position: absolute; inset: 0; z-index: -1;
- background: linear-gradient(var(--story-gradient-angle), #535961b3, #25292fcc 80%);
- animation: story-gradient-turn 14s linear infinite;
+ background: linear-gradient(var(--action-gradient-angle), #535961b3, #25292fcc 80%);
+ animation: action-gradient-turn 14s linear infinite;
 }
 .story-scenarios:has(> button:first-of-type[aria-pressed="true"]) .story-scenario-highlight { border-radius: var(--scenario-edge-radius) 0 0 var(--scenario-edge-radius); }
 .story-scenarios:has(> button:last-of-type[aria-pressed="true"]) .story-scenario-highlight { border-radius: 0 var(--scenario-edge-radius) var(--scenario-edge-radius) 0; }
 .story-scenarios button[aria-pressed="true"] svg { animation: story-scenario-icon 3.2s ease-in-out infinite; transform-origin: center; }
-@keyframes story-gradient-turn { to { --story-gradient-angle: 500deg; } }
 /* Pulse only the Next action, keeping its current scenario palette. */
-@property --story-next-intensity { syntax: "<number>"; inherits: false; initial-value: 1; }
 .environment-designer .story-actions .story-next {
- background: linear-gradient(#17151d24, #17151d24), linear-gradient(var(--story-gradient-angle), var(--story-palette-start), var(--story-palette-end) 80%);
- filter: brightness(var(--story-next-intensity));
- animation: story-next-pulse 4.5s ease-in-out infinite, story-gradient-turn 10s linear infinite;
+ background: linear-gradient(#17151d24, #17151d24), linear-gradient(var(--action-gradient-angle), var(--story-palette-start), var(--story-palette-end) 80%);
+ filter: brightness(var(--action-brightness));
+ animation: action-brightness-pulse 4.5s ease-in-out infinite, action-gradient-turn 10s linear infinite;
  transition: transform 500ms cubic-bezier(.42, 0, 1, 1), color 1.5s ease, border-color 1.5s ease, box-shadow 1.5s ease, filter 350ms ease;
 }
 .environment-designer .story-actions .story-next:is(:hover, :focus-visible):not(:disabled) { filter: brightness(1.2); }
@@ -638,10 +635,6 @@
 .story-loading-error { color: #ffd0c7; font-size: 12px; }
 .story-loading-error button { text-decoration: underline; }
 @keyframes story-ring-turn { to { transform: rotate(270deg); } }
-@keyframes story-next-pulse {
- 0%, 100% { --story-next-intensity: .8; }
- 50% { --story-next-intensity: 1.2; }
-}
 @media (prefers-reduced-motion: reduce) {
  .environment-designer .story-actions .story-next { animation: none; transition: none; }
  .story-next .story-loading-ring { animation: none; }

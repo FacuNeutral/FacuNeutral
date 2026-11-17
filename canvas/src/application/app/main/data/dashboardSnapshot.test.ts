@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { dashboard } from "../config/dashboard";
-import { dashboardSnapshot, farmAlerts, recoveredAlertScenarios, type DashboardTelemetry } from "./dashboardSnapshot";
+import { dashboardSnapshot, farmAlerts, recoveredAlertScenarios, reserveState, type DashboardTelemetry } from "./dashboardSnapshot";
 
 const normal: DashboardTelemetry = {
    weather: "clear", wind: "off", thermal: "off", carried: false, rescued: true,
@@ -11,6 +11,15 @@ function events(scenario: Parameters<typeof dashboardSnapshot>[0], changes: Part
    const telemetry = { ...normal, ...changes };
    return farmAlerts(scenario, dashboardSnapshot(scenario, "detect", telemetry), telemetry, "detect");
 }
+
+it("marks reserves below 40% as warning and at or below 15% as critical", () => {
+   expect([40, 39.9, 15.1, 15, 0].map(reserveState)).toEqual(["normal", "warning", "warning", "critical", "critical"]);
+});
+
+it("marks only the two garden silos important by default", () => {
+   const { readings } = dashboardSnapshot("supplies", "", normal);
+   expect(readings.filter(reading => reading.silo?.important).map(reading => reading.silo?.id)).toEqual(["yard-water", "main-feed"]);
+});
 
 describe("canvas notifications", () => {
    it("applies independent saved supply thresholds to alerts, recovery and displayed readings", () => {

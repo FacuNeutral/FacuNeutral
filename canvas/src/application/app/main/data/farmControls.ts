@@ -16,6 +16,28 @@ export const defaultAlertThresholds: AlertThresholds = {
 };
 const storageKey = "poultry-track:alert-thresholds";
 const motionStorageKey = "poultry-track:outdoor-motion";
+const siloNamesStorageKey = "poultry-track:silo-names";
+const siloImportanceStorageKey = "poultry-track:silo-importance";
+const siloImportanceSchema = z.record(z.string(), z.boolean());
+export const siloNameMaxLength = 80;
+const siloNamesSchema = z.record(z.string(), z.string().trim().min(1).max(siloNameMaxLength));
+
+function savedSiloNames() {
+   try {
+      const saved = siloNamesSchema.safeParse(JSON.parse(localStorage.getItem(siloNamesStorageKey) ?? "null"));
+      if (saved.success) return saved.data;
+   } catch { /* Use configured names when browser storage is unavailable. */ }
+   return {};
+}
+
+function savedSiloImportance() {
+   try {
+      const saved = siloImportanceSchema.safeParse(JSON.parse(localStorage.getItem(siloImportanceStorageKey) ?? "null"));
+      if (saved.success) return saved.data;
+   } catch { /* Use configured priorities when browser storage is unavailable. */ }
+   return {};
+}
+
 const clockTime = z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/);
 const motionScheduleSchema = z.object({ enabled: z.boolean(), from: clockTime, to: clockTime });
 export type MotionSchedule = z.infer<typeof motionScheduleSchema>;
@@ -53,6 +75,10 @@ function savedThresholds() {
 
 interface FarmControls {
    thresholds: AlertThresholds;
+   siloNames: Record<string, string>;
+   saveSiloNames: (names: Record<string, string>) => boolean;
+   siloImportance: Record<string, boolean>;
+   setSiloImportance: (id: string, important: boolean) => boolean;
    ventilation: boolean | null;
    saveThresholds: (thresholds: AlertThresholds) => boolean;
    setVentilation: (enabled: boolean | null) => void;
@@ -68,6 +94,23 @@ interface FarmControls {
 /** Notification preferences persist; manual equipment overrides last only for this session. */
 export const useFarmControls = create<FarmControls>((set, get) => ({
    thresholds: savedThresholds(), ventilation: null,
+   siloNames: savedSiloNames(),
+   siloImportance: savedSiloImportance(),
+   setSiloImportance: (id, important) => {
+      const next = { ...get().siloImportance, [id]: important };
+      try { localStorage.setItem(siloImportanceStorageKey, JSON.stringify(next)); }
+      catch { return false; }
+      set({ siloImportance: next });
+      return true;
+   },
+   saveSiloNames: names => {
+      const result = siloNamesSchema.safeParse({ ...get().siloNames, ...names });
+      if (!result.success) return false;
+      try { localStorage.setItem(siloNamesStorageKey, JSON.stringify(result.data)); }
+      catch { return false; }
+      set({ siloNames: result.data });
+      return true;
+   },
    saveThresholds: input => {
       const result = alertThresholdsSchema.safeParse(input);
       if (!result.success) return false;

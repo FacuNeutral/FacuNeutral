@@ -70,7 +70,7 @@ The 24-hour history combines configured samples with the current simulated readi
 
 ## Visual system and responsive layout
 
-- The dashboard uses the farm logo's mint and lime for interaction highlights. Accent text blends seafoam and lime, with a darker shade in the light theme for contrast. Components consume scoped variables such as `--farm-surface`, `--farm-accent-ink`, `--farm-warning` and `--farm-motion`. Use the header switch for the light theme.
+- The dashboard uses mint and lime for interaction highlights. Accent text uses a muted seafoam green, with a darker shade in the light theme for contrast. Components consume scoped variables such as `--farm-surface`, `--farm-accent-ink`, `--farm-warning` and `--farm-motion`. Use the header switch for the light theme.
 - The weather card reuses the Canvas SVG and its time-of-day palette. The circular supply meters follow the refill and the air cards show historical trends. Motion respects `prefers-reduced-motion`.
 - General uses an animated air-sensor card with chemical readings instead of a trend chart, lightweight SVG reserve illustrations and a forecast configured in `simulation.forecast`. Display ranges, forecast offsets and rain probabilities are demonstration data, not a live weather feed or certified air-quality standard. Reduced motion keeps the sensor streams visible without animation.
 - Adapt to the panel width. Use a compact layout around 390 px and a multi-column layout when the 768 px tablet panel can accommodate it. Keep priority readings above the fold, the dashboard in one scroll area, and tap targets accessible. Give the chart a text summary and support keyboard interaction with the same details available by touch.

@@ -6,6 +6,7 @@
 ## Project guidance
 
 - Maintain project instructions and skills in `AGENTS.md` and `.agents`.
+- Use [dashboard-illustrations](.agents/skills/dashboard-illustrations/SKILL.md) for SVG card illustrations in the corral style.
 - `.github` is no longer used for project guidance. Do not update it or run either skill synchronization workflow unless the user explicitly requests it.
 
 ## Model testing

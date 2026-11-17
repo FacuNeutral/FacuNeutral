@@ -3,6 +3,16 @@ import { defaultAlertThresholds, type AlertThresholds } from "./farmControls";
 
 export interface FarmDevice { id: string; kind: DeviceKind; name: string }
 
+interface SupplySilo {
+   id: string;
+   name: string;
+   kind: "water" | "corn";
+   value: number;
+   baseline: number[];
+   capacity?: number;
+   important?: boolean;
+}
+
 export interface DashboardTelemetry {
    weather: WeatherCondition;
    wind: WindCondition;
@@ -11,10 +21,27 @@ export interface DashboardTelemetry {
    carried: boolean;
    rescued: boolean;
    supply: { water: number; corn: number };
+   silos?: SupplySilo[];
    ventilation?: { ammonia: number; threshold: number; mode: "off" | "manual" | "automatic" | "idle" };
 }
 
 const { simulation, farm, initial } = dashboard;
+const sampleSilos: SupplySilo[] = [
+   { id: "garden-water", name: "Silo del corral", kind: "water", value: 84, baseline: [93, 92, 90, 88, 86], capacity: 100 },
+   { id: "shed-feed", name: "Silo del galpón", kind: "corn", value: 79, baseline: [93, 91, 87, 84, 82], capacity: 25 },
+   { id: "backup-feed", name: "Silo de respaldo", kind: "corn", value: 92, baseline: [100, 99, 97, 96, 94], capacity: 25 },
+];
+
+function supplySilos(telemetry: DashboardTelemetry): SupplySilo[] {
+   if (telemetry.silos?.length) return telemetry.silos;
+   return [
+      { id: "yard-water", name: "Silo del jardín", kind: "water", value: telemetry.supply.water, baseline: dashboard.sensors.water.baseline, capacity: 200, important: true },
+      { id: "main-feed", name: "Silo del jardín", kind: "corn", value: telemetry.supply.corn, baseline: dashboard.sensors.corn.baseline, capacity: 50, important: true },
+      ...sampleSilos,
+   ];
+}
+
+const belowReserve = (silo: SupplySilo, thresholds: AlertThresholds) => silo.value < thresholds[silo.kind];
 const numberFormat = new Intl.NumberFormat(initial.locale, { maximumFractionDigits: 3 });
 const timeFormat = new Intl.DateTimeFormat(initial.locale, { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: "UTC" });
 export const formatReading = (value: number) => numberFormat.format(value);
@@ -23,10 +50,6 @@ export function formatHistoryTime(minute: number) {
    const days = Math.floor(minute / 1440);
    const time = formatSampleTime(minute);
    return days < 0 ? `−${Math.abs(days)} d · ${time}` : time;
-}
-
-export function readingUnit(reading: DashboardReading) {
-   return reading.total === undefined ? reading.unit : `de ${reading.total} ${reading.unit}`;
 }
 
 export function dashboardSnapshot(scenario: DashboardScenario, step: string, telemetry: DashboardTelemetry, thresholds: AlertThresholds = defaultAlertThresholds) {
@@ -42,8 +65,11 @@ export function dashboardSnapshot(scenario: DashboardScenario, step: string, tel
       airSpeed: simulation.air.airSpeed[telemetry.ventilation?.mode ?? "off"],
       birds: telemetry.rescued ? farm.flockSize : farm.flockSize - 1,
    };
-   const lowSupplies = values.water < thresholds.water || values.corn < thresholds.corn;
-   const refilling = step === "respond" && Math.min(values.water, values.corn) < 100;
+   const silos = supplySilos(telemetry);
+   const lowSupplies = silos.some(silo => belowReserve(silo, thresholds));
+   const refilling = step === "respond" && (telemetry.silos?.length
+      ? silos.some(silo => silo.value < 100)
+      : Math.min(values.water, values.corn) < 100);
    const summaries = {
       system: {
          status: step === "connected-apps" ? "Lecturas disponibles en la app" : "Red operativa",
@@ -52,7 +78,7 @@ export function dashboardSnapshot(scenario: DashboardScenario, step: string, tel
       },
       supplies: {
          status: refilling ? "Reposición en curso" : lowSupplies ? "Reservas bajas" : "Niveles recuperados",
-         detail: "Niveles medidos en el tanque de agua y el silo de alimento.",
+         detail: "Niveles de los silos de agua y alimento.",
          alert: lowSupplies ? "Faltan suministros" : undefined,
       },
       storm: {
@@ -79,17 +105,37 @@ export function dashboardSnapshot(scenario: DashboardScenario, step: string, tel
       },
    };
    const setup = dashboard.scenarios[scenario];
-   const readings = setup.metrics.map(id => ({
+   const readings = setup.metrics.map((id): SensorReading => ({
       id, value: values[id], ...dashboard.sensors[id],
       total: id === "birds" ? farm.flockSize : id === "online" ? values.online : undefined,
       baseline: id === "online" && telemetry.deviceCount !== undefined ? dashboard.sensors[id].baseline.map(value => Math.min(value, values.online)) : dashboard.sensors[id].baseline,
       threshold: id === "ammonia" ? thresholds.ammonia : id === "corn" || id === "water" ? thresholds[id] : undefined,
    }));
-   return { ...setup, ...summaries[scenario], readings, sampleMinute: initial.clockMinute };
+   const supplyReadings: SensorReading[] = scenario === "supplies" ? silos.map(silo => ({
+      id: silo.kind, ...dashboard.sensors[silo.kind],
+      silo: { id: silo.id, name: silo.name, capacity: silo.capacity, important: silo.important ?? false },
+      value: silo.value, baseline: silo.baseline, threshold: thresholds[silo.kind],
+   })) : readings;
+   return { ...setup, ...summaries[scenario], readings: supplyReadings, sampleMinute: initial.clockMinute };
+}
+
+interface SensorReading {
+   id: MetricId;
+   label: string;
+   unit: string;
+   value: number;
+   baseline: number[];
+   threshold?: number;
+   total?: number;
+   silo?: { id: string; name: string; capacity?: number; important: boolean };
 }
 
 export type DashboardSnapshot = ReturnType<typeof dashboardSnapshot>;
 export type DashboardReading = DashboardSnapshot["readings"][number];
+
+export function reserveState(percent: number) {
+   return percent <= 15 ? "critical" : percent < 40 ? "warning" : "normal";
+}
 
 export type AirState = "normal" | "warning" | "critical";
 export const airStateLabels: Record<AirState, string> = { normal: "Normal", warning: "Alerta", critical: "Crítico" };
@@ -156,8 +202,8 @@ export type FarmAlert = (typeof dashboard.alerts.history)[number] & { active: bo
 
 /** Only direct measurements in the relevant scenario can confirm automatic recovery. */
 export function recoveredAlertScenarios(scenario: DashboardScenario, telemetry: DashboardTelemetry, thresholds: AlertThresholds = defaultAlertThresholds): DashboardScenario[] {
-   if (scenario === "supplies" && (["water", "corn"] as const).every(key =>
-      Number.isFinite(telemetry.supply[key]) && telemetry.supply[key] >= thresholds[key])) return ["supplies"];
+   if (scenario === "supplies" && supplySilos(telemetry).every(silo =>
+      Number.isFinite(silo.value) && silo.value >= thresholds[silo.kind])) return ["supplies"];
    const air = telemetry.ventilation;
    if (scenario === "air-quality" && air && Number.isFinite(air.ammonia) && Number.isFinite(air.threshold) &&
       air.ammonia >= 0 && air.threshold > 0 && air.ammonia < thresholds.ammonia) return ["air-quality"];
@@ -177,9 +223,9 @@ export function farmAlerts(scenario: DashboardScenario, snapshot: DashboardSnaps
    else if (telemetry.weather === "drizzle") add("weather:drizzle", "Lluvia leve en la granja", "info", "storm");
    if (telemetry.wind === "gale") add("weather:wind", "Ráfagas fuertes en la granja", "warning", "storm");
    if (scenario === "supplies") {
-      const level = Math.min(telemetry.supply.water, telemetry.supply.corn);
-      if (level <= 0) add("supplies:empty", "Suministros agotados", "critical");
-      else if (telemetry.supply.water < thresholds.water || telemetry.supply.corn < thresholds.corn) add("supplies:low", "Reservas de suministros bajas", "warning");
+      const silos = supplySilos(telemetry);
+      if (silos.some(silo => silo.value <= 0)) add("supplies:empty", "Suministros agotados", "critical");
+      else if (silos.some(silo => belowReserve(silo, thresholds))) add("supplies:low", "Reservas de suministros bajas", "warning");
       else add("supplies:ready", "Suministros recuperados", "info");
    }
    const ventilation = telemetry.ventilation;

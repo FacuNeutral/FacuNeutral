@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
 import { ChevronRight, Search, Signal } from "lucide-react";
 import { dashboard, type DashboardScenario } from "../config/dashboard";
-import { formatReading, readingUnit, type FarmDevice, type farmSnapshots } from "../data/dashboardSnapshot";
+import type { FarmDevice, farmSnapshots } from "../data/dashboardSnapshot";
 import { metricIcons } from "./dashboardIcons";
+import LiveValue, { LiveReadingUnit } from "./LiveValue";
 
 function searchText(value: string) {
    return value.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLocaleLowerCase(dashboard.initial.locale);
@@ -40,13 +41,13 @@ export default function DashboardDevices({ devices, snapshots, sampleStart, onOp
       <header className="farm-page-heading">
          <span className="farm-kicker">Infraestructura</span>
          <h2>Dispositivos conectados</h2>
-         <p>{devices.length} sensores en línea.</p>
+         <p><LiveValue value={devices.length} /> sensores en línea.</p>
       </header>
       <label className="farm-search farm-device-search"><Search size={16} aria-hidden="true" /><input type="search" value={query} onChange={event => setQuery(event.currentTarget.value)} placeholder="Nombre, ID o tipo" aria-label="Buscar dispositivos" /></label>
       {groups.size === 0 && <p className="farm-empty" role="status">{devices.length ? "No hay dispositivos que coincidan con la búsqueda." : "La escena no tiene sensores instalados."}</p>}
       <div className="farm-stack">
          {[...groups].map(([group, members]) => <section className="farm-stack farm-device-group" key={group}>
-            <h3>{group}<small>{members.length}</small></h3>
+            <h3>{group}<small><LiveValue value={members.length} /></small></h3>
             {members.map(device => {
                const type = dashboard.devices.types[device.kind];
                const reading = snapshots[type.scenario].readings.find(item => item.id === type.metric);
@@ -58,8 +59,8 @@ export default function DashboardDevices({ devices, snapshots, sampleStart, onOp
                   <span>
                      <strong>{device.name}</strong>
                      <small className="farm-device-id">{device.id}</small>
-                     <span className="farm-device-telemetry"><small className="farm-device-status">En línea</small><small><Signal size={13} aria-hidden="true" /> {signal} dBm</small><small>{formatReading(seed + sample)} paquetes</small></span>
-                     {reading && <small>Última lectura · {formatReading(reading.value)} {readingUnit(reading)}</small>}
+                     <span className="farm-device-telemetry"><small className="farm-device-status">En línea</small><small><Signal size={13} aria-hidden="true" /> <LiveValue value={signal} /> dBm</small><small><LiveValue value={seed + sample} /> paquetes</small></span>
+                     {reading && <small>Última lectura · <LiveValue value={reading.value} /> <LiveReadingUnit reading={reading} /></small>}
                   </span>
                   <ChevronRight size={16} aria-hidden="true" />
                </button>;

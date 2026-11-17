@@ -1,7 +1,9 @@
 /* Operational overview with lightweight depth illustrations. */
 .farm-operation-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .farm-operation-card { position: relative; isolation: isolate; min-width: 0; overflow: hidden; padding: 14px; text-align: left; }
+.farm-operation-arrow { position: absolute; z-index: 1; inset-block-start: 14px; inset-inline-end: 14px; color: var(--farm-interaction-ink, var(--farm-muted)); }
 .farm-operation-top { position: relative; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 13px; font-weight: 500; }
+.farm-operation-card:has(> .farm-operation-arrow) .farm-operation-top { padding-inline-end: 23px; }
 .farm-operation-top h3 { margin: 0; font: inherit; }
 .farm-operation-top:has(.farm-operation-context) { display: grid; justify-content: start; gap: 3px; }
 .farm-operation-context { color: var(--farm-interaction-ink, var(--farm-muted)); font-size: 11px; font-weight: 400; }
@@ -14,7 +16,13 @@
 .farm-air-summary-state { color: var(--farm-air-tone); font-size: 19px; font-weight: 500; line-height: 1.1; text-align: center; }
 .farm-air-summary-body { display: grid; grid-template-columns: minmax(0, .9fr) minmax(0, 1fr); align-items: center; gap: 16px; }
 .farm-air-summary-art { display: grid; place-items: center; color: var(--farm-air-tone); }
-.farm-air-summary-art .sensor-illustration { width: 100%; height: 86px; color: inherit; }
+.farm-corral-art { display: block; width: 100%; height: 86px; filter: drop-shadow(0 6px 8px #0003); }
+.farm-hero > .farm-corral-art { color: var(--farm-accent-ink); }
+.farm-corral-wind path { stroke-dasharray: 13 18 5 64; animation: farm-corral-wind 3.8s linear infinite; opacity: .7; }
+.farm-corral-wind path:nth-child(2) { animation-delay: -1.4s; opacity: .5; }
+.farm-corral-wind path:nth-child(3) { animation-delay: -2.6s; opacity: .4; }
+@keyframes farm-corral-wind { to { stroke-dashoffset: -100; } }
+@media (prefers-reduced-motion: reduce) { .farm-corral-wind path { animation: none; } }
 .farm-air-summary[data-state="normal"] .farm-air-summary-art { color: #f1f1f2; }
 .farm-air-summary[data-state="warning"] .farm-air-summary-art { color: #f7cb58; }
 .farm-air-summary[data-state="critical"] .farm-air-summary-art { color: #eb5353; }
@@ -55,16 +63,31 @@
 .farm-dashboard[data-theme="light"] :is(.farm-air-summary, .farm-air-measurement)[data-state="warning"] { --farm-air-tone: #9a6800; }
 .farm-dashboard[data-theme="light"] :is(.farm-air-summary, .farm-air-measurement)[data-state="critical"] { --farm-air-tone: #c83b3b; }
 .farm-overview-sculpture { display: block; width: 100%; height: 62px; filter: drop-shadow(0 10px 12px #00000024); }
-.farm-silo-fill { transform: translateY(var(--reserve-fill-offset)); transition: transform var(--farm-motion) ease; }
+.farm-supplies-art { position: relative; isolation: isolate; display: block; width: 100%; height: 68px; }
+.farm-supplies-art > .farm-overview-sculpture { position: absolute; top: 0; width: min(76%, 77px); height: 60px; translate: -50% 0; }
+.farm-supplies-art > [data-kind="water"] { left: calc(50% - 8px); z-index: 1; }
+.farm-supplies-art > [data-kind="corn"] { left: calc(50% + 8px); }
+.farm-supply-sacks { position: absolute; z-index: 2; bottom: 7px; left: 50%; width: 80px; max-width: 100%; height: 30px; translate: -50% 0; }
+.farm-silo-fill { transform: translateY(var(--reserve-fill-offset, 0px)); transition: transform var(--farm-data-motion) ease; }
 .farm-reserve-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 2px; }
 .farm-reserve { min-width: 0; text-align: left; padding: 0 16px 5px 0; border-radius: 8px; }
 .farm-reserve + .farm-reserve { padding: 0 0 5px 16px; border-left: 1px solid var(--farm-line); }
-.farm-reserve-label { display: flex; justify-content: space-between; align-items: center; gap: 5px; font-size: 11px; color: var(--farm-interaction-ink, var(--farm-muted)); }
-.farm-reserve-value { display: block; font-size: 31px; font-weight: 400; letter-spacing: -.05em; font-variant-numeric: tabular-nums; }
-.farm-reserve-value small { margin-left: 3px; font-size: 14px; color: var(--farm-interaction-ink, var(--farm-muted)); }
-.farm-reserve-track { display: block; height: 4px; margin-top: 7px; overflow: hidden; border-radius: 9px; background: color-mix(in srgb, var(--farm-muted) 18%, transparent); }
-.farm-reserve-track > span { display: block; width: var(--reserve-level); height: 100%; border-radius: inherit; background: var(--farm-accent); transition: width var(--farm-motion) ease; }
-.farm-reserve[data-kind="corn"] .farm-reserve-track > span { background: var(--farm-grain); }
+.farm-reserve-title { display: flex; align-items: flex-start; gap: 5px; padding-top: 12px; }
+.farm-reserve-title > svg { flex: none; color: var(--farm-interaction-ink, var(--farm-reserve-fill, var(--farm-accent))); }
+.farm-reserve-title > small { color: var(--farm-muted); font-size: 11px; font-weight: 400; line-height: 1.3; overflow-wrap: anywhere; }
+.farm-silo-name { display: block; color: var(--farm-interaction-ink, var(--farm-text)); font-size: 13px; line-height: 1.3; overflow-wrap: anywhere; }
+.farm-silo-priority { display: inline-flex; margin-inline-end: 4px; color: #ffcf29; vertical-align: -1px; }
+.farm-dashboard[data-theme="light"] .farm-silo-priority { color: #8a5700; }
+.farm-reserve-value { display: block; padding-block: 6px; color: var(--farm-reserve-tone, inherit); font-size: 24px; font-weight: 500; letter-spacing: -.04em; font-variant-numeric: tabular-nums; }
+.farm-reserve-value small { margin-left: 3px; font-size: 11px; color: var(--farm-reserve-tone, var(--farm-interaction-ink, var(--farm-muted))); }
+.farm-reserve-value, .farm-reserve-value small { transition: color var(--farm-data-motion) ease; }
+.farm-reserve-track { display: block; height: 4px; overflow: hidden; border-radius: 9px; background: color-mix(in srgb, var(--farm-muted) 18%, transparent); }
+.farm-reserve-track > span { display: block; width: var(--reserve-level); height: 100%; border-radius: inherit; background-color: var(--farm-reserve-tone, var(--farm-reserve-fill, var(--farm-accent))); transition: width var(--farm-data-motion) ease, background-color var(--farm-data-motion) ease; }
+.farm-reserve[data-kind="corn"] { --farm-reserve-fill: var(--farm-grain); }
+[data-reserve-state="warning"] { --farm-reserve-tone: #f7cb58; }
+[data-reserve-state="critical"] { --farm-reserve-tone: #ff7979; }
+.farm-dashboard[data-theme="light"] [data-reserve-state="warning"] { --farm-reserve-tone: #825900; }
+.farm-dashboard[data-theme="light"] [data-reserve-state="critical"] { --farm-reserve-tone: #c83b3b; }
 .farm-operation-title { display: flex; align-items: center; gap: 8px; }
 .farm-forecast-hours { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin-top: 14px; }
 .farm-forecast-hour { display: grid; justify-items: center; gap: 6px; padding: 4px; color: var(--farm-interaction-ink, var(--farm-muted)); font-size: 11px; }
@@ -79,6 +102,7 @@
 .farm-dashboard[data-theme="light"] .farm-layout:has(.farm-operation-grid) { background: #fafbfa; }
 @container (min-width: 580px) {
    .farm-operation-card { padding: 19px; }
+   .farm-operation-arrow { inset-block-start: 19px; inset-inline-end: 19px; }
    .farm-reserves-overview, .farm-forecast { grid-column: auto; }
    .farm-air-summary-body { grid-template-columns: 160px minmax(0, 1fr); gap: 28px; }
    .farm-air-measurements { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 24px; }
@@ -104,9 +128,9 @@
    --farm-cool: #72b9dc;
    --farm-grain: #d8ae72;
    --farm-logo-mint: #38b090;
-   --farm-logo-lime: #b4da10;
-   --farm-seafoam: #82d6ae;
-   --farm-accent-ink: color-mix(in srgb, var(--farm-seafoam), var(--farm-logo-lime));
+   --farm-accent-ink-on-dark: #74c5ae;
+   --farm-accent-ink: var(--farm-accent-ink-on-dark);
+   --farm-card-hover-gray: #fff;
    container-type: inline-size;
    display: grid;
    grid-template-rows: auto auto minmax(0, 1fr);
@@ -117,7 +141,7 @@
    color-scheme: dark;
 }
 .farm-dashboard[data-theme="light"] { color-scheme: light; }
-.farm-dashboard[data-theme="light"] { --farm-cool: #2676a1; --farm-grain: #8b5d24; --farm-accent-ink: color-mix(in srgb, color-mix(in srgb, var(--farm-seafoam), var(--farm-logo-lime)) 42%, #14251b); }
+.farm-dashboard[data-theme="light"] { --farm-cool: #2676a1; --farm-grain: #8b5d24; --farm-accent-ink: #326e5d; --farm-card-hover-gray: #555; }
 @property --profile-start { syntax: "<color>"; inherits: true; initial-value: #38b090; }
 @property --profile-end { syntax: "<color>"; inherits: true; initial-value: #b4da10; }
 .farm-dashboard { --profile-start: var(--farm-logo-mint); --profile-end: var(--farm-logo-lime); --header-weather-color: #a9d577; transition: --profile-start 400ms ease, --profile-end 400ms ease; }
@@ -127,7 +151,7 @@
 .farm-dashboard[data-weather-tone="night"] { --profile-start: #8270bd; --profile-end: #e9ddff; --header-weather-color: #b5a0ed; }
 .farm-dashboard[data-weather-tone="rain"] { --profile-start: #536c85; --profile-end: #cbdfea; --header-weather-color: #88aac4; }
 .farm-dashboard button { cursor: pointer; }
-.farm-dashboard button:focus-visible { outline: 2px solid var(--farm-accent); outline-offset: -2px; }
+.farm-dashboard button:focus-visible:not(:where(.farm-camera-show-all)) { outline: 2px solid var(--farm-accent); outline-offset: -2px; }
 .farm-dashboard [hidden] { display: none; }
 
 .farm-header {
@@ -188,7 +212,7 @@
 .farm-alert-summary span { overflow-wrap: anywhere; line-height: 1.4; }
 .farm-alert-hide { flex: none; align-self: stretch; color: inherit; font-size: 11px; }
 .farm-alert-hide:hover { text-decoration: underline; }
-.farm-scroll { grid-row: 2; overflow: auto; overscroll-behavior: contain; padding-bottom: 76px; scrollbar-width: thin; scrollbar-color: var(--farm-line) transparent; }
+.farm-scroll { grid-row: 2; isolation: isolate; overflow: auto; overscroll-behavior: contain; padding-bottom: 76px; scrollbar-width: thin; scrollbar-color: var(--farm-line) transparent; }
 .farm-scroll-indicator { display: none; }
 @container (width < 520px) {
    .farm-scroll { scrollbar-width: none; }
@@ -225,7 +249,7 @@
    .farm-scroll-indicator::before { transition: opacity 100ms ease-out; }
 }
 .farm-scroll:focus-visible { outline: 1px solid var(--farm-accent); outline-offset: -1px; }
-.farm-nav { position: absolute; inset: auto 0 0; z-index: 1; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 3px; padding: 8px 4px; border-top: 1px solid var(--farm-line); background: color-mix(in srgb, var(--farm-surface) 76%, transparent); backdrop-filter: blur(16px); }
+.farm-nav { position: absolute; inset: auto 0 0; z-index: 2; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 3px; padding: 8px 4px; border-top: 1px solid var(--farm-line); background: color-mix(in srgb, var(--farm-surface) 76%, transparent); backdrop-filter: blur(16px); }
 .farm-nav button { display: grid; align-content: center; justify-items: center; gap: 3px; min-width: 0; min-height: 54px; border-radius: 8px; color: var(--farm-muted); font-size: clamp(8px, 2.6cqw, 12px); }
 .farm-nav button[aria-current="page"] { color: var(--farm-text); }
 .farm-nav-icon { position: relative; }
@@ -250,7 +274,7 @@
 .farm-simulation { margin-top: 3px; white-space: nowrap; }
 .farm-kpis { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .farm-kpi { position: relative; isolation: isolate; min-width: 0; display: grid; justify-items: start; gap: 3px; padding: clamp(7px, 2.5cqw, 14px); overflow: hidden; border: 1px solid var(--farm-line); border-radius: 12px; background: var(--farm-raised); text-align: left; }
-.farm-kpi:hover, .farm-kpi[data-active="true"] { border-color: color-mix(in srgb, var(--farm-accent) 55%, var(--farm-line)); }
+.farm-kpi[data-active="true"] { border-color: color-mix(in srgb, var(--farm-accent) 55%, var(--farm-line)); }
 .farm-kpi[data-active="true"] { background: color-mix(in srgb, var(--farm-accent) 9%, var(--farm-raised)); }
 .farm-kpi-top { display: flex; align-items: center; justify-content: space-between; gap: 3px; width: 100%; }
 .farm-icon-tile { display: grid; place-items: center; flex: none; width: 30px; height: 30px; border-radius: 8px; color: var(--farm-accent-ink); background: color-mix(in srgb, var(--farm-accent) 12%, var(--farm-surface)); }
@@ -264,7 +288,6 @@
 .farm-overview-grid { display: grid; gap: 10px; }
 .farm-stack { display: grid; align-content: start; gap: 8px; min-width: 0; }
 .farm-link-card { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 8px; min-width: 0; min-height: 55px; padding: 8px; border: 1px solid var(--farm-line); border-radius: 11px; background: var(--farm-raised); text-align: left; }
-.farm-link-card:hover { border-color: var(--farm-accent); }
 .farm-link-card strong, .farm-link-card small { display: block; line-height: 1.35; overflow-wrap: anywhere; }
 .farm-link-card strong { font-size: 12px; }
 .farm-link-card small, .farm-link-card > svg { color: var(--farm-muted); font-size: 11px; }
@@ -281,7 +304,7 @@
 .farm-segments button { flex: 1; min-height: 38px; padding-inline: 6px; border-radius: 7px; color: var(--farm-muted); font-size: 12px; }
 .farm-segments button[aria-pressed="true"] { color: var(--farm-accent-ink); background: color-mix(in srgb, var(--farm-accent) 11%, var(--farm-surface)); font-weight: 700; }
 .farm-field { display: grid; gap: 4px; min-width: 0; margin-bottom: 12px; color: var(--farm-muted); font-size: 11px; }
-.farm-field select, .farm-search { width: 100%; min-height: 40px; border: 1px solid var(--farm-line); border-radius: 9px; padding-inline: 8px; background: var(--farm-raised); color: var(--farm-text); font-size: 12px; }
+.farm-field select, .farm-silo-field input, .farm-search { width: 100%; min-height: 40px; border: 1px solid var(--farm-line); border-radius: 9px; padding-inline: 8px; background: var(--farm-raised); color: var(--farm-text); font-size: 12px; }
 .farm-search { display: flex; align-items: center; gap: 6px; color: var(--farm-muted); }
 .farm-search input { flex: 1; min-width: 0; min-height: 38px; color: var(--farm-text); }
 .farm-hero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(60px, 33%); gap: 8px; align-items: center; padding-bottom: 16px; }
@@ -307,6 +330,46 @@
 .farm-reading:hover, .farm-reading[aria-expanded="true"] { background: var(--farm-raised); }
 .farm-reading > svg { color: var(--farm-accent-ink); }
 .farm-reading strong { font-variant-numeric: tabular-nums; text-align: right; }
+.farm-dashboard .farm-layout [data-weather-readings] .farm-reading {
+   color: #b2b3b8;
+
+   > svg { color: inherit; }
+   &::after { content: none; }
+   &:is(:hover, [aria-expanded="true"]) {
+      background: linear-gradient(90deg, #253631, #242a26);
+   }
+   &[aria-expanded="true"] { color: #fff; }
+   &[aria-expanded="true"]::after {
+      content: "";
+      inset: 0;
+      padding: 0;
+      background: linear-gradient(90deg, var(--farm-logo-mint), var(--farm-logo-lime)) top / 100% 2px no-repeat,
+         linear-gradient(90deg, var(--farm-logo-mint), var(--farm-logo-lime)) bottom / 100% 2px no-repeat;
+      mask: none;
+   }
+}
+.farm-dashboard[data-theme="light"] [data-weather-readings] { background: #1d1d20; }
+.farm-layout [data-weather-value="normal"] { color: #8ddbc4; }
+.farm-layout [data-weather-value="water"] { color: #8ac9ef; }
+.farm-layout [data-weather-value="warm"] { color: #f0cc91; }
+.farm-layout [data-weather-value="hot"] { color: #ff7979; }
+.farm-dashboard[data-theme="light"] .farm-primary[data-weather-value="normal"] { color: #326e5d; }
+.farm-dashboard[data-theme="light"] .farm-primary[data-weather-value="water"] { color: #2676a1; }
+.farm-dashboard[data-theme="light"] .farm-primary[data-weather-value="warm"] { color: #885512; }
+.farm-dashboard[data-theme="light"] .farm-primary[data-weather-value="hot"] { color: #c83b3b; }
+.farm-primary[data-weather-value] > small { color: inherit; }
+.farm-live-value { font-variant-numeric: tabular-nums; }
+.farm-value-counter { display: inline-grid; justify-items: end; overflow: clip; white-space: nowrap; }
+.farm-value-counter > span { grid-area: 1 / 1; }
+.farm-dashboard :is([data-weather-value], .farm-air-summary-state, .farm-air-summary-art, .farm-air-measurement, .farm-metric-number strong) {
+   transition: color var(--farm-data-motion) ease-out;
+}
+.farm-metric-visual[data-state="warning"] .farm-metric-number strong { color: var(--farm-warning); }
+.farm-metric-visual[data-state="critical"] .farm-metric-number strong { color: #eb5353; }
+.farm-dashboard[data-theme="light"] .farm-metric-visual[data-state="critical"] .farm-metric-number strong { color: #c83b3b; }
+.farm-notification-count, .farm-event, .farm-event > .farm-icon-tile, .farm-event .farm-badge {
+   transition: color var(--farm-motion) ease-out, background-color var(--farm-motion) ease-out, border-color var(--farm-motion) ease-out;
+}
 .farm-context { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; padding-block: 9px; }
 .farm-context p { margin: 0; }
 .farm-context > span { display: flex; align-items: center; gap: 4px; flex: none; font-variant-numeric: tabular-nums; }
@@ -324,12 +387,17 @@
 .farm-history-legend span + span::before { background: var(--farm-cool); }
 .farm-metric-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .farm-metric-visual { position: relative; isolation: isolate; display: grid; align-content: start; gap: 5px; min-width: 0; min-height: 106px; padding: 10px; overflow: hidden; border: 1px solid var(--farm-line); border-radius: 12px; background: var(--farm-raised); color: var(--farm-text); text-align: left; }
-.farm-metric-visual:hover, .farm-metric-visual[aria-expanded="true"] { border-color: var(--farm-accent); }
+.farm-metric-visual[aria-expanded="true"] { border-color: var(--farm-accent); }
 .farm-metric-visual[data-gauge="true"] { justify-items: center; align-content: center; text-align: center; }
-.farm-metric-visual[data-metric="water"] { --meter-color: var(--farm-cool); }
-.farm-metric-visual[data-metric="corn"] { --meter-color: var(--farm-grain); }
+.farm-metric-visual[data-metric="water"] { --meter-color: var(--farm-reserve-tone, var(--farm-cool)); }
+.farm-metric-visual[data-metric="corn"] { --meter-color: var(--farm-reserve-tone, var(--farm-grain)); }
+.farm-metric-visual[data-reserve-state]:not([data-reserve-state="normal"]) .farm-metric-number > :is(strong, small) {
+   color: var(--farm-reserve-tone);
+}
+.farm-metric-visual[data-reserve-state] .farm-metric-number small { transition: color var(--farm-data-motion) ease; }
 .farm-metric-name { display: flex; align-items: start; gap: 5px; min-height: 1.35em; color: var(--farm-muted); font-size: 11px; line-height: 1.3; }
 .farm-metric-name svg { flex: none; color: var(--farm-accent-ink); }
+.farm-metric-name .farm-silo-priority svg { color: inherit; }
 .farm-metric-number { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px; font-variant-numeric: tabular-nums; }
 .farm-metric-number strong { font-size: clamp(20px, 5.8cqw, 30px); line-height: 1.1; letter-spacing: -.045em; }
 .farm-metric-number small, .farm-metric-equivalent { color: var(--farm-muted); font-size: 10px; }
@@ -349,9 +417,9 @@
 .farm-level-art > * { grid-area: 1 / 1; }
 .farm-level-art > svg:first-child { width: 100%; height: 100%; }
 .farm-level-track { stroke: color-mix(in srgb, var(--meter-color) 19%, var(--farm-raised)); }
-.farm-level-ring { stroke: var(--meter-color); stroke-dasharray: 100; stroke-dashoffset: calc(100 - var(--metric-level)); transition: stroke-dashoffset var(--farm-motion) ease-out; }
+.farm-level-ring { stroke: var(--meter-color); stroke-dasharray: 100; stroke-dashoffset: calc(100 - var(--metric-level)); transition: stroke-dashoffset var(--farm-data-motion) ease-out, stroke var(--farm-data-motion) ease-out; }
 .farm-level-core { fill: color-mix(in srgb, var(--meter-color) 12%, var(--farm-surface)); }
-.farm-level-fill { fill: var(--meter-color); opacity: .34; transform: translateY(var(--metric-empty)); transition: transform var(--farm-motion) ease-out; }
+.farm-level-fill { fill: var(--meter-color); opacity: .34; transform: translateY(var(--metric-empty)); transition: transform var(--farm-data-motion) ease-out, fill var(--farm-data-motion) ease-out; }
 .farm-level-fill path { animation: farm-level-wave 3s ease-in-out infinite alternate; }
 .farm-hero[data-weather="true"] { grid-template-columns: minmax(0, 1fr); gap: 12px; }
 .farm-weather-card { position: relative; isolation: isolate; min-height: 108px; overflow: hidden; padding: 12px; border: 1px solid var(--farm-line); border-radius: 12px; background: radial-gradient(ellipse at 94% 45%, color-mix(in srgb, var(--weather-accent) 14%, var(--farm-raised)), var(--farm-raised) 70%); }
@@ -384,14 +452,25 @@
 .farm-header-weather .story-weather-art { position: relative; inset: auto; order: -1; flex: none; display: block; width: 58.9px; height: 58.9px; margin-block: -4.45px; max-width: none; translate: none; }
 .farm-camera-panel { padding: 16px; margin-bottom: 12px; }
 .farm-camera-picker { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin-bottom: 10px; }
+.farm-corral-picker { grid-template-columns: repeat(3, minmax(0, 1fr)); margin-bottom: 16px; }
 .farm-camera-picker button {
    position: relative; display: grid; place-items: center; width: 100%; min-width: 0; aspect-ratio: 1;
    grid-template-rows: minmax(0, 1fr) auto;
    padding: 0; overflow: hidden; border: 1px solid var(--farm-line); border-radius: 8px; background: var(--farm-surface);
 }
-.farm-camera-picker button:is(:hover, [aria-pressed="true"]) { border-color: var(--farm-accent); }
+.farm-camera-picker button:enabled:is(:hover, [aria-pressed="true"]) { border-color: var(--farm-accent); }
+.farm-camera-show-all {
+   display: block; min-height: 36px; margin-bottom: 6px; padding-inline: 4px;
+   border: 0; background: transparent; color: var(--farm-muted); font-size: 12px; cursor: pointer;
+}
+.farm-camera-show-all:is(:hover, :focus-visible) { text-decoration: underline; }
+.farm-camera-show-all:focus-visible { outline: none; }
+.farm-camera-extra button:disabled { filter: grayscale(1); cursor: default; }
+.farm-camera-extra img { object-fit: cover; }
 .farm-camera-thumbnail { position: relative; isolation: isolate; display: block; width: 100%; aspect-ratio: 16 / 9; }
 .farm-camera-thumbnail img { display: block; width: 100%; height: 100%; }
+.farm-corral-picker button { aspect-ratio: auto; gap: 4px; }
+.farm-corral-picker .farm-camera-thumbnail img { object-fit: cover; }
 .farm-camera-day { filter: brightness(var(--camera-exposure)); }
 .farm-camera-thumbnail::after {
    position: absolute; inset: 0; content: ""; pointer-events: none;
@@ -441,13 +520,17 @@
 
 /* The content theme is scoped below the header to preserve its appearance. */
 .farm-layout {
+   --farm-selected-wash: linear-gradient(140deg, color-mix(in srgb, var(--farm-logo-mint) 14%, transparent),
+      color-mix(in srgb, var(--farm-logo-lime) 9%, transparent));
+   --farm-selected-border: color-mix(in srgb, var(--farm-logo-mint) 32%, transparent);
+   --farm-selected-shadow: inset 0 1px 0 #ffffff14, 0 0 12px color-mix(in srgb, var(--farm-logo-mint) 12%, transparent),
+      0 0 20px color-mix(in srgb, var(--farm-logo-lime) 7%, transparent);
    --farm-glass: #ffffff07;
    --farm-glass-end: #ffffff02;
    --farm-glass-line: #ffffff21;
    --farm-glass-highlight: #ffffff0a;
    --farm-glass-shadow: #00000014;
    --farm-control: #ffffff07;
-   --farm-button-ink: #10241d;
    --farm-card-glow: linear-gradient(transparent, transparent);
    font-family: "Inter", "Segoe UI", system-ui, sans-serif;
    font-size: 13px;
@@ -478,7 +561,6 @@
    --farm-glass-highlight: #ffffffbd;
    --farm-glass-shadow: #47405f06;
    --farm-control: #ffffff6b;
-   --farm-button-ink: #ffffff;
    background:
       radial-gradient(ellipse at 100% 0, #c3b1ee38, transparent 60%),
       radial-gradient(ellipse at 0 48%, #b8e2d52b, transparent 65%),
@@ -530,7 +612,7 @@
 }
 .farm-kpi { min-height: 132px; padding: 15px; gap: 9px; }
 .farm-layout :is(.farm-kpi, .farm-link-card):nth-child(even) { animation-delay: -18s; }
-.farm-layout :is(.farm-kpi[data-active="true"], .farm-segments button[aria-pressed="true"]) {
+.farm-layout .farm-kpi[data-active="true"] {
    border-color: color-mix(in srgb, var(--farm-accent) 38%, var(--farm-glass-line));
    background: var(--farm-card-glow), linear-gradient(145deg, color-mix(in srgb, var(--farm-accent) 12%, var(--farm-glass)), var(--farm-glass-end));
 }
@@ -574,7 +656,18 @@
    backdrop-filter: none;
 }
 .farm-layout .farm-monitor-detail :is(.farm-history, .farm-weather-card)::after { content: none; }
-.farm-layout .farm-metric-visual:is(:hover, [aria-expanded="true"]) { border-color: var(--farm-accent); }
+.farm-layout .farm-hero[data-weather="true"] {
+   position: relative; display: flex; align-items: center; min-height: 108px; padding-bottom: 16px;
+}
+.farm-hero[data-weather="true"] > .farm-hero-copy { position: relative; z-index: 1; width: 60%; }
+.farm-layout .farm-hero[data-weather="true"] > .farm-weather-card {
+   position: absolute; inset: 0 0 16px; min-height: 0; padding: 0; border: 0; border-radius: 0; background: transparent;
+}
+.farm-hero[data-weather="true"] .farm-weather-card .story-weather-copy { display: none; }
+.farm-hero[data-weather="true"] .farm-status { color: var(--farm-text); font-weight: 400; }
+.farm-hero[data-weather="true"] .farm-status::before { content: none; }
+.farm-hero[data-weather="true"] .farm-weather-card .story-weather-art { width: 38.7%; max-width: 140.4px; }
+.farm-layout .farm-metric-visual[aria-expanded="true"] { border-color: var(--farm-accent); }
 .farm-camera-panel .farm-control-switch, .farm-control-panel > button + .farm-control-switch { margin-block: 12px; }
 .farm-motion-schedule { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .farm-motion-schedule input { min-width: 0; min-height: 40px; padding-inline: 8px; border: 1px solid var(--farm-line); border-radius: 9px; background: var(--farm-surface); color: var(--farm-text); }
@@ -589,7 +682,7 @@
    background: var(--farm-card-glow), linear-gradient(145deg, #c9343e14, var(--farm-glass-end));
 }
 .farm-setting { padding: 12px; min-height: 58px; }
-.farm-field select, .farm-search, .farm-profile-form input, .farm-profile-recovery input {
+.farm-field select, .farm-silo-field input, .farm-search, .farm-profile-form input, .farm-profile-recovery input {
    min-height: 44px; padding-inline: 13px; border-color: var(--farm-glass-line);
    border-radius: 14px; background: var(--farm-control);
 }
@@ -598,18 +691,16 @@
    min-height: 44px; padding: 9px 17px; border: 1px solid var(--farm-glass-line);
    border-radius: 99px; background: linear-gradient(145deg, var(--farm-glass), var(--farm-control));
    color: var(--farm-text); font-size: 12px; font-weight: 500;
-   box-shadow: inset 0 1px 0 var(--farm-glass-highlight);
+   box-shadow: inset 0 1px 2px var(--farm-glass-highlight), 0 3px 10px var(--farm-glass-shadow);
 }
 .farm-layout :is(.farm-button-primary, .farm-profile-save button[type="submit"]) {
-   border-color: color-mix(in srgb, var(--farm-accent) 72%, transparent);
-   background: var(--farm-action-background, linear-gradient(135deg, color-mix(in srgb, var(--farm-accent) 82%, white), var(--farm-accent)));
-   color: var(--farm-button-ink); font-weight: 600;
+   font-weight: 600;
 }
 .farm-layout :is(.farm-kpi, .farm-link-card, .farm-button, .farm-segments button, .farm-nav button) {
    transition: border-color 160ms ease, background-color 160ms ease, box-shadow 160ms ease;
 }
 @media (hover: hover) {
-   .farm-layout :is(.farm-kpi, .farm-link-card, .farm-button, .farm-profile-edit):hover {
+   .farm-layout :is(.farm-button, .farm-profile-edit):hover {
       border-color: color-mix(in srgb, var(--farm-accent) 45%, var(--farm-glass-line));
       box-shadow: inset 0 1px 0 var(--farm-glass-highlight), 0 5px 20px var(--farm-glass-shadow);
    }
@@ -685,8 +776,8 @@
    border-radius: 0 0 6px 6px;
    pointer-events: none;
    transition: transform 300ms cubic-bezier(.22, 1, .36, 1), opacity 180ms ease;
-   background: linear-gradient(90deg, var(--farm-seafoam), var(--farm-logo-lime));
-   box-shadow: 0 2px 8px color-mix(in srgb, var(--farm-logo-lime) 35%, transparent);
+   background: linear-gradient(90deg, var(--farm-nav-start), var(--farm-nav-end));
+   box-shadow: 0 2px 8px color-mix(in srgb, var(--farm-action-end) 35%, transparent);
 }
 @media (prefers-reduced-motion: reduce) {
    .farm-layout .farm-nav button, .farm-nav-indicator { transition: none; }
@@ -731,7 +822,7 @@
 .farm-nav button.farm-nav-home img { width: 36px; height: 36px; object-fit: contain; }
 .farm-nav-home-label { align-self: end; margin-top: 23px; }
 .farm-nav[data-severity] .farm-nav-home-circle,
-.farm-nav button.farm-nav-home:is(:hover, :focus-visible) .farm-nav-home-circle {
+.farm-nav button.farm-nav-home:is([aria-current="page"], :hover, :focus-visible) .farm-nav-home-circle {
    border-color: color-mix(in srgb, var(--farm-nav-start) 32%, transparent);
    box-shadow: inset 0 1px 0 #ffffff14, 0 0 12px color-mix(in srgb, var(--farm-nav-start) 12%, transparent), 0 0 20px color-mix(in srgb, var(--farm-nav-end) 7%, transparent);
 }
@@ -739,7 +830,7 @@
 .farm-nav[data-severity] .farm-nav-home-circle::before,
 .farm-nav[data-severity] .farm-nav-home-circle .farm-profile-trail,
 .farm-nav button.farm-nav-home:is(:hover, :focus-visible) .farm-nav-home-circle::before,
-.farm-nav button.farm-nav-home:is(:hover, :focus-visible) .farm-profile-trail { opacity: 1; }
+.farm-nav button.farm-nav-home:is([aria-current="page"], :hover, :focus-visible) .farm-profile-trail { opacity: 1; }
 .farm-profile-intro { padding-inline: 4px; }
 .farm-profile-intro h2 { font-weight: 500; letter-spacing: -.04em; }
 .farm-profile-form { margin-top: 18px; padding: 18px; }
@@ -818,20 +909,22 @@
 :where(.farm-dashboard button:enabled) {
    position: relative;
 }
-.farm-dashboard :is(.farm-setting, button:where(:enabled:not(.farm-nav button))) {
+.farm-dashboard button:where(:enabled:not(.farm-nav button, .farm-camera-show-all)) {
+   --farm-interaction-rim: initial;
+   --farm-glow-start: var(--farm-logo-mint);
+   --farm-glow-end: var(--farm-logo-lime);
+   --farm-glow-highlight: transparent;
    --farm-glow-fill: radial-gradient(180px circle at var(--farm-glow-x, 50%) var(--farm-glow-y, 50%),
-      color-mix(in srgb, var(--farm-logo-mint) 10%, transparent), transparent 80%),
-      linear-gradient(135deg, color-mix(in srgb, var(--farm-logo-mint) 4%, transparent),
-      color-mix(in srgb, var(--farm-logo-lime) 3%, transparent));
+      color-mix(in srgb, var(--farm-glow-start) 10%, transparent), transparent 80%),
+      linear-gradient(135deg, color-mix(in srgb, var(--farm-glow-start) 4%, transparent),
+      color-mix(in srgb, var(--farm-glow-end) 3%, transparent));
    --farm-glow-rim: radial-gradient(120px circle at var(--farm-glow-x, 50%) var(--farm-glow-y, 50%),
       var(--farm-glow-highlight, transparent), transparent 85%),
-      conic-gradient(from var(--farm-glow-angle, 0deg), transparent 0deg 230deg,
-      var(--farm-glow-trail, transparent) 300deg, var(--farm-glow-highlight, transparent) 359deg, transparent 360deg),
-      linear-gradient(135deg, color-mix(in srgb, var(--farm-logo-mint) 80%, transparent),
-      color-mix(in srgb, var(--farm-logo-lime) 65%, transparent));
+      linear-gradient(135deg, color-mix(in srgb, var(--farm-glow-start) 80%, transparent),
+      color-mix(in srgb, var(--farm-glow-end) 65%, transparent));
 }
-.farm-dashboard :is(.farm-setting, button:where(:enabled:not(.farm-nav button)))::before,
-.farm-dashboard :is(.farm-setting, button:where(:enabled:not(.farm-nav button)))::after {
+.farm-dashboard button:where(:enabled:not(.farm-nav button, .farm-camera-show-all))::before,
+.farm-dashboard button:where(:enabled:not(.farm-nav button, .farm-camera-show-all))::after {
    content: "";
    position: absolute;
    inset: 0;
@@ -839,12 +932,12 @@
    border-radius: inherit;
    pointer-events: none;
 }
-.farm-dashboard :is(.farm-setting, button:where(:enabled:not(.farm-nav button)))::before {
+.farm-dashboard button:where(:enabled:not(.farm-nav button, .farm-camera-show-all))::before {
    background: var(--farm-glow-fill);
    opacity: var(--farm-glow-opacity, 0);
    transition: opacity 200ms ease;
 }
-.farm-dashboard :is(.farm-setting, button:where(:enabled:not(.farm-nav button)))::after {
+.farm-dashboard button:where(:enabled:not(.farm-nav button, .farm-camera-show-all))::after {
    padding: 1px;
    background: var(--farm-interaction-rim, var(--farm-rest-rim, transparent));
    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
@@ -852,29 +945,160 @@
    -webkit-mask-composite: xor;
    mask-composite: exclude;
 }
-.farm-dashboard button:enabled:not(:where(.farm-nav button)):is([aria-current="page"], [aria-pressed="true"], [aria-expanded="true"], :focus-visible, :active),
-.farm-dashboard .farm-setting:has(input:is(:checked, :focus-visible)) {
+.farm-dashboard button:enabled:not(:where(.farm-nav button, .farm-camera-show-all)):is([aria-current="page"], [aria-pressed="true"], [aria-expanded="true"], :focus-visible, :active) {
    --farm-glow-opacity: .75;
    --farm-interaction-rim: var(--farm-glow-rim);
    --farm-interaction-ink: var(--farm-accent-ink);
-   --farm-action-background: var(--farm-raised);
    color: var(--farm-interaction-ink);
 }
 @media (hover: hover) {
-   .farm-dashboard :is(button:enabled:not(:where(.farm-nav button)), .farm-setting):hover {
+   .farm-dashboard button:enabled:not(:where(.farm-nav button, .farm-camera-show-all)):hover {
       --farm-glow-opacity: 1;
       --farm-interaction-rim: var(--farm-glow-rim);
       --farm-glow-highlight: color-mix(in srgb, var(--farm-logo-lime) 70%, white);
-      --farm-glow-trail: color-mix(in srgb, var(--farm-logo-mint) 70%, transparent);
+   }
+   .farm-dashboard .farm-layout :is(.farm-operation-card, .farm-link-card, .farm-kpi,
+      .farm-metric-visual, .farm-setting, .farm-history, .farm-weather-card, .farm-event,
+      .farm-report-stats > div, .farm-air-reference):not(:where(.farm-hero[data-weather="true"] .farm-weather-card)) {
+      --farm-card-hover-start: var(--farm-logo-mint);
+      --farm-card-hover-end: var(--farm-logo-lime);
+      position: relative;
+      isolation: isolate;
+      transition: --farm-problem-color 320ms ease, border-color 320ms ease, box-shadow 320ms ease;
+
+      &.farm-setting:not(:has(input:checked)) {
+         --farm-card-hover-start: var(--farm-card-hover-gray);
+         --farm-card-hover-end: var(--farm-card-hover-gray);
+      }
+      &:hover {
+         --farm-interaction-rim: transparent;
+         border-color: color-mix(in srgb, var(--farm-card-hover-start) 32%, transparent);
+         box-shadow: inset 0 1px 0 #ffffff14, 0 0 12px color-mix(in srgb, var(--farm-card-hover-start) 12%, transparent),
+            0 0 20px color-mix(in srgb, var(--farm-card-hover-end) 7%, transparent);
+      }
+      &::before {
+         content: "";
+         position: absolute;
+         inset: 0;
+         z-index: -1;
+         border-radius: inherit;
+         background: linear-gradient(140deg, color-mix(in srgb, var(--farm-card-hover-start) 14%, transparent),
+            color-mix(in srgb, var(--farm-card-hover-end) 9%, transparent));
+         opacity: 0;
+         pointer-events: none;
+         transition: opacity 320ms ease;
+      }
+      &:hover::before { opacity: 1; }
    }
 }
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
-   .farm-dashboard :is(button:enabled:not(:where(.farm-nav button)), .farm-setting):hover {
+   .farm-dashboard button:enabled:not(:where(.farm-nav button)):hover {
       --farm-glow-x: var(--pointer-glow-x, 50%);
       --farm-glow-y: var(--pointer-glow-y, 50%);
-      --farm-glow-angle: var(--pointer-glow-angle, 0deg);
    }
 }
+
+/* Follow the farm emblem's glass and border glow while retaining each button's shape. */
+.farm-dashboard .farm-layout :is(
+   :is(.farm-monitor-areas, .farm-segments, .farm-camera-picker) button,
+   .farm-button, .farm-control-reset, .farm-profile-edit, .farm-profile-save button, .farm-profile-recovery button
+) {
+   --farm-button-glow: 0;
+   position: relative;
+   isolation: isolate;
+   color: var(--farm-text);
+   border: 1px solid var(--farm-glass-line);
+   background: linear-gradient(140deg, #ffffff1a, #ffffff05);
+   box-shadow: inset 0 1px 0 #ffffff0a, 0 3px 10px #00000014;
+   transition: border-color 320ms ease, box-shadow 320ms ease;
+   &:enabled::after { content: none; }
+}
+
+.farm-dashboard .farm-layout :is(
+   :is(.farm-monitor-areas, .farm-segments, .farm-camera-picker) button:enabled,
+   :is(.farm-button, .farm-control-reset, .farm-profile-edit, .farm-profile-save button, .farm-profile-recovery button):enabled,
+   .farm-search
+) {
+   &::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      z-index: -1;
+      border-radius: inherit;
+      pointer-events: none;
+      opacity: var(--farm-button-glow);
+      transition: opacity 320ms ease;
+      background: var(--farm-selected-wash);
+   }
+   &:is([aria-pressed="true"], [aria-expanded="true"], :focus-visible, :active, :hover, :focus-within) {
+      --farm-button-glow: 1;
+      border-color: var(--farm-selected-border);
+      box-shadow: var(--farm-selected-shadow);
+   }
+}
+
+.farm-dashboard .farm-layout .farm-search {
+   --farm-button-glow: 0;
+   position: relative;
+   isolation: isolate;
+   transition: border-color 320ms ease, box-shadow 320ms ease;
+
+   &:is(:hover, :focus-within) { color: var(--farm-text); }
+   &:has(input:focus-visible) { outline: 2px solid var(--farm-accent); outline-offset: -2px; }
+   & input:focus { outline: none; }
+}
+
+.farm-dashboard .farm-layout .farm-setting {
+   color: var(--farm-muted);
+   border-color: var(--farm-glass-line);
+}
+.farm-dashboard .farm-layout .farm-setting:has(input:checked) {
+   isolation: isolate;
+   color: #fff;
+   border-color: var(--farm-selected-border);
+   box-shadow: var(--farm-selected-shadow);
+
+   & .farm-icon-tile { color: inherit; }
+
+   &::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      z-index: -1;
+      border-radius: inherit;
+      background: var(--farm-selected-wash);
+      opacity: 1;
+      pointer-events: none;
+   }
+}
+
+@property --farm-button-trail-angle { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
+@keyframes farm-button-trail { to { --farm-button-trail-angle: 360deg; } }
+
+.farm-dashboard .farm-layout :is(
+   :is(.farm-monitor-areas, .farm-segments, .farm-camera-picker) button[aria-pressed="true"]:enabled,
+   .farm-history-toggle:enabled:is(:hover, [aria-expanded="true"], :active),
+   .farm-setting:has(input:checked:enabled)
+)::after {
+   content: "";
+   position: absolute;
+   inset: -1px;
+   z-index: 1;
+   padding: 2px;
+   border-radius: inherit;
+   pointer-events: none;
+   mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+   mask-composite: exclude;
+   background: conic-gradient(from var(--farm-button-trail-angle), transparent 0deg 150deg,
+      color-mix(in srgb, var(--farm-logo-mint) 3%, transparent) 185deg,
+      color-mix(in srgb, var(--farm-logo-mint) 13%, transparent) 230deg,
+      color-mix(in srgb, var(--farm-logo-mint) 38%, transparent) 285deg,
+      color-mix(in srgb, var(--farm-logo-lime) 72%, transparent) 342deg,
+      var(--farm-logo-lime) 354deg, transparent 360deg);
+   animation: farm-button-trail 10s linear infinite;
+}
+.farm-dashboard .farm-layout .farm-camera-picker button[aria-pressed="true"]:enabled::after { inset: 0; }
+
 @media (prefers-reduced-motion: reduce) {
-   .farm-dashboard *, .farm-dashboard *::before { animation: none !important; transition: none !important; }
+   .farm-dashboard *, .farm-dashboard *::before, .farm-dashboard *::after { animation: none !important; transition: none !important; }
 }

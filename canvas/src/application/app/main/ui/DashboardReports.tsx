@@ -3,6 +3,8 @@ import { Download } from "lucide-react";
 import { dashboard, type DashboardScenario, type MetricId } from "../config/dashboard";
 import { formatHistoryTime, formatReading, readingHistory, reportReading, type farmSnapshots } from "../data/dashboardSnapshot";
 
+import LiveValue from "./LiveValue";
+
 const ReadingHistory = lazy(() => import("./ReadingHistory"));
 
 interface DashboardReportsProps {
@@ -53,10 +55,10 @@ export default function DashboardReports({ active, snapshots, initialMetric }: D
       </div>
       <div className="farm-report-stats" aria-label="Resumen del período">
          {[["Mínimo", Math.min(...values)], ["Promedio", average], ["Máximo", Math.max(...values)]].map(([label, value]) => <div key={label}>
-            <span>{label}</span><strong>{formatReading(Number(value))} <small>{reading.unit}</small></strong>
+            <span>{label}</span><strong><LiveValue key={reading.id} value={Number(value)} /> <small>{reading.unit}</small></strong>
          </div>)}
       </div>
-      <Suspense fallback={<p role="status">Cargando historial…</p>}><ReadingHistory reading={reading} minute={minute} hours={hours} baseline={baseline} /></Suspense>
+      <Suspense fallback={<p role="status">Cargando historial…</p>}><ReadingHistory key={reading.id} reading={reading} minute={minute} hours={hours} baseline={baseline} /></Suspense>
       <div className="farm-report-footer">
          <button type="button" className="farm-button farm-button-primary" onClick={download}><Download size={16} aria-hidden="true" />Descargar CSV</button>
       </div>
