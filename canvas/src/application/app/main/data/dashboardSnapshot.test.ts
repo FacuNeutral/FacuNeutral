@@ -1,11 +1,27 @@
 import { describe, expect, it } from "vitest";
 import { dashboard } from "../config/dashboard";
-import { dashboardSnapshot, farmAlerts, recoveredAlertScenarios, reserveState, type DashboardTelemetry } from "./dashboardSnapshot";
+import { airScenarioClimate, airReadingLevel, airState, dashboardSnapshot, farmAlerts, recoveredAlertScenarios, reserveState, type DashboardTelemetry } from "./dashboardSnapshot";
 
 const normal: DashboardTelemetry = {
    weather: "clear", wind: "off", thermal: "off", carried: false, rescued: true,
    supply: { corn: 100, water: 100 },
 };
+
+it("cools the air scenario without changing other scenarios or adding heat notifications", () => {
+   const detect = airScenarioClimate("detect", 100);
+   expect(detect).toEqual({ temperature: 25.2, humidity: 48, feelsLike: 25.2, indoorTemperature: 30, indoorHumidity: 75, indoorFeelsLike: 35 });
+   expect(airScenarioClimate("respond", dashboard.simulation.air.coolingSeconds / 2)).toMatchObject({ temperature: 26.5, humidity: 48, indoorTemperature: 28.8, indoorHumidity: 62.5, indoorFeelsLike: 30.5 });
+   expect(airScenarioClimate("respond", 100)).toEqual(dashboard.simulation.air.climate.respond);
+   const telemetry = { ...normal, airClimate: detect };
+   const snapshot = dashboardSnapshot("air-quality", "detect", telemetry);
+   const temperature = snapshot.readings.find(reading => reading.id === "indoorTemperature")!;
+   expect(airState(airReadingLevel(temperature).level)).toBe("critical");
+   expect(farmAlerts("air-quality", snapshot, telemetry, "detect")).toEqual(farmAlerts("air-quality", snapshot, normal, "detect"));
+   expect(dashboardSnapshot("storm", "detect", telemetry).readings.find(reading => reading.id === "temperature")?.value).toBe(25.2);
+   expect(dashboardSnapshot("storm", "detect", normal).readings.find(reading => reading.id === "temperature")?.value).toBe(dashboard.simulation.weather.clear.temperature);
+   const cooled = dashboardSnapshot("air-quality", "respond", { ...normal, airClimate: airScenarioClimate("respond", 100) });
+   expect(airState(airReadingLevel(cooled.readings.find(reading => reading.id === "indoorTemperature")!).level)).toBe("normal");
+});
 
 function events(scenario: Parameters<typeof dashboardSnapshot>[0], changes: Partial<DashboardTelemetry> = {}) {
    const telemetry = { ...normal, ...changes };
@@ -14,6 +30,14 @@ function events(scenario: Parameters<typeof dashboardSnapshot>[0], changes: Part
 
 it("marks reserves below 40% as warning and at or below 15% as critical", () => {
    expect([40, 39.9, 15.1, 15, 0].map(reserveState)).toEqual(["normal", "warning", "warning", "critical", "critical"]);
+});
+
+it("marks indoor and outdoor humidity yellow from 60% and red from 80%", () => {
+   for (const scenario of ["air-quality", "storm"] as const) {
+      const reading = dashboardSnapshot(scenario, "", normal).readings.find(item => item.id === "indoorHumidity" || item.id === "humidity")!;
+      expect([50, 59.9, 60, 75, 79.9, 80, 100].map(value => airState(airReadingLevel({ ...reading, value }).level)))
+         .toEqual(["normal", "normal", "warning", "warning", "warning", "critical", "critical"]);
+   }
 });
 
 it("marks only the two garden silos important by default", () => {

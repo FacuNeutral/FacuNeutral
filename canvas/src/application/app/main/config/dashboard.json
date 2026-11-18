@@ -22,6 +22,10 @@
     "corn": { "label": "Alimento", "unit": "%", "baseline": [66, 56, 36, 18, 6] },
     "temperature": { "label": "Temperatura exterior", "unit": "°C", "baseline": [17, 19, 22, 21, 20] },
     "humidity": { "label": "Humedad exterior", "unit": "%", "baseline": [65, 72, 69, 61, 66] },
+    "feelsLike": { "label": "Sensación térmica exterior", "unit": "°C", "baseline": [17, 19, 22, 21, 20] },
+    "indoorTemperature": { "label": "Temperatura interior", "unit": "°C", "baseline": [27, 27.5, 28, 29, 30] },
+    "indoorHumidity": { "label": "Humedad interior", "unit": "%", "baseline": [50, 55, 60, 70, 75] },
+    "indoorFeelsLike": { "label": "Sensación térmica interior", "unit": "°C", "baseline": [26, 28, 30, 33, 35] },
     "wind": { "label": "Viento", "unit": "km/h", "baseline": [10, 9, 14, 19, 26] },
     "gusts": { "label": "Ráfagas", "unit": "km/h", "baseline": [16, 15, 22, 30, 35] },
     "rain": { "label": "Lluvia en 1 h", "unit": "mm", "baseline": [0, 0, 0, 0, 0] },
@@ -39,8 +43,8 @@
   "scenarios": {
     "system": { "title": "Red de monitoreo", "zone": "Punto de acceso · Granja", "metrics": ["online", "signal", "latency"] },
     "supplies": { "title": "Suministros", "zone": "Silos · Granja", "metrics": ["water", "corn"] },
-    "storm": { "title": "Clima exterior", "zone": "Estación de la granja", "metrics": ["temperature", "humidity", "wind", "gusts", "rain"] },
-    "air-quality": { "title": "Calidad del aire", "zone": "Sensor ambiental · Galpón 01", "metrics": ["ammonia", "oxygen", "carbonDioxide", "carbonMonoxide", "particles", "airSpeed"] },
+    "storm": { "title": "Clima exterior", "zone": "Estación de la granja", "metrics": ["temperature", "humidity", "feelsLike", "wind", "gusts", "rain"] },
+    "air-quality": { "title": "Calidad del aire", "zone": "Sensor ambiental · Galpón 01", "metrics": ["indoorTemperature", "indoorHumidity", "indoorFeelsLike", "ammonia", "oxygen", "carbonDioxide", "carbonMonoxide", "particles", "airSpeed"] },
     "entities": { "title": "Cámara del corral", "zone": "Cámara 01 · Galpón 01", "metrics": ["birds"] }
   },
   "stageFocus": {
@@ -131,7 +135,16 @@
       { "afterHours": 6, "temperatureOffset": -2, "rainChance": 70, "condition": "rainy" }
     ],
     "network": { "online": 24, "signal": -58, "latency": 24 },
-    "air": { "ammonia": 35, "threshold": 25, "particles": 68, "oxygen": 20.7, "carbonDioxide": 0.12, "carbonMonoxide": 2, "airSpeed": { "off": 0.18, "idle": 0.24, "manual": 0.86, "automatic": 1.12 } },
+    "air": {
+      "ammonia": 35, "threshold": 25, "particles": 68, "oxygen": 20.7, "carbonDioxide": 0.12, "carbonMonoxide": 2,
+      "airSpeed": { "off": 0.18, "idle": 0.24, "manual": 0.86, "automatic": 1.12 },
+      "coolingSeconds": 12,
+      "climate": {
+        "detect": { "temperature": 25.2, "humidity": 48, "feelsLike": 25.2, "indoorTemperature": 30, "indoorHumidity": 75, "indoorFeelsLike": 35 },
+        "respond": { "temperature": 26.5, "humidity": 48, "feelsLike": 26.5, "indoorTemperature": 27.6, "indoorHumidity": 50, "indoorFeelsLike": 26 },
+        "reference": { "temperature": 22.4, "humidity": 64, "feelsLike": 22.4, "indoorTemperature": 27.6, "indoorHumidity": 50, "indoorFeelsLike": 26 }
+      }
+    },
     "supplyWarningPercent": 15,
     "weather": {
       "clear": { "label": "Cielo despejado", "temperature": 22.4, "rain": 0, "humidity": 64 },

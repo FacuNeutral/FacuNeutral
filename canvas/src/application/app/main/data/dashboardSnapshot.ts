@@ -1,5 +1,6 @@
 import { dashboard, type DashboardScenario, type DeviceKind, type MetricId, type WeatherCondition, type WindCondition } from "../config/dashboard";
 import { defaultAlertThresholds, type AlertThresholds } from "./farmControls";
+import { sampleSensor, type SensorSample } from "./sensorSampling";
 
 export interface FarmDevice { id: string; kind: DeviceKind; name: string }
 
@@ -14,6 +15,8 @@ interface SupplySilo {
 }
 
 export interface DashboardTelemetry {
+   sample?: SensorSample;
+   airClimate?: ReturnType<typeof airScenarioClimate>;
    weather: WeatherCondition;
    wind: WindCondition;
    deviceCount?: number;
@@ -26,6 +29,20 @@ export interface DashboardTelemetry {
 }
 
 const { simulation, farm, initial } = dashboard;
+
+/** Authored demo readings; outdoor conditions change immediately in stage two. */
+export function airScenarioClimate(step: string, elapsed = 0) {
+   const { detect, respond } = simulation.air.climate;
+   if (step !== "respond") return { ...detect };
+   const progress = Math.max(0, Math.min(1, elapsed / simulation.air.coolingSeconds));
+   const interpolate = (from: number, to: number) => Math.round((from + (to - from) * progress) * 10) / 10;
+   return {
+      ...respond,
+      indoorTemperature: interpolate(detect.indoorTemperature, respond.indoorTemperature),
+      indoorHumidity: interpolate(detect.indoorHumidity, respond.indoorHumidity),
+      indoorFeelsLike: interpolate(detect.indoorFeelsLike, respond.indoorFeelsLike),
+   };
+}
 const sampleSilos: SupplySilo[] = [
    { id: "garden-water", name: "Silo del corral", kind: "water", value: 84, baseline: [93, 92, 90, 88, 86], capacity: 100 },
    { id: "shed-feed", name: "Silo del galpón", kind: "corn", value: 79, baseline: [93, 91, 87, 84, 82], capacity: 25 },
@@ -58,12 +75,14 @@ export function dashboardSnapshot(scenario: DashboardScenario, step: string, tel
    const ammonia = telemetry.ventilation?.ammonia ?? simulation.air.ammonia;
    const threshold = telemetry.ventilation?.threshold ?? simulation.air.threshold;
    const values: Record<MetricId, number> = {
+      ...simulation.air.climate.reference,
       ...simulation.network, ...simulation.production, ...telemetry.supply, wind, gusts, ammonia,
       online: telemetry.deviceCount ?? simulation.network.online,
-      temperature: weather.temperature, humidity: weather.humidity, rain: weather.rain, particles: simulation.air.particles,
+      temperature: weather.temperature, humidity: weather.humidity, feelsLike: weather.temperature, rain: weather.rain, particles: simulation.air.particles,
       oxygen: simulation.air.oxygen, carbonDioxide: simulation.air.carbonDioxide, carbonMonoxide: simulation.air.carbonMonoxide,
       airSpeed: simulation.air.airSpeed[telemetry.ventilation?.mode ?? "off"],
       birds: telemetry.rescued ? farm.flockSize : farm.flockSize - 1,
+      ...telemetry.airClimate,
    };
    const silos = supplySilos(telemetry);
    const lowSupplies = silos.some(silo => belowReserve(silo, thresholds));
@@ -106,7 +125,7 @@ export function dashboardSnapshot(scenario: DashboardScenario, step: string, tel
    };
    const setup = dashboard.scenarios[scenario];
    const readings = setup.metrics.map((id): SensorReading => ({
-      id, value: values[id], ...dashboard.sensors[id],
+      id, value: sampleSensor(id, values[id], telemetry.sample), ...dashboard.sensors[id],
       total: id === "birds" ? farm.flockSize : id === "online" ? values.online : undefined,
       baseline: id === "online" && telemetry.deviceCount !== undefined ? dashboard.sensors[id].baseline.map(value => Math.min(value, values.online)) : dashboard.sensors[id].baseline,
       threshold: id === "ammonia" ? thresholds.ammonia : id === "corn" || id === "water" ? thresholds[id] : undefined,
@@ -114,7 +133,7 @@ export function dashboardSnapshot(scenario: DashboardScenario, step: string, tel
    const supplyReadings: SensorReading[] = scenario === "supplies" ? silos.map(silo => ({
       id: silo.kind, ...dashboard.sensors[silo.kind],
       silo: { id: silo.id, name: silo.name, capacity: silo.capacity, important: silo.important ?? false },
-      value: silo.value, baseline: silo.baseline, threshold: thresholds[silo.kind],
+      value: sampleSensor(silo.kind, silo.value, telemetry.sample, silo.id), baseline: silo.baseline, threshold: thresholds[silo.kind],
    })) : readings;
    return { ...setup, ...summaries[scenario], readings: supplyReadings, sampleMinute: initial.clockMinute };
 }
@@ -153,6 +172,13 @@ export function airReadingLevel(reading: DashboardReading): { level: number; ban
    const { oxygen, carbonDioxide, ammoniaCriticalMultiplier, temperature } = simulation.overviewAirBands;
    const { value, id } = reading;
    switch (id) {
+      case "indoorTemperature":
+         return { level: airRisk(value, 28, 30), banded: true };
+      case "indoorHumidity":
+      case "humidity":
+         return { level: airRisk(value, 60, 80), banded: true };
+      case "indoorFeelsLike":
+         return { level: airRisk(value, 28, 35), banded: true };
       case "oxygen":
          return { level: airRisk(-value, -oxygen.warningBelow, -oxygen.criticalBelow), banded: true };
       case "carbonDioxide":
@@ -187,8 +213,13 @@ const referenceSnapshots = Object.fromEntries(dashboardScenarios.map(scenario =>
    return [scenario, { ...snapshot, alert: undefined, detail: "" }];
 })) as Record<DashboardScenario, DashboardSnapshot>;
 
-export function farmSnapshots(active: DashboardScenario, snapshot: DashboardSnapshot, weather?: DashboardSnapshot, thresholds: AlertThresholds = defaultAlertThresholds) {
-   const snapshots = { ...referenceSnapshots, ...(weather ? { storm: weather } : {}), [active]: snapshot };
+export function farmSnapshots(active: DashboardScenario, snapshot: DashboardSnapshot, weather?: DashboardSnapshot, thresholds: AlertThresholds = defaultAlertThresholds, sample?: SensorSample) {
+   const sampledReferences = sample ? Object.fromEntries(dashboardScenarios.map(area => [area, {
+      ...referenceSnapshots[area], readings: referenceSnapshots[area].readings.map(reading => ({
+         ...reading, value: sampleSensor(reading.id, reading.value, sample, reading.silo?.id ?? reading.id),
+      })),
+   }])) as typeof referenceSnapshots : referenceSnapshots;
+   const snapshots = { ...sampledReferences, ...(weather ? { storm: weather } : {}), [active]: snapshot };
    for (const area of ["supplies", "air-quality"] as const) {
       snapshots[area] = { ...snapshots[area], readings: snapshots[area].readings.map(reading => ({
          ...reading, threshold: reading.id === "water" || reading.id === "corn" ? thresholds[reading.id]

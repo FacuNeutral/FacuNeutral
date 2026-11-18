@@ -4,7 +4,7 @@
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useAnimations, useGLTF } from "@react-three/drei";
-import { useFrame } from "@react-three/fiber";
+import { createPortal, useFrame, useThree } from "@react-three/fiber";
 import { clone } from "three/examples/jsm/utils/SkeletonUtils.js";
 import { Color, LoopOnce, LoopRepeat, MathUtils, Mesh, ShaderChunk, Vector3, type AnimationAction, type Group, type MeshStandardMaterial, type PointLight } from "three";
 import { farmerModelUrl } from "../../../assets/manifest";
@@ -23,7 +23,7 @@ const MODEL_HEIGHT = 2.3;
 const MODEL_YAW = 0;
 const TABLET_BRIGHTNESS = 1.4;
 
-export default function Farmer({ id = "farmer", position = [0, 0, 0], rotationY = 0, scale = ENTITY_GROWTH * 0.85, animation = "idle", poseCycle = 0, herdingSeconds = 1, walkRate = 1, herdingWalkRate = HERDING_WALK_RATE, interactionTime, surface, tabletLightColor = "#e6f2ff", onSelect }: FarmerProps) {
+export default function Farmer({ id = "farmer", position = [0, 0, 0], rotationY = 0, scale = ENTITY_GROWTH * 0.85, animation = "idle", poseCycle = 0, herdingSeconds = 1, walkRate = 1, herdingWalkRate = HERDING_WALK_RATE, interactionTime, surface, tabletLightColor = "#e6f2ff", keepTabletLightMounted = false, onSelect }: FarmerProps) {
    const { scene, animations } = useGLTF(farmerModelUrl);
    const model = useMemo(() => {
       const root = clone(scene);
@@ -41,6 +41,8 @@ export default function Farmer({ id = "farmer", position = [0, 0, 0], rotationY 
    const sack = useRef<Group>(null);
    const heldChicken = useRef<Group>(null);
    const tablet = useRef<Group>(null);
+   const lightScene = useThree(state => state.scene);
+   const lightOffset = useMemo(() => new Vector3(0, .06, 0), []);
    const dashboard = useMemo(() => {
       const texture = createDashboardTexture(false);
       texture.center.set(.5, .5);
@@ -142,6 +144,7 @@ export default function Farmer({ id = "farmer", position = [0, 0, 0], rotationY 
    });
 
    useFrame(({ clock, camera }, delta) => {
+      if (keepTabletLightMounted && tabletLight.current) tabletLight.current.intensity = 0;
       if (baseAnimation === "pour-corn" || baseAnimation === "press-water") {
          const time = interactionTime?.();
          const action = actions[baseAnimation];
@@ -166,7 +169,12 @@ export default function Farmer({ id = "farmer", position = [0, 0, 0], rotationY 
          const glow = reducedMotion && reducedMotion.matches ? .5 : .5 + .5 * Math.sin(clock.elapsedTime * Math.PI / 2);
          if (tabletScreen.current) tabletScreen.current.emissiveIntensity = TABLET_BRIGHTNESS * (.16 + glow * .2);
          if (tabletLight.current) {
-            tabletLight.current.intensity = TABLET_BRIGHTNESS * (.035 + glow * .055);
+            let visible = true;
+            if (keepTabletLightMounted) {
+               for (let parent = tablet.current.parent; parent; parent = parent.parent) visible &&= parent.visible;
+               tabletLight.current.position.copy(tablet.current.localToWorld(grip.other.copy(lightOffset)));
+            }
+            tabletLight.current.intensity = visible ? TABLET_BRIGHTNESS * (.035 + glow * .055) : 0;
             tabletLight.current.color.lerp(tabletLightTint, 1 - Math.exp(-delta * 2));
             tabletLight.current.getWorldPosition(tabletLightPosition.value).applyMatrix4(camera.matrixWorldInverse);
          }
@@ -216,8 +224,9 @@ export default function Farmer({ id = "farmer", position = [0, 0, 0], rotationY 
                   <boxGeometry args={[.137, .004, .207]} />
                   <meshStandardMaterial ref={tabletScreen} color="#ffffff" map={dashboard} emissive="#a5fff0" emissiveMap={dashboard} emissiveIntensity={TABLET_BRIGHTNESS * .26} roughness={.8} onBeforeCompile={configureTabletScreen} />
                </mesh>
-               <pointLight ref={tabletLight} position={[0, .06, 0]} color={initialTabletLightColor} intensity={TABLET_BRIGHTNESS * .0625} distance={1.05} />
+               {!keepTabletLightMounted && <pointLight ref={tabletLight} position={lightOffset} color={initialTabletLightColor} intensity={TABLET_BRIGHTNESS * .0625} distance={1.05} />}
             </group>}
+            {keepTabletLightMounted && createPortal(<pointLight ref={tabletLight} color={initialTabletLightColor} intensity={0} distance={1.05} />, lightScene)}
             {(animation === "hold-chicken" || animation === "hold-chicken-walk") && <group ref={heldChicken} name="held-white-hen"><Chicken scale={.29} variant="white" animation="idle" rotationY={Math.PI / 2} /></group>}
             {showSack && <group ref={sack} name="burlap-corn-sack"><CornSack /></group>}
          </group>

@@ -2,7 +2,7 @@ import { lazy, Suspense, useEffect, useId, useRef, useState, type ReactNode } fr
 import { ChartNoAxesCombined, Fence, LayoutGrid, Radio, TriangleAlert, Video } from "lucide-react";
 import { dashboard, type DashboardScenario } from "../config/dashboard";
 import { airDetailMeter, airReferences } from "../data/airReferences";
-import { dashboardScenarios, formatSampleTime, type DashboardReading, type DashboardSnapshot, type farmSnapshots } from "../data/dashboardSnapshot";
+import { airReadingLevel, airState, dashboardScenarios, formatSampleTime, type DashboardReading, type DashboardSnapshot, type farmSnapshots } from "../data/dashboardSnapshot";
 import { metricIcons, scenarioIcons } from "./dashboardIcons";
 import CameraThumbnail, { useCameraThumbnailLighting, type CameraLighting } from "./CameraThumbnail";
 import CorralIllustration from "./CorralIllustration";
@@ -12,17 +12,22 @@ import LiveValue, { LiveReadingUnit } from "./LiveValue";
 
 const ReadingHistory = lazy(() => import("./ReadingHistory"));
 
-function weatherValueTone({ id, value }: DashboardReading) {
+function weatherValueTone(reading: DashboardReading) {
+   const { id, value } = reading;
    const { overviewAirBands, weather, wind } = dashboard.simulation;
-   if (id === "temperature") {
+   if (id === "temperature" || id === "feelsLike") {
       const { criticalBelow, warningBelow, warningAbove } = overviewAirBands.temperature;
       if (value < criticalBelow || value >= 32) return "hot";
       if (value >= warningAbove) return "warm";
       return value < warningBelow ? "water" : "normal";
    }
 
-   if (id === "humidity" || id === "rain") {
-      const warning = id === "humidity" ? weather.drizzle.humidity : weather.rainy.rain;
+   if (id === "humidity") {
+      return { normal: "water", warning: "warm", critical: "hot" }[airState(airReadingLevel(reading).level)];
+   }
+
+   if (id === "rain") {
+      const warning = weather.rainy.rain;
       if (value >= weather.hailstorm[id]) return "hot";
       return value >= warning ? "warm" : "water";
    }

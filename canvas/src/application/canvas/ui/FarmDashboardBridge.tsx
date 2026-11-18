@@ -6,8 +6,9 @@ import { useEditorStore } from "@/zustand/editor/editor.store";
 import FarmDashboard from "@/application/app/main/FarmDashboard";
 import CameraThumbnail, { useCameraThumbnailLighting, type CameraLighting } from "@/application/app/main/ui/CameraThumbnail";
 import { dashboard, type DashboardScenario, type DeviceKind } from "@/application/app/main/config/dashboard";
-import { dashboardSnapshot, type DashboardTelemetry, type FarmDevice } from "@/application/app/main/data/dashboardSnapshot";
+import { airScenarioClimate, dashboardSnapshot, type DashboardTelemetry, type FarmDevice } from "@/application/app/main/data/dashboardSnapshot";
 import { useFarmControls } from "@/application/app/main/data/farmControls";
+import { useSensorSample } from "@/application/app/main/data/sensorSampling";
 import { useFarmCameraCapture } from "../core/canvasCapture";
 import { stageBoundary, stageControls } from "../data/stageSchema";
 import { ventilationAnimation } from "../scene/simulation/stageRuntime";
@@ -129,6 +130,7 @@ interface BridgeProps {
 }
 
 export default function FarmDashboardBridge({ scenario, step, previewOnly = false, visible, cameraLighting, onAdvance }: BridgeProps) {
+   const sample = useSensorSample();
    const manualVentilation = useFarmControls(state => state.ventilation);
    const thresholds = useFarmControls(state => state.thresholds);
    const scene = useEditorStore(state => state.db.scenarios.find(entry => entry.id === "main-3"));
@@ -154,6 +156,7 @@ export default function FarmDashboardBridge({ scenario, step, previewOnly = fals
       return {
          stage,
          elapsed: active ? stageBoundary(stage, state.elapsed) : 0,
+         coolingElapsed: active && scenario === "air-quality" ? Math.floor(state.elapsed * 5) / 5 : 0,
          supply: active && scenario === "supplies" ? state.supplyLevels : null,
          carried: active && scenario === "entities" && state.entityCarried,
          rescued: active && scenario === "entities" && state.entityRescueComplete,
@@ -171,6 +174,8 @@ export default function FarmDashboardBridge({ scenario, step, previewOnly = fals
       ? { corn: previewLevel(elapsed, preview.cornRefillAt), water: previewLevel(elapsed, preview.waterRefillAt) }
       : { corn: live.stage?.supplyRoutine === "water" ? 100 : 0, water: 0 });
    const telemetry: DashboardTelemetry = {
+      sample,
+      airClimate: scenario === "air-quality" ? airScenarioClimate(step, manualVentilation === false ? 0 : previewOnly ? previewElapsed : live.coolingElapsed) : undefined,
       weather: profile.weather, wind: profile.windMode, thermal: carried || rescued ? "off" : profile.infrared,
       carried, rescued, supply, deviceCount: devices.length,
       ventilation: manualVentilation !== null ? {
@@ -197,7 +202,7 @@ export default function FarmDashboardBridge({ scenario, step, previewOnly = fals
       weatherSnapshot={{ ...weatherSnapshot, alert: undefined, detail: "Estación exterior" }}
       weatherCondition={profile.weather} weatherWind={profile.windMode} weatherHour={profile.hour ?? scene?.hour ?? 12} portraitEvent={profile.portraitEvent}
       headerWeather={<AppWeather header hour={profile.hour ?? scene?.hour ?? dashboard.initial.clockMinute / 60} seconds={profile.hourTransitionSeconds} weather={profile.weather} temperature={weatherSnapshot.readings.find(reading => reading.id === "temperature")?.value} humidity={weatherSnapshot.readings.find(reading => reading.id === "humidity")?.value} wind={weatherSnapshot.readings.find(reading => reading.id === "wind")?.value} />}
-      weather={<AppWeather hour={profile.hour ?? scene?.hour ?? dashboard.initial.clockMinute / 60} seconds={profile.hourTransitionSeconds} weather={profile.weather} />}
+      weather={<AppWeather hour={profile.hour ?? scene?.hour ?? dashboard.initial.clockMinute / 60} seconds={profile.hourTransitionSeconds} weather={profile.weather} temperature={weatherSnapshot.readings.find(reading => reading.id === "temperature")?.value} humidity={weatherSnapshot.readings.find(reading => reading.id === "humidity")?.value} wind={weatherSnapshot.readings.find(reading => reading.id === "wind")?.value} />}
       startCameraScan={startCameraScan}
       renderCamera={selected => <CameraMonitor key={selected ?? "default"} selected={selected} devices={devices} previewOnly={previewOnly}
          visible={visible} thermal={telemetry.thermal} lighting={cameraLighting ?? profile} onScan={startCameraScan} />}

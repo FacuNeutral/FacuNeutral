@@ -1,5 +1,5 @@
 import type { MetricId } from "../config/dashboard";
-import type { DashboardReading } from "./dashboardSnapshot";
+import { airReadingLevel, type DashboardReading } from "./dashboardSnapshot";
 
 const poultryGuide = "https://aviagen-na.aviagen.com/assets/Tech_Center/AA_Broiler/Aviagen-AA-Broiler-Handbook-EN.pdf";
 const idlh = "https://www.cdc.gov/NIOSH/IDLH/";
@@ -65,6 +65,9 @@ export const airReferences: Partial<Record<MetricId, AirReference>> = {
 };
 
 export function airDetailMeter(reading: DashboardReading) {
+   if (["indoorTemperature", "indoorHumidity", "humidity", "indoorFeelsLike"].includes(reading.id)) {
+      return { level: airReadingLevel(reading).level, tone: "risk" } as const;
+   }
    const limits = airReferences[reading.id]?.limits;
    if (limits) {
       const { target, concern, reversed } = limits;

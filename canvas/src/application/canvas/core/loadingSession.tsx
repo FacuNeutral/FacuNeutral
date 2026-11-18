@@ -1,15 +1,18 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
+import { useCallback, useContext, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { createPortal } from "react-dom";
 import type { AtmosphereSettings } from "../data/scenarioSchema";
 import { LoadingHologramContext } from "./LoadingHologram";
 import { DEFAULT_LOADING, type LoadingSettings } from "./loadingPolicy";
 import { INITIAL, LoadingContext, type LoadingSnapshot, type LoadingTask } from "./loadingContext";
+import { DebugContext } from "../development/debug/debugOptions";
 import DeveloperCredit from "../ui/DeveloperCredit";
+import { useDisplayedLoadingProgress } from "../ui/useDisplayedLoadingProgress";
 import "./loadingSession.css";
 import { initializeSceneCache, isScenePrepared, rememberPreparedScene, sceneCacheKey } from "./persistentSceneCache";
 
 export function LoadingSession({ cacheInput, ...props }: { cacheInput?: unknown; settings?: LoadingSettings; atmosphere?: AtmosphereSettings; children: ReactNode; onComplete: () => void; onFinishing?: () => void; inline?: boolean; label?: string; accent?: string; onProgress?: (snapshot: LoadingSnapshot) => void }) {
+   const raw = useContext(DebugContext)?.hideLoadingInterface === true;
    // Capture the initial scenario only. Live edits must never remount a running scene.
    const [initialInput] = useState(() => cacheInput);
    const [cache, setCache] = useState<{ key?: string; cached: boolean } | null>(() => initialInput ? null : { cached: false });
@@ -20,13 +23,14 @@ export function LoadingSession({ cacheInput, ...props }: { cacheInput?: unknown;
       void initializeSceneCache().then(() => sceneCacheKey(initialInput, null)).then(key => { if (!cancelled) setCache({ key, cached: isScenePrepared(key) }); });
       return () => { cancelled = true; };
    }, [initialInput]);
-   if (!cache) return props.inline ? null : <div role="status">{props.label ?? "Preparando escenario…"}</div>;
-   return <ResolvedLoadingSession {...props} cacheKey={cache.key} cached={cache.cached} />;
+   if (!cache && !raw) return props.inline ? null : <div role="status">{props.label ?? "Preparando escenario…"}</div>;
+   return <ResolvedLoadingSession {...props} cacheKey={cache?.key} cached={cache?.cached ?? false} raw={raw} />;
 }
 
-function ResolvedLoadingSession({ settings = DEFAULT_LOADING, atmosphere, children, onComplete, onFinishing, inline = false, label, accent, onProgress, cacheKey, cached }: { settings?: LoadingSettings; atmosphere?: AtmosphereSettings; children: ReactNode; onComplete: () => void; onFinishing?: () => void; inline?: boolean; label?: string; accent?: string; onProgress?: (snapshot: LoadingSnapshot) => void; cacheKey?: string; cached: boolean }) {
-   useEffect(() => { performance.mark?.("canvas-loading-start", { detail: { cached } }); }, [cached]);
-   const showScreen = settings.showScreen && !inline && (!cached || !!label);
+function ResolvedLoadingSession({ settings = DEFAULT_LOADING, atmosphere, children, onComplete, onFinishing, inline = false, label, accent, onProgress, cacheKey, cached, raw }: { settings?: LoadingSettings; atmosphere?: AtmosphereSettings; children: ReactNode; onComplete: () => void; onFinishing?: () => void; inline?: boolean; label?: string; accent?: string; onProgress?: (snapshot: LoadingSnapshot) => void; cacheKey?: string; cached: boolean; raw: boolean }) {
+   const [initiallyCached] = useState(cached);
+   useEffect(() => { performance.mark?.("canvas-loading-start", { detail: { cached: initiallyCached } }); }, [initiallyCached]);
+   const showScreen = !raw && settings.showScreen && !inline && (!cached || !!label);
    const [snapshot, setSnapshot] = useState(INITIAL);
    useEffect(() => { onProgress?.(snapshot); }, [snapshot, onProgress]);
    const [dismissed, setDismissed] = useState(false);
@@ -69,15 +73,17 @@ function ResolvedLoadingSession({ settings = DEFAULT_LOADING, atmosphere, childr
    }, [cacheKey, cached]);
    const value = useMemo(() => ({ settings, cached, report, ready: dismissed }), [settings, cached, report, dismissed]);
    // Keep the scene's providers stable so retiring the loader never remounts the farm.
-   const visible = !inline && !dismissed && (showScreen || snapshot.error) && !(label && snapshot.complete);
+   const visible = !raw && !inline && !dismissed && (showScreen || snapshot.error) && !(label && snapshot.complete);
    return <LoadingContext.Provider value={value}><LoadingHologramContext.Provider value={visible ? hologram : null}>
       {children}
+      {raw && snapshot.error && <p role="alert">{snapshot.error}</p>}
       {createPortal(<AnimatePresence>{visible && <LoadingOverlay key="loader" settings={settings} snapshot={snapshot} label={label} accent={accent} hologramCanvas={hologramCanvas} onFadeComplete={finishFade} />}</AnimatePresence>, document.fullscreenElement ?? document.body)}
    </LoadingHologramContext.Provider></LoadingContext.Provider>;
 }
 
 /** Unmounted after its exit fade; no loader UI or animations remain in the scene. */
 function LoadingOverlay({ settings, snapshot, label, accent, hologramCanvas, onFadeComplete }: { settings: LoadingSettings; snapshot: LoadingSnapshot; label?: string; accent?: string; hologramCanvas: RefObject<HTMLCanvasElement | null>; onFadeComplete: () => void }) {
+   const progress = useDisplayedLoadingProgress(snapshot);
    const tasks: LoadingTask[] = snapshot.tasks ?? [{ id: "prepare", label: snapshot.label, state: "active" }];
    const previous = tasks.filter(task => task.state === "complete").slice(-1)[0];
    const active = tasks.find(task => task.state === "active");
@@ -92,7 +98,7 @@ function LoadingOverlay({ settings, snapshot, label, accent, hologramCanvas, onF
       "--loading-primary": settings.color,
       "--loading-secondary": settings.secondaryColor ?? DEFAULT_LOADING.secondaryColor,
       "--loading-accent": accent ?? (snapshot.complete ? settings.secondaryColor ?? DEFAULT_LOADING.secondaryColor : settings.color),
-      "--loading-progress": `${snapshot.progress}%`,
+      "--loading-progress": `${progress}%`,
    } as CSSProperties;
    return <motion.div className="scenario-loading-container" data-compact={!!label} style={style} initial={label ? false : { opacity: 0 }}
       variants={{ visible: { opacity: 1, transition: { duration: 0.4 } }, complete: { opacity: 0, transition: { delay: 1.4, duration: 0.5, ease: "easeOut" } } }}
@@ -113,11 +119,11 @@ function LoadingOverlay({ settings, snapshot, label, accent, hologramCanvas, onF
                   {task.label}
                </motion.li>)}</AnimatePresence>
             </ol>}
-            <p className="scenario-loading-number" role={snapshot.complete ? undefined : "status"} aria-hidden={snapshot.complete}>{snapshot.progress}%</p>
+            <p className="scenario-loading-number" role={snapshot.complete ? undefined : "status"} aria-hidden={snapshot.complete}>{progress}%</p>
             <div className="scenario-loading-progress-slot">
                {snapshot.complete && !label ? <motion.p className="scenario-loading-starting" role="status" aria-label="INICIANDO..." initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
                   INICIANDO<span className="scenario-loading-dots" aria-hidden="true"><span>.</span><span>.</span><span>.</span></span>
-               </motion.p> : <div role="progressbar" aria-label="Progreso del escenario" aria-valuemin={0} aria-valuemax={100} aria-valuenow={snapshot.progress} className="scenario-loading-track">
+               </motion.p> : <div role="progressbar" aria-label="Progreso del escenario" aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress} className="scenario-loading-track">
                   <div className="scenario-loading-fill" />
                   <div className="scenario-loading-brand-travel" aria-hidden="true"><span className="scenario-loading-brand-position"><img src={`${import.meta.env.BASE_URL}brand/poultry-track-white-small.png`} className="scenario-loading-brand" width={38} height={38} alt="" draggable={false} /></span></div>
                </div>}

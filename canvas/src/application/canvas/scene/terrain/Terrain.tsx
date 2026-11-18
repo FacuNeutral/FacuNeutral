@@ -10,31 +10,13 @@ import { getCapGeometry, getColumnGeometry, getPropsGeometry } from "./groundGeo
 import { getDirtTopTexture, getDirtWallTexture, getStoneTopTexture, stoneGrassMask, STONE_TEXTURE_VARIANTS, getGrassColumnTexture, getGrassSideTexture, getGrassTopTexture, GRASS_SIDE_VARIANTS, GRASS_TOP_VARIANTS, TILE_VARIANTS } from "./groundTextures";
 import { useTerrainTextureQuality, type TextureQuality } from "../../state/terrainTextureQuality";
 import { tuneTerrainMaterial } from "../../state/terrainTextureTuning";
-import { CAP_HEIGHT, DEFAULT_TILE_GAP, MAX_TILE_GAP, MAX_TILES, TILE_DEPTH, TILE_SIZE, type GroundTileType, type TerrainRelief } from "./terrain.types";
+import { CAP_HEIGHT, DEFAULT_TILE_GAP, MAX_TILE_GAP, MAX_TILES, TILE_DEPTH, TILE_SIZE, type GroundTileType, type TerrainProps } from "./terrain.types";
 import { tileHeight } from "./terrainHeight";
-import type { PathStoneSettings, TerrainCell } from "../../data/scenarioSchema";
 import TerrainVegetation from "./TerrainVegetation";
 import StonePaving from "./StonePaving";
 import { terrainGrassVariant, terrainStrawVariant, terrainVariant, terrainSideVariant, terrainStoneRank } from "./terrainVariation";
 
-export interface TerrainProps {
-   /** Tiles per side (clamped to 1..MAX_TILES). */
-   tiles: number;
-   includeCell?: (ix: number, iz: number) => boolean;
-   heightAt?: (ix: number, iz: number) => number;
-   cellAt?: (ix: number, iz: number) => TerrainCell | undefined;
-   relief?: TerrainRelief;
-   /** Ground type of the tile at grid offset (ix, iz) from the origin tile. */
-   tileType: (ix: number, iz: number) => GroundTileType;
-   /** Changes the shape of mountains and ridges. */
-   seed?: number;
-   /** Largest space between neighbouring tiles, 0 to MAX_TILE_GAP. */
-   gap?: number;
-   /** Loose stones on grass and dirt tiles, 0 (none) to 1 (most, the default). */
-   stones?: number;
-   /** Small path stones and their optional plant details. */
-   pathStones?: PathStoneSettings;
-}
+export type { TerrainProps } from "./terrain.types";
 
 interface TileInstance {
    x: number;

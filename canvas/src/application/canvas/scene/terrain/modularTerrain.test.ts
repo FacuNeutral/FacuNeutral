@@ -8,7 +8,7 @@ import { cellSurfaceHeight, scenarioSurface } from "./terrainSurface";
 import { perimeterBoulders } from "./TerrainStoneBorder";
 import { TILE_SIZE } from "./terrain.types";
 import { CLIFF_ROCK_GEOMETRIES } from "./cliffRockGeometry";
-import { buildTerrain } from "./ModularTerrain";
+import { buildTerrain } from "./buildTerrain";
 import { isCoastalReed } from "./RiverPlants";
 
 const db = databaseSchema.parse(saved), source = db.scenarios[0], scene = db.scenarios.find(s=>s.id==="main-3")!;

@@ -27,6 +27,8 @@ export interface DebugOptions {
    hiddenLayers: DebugLayer[];
    hiddenGroups: string[];
    disabledEffects: DebugEffect[];
+   hideLoadingInterface?: boolean;
+   disablePrebuiltCache?: boolean;
    plainGround: boolean;
    dryWater: boolean;
    hideBorders: boolean;

@@ -14,7 +14,7 @@ import HouseFire from "./HouseFire";
 import { animateSensorLed, createSensorLedMaterial, SENSOR_LED_GEOMETRY } from "../sensor/sensorModel";
 import { tintGrassDecoration, tuneTerrainMaterial } from "../../../state/terrainTextureTuning";
 
-export default function HouseInterior({ placement, variant, preview = false, forceInside = false }: { placement: EnvironmentPlacement; variant: HouseVariant; preview?: boolean; forceInside?: boolean }) {
+export default function HouseInterior({ placement, variant, preview = false, forceInside = false, keepLightsMounted }: { placement: EnvironmentPlacement; variant: HouseVariant; preview?: boolean; forceInside?: boolean; keepLightsMounted?: boolean }) {
    const resultMode = useContext(InfraredResultContext);
    const [hovered, setHovered] = useState(false);
    const canvas = useThree(state => state.gl.domElement);
@@ -98,8 +98,11 @@ export default function HouseInterior({ placement, variant, preview = false, for
             <primitive object={routerLeds} name="router-status-leds" dispose={null} />
          </group>
          <HouseFire strength={settings.fire} reveal={room} />
-         <HouseInteriorLights settings={settings} reveal={room} />
+         {!keepLightsMounted && <HouseInteriorLights settings={settings} reveal={room} />}
       </group>
+      {keepLightsMounted && <group rotation={[0, -Math.PI / 2, 0]}>
+         <HouseInteriorLights settings={settings} reveal={room} />
+      </group>}
       {/* Screen-space HTML switches to a smaller icon-only control below 70% zoom. */}
       {!forceInside && <Html portal={portal} center transform={false} position={[0, 0.55, 1.95]} zIndexRange={[20, 10]}>
          <button type="button" aria-label={inside ? "Ocultar interior" : "Mostrar interior"} title={inside ? "Ocultar interior" : "Mostrar interior"} aria-pressed={inside}

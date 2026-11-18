@@ -12,7 +12,7 @@ vi.mock("../../core/CanvasViewport", () => ({ default: ({ children }: { children
 vi.mock("../../scene/EditorScene", () => ({ default: () => null }));
 vi.mock("./useHardwareTelemetry", () => ({ default: () => null }));
 vi.mock("./useDebugSettings", () => ({ default: () => ({
-   options: createDebugOptions(), ready: true, busy: false, status: "", update: vi.fn(), load: vi.fn(), action: vi.fn(), exit: vi.fn(),
+   options: createDebugOptions(), ready: true, busy: false, status: "", update: vi.fn(), load: vi.fn(), action: vi.fn(),
 }) }));
 vi.mock("./DebugMetrics", () => ({ default: ({ onSample }: { onSample: (sample: DebugMetrics) => void }) => {
    useEffect(() => {
@@ -29,12 +29,13 @@ vi.mock("./DebugMetrics", () => ({ default: ({ onSample }: { onSample: (sample: 
 
 afterEach(() => { cleanup(); vi.useRealTimers(); });
 
-it("counts from entry, exports sample timing, survives peak reset and starts over on reentry", () => {
+it("counts from entry, exports sample timing, survives peak reset and starts over on reentry", async () => {
    vi.useFakeTimers();
    let now = 0;
    vi.spyOn(performance, "now").mockImplementation(() => now);
    const source = { name: "Timer test", objects: [] } as Scenario;
-   const first = render(<CanvasDebugMode source={source} onExit={() => {}} />);
+   const first = render(<CanvasDebugMode source={source} />);
+   await act(async () => { await vi.dynamicImportSettled(); });
    const startedAt = window.__canvasDebug!.debugStartedAt;
    expect(screen.getByLabelText("Tiempo en debugging").textContent).toBe("00:00:00");
    const viewportRenders = renders.viewport.mock.calls.length;
@@ -47,7 +48,7 @@ it("counts from entry, exports sample timing, survives peak reset and starts ove
    expect(window.__canvasDebug!.debugElapsedMs).toBe(65000);
    first.unmount();
    expect(window.__canvasDebug).toBeUndefined();
-   render(<CanvasDebugMode source={source} onExit={() => {}} />);
+   render(<CanvasDebugMode source={source} />);
    expect(screen.getByLabelText("Tiempo en debugging").textContent).toBe("00:00:00");
    expect(window.__canvasDebug!.debugElapsedMs).toBe(0);
    expect(window.__canvasDebug!.debugStartedAt).toBeGreaterThan(startedAt);

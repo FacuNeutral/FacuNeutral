@@ -50,6 +50,8 @@ void main() {
       if (any(lessThan(local, vec2(0))) || any(greaterThan(local, vec2(1)))) continue;
       vec4 ground = texture2D(uTerrain, local);
       float height = p.y - ground.r;
+      // Outside the layer (or above water or missing ground), the original weight is zero.
+      if (ground.a == 0.0 || height <= -0.02 || height >= 0.85) continue;
       float edge = min(min(local.x, local.y), min(1.0 - local.x, 1.0 - local.y));
       float layer = smoothstep(-0.02, 0.08, height) * (1.0 - smoothstep(0.12, 0.85, height));
       float clouds = mix(0.35, 1.0, dustNoise(p.xz * 0.6 - uDrift));
@@ -141,14 +143,14 @@ function GroundDustContent({ scene, amount, wind, daylight, weather }: { scene: 
       };
       const dispose = result.dispose.bind(result);
       result.dispose = () => { target.dispose(); pass.dispose(); dispose(); };
+      const [windX, windZ] = windDirection(seed ?? 1);
       let time = 0;
       result.update = (renderer, buffer, delta = 0) => {
          time += delta;
          result.uniforms.get("uProjectionInverse")!.value.copy(camera.projectionMatrixInverse);
          material.uniforms.uCameraWorld.value.copy(camera.matrixWorld);
-         const direction = windDirection(seed ?? 1);
          const travel = windTravel(time, wind) * 0.025 + time * 0.012;
-         material.uniforms.uDrift.value.set(direction[0] * travel, direction[1] * travel);
+         material.uniforms.uDrift.value.set(windX * travel, windZ * travel);
          if (densityAmount.value > 0.001) pass.render(renderer, buffer, target);
       };
       return result;

@@ -111,18 +111,31 @@ export default function VegetationInstances({ geometry, material, placements, na
          mesh.computeBoundingSphere();
       };
       if (!interactive) mesh.raycast = () => {};
+      const motion = { entries: undefined as VegetationPlacement[] | undefined, wind: null as number | null, settled: false };
       const advance = (delta: number, entries: VegetationPlacement[], globalWind: number | null) => {
          uniforms.vegetationTime.value += delta;
+         if (motion.settled && motion.entries === entries && motion.wind === globalWind) return;
+         motion.entries = entries;
+         motion.wind = globalWind;
          const blend = 1 - Math.exp(-delta * 3);
+         const globalTarget = globalWind === null ? null : Math.fround(vegetationStrength("strong-wind", globalWind) * strengthScale * windScale);
+         let changed = false;
+         motion.settled = true;
          entries.forEach(({ animation, windIntensity }, index) => {
-            // Windy mode sits on top of the per-object animation; 
-            const target = globalWind !== null ? vegetationStrength("strong-wind", globalWind) * strengthScale * windScale : vegetationStrength(animation, windIntensity) * strengthScale * breezeScale;
+            const target = globalTarget ?? Math.fround(vegetationStrength(animation, windIntensity) * strengthScale * breezeScale);
             const current = strengths.getX(index);
-            strengths.setX(index, current + (target - current) * blend);
+            const difference = target - current;
+            // Finish the easing before Float32 rounding can stall its last steps.
+            const next = Math.abs(difference) <= 0.00001 ? target : Math.fround(current + difference * blend);
+            if (next !== current) {
+               strengths.setX(index, next);
+               changed = true;
+            }
+            if (next !== target) motion.settled = false;
          });
-         strengths.needsUpdate = true;
+         if (changed) strengths.needsUpdate = true;
       };
-      const stop = () => { strengths.array.fill(0); strengths.needsUpdate = true; };
+      const stop = () => { strengths.array.fill(0); strengths.needsUpdate = true; motion.settled = false; };
       return { mesh, animatedGeometry, surface, depth, distance, updatePlacements, advance, stop };
    }, [geometry, material, count, name, heightFalloff, strengthScale, windScale, breezeScale, interactive]);
 

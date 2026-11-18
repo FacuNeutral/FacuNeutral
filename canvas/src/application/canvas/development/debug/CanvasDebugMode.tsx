@@ -1,7 +1,6 @@
-import { useContext, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useContext, useEffect, useMemo, useRef, useState } from "react";
 import type { Scenario } from "../../data/scenarioSchema";
-import CanvasViewport from "../../core/CanvasViewport";
-import EditorScene from "../../scene/EditorScene";
+
 import { SANDBOX_VARIANTS } from "../../scene/config/sandboxVariants";
 import { DebugContext, DEBUG_EFFECTS, DEBUG_LAYERS, disableAllDebugChecks, debugGroup, debugLayer, type DebugOptions } from "./debugOptions";
 import DebugMetricsBridge, { type DebugMetrics } from "./DebugMetrics";
@@ -16,6 +15,10 @@ import "./canvas-debug.css";
 
 import { PersistentViewportContext } from "../../core/persistentViewportContext";
 import { clearSceneCache } from "../../core/persistentSceneCache";
+import { clearTerrainDownloads, rebuildTerrainCache } from "../../core/prebuiltTerrain";
+
+const CanvasViewport = lazy(() => import("../../core/CanvasViewport"));
+const EditorScene = lazy(() => import("../../scene/EditorScene"));
 
 const labels: Record<string, string> = {
    duck: "Patos", chicken: "Gallinas y gallos", farmer: "Farmer", tree: "Árboles", rock: "Piedras", flowers: "Flores",
@@ -39,13 +42,15 @@ function SessionClock({ started }: { started: number }) {
    return <p className="canvas-debug-elapsed">Tiempo en debugging: <output aria-label="Tiempo en debugging" aria-live="off">{[Math.floor(elapsedMs / 3600000), Math.floor(elapsedMs / 60000) % 60, Math.floor(elapsedMs / 1000) % 60].map(value => String(value).padStart(2, "0")).join(":")}</output></p>;
 }
 
-export default function CanvasDebugMode({ source, onExit }: { source: Scenario; onExit: () => void }) {
+export default function CanvasDebugMode({ source, no3D = false }: { source: Scenario; no3D?: boolean }) {
    const persistent = useContext(PersistentViewportContext);
-   const { options, ready, busy, status, update, load, action, exit } = useDebugSettings();
+   const { options, ready, busy, status, update, load, action } = useDebugSettings();
    const [metrics, setMetrics] = useState<DebugMetrics | null>(null);
    const [peaks, setPeaks] = useState<MetricPeaks>({});
    const [session, setSession] = useState(() => ({ startedAt: Date.now(), started: performance.now() }));
    const [rendererGeneration, setRendererGeneration] = useState(0);
+   const [rebuildingCache, setRebuildingCache] = useState(false);
+   const [cacheStatus, setCacheStatus] = useState("");
    const sampledAt = useRef(0);
    const sampledElapsedMs = useRef(0);
    const hardware = useHardwareTelemetry(sample => setPeaks(current => recordMetricPeaks(current, null, sample)));
@@ -63,11 +68,10 @@ export default function CanvasDebugMode({ source, onExit }: { source: Scenario; 
       const blockEditorKeys = (event: KeyboardEvent) => {
          if (event.ctrlKey && event.altKey && event.code === "KeyC") return;
          event.stopImmediatePropagation();
-         if (event.key === "Escape") { event.preventDefault(); void exit(onExit); }
       };
       window.addEventListener("keydown", blockEditorKeys, true);
       return () => window.removeEventListener("keydown", blockEditorKeys, true);
-   });
+   }, []);
    const scene = source;
    const groups = useMemo(() => {
       const entries = new Map<string, { type: Scenario["objects"][number]["object"]; count: number; label: string }>();
@@ -84,6 +88,7 @@ export default function CanvasDebugMode({ source, onExit }: { source: Scenario; 
    const recreateRenderer = async () => {
       await clearSceneCache();
       persistent?.recreate();
+      clearTerrainDownloads();
       // A new WebGL context also releases Three's cached lighting variants.
       // Keep the current controls; reset the camera, simulation and measurement.
       setMetrics(null);
@@ -93,21 +98,31 @@ export default function CanvasDebugMode({ source, onExit }: { source: Scenario; 
       setSession({ startedAt: Date.now(), started: performance.now() });
       setRendererGeneration(value => value + 1);
    };
+   const rebuildCache = async () => {
+      setRebuildingCache(true);
+      setCacheStatus("Generando caché…");
+      try {
+         await rebuildTerrainCache();
+         await recreateRenderer();
+         setCacheStatus("Caché del terreno rehecha.");
+      } catch { setCacheStatus("No se pudo rehacer la caché. Revisa el servidor local."); }
+      finally { setRebuildingCache(false); }
+   };
    const number = (value?: number) => value === undefined ? "—" : Math.round(value).toLocaleString("es-AR");
    const measured = (value: number | null | undefined, suffix: string, decimals = 1) => typeof value === "number" && Number.isFinite(value) ? `${value.toFixed(decimals)} ${suffix}` : "N/D";
    const peak = (key: string, suffix = "", decimals = 0) => <dd className="canvas-debug-peak" data-peak={key} title="Máximo registrado desde el último reinicio">
       {peaks[key] === undefined ? "—" : suffix ? measured(peaks[key], suffix, decimals) : decimals ? peaks[key].toFixed(decimals) : number(peaks[key])}
    </dd>;
-   return <div className="canvas-debug-mode" role="dialog" aria-modal="true" aria-label="Debugging del canvas">
-      <header className="canvas-debug-header"><div><strong>Debugging del canvas</strong><small>{source.name} · Ajustes guardados en el proyecto</small></div><button disabled={busy} onClick={() => void exit(onExit)}>Salir de debugging</button></header>
+   return <div className="canvas-debug-mode" role="region" aria-label="Debugging del canvas">
       <div className="canvas-debug-workspace">
          <main className="canvas-debug-viewport">
-            {ready && <DebugContext.Provider value={options}>
+            {no3D && <div className="canvas-ui-only">3D desactivado · Actívalo desde Escena para medir el renderizado.</div>}
+            {ready && !no3D && <Suspense fallback={null}><DebugContext.Provider value={options}>
                <CanvasViewport key={rendererGeneration} loadingScene={scene} debugDpr={options.dpr}>
                   <DebugMetricsBridge onSample={recordMetrics} />
                   <EditorScene key="farm-scene" scene={scene} />
                </CanvasViewport>
-            </DebugContext.Provider>}
+            </DebugContext.Provider></Suspense>}
             <section className="canvas-debug-metrics" aria-label="Monitoreo en vivo">
                <div className="canvas-debug-fps" aria-label="FPS del canvas">
                   <span>FPS</span><strong data-severity={fpsSeverity(metrics?.fps)}>{number(metrics?.fps)}</strong>
@@ -168,6 +183,12 @@ export default function CanvasDebugMode({ source, onExit }: { source: Scenario; 
             </div>
             <p>Los cambios se guardan automáticamente. Restaurar original recupera el default guardado; guardar como default reemplaza ese punto de restauración.</p>
             <p>Para comparar sin recursos de pruebas anteriores, desmarca los efectos y pulsa «Recrear canvas y liberar caché». Conserva los checks y reinicia la cámara, las animaciones y las métricas. Después activa un efecto por vez.</p>
+            <section><h2>Carga</h2>
+               <Toggle label="Mostrar interfaz de carga" enabled={!options.hideLoadingInterface} onChange={() => patch({ hideLoadingInterface: !options.hideLoadingInterface })} />
+               <Toggle label="Usar caché precalculada" enabled={!options.disablePrebuiltCache} onChange={() => patch({ disablePrebuiltCache: !options.disablePrebuiltCache })} />
+               <button type="button" disabled={rebuildingCache} onClick={() => void rebuildCache()}>Rehacer caché del terreno</button>
+               {cacheStatus && <p role="status">{cacheStatus}</p>}
+            </section>
             <section><h2>Renderizado</h2>
                <label>Resolución del canvas · {Math.round(options.dpr * 100)} % (DPR {options.dpr.toFixed(2)})<input aria-label="Resolución del canvas" aria-describedby="canvas-resolution-help" type="range" min="0.5" max="2" step="0.25" value={options.dpr} onChange={event => patch({ dpr: +event.target.value })} /></label>
                <p id="canvas-resolution-help">Calidad máxima: 50 % reduce la resolución; 100 % usa un píxel por píxel de pantalla CSS; 200 % duplica el ancho y el alto. El canvas ajusta la escala automáticamente para no superar 1920 px de ancho, incluso al cambiar la ventana o el zoom. Se conserva al salir.</p>

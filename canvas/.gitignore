@@ -37,3 +37,4 @@ data/scenario-backups
 
 # Temporary model test snapshots and settings
 .canvas-test/
+/cache/

@@ -2,7 +2,7 @@ import { z } from "zod";
 import defaults from "./dashboard.json";
 
 export const scenarioId = z.enum(["system", "supplies", "storm", "air-quality", "entities"]);
-const metricId = z.enum(["online", "signal", "latency", "water", "corn", "temperature", "humidity", "wind", "gusts", "rain", "ammonia", "particles", "oxygen", "carbonDioxide", "carbonMonoxide", "airSpeed", "birds", "waterUse", "feedUse", "eggs"]);
+const metricId = z.enum(["online", "signal", "latency", "water", "corn", "temperature", "humidity", "feelsLike", "indoorTemperature", "indoorHumidity", "indoorFeelsLike", "wind", "gusts", "rain", "ammonia", "particles", "oxygen", "carbonDioxide", "carbonMonoxide", "airSpeed", "birds", "waterUse", "feedUse", "eggs"]);
 const deviceKind = z.enum(["weather", "air", "camera", "water", "corn"]);
 const theme = z.enum(["dark", "light"]);
 const color = z.string().regex(/^#[\da-f]{6}$/i);
@@ -52,6 +52,11 @@ const dashboardSchema = z.object({
       forecast: z.array(z.object({ afterHours: z.number().positive(), temperatureOffset: z.number(), rainChance: z.number().min(0).max(100), condition })).min(1),
       network: z.object({ online: z.number().int().nonnegative(), signal: z.number(), latency: nonnegative }),
       air: z.object({
+         coolingSeconds: z.number().positive(),
+         climate: z.record(z.enum(["detect", "respond", "reference"]), z.object({
+            indoorTemperature: z.number(), indoorHumidity: z.number().min(0).max(100), indoorFeelsLike: z.number(),
+            temperature: z.number(), humidity: z.number().min(0).max(100), feelsLike: z.number(),
+         })),
          ammonia: nonnegative, threshold: z.number().positive(), particles: nonnegative,
          oxygen: nonnegative, carbonDioxide: nonnegative, carbonMonoxide: nonnegative,
          airSpeed: z.record(z.enum(["off", "manual", "automatic", "idle"]), nonnegative),

@@ -359,8 +359,9 @@
 .farm-dashboard[data-theme="light"] .farm-primary[data-weather-value="hot"] { color: #c83b3b; }
 .farm-primary[data-weather-value] > small { color: inherit; }
 .farm-live-value { font-variant-numeric: tabular-nums; }
-.farm-value-counter { display: inline-grid; justify-items: end; overflow: clip; white-space: nowrap; }
-.farm-value-counter > span { grid-area: 1 / 1; }
+.farm-value-counter { display: inline-flex; align-items: baseline; white-space: nowrap; }
+.farm-value-digit { display: inline-grid; width: 1ch; overflow: clip; }
+.farm-value-digit > span { grid-area: 1 / 1; }
 .farm-dashboard :is([data-weather-value], .farm-air-summary-state, .farm-air-summary-art, .farm-air-measurement, .farm-metric-number strong) {
    transition: color var(--farm-data-motion) ease-out;
 }

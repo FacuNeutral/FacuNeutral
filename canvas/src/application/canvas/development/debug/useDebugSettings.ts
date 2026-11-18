@@ -58,13 +58,5 @@ export default function useDebugSettings() {
       } catch { /* The persistence status keeps the failure visible. */ }
       finally { setBusy(false); }
    };
-   const exit = async (onExit: () => void) => {
-      if (!ready) { onExit(); return; }
-      try {
-         // Save the latest controls again so an earlier failed request can be retried on exit.
-         await persist({ action: "current", options: latestOptions.current });
-         await debugRepository.flush(); onExit();
-      } catch { /* Stay in debugging so unsaved controls can be retried. */ }
-   };
-   return { options, ready, busy, status, update, load, action, exit };
+   return { options, ready, busy, status, update, load, action };
 }

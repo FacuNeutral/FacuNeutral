@@ -3,13 +3,15 @@ import { OBJECT_TEXTURE_GROUPS } from "../state/terrainTextureTuning";
 import type { SceneObject } from "../data/scenarioSchema";
 import { useEffect, useMemo, useRef, type ReactNode } from "react";
 import { useFrame } from "@react-three/fiber";
-import { Group, Material, Mesh } from "three";
+import { Group, Material, Mesh, Uniform } from "three";
 import { tuneTerrainMaterial, type TextureGroup } from "../state/terrainTextureTuning";
+import { actorCoverage } from "../state/stagesStore";
 
 /** Shares a type's color uniforms, while keeping cached and instanced source materials untouched. */
-function AppearanceContent({ group, children }: { group: TextureGroup; children: ReactNode }) {
+function AppearanceContent({ group, children, dissolveActor }: { group: TextureGroup; children: ReactNode; dissolveActor?: boolean }) {
    const root = useRef<Group>(null);
    const sweep = useRef<(() => void) | null>(null);
+   const coverage = useMemo(() => new Uniform(1), []);
    const preparation = useMemo(() => ({ prepareLoadingAppearance: () => sweep.current?.() }), []);
    useEffect(() => {
       const materials = new Map<Material, Material>();
@@ -25,6 +27,21 @@ function AppearanceContent({ group, children }: { group: TextureGroup; children:
             material.customProgramCacheKey = source.customProgramCacheKey;
             const materialGroup = source.userData.textureGroup;
             if (materialGroup !== "water") tuneTerrainMaterial(material, materialGroup === "supply-metal" || materialGroup === "enclosure-metal" || materialGroup === "enclosure" ? materialGroup : group);
+            if (dissolveActor) {
+               const compile = material.onBeforeCompile;
+               const cacheKey = material.customProgramCacheKey();
+               material.alphaHash = true;
+               material.customProgramCacheKey = () => `${cacheKey}:story-actor:${source.alphaHash}`;
+               material.onBeforeCompile = function (shader, renderer) {
+                  compile.call(this, shader, renderer);
+                  shader.uniforms.storyActorCoverage = coverage;
+                  shader.fragmentShader = shader.fragmentShader.replace("#include <alphahash_pars_fragment>",
+                     "#include <alphahash_pars_fragment>\nuniform float storyActorCoverage;").replace("#include <alphahash_fragment>",
+                     source.alphaHash
+                        ? "if (diffuseColor.a * storyActorCoverage < getAlphaHashThreshold(vPosition)) discard;"
+                        : "if (storyActorCoverage < 1.0 && diffuseColor.a * storyActorCoverage < getAlphaHashThreshold(vPosition)) discard;");
+               };
+            }
             materials.set(source, material);
             owned.add(material);
          }
@@ -48,10 +65,11 @@ function AppearanceContent({ group, children }: { group: TextureGroup; children:
          });
          owned.forEach((material) => material.dispose());
       };
-   }, [group]);
+   }, [group, coverage, dissolveActor]);
    // Discover models mounted later by Suspense, without rebuilding materials on slider changes.
    const elapsed = useRef(0);
    useFrame((_, delta) => {
+      if (dissolveActor) coverage.value = actorCoverage();
       elapsed.current += delta;
       if (elapsed.current < 0.1) return;
       elapsed.current = 0;
@@ -60,7 +78,7 @@ function AppearanceContent({ group, children }: { group: TextureGroup; children:
    return <group ref={root} userData={preparation}>{children}</group>;
 }
 
-export default function ObjectAppearance(props: { group: TextureGroup; children: ReactNode }) {
+export default function ObjectAppearance(props: { group: TextureGroup; children: ReactNode; dissolveActor?: boolean }) {
    const debug = useCanvasDebug();
    const type = props.group === "rock-moss" ? "rock" : props.group === "enclosure-metal" ? "enclosure" : props.group === "supply-metal" ? "supply-system" : props.group;
    if (debug && (OBJECT_TEXTURE_GROUPS as readonly string[]).includes(type) && !debugObjectEnabled(debug, type as SceneObject["object"])) return null;

@@ -9,6 +9,7 @@
     "hiddenLayers": [],
     "hiddenGroups": [],
     "disabledEffects": [],
+    "hideLoadingInterface": false,
     "plainGround": false,
     "dryWater": false,
     "hideBorders": false
@@ -22,6 +23,7 @@
     "hiddenLayers": [],
     "hiddenGroups": [],
     "disabledEffects": [],
+    "hideLoadingInterface": false,
     "plainGround": false,
     "dryWater": false,
     "hideBorders": false

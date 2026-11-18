@@ -228,7 +228,7 @@
       "subtitle": "Un ambiente saludable para las aves",
       "sensor": {
         "name": "Sensor de calidad del aire",
-        "reading": "Simulación · amoníaco y partículas elevados"
+        "reading": "Simulación · aire cargado, calor y humedad elevados"
       },
       "initialStepId": "detect",
       "nextScenarioId": "entities",
@@ -238,7 +238,7 @@
           "stageId": "sensors",
           "speakerId": "farmer",
           "dialogue": [
-            "La app me notifica niveles elevados de amoníaco y partículas en el aire. Suelen provenir de las deyecciones, la cama de las aves y el polvo."
+            "La app me notifica niveles elevados de amoníaco y partículas en el aire. Suelen provenir de las deyecciones, la cama de las aves y el polvo. Además, el corral está caluroso y sofocante para los animales: hay 30 °C, 75 % de humedad y una sensación térmica de 35 °C."
           ],
           "nextStepId": "respond"
         },
@@ -247,7 +247,7 @@
           "stageId": "act",
           "speakerId": "farmer",
           "dialogue": [
-            "Voy a encender la ventilación y programarla para que se active cuando el amoníaco alcance niveles peligrosos."
+            "Voy a encender la ventilación y programarla para que se active cuando el amoníaco alcance niveles peligrosos. Al renovar el aire también refresca el corral: la temperatura baja a 27,6 °C, la humedad al 50 % y la sensación térmica a 26 °C."
           ],
           "nextStepId": null
         }

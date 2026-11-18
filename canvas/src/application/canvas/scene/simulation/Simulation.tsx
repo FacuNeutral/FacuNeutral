@@ -1,7 +1,7 @@
 import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import { Edges } from "@react-three/drei";
-import { Group, MathUtils, Mesh, OrthographicCamera, Vector3, type Material } from "three";
+import { Group, MathUtils, OrthographicCamera, Vector3 } from "three";
 import type { OrbitControls } from "three-stdlib";
 import type { SceneObject } from "../../data/scenarioSchema";
 import type { ChickenAnimation } from "../../objects/entities/chicken/Chicken.types";
@@ -15,7 +15,7 @@ import { resolvedAnimation } from "../../shared/editorAnimations";
 import { sandboxDimensions, sandboxScale } from "../config/sandboxSizing";
 import { useLoadingSession, useScenePreparing } from "../../core/loadingContext";
 import { INITIAL_ZOOM } from "../../core/CanvasViewport";
-import { actorCoverage, advanceStage, stagePlaybackRate, useStages } from "../../state/stagesStore";
+import { advanceStage, stagePlaybackRate, useStages } from "../../state/stagesStore";
 import { buildCollisionWorld } from "./buildCollisionWorld";
 import { containsPoint, projectPoint } from "./collisions";
 import { createBird } from "./flock";
@@ -164,52 +164,11 @@ export function Simulation({ objects, enabled, children }: { objects: SceneObjec
    </SimulationContext.Provider>;
 }
 
-/** Three's stochastic alpha mask dissolves each actor without modifying shared materials. */
-function useActorDissolve(root: React.RefObject<Group | null>) {
-   const originals = useRef(new Map<Mesh, Material | Material[]>());
-   const masks = useRef(new Map<Material, Material>());
-   useEffect(() => {
-      const meshes = originals.current, materials = masks.current;
-      return () => {
-         for (const [mesh, material] of meshes) mesh.material = material;
-         for (const mask of materials.values()) mask.dispose();
-      };
-   }, []);
-   useFrame(() => {
-      const coverage = actorCoverage();
-      if (coverage === 1) {
-         if (!originals.current.size) return;
-         for (const [mesh, material] of originals.current) mesh.material = material;
-         for (const mask of masks.current.values()) mask.dispose();
-         originals.current.clear();
-         masks.current.clear();
-         return;
-      }
-      const masked = (source: Material) => {
-         let material = masks.current.get(source);
-         if (!material) {
-            material = source.clone();
-            material.transparent = false;
-            material.alphaHash = true;
-            masks.current.set(source, material);
-         }
-         return material;
-      };
-      root.current?.traverse(object => {
-         if (!(object instanceof Mesh) || originals.current.has(object)) return;
-         originals.current.set(object, object.material);
-         object.material = Array.isArray(object.material) ? object.material.map(masked) : masked(object.material);
-      });
-      for (const [source, mask] of masks.current) mask.opacity = source.opacity * coverage;
-   });
-}
-
 /** The existing farmer model plays authored clips while the scene routine owns travel. */
 export function SimulatedFarmer({ object: o, tabletLightColor }: { object: SceneObject; tabletLightColor?: string }) {
    const simulation = useContext(SimulationContext);
    const playbackRate = useStages(state => simulation ? stagePlaybackRate(state.active.scenario) : 1);
    const root = useRef<Group>(null);
-   useActorDissolve(root);
    const fallback = resolvedAnimation(o) as FarmerAnimation;
    const scale = sandboxScale({ ...o, animation: "idle" });
    const centerHeight = sandboxDimensions({ object: "farmer" }).height * o.size / 2;
@@ -237,7 +196,7 @@ export function SimulatedFarmer({ object: o, tabletLightColor }: { object: Scene
    }, -.5);
    const followsRoutine = (simulation?.routine.supplies?.farmer ?? simulation?.routine.farmer)?.id === o.id;
    return <group ref={root} userData={{ sceneObjectId: o.id }} position={o.position} rotation={[0, o.rotation * Math.PI / 180, 0]} scale={scale}>
-      <Farmer id={o.id} scale={1} surface={o.surface} tabletLightColor={tabletLightColor} animation={followsRoutine ? pose.animation : fallback} poseCycle={pose.cycle}
+      <Farmer id={o.id} scale={1} surface={o.surface} tabletLightColor={tabletLightColor} keepTabletLightMounted animation={followsRoutine ? pose.animation : fallback} poseCycle={pose.cycle}
          walkRate={(simulation?.routine.supplies ? SUPPLY_WALK_RATE : 1) * playbackRate}
          herdingWalkRate={simulation?.routine.storm ? playbackRate : undefined}
          interactionTime={() => {
@@ -413,7 +372,6 @@ export function SuppliesCamera() {
 export function SimulatedBird({ object: o }: { object: SceneObject }) {
    const simulation = useContext(SimulationContext);
    const root = useRef<Group>(null);
-   useActorDissolve(root);
    const [animation, setAnimation] = useState<ChickenAnimation>("idle");
    const motion = useMemo(() => new BirdMotionClock(), []);
    useEffect(() => {

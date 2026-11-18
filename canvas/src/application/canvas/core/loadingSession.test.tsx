@@ -1,14 +1,16 @@
 // @vitest-environment jsdom
-import { waitFor, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, waitFor, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { useContext } from "react";
 import { LoadingHologramContext } from "./LoadingHologram";
 import { afterEach, expect, it, vi } from "vitest";
 import { LoadingSession } from "./loadingSession";
-import { useLoadingSession } from "./loadingContext";
+import { INITIAL, useLoadingSession } from "./loadingContext";
+import { IntroductionLoadingStatus } from "../ui/SensorIntroduction";
 import * as sceneCache from "./persistentSceneCache";
 
 afterEach(cleanup);
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => { vi.restoreAllMocks(); vi.useRealTimers(); });
+
 it("reports inline loading without covering the introduction or waiting for hologram departure", async () => {
    const complete = vi.fn(), progress = vi.fn();
    function InlineReporter() {
@@ -46,16 +48,6 @@ function Reporter() {
       session.report({ progress: 100, label: "Escenario listo", complete: true });
    }}>Simulate failure</button>;
 }
-it("keeps a failed load visible when late async work tries to finish it", () => {
-   const complete = vi.fn();
-   render(<LoadingSession onComplete={complete}><Reporter /></LoadingSession>);
-   fireEvent.click(screen.getByText("Simulate failure"));
-   expect(screen.getByRole("progressbar").getAttribute("aria-valuenow")).toBe("35");
-   expect(screen.getByText("Missing model")).toBeTruthy();
-   expect(screen.getByRole("button", { name: "Reintentar carga" })).toBeTruthy();
-   expect(complete).not.toHaveBeenCalled();
-});
-
 it("renders the loading screen outside the scene and application layout", () => {
    const { container } = render(<LoadingSession onComplete={vi.fn()}><div>Scene</div></LoadingSession>);
    const overlay = screen.getByLabelText("Carga del escenario").closest(".scenario-loading-container")!;
@@ -148,4 +140,64 @@ it("keeps the loader until the departure animation finishes and dismisses only o
    expect(screen.queryByRole("img")).toBeNull();
    expect(complete).toHaveBeenCalledOnce();
 
+});
+
+it("advances the displayed bar every 750 ms without reporting progress or completing the load", () => {
+   vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+   let now = 0;
+   vi.spyOn(performance, "now").mockImplementation(() => now);
+   const complete = vi.fn(), reported = vi.fn();
+   const milestone = { progress: 97, label: "Entorno", complete: false };
+   function Scene() {
+      const session = useLoadingSession()!;
+      return <>
+         <button onClick={() => session.report(milestone)}>Milestone</button>
+         <button onClick={() => session.report({ progress: 100, label: "Listo", complete: true })}>Finish</button>
+      </>;
+   }
+   render(<LoadingSession label="Cargando escena" onProgress={reported} onComplete={complete}><Scene /></LoadingSession>);
+   const bar = screen.getByRole("progressbar");
+   const tick = (milliseconds: number, elapsed = milliseconds) => act(() => {
+      now += elapsed;
+      vi.advanceTimersByTime(milliseconds);
+   });
+   expect(bar.getAttribute("aria-valuenow")).toBe("1");
+   tick(749);
+   expect(bar.getAttribute("aria-valuenow")).toBe("1");
+   tick(1);
+   expect(bar.getAttribute("aria-valuenow")).toBe("2");
+   tick(750, 3000);
+   expect(bar.getAttribute("aria-valuenow")).toBe("6");
+   fireEvent.click(screen.getByText("Milestone"));
+   expect(bar.getAttribute("aria-valuenow")).toBe("97");
+   tick(750);
+   expect(bar.getAttribute("aria-valuenow")).toBe("98");
+   tick(2250);
+   expect(bar.getAttribute("aria-valuenow")).toBe("99");
+   expect(reported).toHaveBeenCalledTimes(2);
+   expect(reported).toHaveBeenLastCalledWith(milestone);
+   expect(complete).not.toHaveBeenCalled();
+   fireEvent.click(screen.getByText("Finish"));
+   expect(complete).toHaveBeenCalledOnce();
+});
+it("keeps a failed load visible when late async work tries to finish it", () => {
+   vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+   const complete = vi.fn();
+   render(<LoadingSession onComplete={complete}><Reporter /></LoadingSession>);
+   fireEvent.click(screen.getByText("Simulate failure"));
+   act(() => { vi.advanceTimersByTime(2250); });
+   expect(screen.getByRole("progressbar").getAttribute("aria-valuenow")).toBe("35");
+   expect(screen.getByText("Missing model")).toBeTruthy();
+   expect(screen.getByRole("button", { name: "Reintentar carga" })).toBeTruthy();
+   expect(complete).not.toHaveBeenCalled();
+});
+
+it("shows passive progress in the introduction while the terrain still reports zero", () => {
+   const terrain = { ...INITIAL, label: "Terreno" };
+   const view = render(<IntroductionLoadingStatus active snapshot={terrain} progress={1} />);
+   expect(screen.getByRole("progressbar").getAttribute("aria-valuenow")).toBe("1");
+   expect(screen.getByText("Terreno")).toBeTruthy();
+   view.rerender(<IntroductionLoadingStatus active snapshot={terrain} progress={2} />);
+   expect(screen.getByRole("progressbar").getAttribute("aria-valuenow")).toBe("2");
+   expect(screen.getByText("2%")).toBeTruthy();
 });

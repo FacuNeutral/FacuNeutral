@@ -38,16 +38,16 @@ function SwayingBatch({ placements }: { placements: VegetationPlacement[] }) {
    return <VegetationInstances name={`vegetation-${type}-${stage}`} geometry={model.geometry} material={model.material} placements={entries} windScale={TERRAIN_PLANT_WIND_SCALE} breezeScale={0.5} interactive={false} />;
 }
 
-export default function TerrainVegetation({ tiles, cellAt, heightAt, tileType, includeCell, relief, seed }: TerrainProps) {
+export default function TerrainVegetation({ tiles, cellAt, heightAt, tileType, includeCell, relief, seed, prebuiltPlacements }: TerrainProps & { prebuiltPlacements?: VegetationPlacement[] }) {
    const debug = useCanvasDebug();
    const batches = useMemo(() => {
       const groups = new Map<string, VegetationPlacement[]>();
-      for (const plant of vegetationPlacements({ tiles, cellAt, heightAt, tileType, includeCell, relief, seed })) {
+      for (const plant of prebuiltPlacements ?? vegetationPlacements({ tiles, cellAt, heightAt, tileType, includeCell, relief, seed })) {
          const key = `${plant.type}-${plant.stage}`, list = groups.get(key) ?? [];
          list.push(plant); groups.set(key, list);
       }
       return [...groups.entries()];
-   }, [tiles, cellAt, heightAt, tileType, includeCell, relief, seed]);
+   }, [tiles, cellAt, heightAt, tileType, includeCell, relief, seed, prebuiltPlacements]);
    // Ground grass belongs to the terrain and never sways.
    if (debug?.hiddenLayers.includes("environment")) return null;
    return <group name="terrain-vegetation">{batches.filter(([, placements]) => !debug?.hiddenGroups.includes(`terrain:${placements[0].type}`)).map(([key, placements]) => placements[0].type === "tall-grass"

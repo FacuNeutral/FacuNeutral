@@ -198,6 +198,8 @@ export function CappedFrameLoop({ active, background = false, prepared = false }
    useEffect(() => {
       if (!active) return;
       const interval = 1000 / 60;
+      // Browser timestamps and nominal 60 Hz refresh intervals can differ by a fraction of a millisecond.
+      const tolerance = prepared ? 1 : 0.000001;
       let request = 0;
       let finalFrames = 0;
       let previous = performance.now();
@@ -210,10 +212,21 @@ export function CappedFrameLoop({ active, background = false, prepared = false }
          if (document.hidden) { budget = 0; return; }
          elapsed += delta / 1000;
          budget += delta;
-         if (budget + 0.000001 < interval) return;
-         // Retain fractional cadence on high-refresh displays without catch-up renders.
-         budget = (budget + 0.000001) % interval;
-         advance(elapsed, true);
+         if (prepared && delta >= interval - tolerance) {
+            // At this cadence the browser already limits the rate. Don't skip a refresh.
+            budget = 0;
+         } else {
+            if (budget + tolerance < interval) return;
+            // Keep the phase on faster displays, including the debt of an early frame.
+            budget = prepared ? (budget - interval) % interval : (budget + tolerance) % interval;
+         }
+         // A mounted but disabled composer leaves autoClear off. The direct
+         // render still needs a fresh color and depth buffer on every frame.
+         const autoClear = gl.autoClear;
+         try {
+            gl.autoClear = true;
+            advance(elapsed, true);
+         } finally { gl.autoClear = autoClear; }
          if (canPause && ++finalFrames >= 2) {
             cancelAnimationFrame(request);
             request = 0;
@@ -231,7 +244,7 @@ export function CappedFrameLoop({ active, background = false, prepared = false }
       request = requestAnimationFrame(frame);
       gl.domElement.addEventListener("canvas:refresh", refresh);
       return () => { cancelAnimationFrame(request); gl.domElement.removeEventListener("canvas:refresh", refresh); };
-   }, [active, advance, clock, gl, background, canPause, size, dpr]);
+   }, [active, advance, clock, gl, background, canPause, prepared, size, dpr]);
    return null;
 }
 
@@ -400,7 +413,7 @@ export function CanvasViewportRenderer({ children, background = false, initialZo
       <CanvasResolutionBoundary requestedDpr={debugDpr ?? debug?.dpr ?? (loadingScene ? optimizationPolicy(loadingScene.optimization?.mode ?? DEFAULT_OPTIMIZATION.mode).dpr : undefined)}>{dpr => <>
          <LoadingSession inline={inlineLoading} label={loadingLabel} accent={loadingAccent} onProgress={onLoadingProgress} key={sessionId} cacheInput={fullScene ? [fullScene, debug, useTerrainTextureQuality.getState().quality, useTerrainTextureTuning.getState()] : undefined} settings={fullScene?.loading} atmosphere={fullScene?.atmosphere} onComplete={handleLoadingComplete} onFinishing={onLoadingFinishing}>
          {showCounter && <FpsCounter cameraRef={cameraRef} initialZoom={INITIAL_ZOOM} metricsRef={metricsRef} onVisibilityChange={setMetricsVisible} />}
-         <R3FCanvas style={loadingLabel && !prepared ? { visibility: "hidden" } : undefined} frameloop="never" onCreated={({ camera, gl }) => { cameraRef.current = camera as OrthographicCamera; canvasRef.current = gl.domElement; }} onPointerMissed={active ? onPointerMissed : undefined} orthographic shadows="percentage" dpr={dpr} gl={createRenderer} camera={INITIAL_CAMERA}>
+         <R3FCanvas style={!debug?.hideLoadingInterface && loadingLabel && !prepared ? { visibility: "hidden" } : undefined} frameloop="never" onCreated={({ camera, gl }) => { cameraRef.current = camera as OrthographicCamera; canvasRef.current = gl.domElement; }} onPointerMissed={active ? onPointerMissed : undefined} orthographic shadows="percentage" dpr={dpr} gl={createRenderer} camera={INITIAL_CAMERA}>
             <CappedFrameLoop active={active} background={background} prepared={prepared} />
             {active && !background && <ScenarioPointerPicking scenario={loadingScene} />}
             {showCounter && metricsVisible && <ViewportMetrics onSample={captureMetrics} />}

@@ -7,7 +7,7 @@ import { resolveReducedPortrait } from "@/assets/images/chat/farmer-v1/resource"
 import { portraitResource, scenarioPortrait } from "../data/portraitAnimations";
 import { usePortraitDatabase } from "../state/portraitAnimations";
 import story from "../data/environment-story.json";
-import { lazy, Suspense } from "react";
+import { lazy, memo, Suspense } from "react";
 import { useQuickRenderSettings } from "../state/quickRenderSettings";
 import DevicePreview from "./DevicePreview";
 import DeveloperCredit from "./DeveloperCredit";
@@ -21,13 +21,15 @@ import { useScenarioControls } from "../state/scenarioControlsStore";
 import { ACTOR_DISSOLVE_MS, startActorDissolve, useStages } from "../state/stagesStore";
 import { useStageRuntime } from "../state/useStageRuntime";
 import { CONTROL_IDS, type ControlId } from "../data/scenarioControls";
+import { useDebugRenderStore } from "../development/debug/debugRenderStore";
 import { INITIAL } from "../core/loadingContext";
+import { useDisplayedLoadingProgress } from "./useDisplayedLoadingProgress";
 import type { CanvasViewControls, PointerPickRequest } from "../core/CanvasViewport";
 import "./environment-designer.css";
 import "./app-preview.css";
 
 const { scenarios, stages, ui } = story;
-const Canvas = lazy(() => import("../Canvas"));
+const Canvas = memo(lazy(() => import("../Canvas")));
 // Keep the loading illustration terminal across designer/section remounts in this page session.
 let introductionLoadingCompleted = false;
 // Remember starting only until the page reloads, including across section remounts.
@@ -65,8 +67,7 @@ function ScenarioPointer() {
       const invalidateBounds = () => { bounds = null; };
       const observer = new ResizeObserver(invalidateBounds);
       observer.observe(host);
-      const kindAt = (event: PointerEvent, sensorsOnly = false, activate = false): { kind: string; featherPalette?: PointerPickRequest["featherPalette"] } => {
-         const target = document.elementFromPoint(event.clientX, event.clientY) ?? event.target as Element;
+      const kindAt = (event: PointerEvent, target: Element, sensorsOnly = false, activate = false): { kind: string; featherPalette?: PointerPickRequest["featherPalette"] } => {
          if (target.closest(".sensor-card")) return { kind: "electric" };
          if (target.closest("button, a, input, select, textarea, [role='button']")) return { kind: "electric" };
          const canvas = target.closest(".story-scene")?.querySelector("canvas");
@@ -87,21 +88,26 @@ function ScenarioPointer() {
          glowPulse = glow.animate([{ opacity: 1 }, { opacity: .5 }], { duration: 180, easing: "ease-out" });
       };
       const updatePointer = (event: PointerEvent) => {
-         const target = event.target;
-         if (event.pointerType !== "mouse" || !(target instanceof Element) || target.closest(".story-app-panel, iframe") || document.elementFromPoint(event.clientX, event.clientY)?.closest(".story-app-panel, iframe")) {
-            hide(); return;
+         const receiver = event.target;
+         if (event.pointerType !== "mouse" || !(receiver instanceof Element)) { hide(); return null; }
+         // The pointer event already carries the hit-tested target unless orbit controls captured it.
+         const target = receiver.hasPointerCapture(event.pointerId) ? document.elementFromPoint(event.clientX, event.clientY) ?? receiver : receiver;
+         if (target.closest(".story-app-panel, iframe")) {
+            hide(); return null;
          }
          bounds ??= host.getBoundingClientRect();
          pointerX = event.clientX - bounds.left;
          pointerY = event.clientY - bounds.top;
-         if (!target.closest(".story-scene") || performance.now() - lastPick > 100) {
-            sensorHovered = kindAt(event, true).kind === "sensor";
+         if (!target.closest(".story-scene")) sensorHovered = false;
+         else if (performance.now() - lastPick > 100) {
+            sensorHovered = kindAt(event, target, true).kind === "sensor";
             lastPick = performance.now();
          }
          position.style.transform = `translate3d(${pointerX}px, ${pointerY}px, 0)`;
          glow.style.transform = `translate3d(${pointerX}px, ${pointerY}px, 0)`;
          root.dataset.sensor = String(sensorHovered);
          root.dataset.visible = "true";
+         return target;
       };
       const move = (event: PointerEvent) => {
          cancelAnimationFrame(pointerFrame);
@@ -109,11 +115,11 @@ function ScenarioPointer() {
       };
       const click = (event: PointerEvent) => {
          cancelAnimationFrame(pointerFrame);
-         updatePointer(event);
-         if (root.dataset.visible !== "true" || event.button !== 0) return;
+         const target = updatePointer(event);
+         if (!target || event.button !== 0) return;
          burst.style.left = `${pointerX}px`;
          burst.style.top = `${pointerY}px`;
-         const { kind, featherPalette } = kindAt(event, false, true);
+         const { kind, featherPalette } = kindAt(event, target, false, true);
          burst.dataset.kind = kind;
          root.dataset.sensor = String(kind === "sensor");
          clearFeathers();
@@ -263,6 +269,7 @@ export default function EnvironmentDesigner({ children, production = false }: { 
    const [scenarioId, setScenarioId] = useState(story.initialScenarioId);
    const scenario = scenarios.find(entry => entry.id === scenarioId)!;
    const dashboardScenario = dashboardScenarioId.safeParse(scenarioId).data;
+   const rawLoading = useDebugRenderStore(state => state.options?.hideLoadingInterface === true);
    const [sceneRequested, setSceneRequested] = useState(false);
    useEffect(() => {
       // Paint the menu before evaluating the lazy 3D module and constructing its tree.
@@ -290,8 +297,9 @@ export default function EnvironmentDesigner({ children, production = false }: { 
    const cameraToolsRef = useRef<HTMLElement>(null);
    const [hostSize, setHostSize] = useState(() => ({ width: window.innerWidth, height: window.innerHeight }));
    const [sceneLoading, setLoading] = useState(true);
-   const loading = !no3D && sceneLoading;
+   const loading = !rawLoading && !no3D && sceneLoading;
    const [loadingSnapshot, setLoadingSnapshot] = useState(INITIAL);
+   const displayedProgress = useDisplayedLoadingProgress(loadingSnapshot, loading);
    const started = useStorySession(state => state.started);
    useEffect(() => useQuickRenderSettings.subscribe((state, previous) => {
       if (state.sceneMode === "off" && previous.sceneMode !== "off") { setLoading(true); setLoadingSnapshot(INITIAL); }
@@ -319,7 +327,7 @@ export default function EnvironmentDesigner({ children, production = false }: { 
       const deadline = performance.now() + 5000;
       const tick = () => {
          const remaining = Math.max(0, Math.ceil((deadline - performance.now()) / 1000));
-         setReviewClock({ key: reviewKey, remaining });
+         setReviewClock(previous => previous.key === reviewKey && previous.remaining === remaining ? previous : { key: reviewKey, remaining });
          if (!remaining) {
             useStorySession.setState(state => ({ reviewed: new Set(state.reviewed).add(reviewKey) }));
             window.clearInterval(timer);
@@ -386,7 +394,7 @@ export default function EnvironmentDesigner({ children, production = false }: { 
       setCurrentStepId(id);
    };
    const setStepId = (id: string) => navigate(scenarioId === "supplies" && stepId !== id, () => commitStepId(id));
-   const introduction = scenarioId === "system" && stepId === scenario.initialStepId;
+   const introduction = (!rawLoading || no3D) && scenarioId === "system" && stepId === scenario.initialStepId;
    const connectivityView = scenarioId === "system"
       ? stepId === "running" ? "farm" : stepId === "connected-apps" ? "desk" : undefined
       : undefined;
@@ -602,19 +610,19 @@ export default function EnvironmentDesigner({ children, production = false }: { 
 
       {introduction && <SensorIntroduction />}
       <section ref={dialogueRef} className="story-narrator story-glass" aria-label={ui.dialogueLabel}>
-         <IntroductionLoadingStatus snapshot={loadingSnapshot} active={loading} />
+         <IntroductionLoadingStatus snapshot={loadingSnapshot} active={loading} progress={displayedProgress} />
          <ScenarioPortrait transitionKey={controlProfile} characterId={portrait.character.id} resource={farmerPortrait} alt={portrait.character.name} paused={false} weather={(controlProfile === "supplies" && sackStowed ? "none" : portraitSettings.portraitEvent)} hour={portraitSettings.hour} hourTransitionSeconds={portraitSettings.hourTransitionSeconds} tint={portraitSettings.portraitTint} tintIntensity={portraitSettings.portraitTintIntensity} skyWeather={portraitSettings.weather} tintColors={portraitSettings.portraitTintColors} />
          <div className="story-narration" aria-live="polite" aria-atomic="true">
             <div className="story-speaker"><span>{portrait.character.name === "dev" ? "Desarrollador de Software" : controlProfile === "supplies" ? "Granjera" : portrait.character.name}</span><span className="story-dialogue-stage">{stages[stageIndex].label}</span></div>
             <div key={`${scenarioId}-${stepId}`} className="story-dialogue"><DialogueText paragraphs={step.dialogue} /></div>
          </div>
-         <div className="story-actions"><div><PrimaryButton variant="subtle" size="icon" aria-label={ui.backLabel} title={ui.backLabel} disabled={loading || stepIndex === 0} onClick={() => setStepId(scenario.steps[stepIndex - 1].id)}><ChevronLeft /></PrimaryButton><PrimaryButton className="story-next" disabled={loading || reviewRemaining > 0} onClick={advance} aria-label={loading ? `Cargando: ${Math.round(progress)}%` : nextLabel} title={loading ? loadingSnapshot.error ?? loadingSnapshot.label : nextLabel}>
+         <div className="story-actions"><div><PrimaryButton variant="subtle" size="icon" aria-label={ui.backLabel} title={ui.backLabel} disabled={loading || stepIndex === 0} onClick={() => setStepId(scenario.steps[stepIndex - 1].id)}><ChevronLeft /></PrimaryButton><PrimaryButton className="story-next" disabled={loading || reviewRemaining > 0} onClick={advance} aria-label={loading ? `Cargando: ${Math.round(displayedProgress)}%` : nextLabel} title={loading ? loadingSnapshot.error ?? loadingSnapshot.label : nextLabel}>
             <span className="story-next-label">
                {/* Reserve the destination width so changing the label cannot reflow the dialogue. */}
                <span aria-hidden="true" className="story-next-label-size">{step.nextStepId ? ui.nextLabel : destinationLabel}</span>
                <span>{nextLabel}</span>
             </span>
-            {loading ? <svg className="story-loading-ring" viewBox="0 0 28 28" aria-hidden="true"><circle cx="14" cy="14" r="11" /><circle cx="14" cy="14" r="11" pathLength="100" strokeDasharray="100" strokeDashoffset={100 - progress} /></svg> : reviewRemaining > 0 ? <span className="story-review-count" role="timer" aria-label={`Disponible en ${reviewRemaining} segundos`}>{reviewRemaining}</span> : <ChevronRight aria-hidden="true" />}
+            {loading ? <svg className="story-loading-ring" viewBox="0 0 28 28" aria-hidden="true"><circle cx="14" cy="14" r="11" /><circle cx="14" cy="14" r="11" pathLength="100" strokeDasharray="100" strokeDashoffset={100 - displayedProgress} /></svg> : reviewRemaining > 0 ? <span className="story-review-count" role="timer" aria-label={`Disponible en ${reviewRemaining} segundos`}>{reviewRemaining}</span> : <ChevronRight aria-hidden="true" />}
          </PrimaryButton></div></div>
          {loading && loadingSnapshot.error && <p role="alert" className="story-loading-error">{loadingSnapshot.error} <button onClick={() => location.reload()}>Reintentar carga</button></p>}
       </section>

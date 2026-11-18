@@ -2,6 +2,7 @@ import { Component, Suspense, useCallback, useContext, useEffect, useLayoutEffec
 import { useFrame, useThree } from "@react-three/fiber";
 import { useProgress } from "@react-three/drei";
 import { Group, Material, Mesh, Texture, WebGLRenderTarget, NoToneMapping } from "three";
+import { useCanvasDebug } from "../development/debug/debugOptions";
 import { PendingSceneAssets, PreparationContext, useLoadingSession } from "./loadingContext";
 import { DEFAULT_LOADING, LOADING_LABELS, LOADING_STAGES, loadingProgress, type LoadingStage } from "./loadingPolicy";
 import LoadingPoints from "./LoadingPoints";
@@ -17,7 +18,7 @@ function queueTextureUpload(upload: () => Promise<void>) {
    return next;
 }
 
-class PartBoundary extends Component<{ children: ReactNode; onError: (error: string) => void }, { failed: boolean }> {
+export class ScenePreparationBoundary extends Component<{ children: ReactNode; onError: (error: string) => void }, { failed: boolean }> {
    state = { failed: false };
    static getDerivedStateFromError() { return { failed: true }; }
    componentDidCatch(error: Error) { this.props.onError(error.message); }
@@ -147,10 +148,11 @@ function PreparePart({ group, onPrepared, onProgress, onPoints, onError, pointLi
    return null;
 }
 
-function ScenePart({ part, active, preload = false, complete, onDone, onProgress, onError, pointLimit, color, pointSize, revealSeconds, earliestReveal, restoring }: {
+function ScenePart({ part, active, preload = false, complete, onDone, onProgress, onError, pointLimit, color, pointSize, revealSeconds, earliestReveal, restoring, raw }: {
    part: LoadingPart; active: boolean; preload?: boolean; complete: boolean; onDone: () => void; onProgress: (value: number) => void;
    onError: (error: string) => void; pointLimit: number; color: string; pointSize: number; revealSeconds: number; earliestReveal: number;
    restoring: boolean;
+   raw: boolean;
 }) {
    const group = useRef<Group>(null), rendered = useRef(0);
    const [pendingAssets] = useState(() => new Set<object>());
@@ -183,10 +185,10 @@ function ScenePart({ part, active, preload = false, complete, onDone, onProgress
    });
    return <>
       {active && !revealed && showPreview && <LoadingPoints positions={previewPoints} color={color} size={pointSize} revealSeconds={revealSeconds} onRevealComplete={markAnimationFinished} />}
-      <group ref={group} name={`loading-part:${part.id}`} visible={complete}>
-         <PendingSceneAssets.Provider value={pendingAssets}><PreparationContext.Provider value={!complete && (!active || !prepared)}><PartBoundary onError={reportError}><Suspense fallback={null}>{part.node}
+      <group ref={group} name={`loading-part:${part.id}`} visible={raw || complete}>
+         <PendingSceneAssets.Provider value={pendingAssets}><PreparationContext.Provider value={!complete && (!active || !prepared)}><ScenePreparationBoundary onError={reportError}><Suspense fallback={null}>{part.node}
             {(active || preload) && !prepared && <PreparePart group={group} onPrepared={markPrepared} onProgress={reportProgress} onPoints={updatePoints} onError={reportError} pointLimit={pointLimit} warmMaterials={warmMaterials} restoring={restoring} />}
-         </Suspense></PartBoundary></PreparationContext.Provider></PendingSceneAssets.Provider>
+         </Suspense></ScenePreparationBoundary></PreparationContext.Provider></PendingSceneAssets.Provider>
       </group>
    </>;
 }
@@ -194,6 +196,7 @@ function ScenePart({ part, active, preload = false, complete, onDone, onProgress
 /** Completed parts stay mounted; only the next small part is constructed and prepared. */
 export default function ProgressiveScene({ parts, postprocessing = false }: { parts: LoadingPart[]; postprocessing?: boolean }) {
    const session = useLoadingSession();
+   const raw = useCanvasDebug()?.hideLoadingInterface === true;
    const { gl } = useThree();
    const [completed, setCompleted] = useState(0), [started] = useState(() => performance.now());
    const settings = session?.settings;
@@ -231,8 +234,8 @@ export default function ProgressiveScene({ parts, postprocessing = false }: { pa
    // Keep part instances stable when editing after loading; never remount the finished scene.
    const nodes = done ? (progressive ? parts : [{ ...loadingParts[0], node: <>{parts.map(part => <group key={part.id}>{part.node}</group>)}</> }]) : loadingParts;
    return <>{nodes.map((part, index) => (done || index <= completed + 1) && <ScenePart key={part.id} part={part} active={!done && index === completed} preload={!done && index === completed + 1} complete={done || index < completed}
-      onDone={advance} onProgress={progress} onError={error} restoring={!progressive}
-      pointLimit={!cached && settings?.enabled && settings.points && part.stage !== "atmosphere" && settings.stages[part.stage] ? settings.maxPoints : 0}
+      onDone={advance} onProgress={progress} onError={error} restoring={!progressive} raw={raw}
+      pointLimit={!raw && !cached && settings?.enabled && settings.points && part.stage !== "atmosphere" && settings.stages[part.stage] ? settings.maxPoints : 0}
       color={settings?.color ?? DEFAULT_LOADING.color} pointSize={settings?.pointSize ?? 2} revealSeconds={settings?.revealSeconds ?? 2}
-      earliestReveal={started + (!cached && settings?.enabled && settings.stages[part.stage] ? settings.targetSeconds * 1000 * (index + 1) / loadingParts.length : 0)} />)}</>;
+      earliestReveal={started + (!raw && !cached && settings?.enabled && settings.stages[part.stage] ? settings.targetSeconds * 1000 * (index + 1) / loadingParts.length : 0)} />)}</>;
 }

@@ -1,6 +1,6 @@
 import { useCanvasDebug, debugEffectEnabled, debugObjectEnabled, debugGroup, debugScenario, debugAtmosphere } from "../development/debug/debugOptions";
 import ObjectAppearance from "../shared/ObjectAppearance";
-import ProgressiveScene, { type LoadingPart } from "../core/ProgressiveScene";
+import ProgressiveScene, { ScenePreparationBoundary, type LoadingPart } from "../core/ProgressiveScene";
 import FarmCameraFeed from "../core/FarmCameraFeed";
 import { DEFAULT_LOADING, LOADING_STAGES, loadingObjectBatches } from "../core/loadingPolicy";
 import { objectLoadingPreview, terrainLoadingPreview } from "../core/loadingPreview";
@@ -11,8 +11,8 @@ import { Fragment, memo, useRef, useEffect, useLayoutEffect, useState, useCallba
 import type { OrbitControls } from "three-stdlib";
 import { Bounds, Edges, useBounds, useGLTF } from "@react-three/drei";
 import { farmerModelUrl, henModelUrl, roosterModelUrl, duckModelUrl } from "../assets/manifest";
-import { prepareStoryLighting, prepareStoryModel } from "../core/prepareEffects";
-import { Box3, BufferGeometry, Color, EdgesGeometry, Float32BufferAttribute, Group, InstancedMesh, LineBasicMaterial, LineSegments, Material, Matrix4, Mesh, Plane, Vector3 } from "three";
+import { prepareStoryModel } from "../core/prepareEffects";
+import { Box3, BufferGeometry, Color, EdgesGeometry, Float32BufferAttribute, Group, InstancedMesh, LineBasicMaterial, LineSegments, Matrix4, Mesh, Plane, Vector3, type WebGLRenderer } from "three";
 import { useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
 import { useEditorStore } from "@/zustand/editor/editor.store";
 import type { SceneObject, Scenario } from "../data/scenarioSchema";
@@ -20,7 +20,6 @@ import { footprint, objectSlot, editorLayer, snapPosition, canPlace } from "./co
 import { mountSensorOnNearbyWall } from "./config/sensorPlacement";
 import { mountLanternOnNearbyPost } from "./config/lanternPlacement";
 import { sandboxScale, sandboxDimensions } from "./config/sandboxSizing";
-import { mainGroundType } from "./config/mainScene";
 import TimeOfDayLighting, { UnlitLighting } from "../environment/lighting/TimeOfDayLighting";
 import CelestialBodies from "../environment/lighting/CelestialBodies";
 import { useTransitionHour } from "@/components/useTransitionHour";
@@ -63,7 +62,8 @@ import { vegetationAnimation } from "../shared/vegetationMotion";
 import type { ChickenAnimation } from "../objects/entities/chicken/Chicken.types";
 import type { FarmerAnimation } from "../objects/entities/farmer/Farmer.types";
 import type { SupplyAnimation } from "../objects/primary/supply-system/SupplySystem.types";
-import { tileHeight } from "./terrain/terrainHeight";
+import { sceneTerrainInputs } from "./terrain/sceneTerrainInputs";
+import { terrainPackageKey } from "./terrain/terrainPackage";
 import { TILE_SIZE } from "./terrain/terrain.types";
 import EditorGizmo, { type DragAxis } from "./EditorGizmo";
 import ModularTerrain from "./terrain/ModularTerrain";
@@ -72,7 +72,7 @@ import TerrainStoneBorder from "./terrain/TerrainStoneBorder";
 import PathLantern from "../objects/primary/path-lantern/PathLantern";
 import PathLanternLights from "../environment/lighting/PathLanternLights";
 import { lanternPostOptions, PATH_LANTERN_ANCHORS, pathLanternPlacements, objectLanternPlacements } from "./config/pathLanterns";
-import { objectTerrainSupport, scenarioSurface, undulatingCell } from "./terrain/terrainSurface";
+import { objectTerrainSupport, scenarioSurface } from "./terrain/terrainSurface";
 import { sceneBounds } from "./terrain/sceneBounds";
 import PenLitter from "../objects/environmental/pen-litter/PenLitter";
 import { DEFAULT_PEN_LITTER, resolveLitterZones } from "./terrain/penLitter";
@@ -86,32 +86,34 @@ import { useSimulationGatePose, useSimulationSupplyLevel, useSimulationWaterValv
 import { isBird } from "./simulation/stageRuntime";
 
 import SystemConnectivity, { ConnectivityCamera, type ConnectivityView } from "./SystemConnectivity";
-import { AirQualityCamera } from "./AirQualityPresentation";
+import { AirQualityCamera, AirQualityHeat } from "./AirQualityPresentation";
 import { useStages } from "../state/stagesStore";
 
-function StoryModelPreload({ url }: { url: string }) {
-   // Match each model's individual useGLTF cache key; never mount a second actor.
-   const asset = useGLTF(url);
-   const { gl, scene, camera } = useThree();
-   const loading = useLoadingSession();
-   const pending = useRef<Promise<void> | null>(null);
-   const prepareLoading = useCallback(() => pending.current ??= prepareStoryModel(gl, scene, camera, asset.scene), [gl, scene, camera, asset.scene]);
-   // A persistent viewport may enter the designer after its initial loader retired.
-   useEffect(() => { if (loading?.ready) void prepareLoading().catch(error => console.error("Story model preparation failed", error)); }, [loading?.ready, prepareLoading]);
-   const preparation = useMemo(() => ({ prepareLoading }), [prepareLoading]);
-   return <group userData={preparation} />;
+const storyWarmups = new WeakMap<WebGLRenderer, Promise<void>>();
+const reportStoryPreparationError = (error: string | Error) => console.error("Story preparation failed", error);
+
+function useStoryWarmup(gl: WebGLRenderer, prepare: (signal: AbortSignal) => Promise<void>) {
+   useEffect(() => {
+      const controller = new AbortController();
+      // Prepare future variants one at a time, after yielding to the visible scene.
+      const pending = (storyWarmups.get(gl) ?? Promise.resolve()).then(async () => {
+         if (controller.signal.aborted) return;
+         await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
+         if (!controller.signal.aborted) await prepare(controller.signal);
+      });
+      storyWarmups.set(gl, pending.catch(error => {
+         if (!controller.signal.aborted) reportStoryPreparationError(error);
+      }));
+      return () => controller.abort();
+   }, [gl, prepare]);
 }
 
-function StoryLightingPreload() {
+function StoryModelPreload({ url }: { url: string }) {
+   const asset = useGLTF(url);
    const { gl, scene, camera } = useThree();
-   const loading = useLoadingSession();
-   const pending = useRef<Promise<void> | null>(null);
-   const retained = useRef<Material[]>([]);
-   useEffect(() => () => { retained.current.splice(0).forEach(material => material.dispose()); }, []);
-   const prepareLoading = useCallback(() => pending.current ??= prepareStoryLighting(gl, scene, camera, retained.current), [gl, scene, camera]);
-   useEffect(() => { if (loading?.ready) void prepareLoading().catch(error => console.error("Story lighting preparation failed", error)); }, [loading?.ready, prepareLoading]);
-   const preparation = useMemo(() => ({ prepareLoading }), [prepareLoading]);
-   return <group userData={preparation} />;
+   const prepare = useCallback((signal: AbortSignal) => prepareStoryModel(gl, scene, camera, asset.scene, signal), [gl, scene, camera, asset.scene]);
+   useStoryWarmup(gl, prepare);
+   return null;
 }
 
 export const EditorModels = memo(function EditorModels({ objects, simulation = false, sheltering, lanternIntensity = 1, corralMembers, corralRooms, corralWindows, corralWindowSides, corralSections, raining, revealHouse, tabletLightColor }: { tabletLightColor?: string; revealHouse?: string; objects: SceneObject[]; simulation?: boolean; sheltering?: boolean; lanternIntensity?: number; corralMembers?: ReadonlySet<string>; corralRooms?: ReadonlyMap<string, string>; corralWindows?: ReadonlySet<string>; corralWindowSides?: ReadonlyMap<string, number>; corralSections?: ReadonlyMap<string, CorralSection[]>; raining?: boolean }) {
@@ -119,6 +121,8 @@ export const EditorModels = memo(function EditorModels({ objects, simulation = f
    const supplyLevel = useSimulationSupplyLevel();
    const waterValve = useSimulationWaterValve();
    const lamps = objectLanternPlacements(objects);
+   // Progressive loading gives each batch a single object type. Only mount its appearance groups.
+   const types = new Set(objects.map(object => object.object));
    const placements = (type: string, variant?: string, open?: boolean) => objects.filter((o) => o.object === type && (variant === undefined || o.variant === variant) && (open === undefined || !!o.open === open))
       .map((o) => ({ id: o.id, position: [o.position[0], o.position[1] + sandboxDimensions(objectSlot(o)).groundOffset * o.size, o.position[2]] as [number, number, number], rotationY: o.rotation * Math.PI / 180, scale: sandboxScale(objectSlot(o)), fanSpeed: resolvedAnimation(o), sensorWind: resolvedAnimation(o), cameraMotion: o.cameraMotion, cameraScan: o.cameraScan, cameraScanColor: o.cameraScanColor, cameraScanAngle: o.cameraScanAngle, cameraScanThickness: o.cameraScanThickness, sensorLedMode: o.sensorLedMode, sensorWindLines: o.sensorWindLines, fanLightOpacity: o.fanLightOpacity, fanDustAmount: o.fanDustAmount, animation: vegetationAnimation(resolvedAnimation(o)), windIntensity: o.windIntensity })).flatMap(p => {
          const sections = type === "enclosure" ? corralSections?.get(p.id) : undefined;
@@ -132,16 +136,17 @@ export const EditorModels = memo(function EditorModels({ objects, simulation = f
       {[...new Set(lamps.map(lamp => lamp.lightIntensity))].map(level => <ObjectAppearance key={level} group="path-lantern">
          <PathLantern placements={lamps.filter(lamp => lamp.lightIntensity === level)} intensity={lanternIntensity * level} />
       </ObjectAppearance>)}
-      <ObjectAppearance group="rock"><RockInstances variant="plain" placements={placements("rock", "plain")} /></ObjectAppearance><ObjectAppearance group="rock-moss"><RockInstances variant="moss" placements={placements("rock", "moss")} /></ObjectAppearance>
-      <ObjectAppearance group="tree"><TreeInstances variant="apple" placements={placements("tree", "apple")} /></ObjectAppearance><ObjectAppearance group="tree"><TreeInstances variant="peach" placements={placements("tree", "peach")} /></ObjectAppearance>
-      <ObjectAppearance group="flowers"><FlowersInstances placements={placements("flowers")} /></ObjectAppearance>
-      <ObjectAppearance group="round-leaf"><CropPlantInstances variant="round-leaf" plants={placements("round-leaf")} /></ObjectAppearance><ObjectAppearance group="long-leaf"><CropPlantInstances variant="long-leaf" plants={placements("long-leaf")} /></ObjectAppearance>
-      <ObjectAppearance group="house"><HouseInstances revealId={revealHouse} variant="white-slate" placements={placements("house", "white-slate")} /></ObjectAppearance><ObjectAppearance group="house"><HouseInstances revealId={revealHouse} variant="brick-terracotta" placements={placements("house", "brick-terracotta")} /></ObjectAppearance>
-      {(["soil", "straw", "eggs"] as const).map((v) => <ObjectAppearance group="nesting-box" key={v}><NestingBoxInstances key={v} variant={v} placements={placements("nesting-box", v)} /></ObjectAppearance>)}
-      {(["sensor-01", "sensor-02", "sensor-camera"] as const).map(type => <ObjectAppearance group={type} key={type}>
+      {types.has("rock") && <><ObjectAppearance group="rock"><RockInstances variant="plain" placements={placements("rock", "plain")} /></ObjectAppearance><ObjectAppearance group="rock-moss"><RockInstances variant="moss" placements={placements("rock", "moss")} /></ObjectAppearance></>}
+      {types.has("tree") && <><ObjectAppearance group="tree"><TreeInstances variant="apple" placements={placements("tree", "apple")} /></ObjectAppearance><ObjectAppearance group="tree"><TreeInstances variant="peach" placements={placements("tree", "peach")} /></ObjectAppearance></>}
+      {types.has("flowers") && <ObjectAppearance group="flowers"><FlowersInstances placements={placements("flowers")} /></ObjectAppearance>}
+      {types.has("round-leaf") && <ObjectAppearance group="round-leaf"><CropPlantInstances variant="round-leaf" plants={placements("round-leaf")} /></ObjectAppearance>}
+      {types.has("long-leaf") && <ObjectAppearance group="long-leaf"><CropPlantInstances variant="long-leaf" plants={placements("long-leaf")} /></ObjectAppearance>}
+      {types.has("house") && <><ObjectAppearance group="house"><HouseInstances keepLightsMounted={simulation} revealId={revealHouse} variant="white-slate" placements={placements("house", "white-slate")} /></ObjectAppearance><ObjectAppearance group="house"><HouseInstances keepLightsMounted={simulation} revealId={revealHouse} variant="brick-terracotta" placements={placements("house", "brick-terracotta")} /></ObjectAppearance></>}
+      {types.has("nesting-box") && (["soil", "straw", "eggs"] as const).map((v) => <ObjectAppearance group="nesting-box" key={v}><NestingBoxInstances key={v} variant={v} placements={placements("nesting-box", v)} /></ObjectAppearance>)}
+      {(["sensor-01", "sensor-02", "sensor-camera"] as const).filter(type => types.has(type)).map(type => <ObjectAppearance group={type} key={type}>
          <SensorInstances type={type} placements={placements(type)} />
       </ObjectAppearance>)}
-      {ENVIRONMENTAL_PROP_TYPES.map((type) => (
+      {ENVIRONMENTAL_PROP_TYPES.filter(type => types.has(type)).map((type) => (
          type === "tools" ? (
             <ObjectAppearance group={type} key={type}>
                <EnvironmentalPropInstances type="tools" variant="tools-01" placements={placements("tools", "tools-01")} />
@@ -154,12 +159,12 @@ export const EditorModels = memo(function EditorModels({ objects, simulation = f
             </ObjectAppearance>
          )
       ))}
-      {SANDBOX_VARIANTS.enclosure!.flatMap(({ id }) => [false, true].map(sheltered => <group key={`${id}-${sheltered}`}>
+      {types.has("enclosure") && SANDBOX_VARIANTS.enclosure!.filter(({ id }) => objects.some(object => object.object === "enclosure" && object.variant === id)).flatMap(({ id }) => [false, true].map(sheltered => <group key={`${id}-${sheltered}`}>
          <ObjectAppearance group="enclosure"><EnclosureInstances gatePose={simulation ? gatePose : undefined} variant={id as EnclosureVariant} sheltered={sheltered} corralRooms={corralRooms} corralWindows={corralWindows} corralWindowSides={corralWindowSides} raining={raining} placements={placements("enclosure", id, false).filter(p => !!corralMembers?.has(p.id) === sheltered)} /></ObjectAppearance>
          <ObjectAppearance group="enclosure"><EnclosureInstances gatePose={simulation ? gatePose : undefined} variant={id as EnclosureVariant} sheltered={sheltered} corralRooms={corralRooms} corralWindows={corralWindows} corralWindowSides={corralWindowSides} raining={raining} open placements={placements("enclosure", id, true).filter(p => !!corralMembers?.has(p.id) === sheltered)} /></ObjectAppearance>
       </group>))}
-      {simulation && objects.filter(isBird).map(o => <SceneAssetBoundary key={o.id}><ObjectAppearance group={o.object}><SimulatedBird object={o} /></ObjectAppearance></SceneAssetBoundary>)}
-      {simulation && objects.filter(o => o.object === "farmer").map(o => <SceneAssetBoundary key={o.id}><ObjectAppearance group="farmer"><SimulatedFarmer object={o} tabletLightColor={tabletLightColor} /></ObjectAppearance></SceneAssetBoundary>)}
+      {simulation && objects.filter(isBird).map(o => <SceneAssetBoundary key={o.id}><ObjectAppearance group={o.object} dissolveActor><SimulatedBird object={o} /></ObjectAppearance></SceneAssetBoundary>)}
+      {simulation && objects.filter(o => o.object === "farmer").map(o => <SceneAssetBoundary key={o.id}><ObjectAppearance group="farmer" dissolveActor><SimulatedFarmer object={o} tabletLightColor={tabletLightColor} /></ObjectAppearance></SceneAssetBoundary>)}
       {objects.filter((o) => ["duck", "chicken", "farmer", "cube", "supply-system", "crop-cover"].includes(o.object) && !(simulation && (isBird(o) || o.object === "farmer"))).map((o) => <group key={o.id} userData={{ sceneObjectId: o.id }} position={o.position} rotation={[0, o.rotation * Math.PI / 180, 0]} scale={sandboxScale(objectSlot(o))}>
          <SceneAssetBoundary>
             {o.object === "duck" && <ObjectAppearance group="duck"><Duck surface={o.surface} animation={resolvedAnimation(o) as DuckAnimation} /></ObjectAppearance>}
@@ -373,28 +378,10 @@ export default function EditorScene({ scene: authoredScene, interactive = false,
    const { camera } = useThree();
    const [hover, setHover] = useState<[number, number] | null>(null);
    const state = useEditorStore();
-   const renderedCells = useMemo(() => {
-      const cells = new Map<string, ReturnType<typeof undulatingCell>>();
-      const b = sceneBounds({ tiles: scene.tiles, bounds: scene.bounds });
-      const terrain = { tiles: scene.tiles, undulation: scene.undulation, terrainStyle: scene.terrainStyle, relief: scene.relief, seed: scene.seed };
-      for (let z = b.minZ; z <= b.maxZ; z++) for (let x = b.minX; x <= b.maxX; x++) {
-         const key = `${x},${z}`, source = supportScene.terrainCells?.[key];
-         // The structural deck owns the visible surface; keep the terrain base below its boards.
-         const covered = source && source !== scene.terrainCells?.[key];
-         const cell = covered ? { ...source, height: source.height! - .05, surface: source.surface!.map(y => y - .05) } : source;
-         cells.set(key, undulatingCell(terrain, x, z, cell));
-      }
-      return cells;
-   }, [supportScene.terrainCells, scene.terrainCells, scene.tiles, scene.bounds, scene.undulation, scene.terrainStyle, scene.relief, scene.seed]);
-   const cellAt = useCallback((ix: number, iz: number) => {
-      const b = sceneBounds(terrainScene);
-      return ix < b.minX || ix > b.maxX || iz < b.minZ || iz > b.maxZ ? { present: false } : renderedCells.get(`${ix},${iz}`);
-   }, [renderedCells, terrainScene]);
-   const heightAt = useCallback((ix: number, iz: number) => cellAt(ix, iz)?.height ?? tileHeight(scene.relief ?? "flat", ix, iz, scene.seed ?? 1), [cellAt, scene.relief, scene.seed]);
-   const tileType = useCallback((ix: number, iz: number) => cellAt(ix, iz)?.type ?? (scene.ground === "context" ? mainGroundType(ix, iz) : scene.ground), [cellAt, scene.ground]);
-   const isRiverCell = useCallback((x: number, z: number) => cellAt(x, z)?.waterLevel !== undefined || !!cellAt(x, z)?.surface || !!cellAt(x, z)?.vegetation, [cellAt]);
-   const isLandCell = useCallback((x: number, z: number) => !isRiverCell(x, z), [isRiverCell]);
-   const hasRiverCells = useMemo(() => [...renderedCells.values()].some(cell => cell && (cell.waterLevel !== undefined || !!cell.surface || !!cell.vegetation)), [renderedCells]);
+   const { terrain, isRiverCell, isLandCell, hasRiverCells } = useMemo(
+      () => sceneTerrainInputs(geometryScene, supportScene, terrainScene), [geometryScene, supportScene, terrainScene]);
+   const { cellAt, heightAt, tileType } = terrain;
+   const prebuiltKey = useMemo(() => terrainPackageKey(geometryScene, terrainScene), [geometryScene, terrainScene]);
    const groundHeight = (o: SceneObject) => corralBases.get(o.id) ?? objectTerrainSupport(supportScene, o).height;
    const atmosphere = debugAtmosphere(scene.atmosphere, debug);
    const windy = windModeSettings(atmosphere.windMode);
@@ -580,19 +567,19 @@ export default function EditorScene({ scene: authoredScene, interactive = false,
       }
       s.patchScenario({ puddles: [...current, { x: Math.round(x * 100) / 100, z: Math.round(z * 100) / 100, radius }] });
    };
-   const previewLimit = loading?.settings.points ? loading.settings.maxPoints : 0;
+   const previewLimit = !debug?.hideLoadingInterface && !loading?.cached && loading?.settings.points ? loading.settings.maxPoints : 0;
    const terrainPreview = useMemo(() => terrainLoadingPreview(terrainScene, previewLimit), [terrainScene, previewLimit]);
    const batches = useMemo(() => loadingObjectBatches(optimizedObjects.solid), [optimizedObjects.solid]);
    const previews = useMemo(() => new Map(batches.map(batch => [batch.id, objectLoadingPreview(batch.objects, previewLimit)])), [batches, previewLimit]);
    const parts: LoadingPart[] = [{ id: "terrain", stage: "terrain", preview: terrainPreview, node: <>
-         <group onClick={interactive && state.mode === "global" && state.puddleEdit && sky.rain ? editPuddle : interactive && state.mode === "terrain" ? paint : undefined} onPointerDown={litterPainting ? startLitter : hailPainting ? startHail : undefined} onPointerLeave={() => setHover(null)} onPointerMove={litterPainting ? paintLitter : hailPainting ? paintHail : interactive && state.mode === "terrain" && state.navigationTool === "edit" ? (event) => {
+         <group onClick={interactive && state.mode === "global" && state.puddleEdit && sky.rain ? editPuddle : interactive && state.mode === "terrain" ? paint : undefined} onPointerDown={litterPainting ? startLitter : hailPainting ? startHail : undefined} onPointerLeave={interactive && state.mode === "terrain" ? () => setHover(null) : undefined} onPointerMove={litterPainting ? paintLitter : hailPainting ? paintHail : interactive && state.mode === "terrain" && state.navigationTool === "edit" ? (event) => {
             const ix = Math.round(event.point.x / TILE_SIZE), iz = Math.round(event.point.z / TILE_SIZE);
             setHover((previous) => previous?.[0] === ix && previous?.[1] === iz ? previous : [ix, iz]);
          } : undefined}>{scene.terrainStyle === "illustrated"
-            ? <ModularTerrain tiles={scene.tiles} cellAt={cellAt} heightAt={heightAt} tileType={tileType} stones={scene.stones ?? 0} pathStones={scene.pathStones} gap={scene.gap ?? 0.035} />
+            ? <SceneAssetBoundary><ModularTerrain {...terrain} prebuiltKey={prebuiltKey} /></SceneAssetBoundary>
             : <>
                <Terrain tiles={scene.tiles} cellAt={cellAt} includeCell={isLandCell} relief={scene.relief} seed={scene.seed} heightAt={heightAt} tileType={tileType} gap={scene.gap ?? 0.035} stones={scene.stones ?? 0} pathStones={scene.pathStones} />
-               {hasRiverCells && <ModularTerrain tiles={scene.tiles} cellAt={cellAt} includeCell={isRiverCell} heightAt={heightAt} tileType={tileType} stones={scene.stones ?? 0} pathStones={scene.pathStones} gap={scene.gap ?? 0.035} />}
+               {hasRiverCells && <SceneAssetBoundary><ModularTerrain {...terrain} includeCell={isRiverCell} prebuiltKey={prebuiltKey} /></SceneAssetBoundary>}
             </>}</group>
          <BaseBg scene={terrainScene} offset={scene.baseBgOffset} thickness={scene.baseBgThickness} />
    </> }];
@@ -611,8 +598,6 @@ export default function EditorScene({ scene: authoredScene, interactive = false,
          <PathLantern placements={lanterns} intensity={scene.lighting?.lanternIntensity} />
    </> });
    parts.push({ id: "atmosphere", stage: "atmosphere", preview: terrainPreview, node: <>
-      {simulation && [farmerModelUrl, henModelUrl, roosterModelUrl, duckModelUrl].map(url => <SceneAssetBoundary key={url}><StoryModelPreload url={url} /></SceneAssetBoundary>)}
-      {simulation && <StoryLightingPreload />}
       <SceneWeather scene={scene} terrainScene={terrainScene} effectsOnly bloom={!connectivityView} hourTransitionSeconds={hourTransitionSeconds} lightingSource={authoredScene.lighting} cameraFeed={simulation && !interactive} />
       {effect("particles") && atmosphere.particles.enabled && atmosphere.particles.amount > 0 && <WindParticles tiles={scene.tiles} hour={scene.hour} amount={Math.min(1, atmosphere.particles.amount * (windy?.amount ?? 1))} wind={particleWind} seed={scene.seed} lighting={scene.lighting} />}
    </> });
@@ -643,10 +628,14 @@ export default function EditorScene({ scene: authoredScene, interactive = false,
          <SceneCamera scene={scene} objects={groundedObjects} />
          {connectivityView && <SystemConnectivity view={connectivityView} objects={groundedObjects} corral={networkCorral} house={networkHouse} />}
       </Bounds>
+      {simulation && loading?.ready !== false && <ScenePreparationBoundary onError={reportStoryPreparationError}>
+         {[farmerModelUrl, henModelUrl, roosterModelUrl, duckModelUrl].map(url => <SceneAssetBoundary key={url}><StoryModelPreload url={url} /></SceneAssetBoundary>)}
+      </ScenePreparationBoundary>}
       {loading?.ready !== false && <Fragment key={cameraScope}>
          {automaticCamera && !connectivityView && <StormCamera />}
          {automaticCamera && <ConnectivityCamera view={connectivityView} corral={networkCorral} house={networkHouse} />}
          <AirQualityCamera mode={airQualityShot} corral={networkCorral} house={networkHouse} onReveal={setAirCorralOpen} automatic={automaticCamera} />
+         {airQualityShot === "corral" && networkCorral && <AirQualityHeat corral={networkCorral} />}
          {automaticCamera && !connectivityView && <SuppliesCamera />}
          {automaticCamera && !connectivityView && <EntitiesCamera />}
       </Fragment>}

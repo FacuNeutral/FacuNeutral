@@ -1,6 +1,17 @@
 .canvas-debug-mode { position: fixed; inset: 0; z-index: 100; display: flex; flex-direction: column; background: #151a20; color: #e7edf5; font: 14px/1.5 system-ui, sans-serif; }
-.canvas-debug-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 18px; border-bottom: 1px solid #384351; }
-.canvas-debug-header small { display: block; color: #aebdd0; }
+.canvas-debug-mode { --debug-panel-width: min(330px, 40vw); }
+[data-canvas-page][data-canvas-section="debug"] > .canvas-section-menu {
+   z-index: 101; top: 50%; left: auto; right: calc(min(330px, 40vw) + 8px);
+   transform: translateY(-50%); flex-direction: column;
+}
+[data-canvas-section="debug"] > .canvas-section-menu button:hover { transform: translateX(-3px); }
+[data-canvas-section="debug"] > .canvas-section-menu button span { left: auto; right: calc(100% + 10px); top: auto; transform: none; }
+@media (max-width: 700px) {
+   [data-canvas-page][data-canvas-section="debug"] > .canvas-section-menu {
+      top: 32%; right: 8px; gap: 3px; padding: 4px;
+   }
+   [data-canvas-section="debug"] > .canvas-section-menu button { width: 30px; height: 30px; }
+}
 .canvas-debug-elapsed { margin: 6px 0; color: #aebdd0; }
 .canvas-debug-elapsed output { color: #e7edf5; font-weight: 650; font-variant-numeric: tabular-nums; }
 .canvas-debug-mode button, .canvas-debug-mode select { border: 1px solid #566477; border-radius: 7px; background: #263244; color: #f1f5fa; padding: 6px 10px; cursor: pointer; }
@@ -11,7 +22,7 @@
 .canvas-debug-metrics dl div { display: flex; justify-content: space-between; gap: 12px; padding: 3px 0; }
 .canvas-debug-metrics dd { margin: 0; color: #8aefba; font-weight: 650; }
 .canvas-debug-metrics small { display: block; color: #aebdd0; font-size: 11px; }
-.canvas-debug-menu { width: 330px; max-width: 40vw; flex-shrink: 0; overflow-y: auto; padding: 16px; border-left: 1px solid #384351; background: #1b232e; }
+.canvas-debug-menu { width: var(--debug-panel-width); flex-shrink: 0; overflow-y: auto; padding: 16px; border-left: 1px solid #384351; background: #1b232e; }
 .canvas-debug-menu section { padding: 14px 0; border-bottom: 1px solid #384351; }
 .canvas-debug-menu h2 { font-size: 14px; font-weight: 650; margin: 0 0 10px; }
 .canvas-debug-menu label:not(.canvas-debug-toggle) { display: flex; flex-direction: column; gap: 5px; margin: 10px 0; }

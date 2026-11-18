@@ -226,7 +226,7 @@ export default function SensorIntroduction() {
 }
 
 /** Place actual preparation tasks immediately above the dialogue without covering it. */
-export function IntroductionLoadingStatus({ snapshot, active }: { snapshot: LoadingSnapshot; active: boolean }) {
+export function IntroductionLoadingStatus({ snapshot, active, progress }: { snapshot: LoadingSnapshot; active: boolean; progress: number }) {
    const filterId = `loading-dissolve-${useId().replace(/:/g, "")}`;
    const threshold = useRef<SVGFEFuncAElement>(null);
    const host = useRef<HTMLDivElement>(null);
@@ -258,7 +258,6 @@ export function IntroductionLoadingStatus({ snapshot, active }: { snapshot: Load
    const completed = tasks.filter(task => task.state === "complete");
    const previous = completed[completed.length - 1];
    const current = tasks.find(task => task.state === "active");
-   const progress = Math.max(0, Math.min(100, active ? snapshot.progress : 100));
    return <div ref={host} className="story-loading" data-complete={!active} aria-hidden={!active} style={{ "--story-load-progress": `${progress}%` } as CSSProperties}>
       <svg width="0" height="0" aria-hidden="true" style={{ position: "absolute", pointerEvents: "none" }}><defs>
          <filter id={filterId} x="-10%" y="-20%" width="120%" height="140%" colorInterpolationFilters="sRGB">

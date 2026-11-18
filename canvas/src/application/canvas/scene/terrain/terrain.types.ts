@@ -2,6 +2,23 @@
 //* @context Canvas
 //* @utility Shared types and constants for the cube-tile terrain.
 
+import type { PathStoneSettings, TerrainCell } from "../../data/scenarioSchema";
+
+export interface TerrainProps {
+   tiles: number;
+   includeCell?: (ix: number, iz: number) => boolean;
+   heightAt?: (ix: number, iz: number) => number;
+   cellAt?: (ix: number, iz: number) => TerrainCell | undefined;
+   relief?: TerrainRelief;
+   tileType: (ix: number, iz: number) => GroundTileType;
+   seed?: number;
+   /** Largest space between neighboring tiles, 0 to MAX_TILE_GAP. */
+   gap?: number;
+   /** Loose stones on grass and dirt tiles, 0 (none) to 1 (most). */
+   stones?: number;
+   pathStones?: PathStoneSettings;
+}
+
 export type GroundTileType = "grass" | "dirt" | "stone" | "soil" | "straw";
 
 export const GROUND_TILE_TYPES: GroundTileType[] = ["grass", "dirt", "stone", "soil", "straw"];

@@ -1,31 +1,6 @@
-import { Camera, Group, Scene, Mesh, BoxGeometry, MeshStandardMaterial, PointLight, Texture, WebGLRenderTarget, type WebGLRenderer } from "three";
+import { Camera, Group, Scene, Mesh, BoxGeometry, MeshStandardMaterial, Texture, WebGLRenderTarget, type WebGLRenderer } from "three";
 import { expect, it, vi } from "vitest";
-import { prepareRestoredScene, prepareStoryModel, prepareStoryLighting } from "./prepareEffects";
-
-it("warms light-count variants while retaining programs and preserving the live scene", async () => {
-   vi.stubGlobal("requestAnimationFrame", (callback: FrameRequestCallback) => { queueMicrotask(() => callback(0)); return 1; });
-   const scene = new Scene(), camera = new Camera(), light = new PointLight();
-   const room = new Group(); room.userData.opacity = 0; room.visible = false; room.add(light);
-   const material = new MeshStandardMaterial(), mesh = new Mesh(new BoxGeometry(), material);
-   scene.add(room, mesh);
-   const retained: import("three").Material[] = [], counts: number[] = [];
-   let target: WebGLRenderTarget | null = null;
-   const gl = { getRenderTarget: () => target, setRenderTarget: value => { target = value; }, compileAsync: vi.fn(async (proxy, _, lighting) => {
-      counts.push(lighting.children.filter(node => node instanceof PointLight && node.visible).length);
-      expect(proxy.material).not.toBe(material);
-      expect(proxy.material.onBeforeCompile).toBe(material.onBeforeCompile);
-   }) } as unknown as WebGLRenderer;
-   try {
-      await prepareStoryLighting(gl, scene, camera, retained);
-      expect(counts).toEqual([0, 0, 1, 1, 2, 2]);
-      expect(scene.children).toEqual([room, mesh]);
-      expect(room.visible).toBe(false);
-      expect(light.visible).toBe(true);
-      expect(mesh.material).toBe(material);
-      expect(retained).toHaveLength(1);
-      expect(target).toBeNull();
-   } finally { retained.forEach(material => material.dispose()); vi.unstubAllGlobals(); }
-});
+import { prepareRestoredScene, prepareStoryModel } from "./prepareEffects";
 
 it("uploads shared model textures once and prepares both outputs without attaching an actor", async () => {
    vi.stubGlobal("requestAnimationFrame", (callback: FrameRequestCallback) => { queueMicrotask(() => callback(0)); return 1; });

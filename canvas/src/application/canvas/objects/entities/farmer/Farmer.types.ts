@@ -24,6 +24,8 @@ export interface FarmerProps {
    scale?: number;
    /** Environmental tint for the light emitted by the tablet. */
    tabletLightColor?: string;
+   /** Keep the story's point-light shader layout stable between poses. */
+   keepTabletLightMounted?: boolean;
    /** Animation clip to loop. */
    animation?: FarmerAnimation;
    /** A new stage starts directly in its authored pose. */

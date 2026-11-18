@@ -1,4 +1,4 @@
-import type { TerrainProps } from "./Terrain";
+import type { TerrainProps } from "./terrain.types";
 import { MAX_TILES, TILE_SIZE } from "./terrain.types";
 import { cellSurfaceHeight } from "./terrainSurface";
 import { tileHeight } from "./terrainHeight";

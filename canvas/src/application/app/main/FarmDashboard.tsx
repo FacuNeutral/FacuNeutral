@@ -245,7 +245,7 @@ export default function FarmDashboard({ snapshot, telemetry, scenario, step, vis
    const manualVentilation = useFarmControls(state => state.ventilation);
    const motionAlerts = useFarmControls(state => state.motionAlerts);
    const stageFocus = dashboard.stageFocus[scenario][step];
-   const snapshots = farmSnapshots(scenario, snapshot, weatherSnapshot, thresholds);
+   const snapshots = farmSnapshots(scenario, snapshot, weatherSnapshot, thresholds, telemetry.sample);
    if (telemetry.silos?.length && scenario !== "supplies") snapshots.supplies = dashboardSnapshot("supplies", "", telemetry, thresholds);
    snapshots.supplies.readings = snapshots.supplies.readings.map(reading => {
       const { silo } = reading;
