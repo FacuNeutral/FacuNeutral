@@ -1,8 +1,9 @@
-/* eslint-disable react-hooks/immutability -- R3F owns mutable camera and light instances. */
-import { useEffect, useRef, useState } from "react";
+/* eslint-disable react-hooks/immutability -- R3F owns mutable Three.js instances and uniforms. */
+import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
-import { MathUtils, OrthographicCamera, Vector3, type MeshStandardMaterial } from "three";
+import { DynamicDrawUsage, MathUtils, Matrix4, OrthographicCamera, Uniform, Vector3, type InstancedMesh, type MeshStandardMaterial, type PlaneGeometry, type ShaderMaterial } from "three";
 import type { OrbitControls } from "three-stdlib";
+import { dashboard } from "../../app/main/config/dashboard";
 import type { SceneObject } from "../data/scenarioSchema";
 import type { Stage } from "../data/stageSchema";
 import { useStages } from "../state/stagesStore";
@@ -11,67 +12,101 @@ import { INITIAL_ZOOM } from "../core/CanvasViewport";
 import type { CorralLayout } from "./assemblies/corralLayout";
 import { DEFAULT_HOUSE_ROOM, useHouseInterior } from "../state/houseInterior";
 import { useQuickRenderSettings } from "../state/quickRenderSettings";
+import { CorralHeatContext, type CorralHeatUniforms } from "../state/terrainTextureTuning";
+import { sandboxDimensions } from "./config/sandboxSizing";
+import { SimulationContext } from "./simulation/simulationContext";
+import { isBird } from "./simulation/stageRuntime";
+
+const { coolingSeconds } = dashboard.simulation.air;
+const pulseSeconds = 1.9;
 
 const heatVertex = /* glsl */ `
    varying vec2 heatUv;
 
    void main() {
       heatUv = uv;
-      vec4 center = modelViewMatrix * vec4(0.0, 0.0, 0.0, 1.0);
+      vec4 center = modelViewMatrix * instanceMatrix[3];
       gl_Position = projectionMatrix * (center + vec4(position.xy, 0.0, 0.0));
    }
 `;
 
 const heatFragment = /* glsl */ `
-   uniform float heatTime;
+   uniform float heatOpacity;
+   uniform float heatMotion;
    varying vec2 heatUv;
 
    void main() {
       vec2 p = heatUv;
-      vec2 local = (p - vec2(0.5, 0.39)) * vec2(2.05, 2.55);
-      float envelope = 1.0 - smoothstep(0.08, 1.0, dot(local, local));
-      float drift = p.y * 13.0 - heatTime * 1.45;
-      float wisps = sin(p.x * 34.0 + sin(drift) * 1.7);
-      float haze = envelope * (0.075 + 0.19 * smoothstep(0.25, 0.98, wisps));
-
-      // Select the nearest of three strokes. Their spacing keeps their edges separate.
-      float lane = clamp(floor((p.x - 0.5) / 0.085 + 0.5), -1.0, 1.0);
-      float height = p.y - 0.61 + abs(lane) * 0.045;
-      float wave = 1.0 - 4.0 * abs(fract(height * 8.5 - heatTime * 0.28) - 0.5);
-      float offset = p.x - 0.5 - lane * 0.085 - wave * 0.017;
-      // Use the within-stroke slope so lane boundaries cannot widen the antialiasing.
-      float edge = max(fwidth(p.x) + 0.58 * fwidth(p.y), 0.001);
-      float stroke = 1.0 - smoothstep(0.005, 0.005 + edge, abs(offset));
-      stroke *= smoothstep(0.0, 0.036, height) * (1.0 - smoothstep(0.23, 0.30, height));
-      float red = stroke * 0.92;
-
-      float alpha = red + haze * (1.0 - red);
-      vec3 color = mix(vec3(0.96, 0.40, 0.14), vec3(0.92, 0.04, 0.025), red / max(alpha, 0.001));
-      gl_FragColor = vec4(color, alpha);
+      float side = step(0.5, p.x);
+      float y = p.y - 0.1 * side;
+      float zigzag = 1.0 - 4.0 * abs(fract(y * 1.65 - heatMotion + 0.1) - 0.5);
+      float sway = 1.0 - 4.0 * abs(fract(heatMotion + side * 0.28) - 0.5);
+      float offset = p.x - mix(0.30, 0.70, side) - zigzag * 0.105 - sway * 0.028;
+      float edge = fwidth(p.x) + 0.76 * fwidth(p.y);
+      float stroke = 1.0 - smoothstep(0.050, 0.050 + edge, abs(offset));
+      float core = 1.0 - smoothstep(0.013, 0.013 + edge, abs(offset));
+      stroke *= smoothstep(0.09, 0.17, y) * (1.0 - smoothstep(0.76, 0.84, y));
+      gl_FragColor = vec4(mix(vec3(0.30, 0.013, 0.012), vec3(1.25, 0.061, 0.038), core), stroke * heatOpacity);
       #include <colorspace_fragment>
    }
 `;
 
-/** One depth-tested billboard for both the warm air and the three heat marks. */
-export function AirQualityHeat({ corral }: { corral: CorralLayout }) {
+interface HeatProps { cooling: boolean; objects: readonly SceneObject[] }
+
+export function AirQualityHeat(props: HeatProps) {
    const enabled = useQuickRenderSettings(state => state.effectsMode === "full");
-   return enabled ? <CorralHeatBillboard corral={corral} /> : null;
+   const active = useStages(state => !props.cooling || state.elapsed < coolingSeconds);
+   const heat = useContext(CorralHeatContext);
+   return enabled && active && heat ? <CorralHeatEffects {...props} heat={heat} /> : null;
 }
 
-function CorralHeatBillboard({ corral }: { corral: CorralLayout }) {
-   const [uniforms] = useState(() => ({ heatTime: { value: 0 } }));
+function CorralHeatEffects({ cooling, objects, heat }: HeatProps & { heat: CorralHeatUniforms }) {
+   const simulation = useContext(SimulationContext);
+   const marks = useRef<InstancedMesh>(null);
+   const markMaterial = useRef<ShaderMaterial>(null);
+   const pulseTime = useRef(0);
+   const [matrix] = useState(() => new Matrix4());
+   const [uniforms] = useState(() => ({ heatOpacity: new Uniform(0), heatMotion: new Uniform(0) }));
    const [reducedMotion] = useState(() => window.matchMedia("(prefers-reduced-motion: reduce)"));
+   const markHeights = useMemo(() => new Map(objects.filter(isBird)
+      .map(object => [object.id, object.position[1] + sandboxDimensions(object).height * object.size + .15])), [objects]);
+   useLayoutEffect(() => {
+      if (marks.current) {
+         marks.current.count = 0;
+         marks.current.instanceMatrix.setUsage(DynamicDrawUsage);
+      }
+      return () => { heat.structure.value = 0; heat.contents.value = 0; heat.grid.value = 0; };
+   }, [heat, markHeights.size]);
    useFrame((_, delta) => {
-      if (!reducedMotion.matches) uniforms.heatTime.value += Math.min(delta, 0.05);
+      const { elapsed, playing } = useStages.getState();
+      if (playing) pulseTime.current = (pulseTime.current + delta) % pulseSeconds;
+      const remaining = cooling ? Math.max(0, 1 - elapsed / coolingSeconds) : 1;
+      const phase = pulseTime.current / pulseSeconds;
+      const pulse = reducedMotion.matches ? 1 : 1 - Math.abs(2 * phase - 1);
+      heat.structure.value = pulse * remaining;
+      heat.contents.value = .16 * remaining;
+      heat.grid.value = MathUtils.smoothstep(pulse, .35, .65) * remaining;
+      if (markMaterial.current) {
+         markMaterial.current.uniforms.heatOpacity.value = .95 * remaining;
+         markMaterial.current.uniforms.heatMotion.value = reducedMotion.matches ? 0 : phase * 2;
+      }
+
+      const mesh = marks.current;
+      if (!mesh || !simulation) return;
+      let count = 0;
+      if (remaining > 0) for (const bird of simulation.birds) {
+         const height = markHeights.get(bird.id);
+         if (height === undefined) continue;
+         mesh.setMatrixAt(count++, matrix.makeTranslation(bird.x, height + bird.height, bird.z));
+      }
+      mesh.count = count;
+      if (count > 0) mesh.instanceMatrix.needsUpdate = true;
    });
-   const width = Math.min(corral.width, corral.depth) * 0.9;
-   const floor = corral.floorY ?? 0;
-   const height = Math.min(corral.eave - floor + 0.7, 3.4);
-   return <mesh name="corral-heat" position={[corral.x, floor + height * 0.59, corral.z]}>
-      <planeGeometry args={[width, height]} />
-      <shaderMaterial uniforms={uniforms} vertexShader={heatVertex} fragmentShader={heatFragment}
+   return markHeights.size > 0 && <instancedMesh ref={marks} args={[undefined, undefined, markHeights.size]} name="corral-heat" frustumCulled={false} raycast={() => null}>
+      <planeGeometry args={[.34, .29]} />
+      <shaderMaterial ref={markMaterial} uniforms={uniforms} vertexShader={heatVertex} fragmentShader={heatFragment}
          transparent depthWrite={false} toneMapped={false} />
-   </mesh>;
+   </instancedMesh>;
 }
 
 interface Framing { eye: Vector3; target: Vector3; zoom: number }
@@ -82,6 +117,7 @@ export function AirQualityCamera({ mode, corral, house, onReveal, automatic = tr
 }) {
    const { camera, controls, size, scene } = useThree();
    const preparing = useScenePreparing(), loading = useLoadingSession();
+   const heat = useContext(CorralHeatContext);
    const houseInside = useHouseInterior(s => house ? (s.rooms[house.id] ?? DEFAULT_HOUSE_ROOM).inside : false);
    useEffect(() => {
       if (mode && house && houseInside) useHouseInterior.getState().update(house.id, { inside: false });
@@ -91,14 +127,17 @@ export function AirQualityCamera({ mode, corral, house, onReveal, automatic = tr
       if (!import.meta.env.DEV || !mode) return;
       const bridge = { snapshot: () => {
          const roof = scene.getObjectByName("corral-gambrel-roof");
+         const marks = scene.getObjectByName("corral-heat") as InstancedMesh<PlaneGeometry, ShaderMaterial> | undefined;
          return { mode, houseInside, arrived: shot.current?.arrived ?? false, eye: camera.position.toArray(),
-            heatVisible: scene.getObjectByName("corral-heat") !== undefined,
+            heatVisible: !!marks?.count, heatBirdCount: marks?.count ?? 0,
+            heatStructure: heat?.structure.value ?? 0, heatContents: heat?.contents.value ?? 0,
+            heatGrid: heat?.grid.value ?? 0, heatMotion: marks?.material.uniforms.heatMotion.value ?? 0,
             target: (controls as OrbitControls | null)?.target.toArray(), zoom: camera.zoom,
             roofVisible: roof?.visible, roofOpacity: (roof as import("three").Mesh | undefined)?.material instanceof Array ? undefined : ((roof as import("three").Mesh | undefined)?.material as MeshStandardMaterial | undefined)?.opacity };
       } };
       Object.assign(window, { __airQualityPresentation: bridge });
       return () => { if (window["__airQualityPresentation"] === bridge) delete window["__airQualityPresentation"]; };
-   }, [mode, houseInside, scene, camera, controls]);
+   }, [mode, houseInside, scene, camera, controls, heat]);
    useFrame(() => {
       if (!(camera instanceof OrthographicCamera) || !controls) return;
       if (!automatic) {

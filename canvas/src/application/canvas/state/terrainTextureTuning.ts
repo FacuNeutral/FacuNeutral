@@ -2,16 +2,105 @@
 //* @context Canvas
 //* @utility Hue and brightness per terrain group and object type. Shared shader uniforms update live and are saved in the project.
 
-import type { Material, WebGLProgramParametersWithUniforms } from "three";
+import { createContext } from "react";
+import type { Material, Uniform, Vector4, WebGLProgramParametersWithUniforms } from "three";
 import { create } from "zustand";
 import { getAppearanceSettings, updateAppearanceSettings } from "./appearanceSettings";
 import { DEFAULT_CROP_GRASS_TINT_INFLUENCE } from "../environment/lighting/timeOfDay";
+import { TILE_SIZE } from "../scene/terrain/terrain.types";
 
 export const TEXTURE_GROUPS = ["grass", "dirt", "stone", "straw", "water"] as const;
 export const OBJECT_TEXTURE_GROUPS = ["duck", "chicken", "farmer", "round-leaf", "long-leaf", "rock", "tree", "flowers", "house", "nesting-box", "supply-system", "crop-cover", "enclosure", "cube", "bags-chest", "chicken-cage", "feathers-bag", "rack", "straw-stack", "tools", "fan", "path-lantern", "sensor-01", "sensor-02", "sensor-camera"] as const;
 export type ObjectTextureGroup = typeof OBJECT_TEXTURE_GROUPS[number];
 const TUNING_GROUPS = [...TEXTURE_GROUPS, ...OBJECT_TEXTURE_GROUPS, "rock-moss", "supply-metal", "enclosure-metal"] as const;
 export type TextureGroup = typeof TUNING_GROUPS[number];
+
+export interface CorralHeatUniforms {
+   bounds: Uniform<Vector4>;
+   structure: Uniform<number>;
+   contents: Uniform<number>;
+   grid: Uniform<number>;
+   floorY: Uniform<number>;
+}
+
+export const CorralHeatContext = createContext<CorralHeatUniforms | null>(null);
+
+const heatGridVertex = `
+   uniform float corralGridAmount;
+   varying vec4 vCorralGrid;
+`;
+
+const heatGridFragment = `
+   if (corralGridAmount > 0.0) {
+      vec3 world = vCorralGrid.xyz;
+      // Two grid cells per terrain tile, aligned with the original tile edges.
+      const float cellSize = ${(TILE_SIZE / 2).toFixed(4)};
+      vec3 cell = (world + vec3(cellSize, -corralGridFloor, cellSize)) / cellSize;
+      vec3 edge = abs(fract(cell + 0.5) - 0.5);
+      vec3 aa = max(fwidth(cell), vec3(0.0001));
+      vec3 line = 1.0 - smoothstep(vec3(0.018), vec3(0.018) + aa * 0.85, edge);
+      vec3 axis = abs(cross(dFdx(world), dFdy(world)));
+      // Project along the dominant face normal so the lattice follows both walls and floors.
+      float grid = axis.y >= max(axis.x, axis.z) ? max(line.x, line.z)
+         : axis.x >= axis.z ? max(line.y, line.z) : max(line.x, line.y);
+      outgoingLight = mix(outgoingLight, vec3(1.15, 0.035, 0.026), grid * vCorralGrid.w * 0.9);
+   }
+`;
+
+/** Tint the corral footprint and draw its grid in the existing material passes. */
+export function tintCorralHeat(material: Material, heat: CorralHeatUniforms) {
+   const part = material.userData.corralPaint as CorralPaintPart | undefined;
+   const structural = part === "walls" || part === "floor";
+   const tint = part === "walls" ? "1.35, 0.38, 0.52" : "1.25, 0.42, 0.55";
+   const previous = material.onBeforeCompile;
+   const cacheKey = material.customProgramCacheKey();
+   material.customProgramCacheKey = () => `${cacheKey}|corral-heat:${part ?? "contents"}`;
+   material.onBeforeCompile = function (shader, renderer) {
+      previous.call(this, shader, renderer);
+      if (!shader.vertexShader.includes("#include <project_vertex>") || !shader.fragmentShader.includes("#include <opaque_fragment>")) return;
+      shader.uniforms.corralHeatBounds = heat.bounds;
+      shader.uniforms.corralHeatAmount = part === "roof" ? { value: 0 } : structural ? heat.structure : heat.contents;
+      if (part) {
+         shader.uniforms.corralGridAmount = heat.grid;
+         shader.uniforms.corralGridFloor = heat.floorY;
+      }
+      shader.vertexShader = `
+         uniform vec4 corralHeatBounds;
+         uniform float corralHeatAmount;
+         varying float vCorralHeat;
+         ${part ? heatGridVertex : ""}
+      ` + shader.vertexShader.replace("#include <project_vertex>", `
+         #include <project_vertex>
+         vCorralHeat = 0.0;
+         ${part ? "vCorralGrid = vec4(0.0);" : ""}
+         if (corralHeatAmount > 0.0 ${part ? "|| corralGridAmount > 0.0" : ""}) {
+            vec4 heatOrigin = vec4(0.0, 0.0, 0.0, 1.0);
+            #ifdef USE_INSTANCING
+               heatOrigin = instanceMatrix[3];
+            #endif
+            vec2 heatOffset = abs((modelMatrix * heatOrigin).xz - corralHeatBounds.xy);
+            if (all(lessThanEqual(heatOffset, corralHeatBounds.zw + vec2(${part ? "0.26" : "0.02"})))) {
+               vCorralHeat = corralHeatAmount;
+               ${part ? `
+                  vec4 gridPosition = vec4(transformed, 1.0);
+                  #ifdef USE_INSTANCING
+                     gridPosition = instanceMatrix * gridPosition;
+                  #endif
+                  vCorralGrid = vec4((modelMatrix * gridPosition).xyz, corralGridAmount);
+               ` : ""}
+            }
+         }
+      `);
+      shader.fragmentShader = `
+         varying float vCorralHeat;
+         ${part ? heatGridVertex + "uniform float corralGridFloor;" : ""}
+      ` + shader.fragmentShader.replace("#include <opaque_fragment>", `
+         outgoingLight *= mix(vec3(1.0), vec3(${tint}), vCorralHeat);
+         ${part ? heatGridFragment : ""}
+         #include <opaque_fragment>
+      `);
+   };
+}
 /** Resolve the shared appearance controls, separating the two rock variants. */
 export function objectTextureGroup(object: ObjectTextureGroup, variant?: string): TextureGroup {
    if (object === "enclosure" && variant?.startsWith("metal-")) return "enclosure-metal";

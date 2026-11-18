@@ -6,11 +6,12 @@ import { useContext, useEffect, useMemo, useRef, useState } from "react";
 import { MathUtils, type Mesh } from "three";
 import { buildCorralFloor, buildCorralRoof } from "../../objects/primary/enclosure/corralRoofModel";
 import { DEFAULT_HOUSE_ROOM, useHouseInterior } from "../../state/houseInterior";
-import { tuneTerrainMaterial } from "../../state/terrainTextureTuning";
+import { CorralHeatContext, tintCorralHeat, tuneTerrainMaterial } from "../../state/terrainTextureTuning";
 import type { CorralLayout } from "./corralLayout";
 
 export default function CorralShelter({ layout, previewInside }: { layout: CorralLayout; previewInside?: boolean }) {
    const resultMode = useContext(InfraredResultContext);
+   const heat = useContext(CorralHeatContext);
    const [hovered, setHovered] = useState(false);
    const canvas = useThree(state => state.gl.domElement);
    const portal = useMemo(() => ({ current: canvas.parentElement! }), [canvas]);
@@ -28,8 +29,9 @@ export default function CorralShelter({ layout, previewInside }: { layout: Corra
       model.material.userData.corralPaint = "floor";
       model.material.userData.labPreview = true;
       tuneTerrainMaterial(model.material, "enclosure");
+      if (heat) tintCorralHeat(model.material, heat);
       return model;
-   }, [layout.width, layout.depth]);
+   }, [layout.width, layout.depth, heat]);
    useEffect(() => () => { floor.geometry.dispose(); floor.material.dispose(); }, [floor]);
    const material = useMemo(() => {
       const copy = model.material.clone();
@@ -37,13 +39,15 @@ export default function CorralShelter({ layout, previewInside }: { layout: Corra
       copy.userData.labPreview = true;
       copy.userData.corralPaint = "roof";
       tuneTerrainMaterial(copy, "enclosure");
+      if (heat) tintCorralHeat(copy, heat);
       copy.alphaHash = true; copy.transparent = false; copy.depthWrite = true;
       copy.opacity = inside ? 0 : 1;
       return copy;
       // Initial opacity only; the frame loop owns subsequent transitions.
       // eslint-disable-next-line react-hooks/exhaustive-deps
-   }, [model]);
-   useEffect(() => () => { model.geometry.dispose(); model.material.dispose(); material.dispose(); }, [model, material]);
+   }, [model, heat]);
+   useEffect(() => () => { model.geometry.dispose(); model.material.dispose(); }, [model]);
+   useEffect(() => () => material.dispose(), [material]);
    useFrame(({ camera }, delta) => {
       const next = camera.zoom < 56;
       if (compactRef.current !== next) { compactRef.current = next; setCompact(next); }

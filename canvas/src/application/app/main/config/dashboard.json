@@ -138,7 +138,7 @@
     "air": {
       "ammonia": 35, "threshold": 25, "particles": 68, "oxygen": 20.7, "carbonDioxide": 0.12, "carbonMonoxide": 2,
       "airSpeed": { "off": 0.18, "idle": 0.24, "manual": 0.86, "automatic": 1.12 },
-      "coolingSeconds": 12,
+      "coolingSeconds": 10,
       "climate": {
         "detect": { "temperature": 25.2, "humidity": 48, "feelsLike": 25.2, "indoorTemperature": 30, "indoorHumidity": 75, "indoorFeelsLike": 35 },
         "respond": { "temperature": 26.5, "humidity": 48, "feelsLike": 26.5, "indoorTemperature": 27.6, "indoorHumidity": 50, "indoorFeelsLike": 26 },

@@ -1,7 +1,7 @@
 import { useCanvasDebug, debugObjectEnabled } from "../development/debug/debugOptions";
-import { OBJECT_TEXTURE_GROUPS } from "../state/terrainTextureTuning";
+import { CorralHeatContext, OBJECT_TEXTURE_GROUPS, tintCorralHeat } from "../state/terrainTextureTuning";
 import type { SceneObject } from "../data/scenarioSchema";
-import { useEffect, useMemo, useRef, type ReactNode } from "react";
+import { useContext, useEffect, useMemo, useRef, type ReactNode } from "react";
 import { useFrame } from "@react-three/fiber";
 import { Group, Material, Mesh, Uniform } from "three";
 import { tuneTerrainMaterial, type TextureGroup } from "../state/terrainTextureTuning";
@@ -11,6 +11,7 @@ import { actorCoverage } from "../state/stagesStore";
 function AppearanceContent({ group, children, dissolveActor }: { group: TextureGroup; children: ReactNode; dissolveActor?: boolean }) {
    const root = useRef<Group>(null);
    const sweep = useRef<(() => void) | null>(null);
+   const heat = useContext(CorralHeatContext);
    const coverage = useMemo(() => new Uniform(1), []);
    const preparation = useMemo(() => ({ prepareLoadingAppearance: () => sweep.current?.() }), []);
    useEffect(() => {
@@ -42,6 +43,7 @@ function AppearanceContent({ group, children, dissolveActor }: { group: TextureG
                         : "if (storyActorCoverage < 1.0 && diffuseColor.a * storyActorCoverage < getAlphaHashThreshold(vPosition)) discard;");
                };
             }
+            if (heat) tintCorralHeat(material, heat);
             materials.set(source, material);
             owned.add(material);
          }
@@ -65,7 +67,7 @@ function AppearanceContent({ group, children, dissolveActor }: { group: TextureG
          });
          owned.forEach((material) => material.dispose());
       };
-   }, [group, coverage, dissolveActor]);
+   }, [group, coverage, dissolveActor, heat]);
    // Discover models mounted later by Suspense, without rebuilding materials on slider changes.
    const elapsed = useRef(0);
    useFrame((_, delta) => {

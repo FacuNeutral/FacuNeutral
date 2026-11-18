@@ -16,6 +16,7 @@ import { sandboxDimensions, sandboxScale } from "../config/sandboxSizing";
 import { useLoadingSession, useScenePreparing } from "../../core/loadingContext";
 import { INITIAL_ZOOM } from "../../core/CanvasViewport";
 import { advanceStage, stagePlaybackRate, useStages } from "../../state/stagesStore";
+import { dashboard } from "../../../app/main/config/dashboard";
 import { buildCollisionWorld } from "./buildCollisionWorld";
 import { containsPoint, projectPoint } from "./collisions";
 import { createBird } from "./flock";
@@ -149,8 +150,16 @@ export function Simulation({ objects, enabled, children }: { objects: SceneObjec
             useStages.setState({ supplyLevels: { corn, water } });
          }
       }
-      accumulator.current += dt;
-      if (accumulator.current >= .1) { advanceStage(accumulator.current); accumulator.current = 0; }
+      const cooling = settings.active.scenario === "air-quality" && stage.airQualityShot === "corral"
+         && settings.elapsed < dashboard.simulation.air.coolingSeconds;
+      if (cooling) {
+         // Keep the visual pulse and dashboard cooling on real frame time even if physics is capped.
+         advanceStage(delta);
+         accumulator.current = 0;
+      } else {
+         accumulator.current += dt;
+         if (accumulator.current >= .1) { advanceStage(accumulator.current); accumulator.current = 0; }
+      }
       if (state.routine.storm === "herd" && !settings.farmerEnteredCorral && farmerInsideCorral(state.routine, state.world)) {
          useStages.setState({ farmerEnteredCorral: true });
       }

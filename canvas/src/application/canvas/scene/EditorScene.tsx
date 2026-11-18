@@ -12,7 +12,7 @@ import type { OrbitControls } from "three-stdlib";
 import { Bounds, Edges, useBounds, useGLTF } from "@react-three/drei";
 import { farmerModelUrl, henModelUrl, roosterModelUrl, duckModelUrl } from "../assets/manifest";
 import { prepareStoryModel } from "../core/prepareEffects";
-import { Box3, BufferGeometry, Color, EdgesGeometry, Float32BufferAttribute, Group, InstancedMesh, LineBasicMaterial, LineSegments, Matrix4, Mesh, Plane, Vector3, type WebGLRenderer } from "three";
+import { Box3, BufferGeometry, Color, EdgesGeometry, Float32BufferAttribute, Group, InstancedMesh, LineBasicMaterial, LineSegments, Matrix4, Mesh, Plane, Uniform, Vector3, Vector4, type WebGLRenderer } from "three";
 import { useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
 import { useEditorStore } from "@/zustand/editor/editor.store";
 import type { SceneObject, Scenario } from "../data/scenarioSchema";
@@ -87,6 +87,7 @@ import { isBird } from "./simulation/stageRuntime";
 
 import SystemConnectivity, { ConnectivityCamera, type ConnectivityView } from "./SystemConnectivity";
 import { AirQualityCamera, AirQualityHeat } from "./AirQualityPresentation";
+import { CorralHeatContext } from "../state/terrainTextureTuning";
 import { useStages } from "../state/stagesStore";
 
 const storyWarmups = new WeakMap<WebGLRenderer, Promise<void>>();
@@ -411,6 +412,12 @@ export default function EditorScene({ scene: authoredScene, interactive = false,
    const groundedObjects = useMemo(() => objects.map(groundObject), [objects, groundObject]);
    const networkHouse = groundedObjects.find(object => object.object === "house");
    const networkCorral = authoredCorrals[0];
+   const heatCorral = airQualityShot ? networkCorral : undefined;
+   const corralHeat = useMemo(() => heatCorral ? {
+      bounds: new Uniform(new Vector4(heatCorral.x, heatCorral.z, heatCorral.width / 2, heatCorral.depth / 2)),
+      structure: new Uniform(0), contents: new Uniform(0),
+      grid: new Uniform(0), floorY: new Uniform(heatCorral.floorY ?? 0),
+   } : null, [heatCorral]);
    // eslint-disable-next-line react-hooks/exhaustive-deps
    const optimizedObjects = useMemo(() => partitionOptimizedObjects(groundedObjects, optimization), [groundedObjects, optimization.reduced, optimization.functional, optimization.renderedScene, optimization.showOutlines, optimization.keep.minX, optimization.keep.maxX, optimization.keep.minZ, optimization.keep.maxZ]);
    const corrals = useMemo(() => corralLayouts(geometryScene, geometryScene.objects.map(groundObject)), [geometryScene, groundObject]);
@@ -602,7 +609,7 @@ export default function EditorScene({ scene: authoredScene, interactive = false,
       {effect("particles") && atmosphere.particles.enabled && atmosphere.particles.amount > 0 && <WindParticles tiles={scene.tiles} hour={scene.hour} amount={Math.min(1, atmosphere.particles.amount * (windy?.amount ?? 1))} wind={particleWind} seed={scene.seed} lighting={scene.lighting} />}
    </> });
    parts.sort((a, b) => LOADING_STAGES.indexOf(a.stage) - LOADING_STAGES.indexOf(b.stage));
-   return <Simulation objects={groundedObjects} enabled={simulation && !interactive}><InfraredResultContext.Provider value={resolveInfrared(atmosphere).mode === "result"}><InfraredVisionContext.Provider value={resolveInfrared(atmosphere).mode === "scanning"}><WindModeContext.Provider value={windy}>
+   return <Simulation objects={groundedObjects} enabled={simulation && !interactive}><InfraredResultContext.Provider value={resolveInfrared(atmosphere).mode === "result"}><InfraredVisionContext.Provider value={resolveInfrared(atmosphere).mode === "scanning"}><WindModeContext.Provider value={windy}><CorralHeatContext.Provider value={corralHeat}>
       <SceneWeather scene={scene} terrainScene={terrainScene} lightingOnly hourTransitionSeconds={hourTransitionSeconds} lightingSource={authoredScene.lighting} celestialBodies={celestialBodies} celestialOpacity={celestialOpacity} />
       <Bounds key={scene.id} fit={!interactive} clip={!interactive} margin={1.15}>
          <ProgressiveScene key={scene.id} parts={parts} postprocessing={effect("toneMapping") || atmosphere.effects.enabled || atmosphere.groundDust > 0} />
@@ -631,11 +638,11 @@ export default function EditorScene({ scene: authoredScene, interactive = false,
       {simulation && loading?.ready !== false && <ScenePreparationBoundary onError={reportStoryPreparationError}>
          {[farmerModelUrl, henModelUrl, roosterModelUrl, duckModelUrl].map(url => <SceneAssetBoundary key={url}><StoryModelPreload url={url} /></SceneAssetBoundary>)}
       </ScenePreparationBoundary>}
+      {loading?.ready !== false && heatCorral && <AirQualityHeat cooling={airQualityShot === "corral"} objects={optimizedObjects.solid} />}
       {loading?.ready !== false && <Fragment key={cameraScope}>
          {automaticCamera && !connectivityView && <StormCamera />}
          {automaticCamera && <ConnectivityCamera view={connectivityView} corral={networkCorral} house={networkHouse} />}
          <AirQualityCamera mode={airQualityShot} corral={networkCorral} house={networkHouse} onReveal={setAirCorralOpen} automatic={automaticCamera} />
-         {airQualityShot === "corral" && networkCorral && <AirQualityHeat corral={networkCorral} />}
          {automaticCamera && !connectivityView && <SuppliesCamera />}
          {automaticCamera && !connectivityView && <EntitiesCamera />}
       </Fragment>}
@@ -694,7 +701,7 @@ export default function EditorScene({ scene: authoredScene, interactive = false,
          {active && <SelectedModelOutline color={scene.loading?.color ?? DEFAULT_LOADING.color} key={active.id} id={active.id} />}
          {state.mode === "placement" && active && (!state.draft || state.dragging) && <EditorGizmo object={{ ...active, position: [active.position[0], active.position[1] + groundHeight(active), active.position[2]] }} onDragStart={(event, axis) => beginDrag(active, event, axis)} onDragMove={move} onDragEnd={finish} />}
       </>}
-   </WindModeContext.Provider></InfraredVisionContext.Provider></InfraredResultContext.Provider></Simulation>;
+   </CorralHeatContext.Provider></WindModeContext.Provider></InfraredVisionContext.Provider></InfraredResultContext.Provider></Simulation>;
 }
 
 
