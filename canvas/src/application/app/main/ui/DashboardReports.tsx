@@ -44,13 +44,13 @@ export default function DashboardReports({ active, snapshots, initialMetric }: D
 
    return <>
       <header className="farm-page-heading"><span className="farm-kicker">Historial de la granja</span><h2>Reportes</h2><p>Consultá tendencias de ambiente, reservas y producción.</p></header>
-      <div className="farm-report-controls">
+      <div className="farm-report-controls" data-tour-target="report-controls">
          <label className="farm-field">Indicador<select value={metric} onChange={event => { setMetric(event.currentTarget.value as MetricId); setDownloadMessage(""); }}>
             {dashboard.reports.map(entry => <option key={entry.metric} value={entry.metric}>{dashboard.sensors[entry.metric].label}</option>)}
          </select></label>
          <div className="farm-segments" role="group" aria-label="Período del reporte">
             <button type="button" aria-pressed={period === "day"} onClick={() => { setPeriod("day"); setDownloadMessage(""); }}>{dashboard.initial.historyHours} h</button>
-            <button type="button" aria-pressed={period === "week"} onClick={() => { setPeriod("week"); setDownloadMessage(""); }}>7 días</button>
+            <button type="button" data-tour-target="report-week" data-tour-click="true" aria-pressed={period === "week"} onClick={() => { setPeriod("week"); setDownloadMessage(""); }}>7 días</button>
          </div>
       </div>
       <div className="farm-report-stats" aria-label="Resumen del período">
@@ -58,8 +58,10 @@ export default function DashboardReports({ active, snapshots, initialMetric }: D
             <span>{label}</span><strong><LiveValue key={reading.id} value={Number(value)} /> <small>{reading.unit}</small></strong>
          </div>)}
       </div>
-      <Suspense fallback={<p role="status">Cargando historial…</p>}><ReadingHistory key={reading.id} reading={reading} minute={minute} hours={hours} baseline={baseline} /></Suspense>
-      <div className="farm-report-footer">
+      <div data-tour-target="report-chart">
+         <Suspense fallback={<p role="status">Cargando historial…</p>}><ReadingHistory key={reading.id} reading={reading} minute={minute} hours={hours} baseline={baseline} /></Suspense>
+      </div>
+      <div className="farm-report-footer" data-tour-target="report-export">
          <button type="button" className="farm-button farm-button-primary" onClick={download}><Download size={16} aria-hidden="true" />Descargar CSV</button>
       </div>
       {downloadMessage && <p className="farm-caption" role="status">{downloadMessage}</p>}

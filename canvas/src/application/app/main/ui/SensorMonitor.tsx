@@ -60,7 +60,7 @@ export function DashboardAreas({ selected, onSelect }: { selected: DashboardScen
             {dashboardScenarios.map(scenario => {
                const Icon = scenario === "system" ? LayoutGrid : scenario === "entities" ? Video : scenario === "air-quality" ? Fence : scenarioIcons[scenario];
                const labels = { system: "General", supplies: "Reservas", storm: "Clima", "air-quality": "Corral", entities: "Cámaras" };
-               return <button type="button" key={scenario} aria-pressed={selected === scenario} onClick={() => onSelect(scenario)}>
+               return <button type="button" key={scenario} data-tour-target={`area-${scenario}`} data-tour-click="true" aria-pressed={selected === scenario} onClick={() => onSelect(scenario)}>
                   <Icon size={18} aria-hidden="true" /><span>{labels[scenario]}</span>
                </button>;
             })}
@@ -124,7 +124,7 @@ function SensorDetail({ area, snapshot, illustration, weather, action, titleId, 
    const selectMetric = (id: string) => setMetric(previous => previous === id ? undefined : id);
    const Wrapper = titleId ? "div" : "section";
    return <Wrapper className={titleId ? undefined : "farm-monitor-detail"} aria-labelledby={titleId ? undefined : `${id}-title`}>
-      <div className="farm-hero" data-weather={!!weather}>
+      <div className="farm-hero" data-tour-target="sensor-hero" data-weather={!!weather}>
          <div className="farm-hero-copy">
             <h3 className={isWeather ? "sr-only" : undefined} id={titleId ?? `${id}-title`}>{snapshot.title}</h3>
             {!isWeather && <p>{subtitle ?? snapshot.zone}</p>}
@@ -135,7 +135,7 @@ function SensorDetail({ area, snapshot, illustration, weather, action, titleId, 
             : area === "air-quality" ? <CorralIllustration /> : weather || illustration || <div className="farm-sensor-art"><Icon size={44} aria-hidden="true" /></div>}
       </div>
       {!isSupplies && snapshot.alert && <div className="farm-alert"><TriangleAlert size={15} aria-hidden="true" /><LiveValue value={snapshot.alert} /></div>}
-      <div className={cards ? "farm-metric-grid" : "farm-readings"} data-weather-readings={isWeather || undefined} aria-label="Lecturas de sensores">
+      <div className={cards ? "farm-metric-grid" : "farm-readings"} data-tour-target="sensor-readings" data-weather-readings={isWeather || undefined} aria-label="Lecturas de sensores">
          {snapshot.readings.map(item => {
             if (cards) return <MetricVisual key={readingKey(item)} reading={item} gauge={area === "supplies"}
                expanded={metric === readingKey(item)} controls={`${id}-history`} onClick={() => selectMetric(readingKey(item))} />;
@@ -151,10 +151,10 @@ function SensorDetail({ area, snapshot, illustration, weather, action, titleId, 
       <div className="farm-context">{snapshot.detail && <p><LiveValue value={snapshot.detail} /></p>}<span><Radio size={12} aria-hidden="true" /> <LiveValue value={formatSampleTime(snapshot.sampleMinute)} /></span></div>
       <div className="farm-actions">
          {action && <button type="button" className="farm-button farm-button-primary" onClick={action.onClick}>{action.label}</button>}
-         <button type="button" className="farm-button farm-history-toggle" aria-expanded={!!reading} aria-controls={`${id}-history`}
+         <button type="button" className="farm-button farm-history-toggle" data-tour-target="sensor-history" data-tour-click="true" aria-expanded={!!reading} aria-controls={`${id}-history`}
             onClick={() => setMetric(reading ? undefined : readingKey(primary))}><ChartNoAxesCombined size={15} aria-hidden="true" />{reading ? "Ocultar historial" : "Ver historial"}</button>
       </div>
-      <div id={`${id}-history`} hidden={!reading}>
+      <div id={`${id}-history`} data-tour-target="sensor-history-chart" hidden={!reading}>
          {reading && reference && <section ref={details} className="farm-air-reference" aria-labelledby={`${id}-reference`}>
             <h4 id={`${id}-reference`}>{reading.label} · Rangos de referencia</h4>
             <dl>

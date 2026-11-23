@@ -25,7 +25,7 @@ export default function DashboardAlerts({ alerts, category, filter, visible, onC
       (filter === "all" || alert.active === (filter === "active")));
    return <>
       <header className="farm-page-heading"><span className="farm-kicker">Centro de actividad</span><h2>Alertas</h2><p>Condiciones activas e historial de la granja.</p></header>
-      <div className="farm-alert-filters">
+      <div className="farm-alert-filters" data-tour-target="alert-filters">
          <div className="farm-segments" role="group" aria-label="Estado de las alertas">
             {filters.map(([id, label]) => <button type="button" key={id} aria-pressed={filter === id} onClick={() => onFilter(id)}>{label}</button>)}
          </div>
@@ -34,7 +34,7 @@ export default function DashboardAlerts({ alerts, category, filter, visible, onC
             {dashboardScenarios.map(id => <option key={id} value={id}>{dashboard.alerts.categories[id].label}</option>)}
          </select></label>
       </div>
-      <ul className="farm-stack farm-event-list" aria-label="Eventos de la granja">
+      <ul className="farm-stack farm-event-list" data-tour-target="alert-events" aria-label="Eventos de la granja">
          {entries.map(alert => <AlertEntry key={alert.id} alert={alert} visible={visible} onSeen={onSeen} onOpenMonitor={onOpenMonitor} />)}
       </ul>
       {entries.length === 0 && <p className="farm-empty" role="status"><CircleCheck size={18} aria-hidden="true" />{filter === "active" ? "No hay alertas activas para este filtro." : "No hay eventos para este filtro."}</p>}

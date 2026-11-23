@@ -16,6 +16,8 @@ import PortraitWeather from "@/components/PortraitWeather";
 import type { PortraitWeatherEvent } from "@/components/portraitWeatherEvents";
 import farmerPortrait from "../../../assets/images/chat/farmer-profile-front-v1.png";
 import LiveValue from "./ui/LiveValue";
+import DashboardTour from "./ui/DashboardTour";
+import type { TourEvent } from "./config/dashboardTour";
 import "./styles/dashboard.css";
 
 const navigation = [
@@ -85,6 +87,8 @@ interface FarmDashboardProps {
    renderCamera: (id?: string) => ReactNode;
    startCameraScan?: () => void;
    action?: ScenarioAction;
+   readTourSeconds?: () => number | undefined;
+   readTourEvent?: (event: TourEvent) => boolean | undefined;
 }
 
 type DashboardTelemetryWeather = "clear" | "overcast" | "drizzle" | "rainy" | "hail" | "hailstorm";
@@ -174,9 +178,11 @@ function NavigationSurface() {
    </div>;
 }
 
-export default function FarmDashboard({ snapshot, telemetry, scenario, step, visible, illustration, devices, weatherSnapshot, weather, headerWeather, weatherCondition, weatherWind, weatherHour, cameraLighting, portraitEvent, renderCamera, startCameraScan, action }: FarmDashboardProps) {
+export default function FarmDashboard({ snapshot, telemetry, scenario, step, visible, illustration, devices, weatherSnapshot, weather, headerWeather, weatherCondition, weatherWind, weatherHour, cameraLighting, portraitEvent, renderCamera, startCameraScan, action, readTourSeconds, readTourEvent }: FarmDashboardProps) {
    const id = useId();
    const content = useRef<HTMLDivElement>(null);
+   const root = useRef<HTMLElement>(null);
+   const [tourToggleHost, setTourToggleHost] = useState<HTMLDivElement>(null);
    const scrollIndicator = useRef<HTMLSpanElement>(null);
    useLayoutEffect(() => {
       const scroll = content.current;
@@ -309,6 +315,9 @@ export default function FarmDashboard({ snapshot, telemetry, scenario, step, vis
    const markSeen = useCallback((alertId: string) => {
       setSeen(current => current.includes(alertId) ? current : [...current, alertId]);
    }, []);
+   const markSeenFromPanel = useCallback((alertId: string) => {
+      if (!root.current?.dataset.tourCue) markSeen(alertId);
+   }, [markSeen]);
 
    function navigate(destination: Page, focusContent = true) {
       setPage(destination);
@@ -318,7 +327,7 @@ export default function FarmDashboard({ snapshot, telemetry, scenario, step, vis
       setRecoveryStatus("");
       setProfileDraft(profile);
       if (content.current) content.current.scrollTop = 0;
-      if (focusContent) content.current?.focus({ preventScroll: true });
+      if (focusContent && !root.current?.dataset.tourActing) content.current?.focus({ preventScroll: true });
    }
 
    function selectMonitor(selection: DashboardScenario, cameraId?: string) {
@@ -332,7 +341,7 @@ export default function FarmDashboard({ snapshot, telemetry, scenario, step, vis
 
    function reviewPanel(selection: DashboardScenario) {
       const reviewed = pendingProblems.filter(alert => alert.scenario === selection).map(alert => alert.id);
-      setSeen(current => [...new Set([...current, ...reviewed])]);
+      if (!root.current?.dataset.tourActing) setSeen(current => [...new Set([...current, ...reviewed])]);
       openMonitor(selection);
    }
 
@@ -367,7 +376,7 @@ export default function FarmDashboard({ snapshot, telemetry, scenario, step, vis
       savePreference(settingsKey, JSON.stringify(next));
    }
 
-   return <section className="farm-dashboard" style={style} data-theme={theme} data-farm-scenario={scenario} data-weather-tone={weatherTone} aria-label={dashboard.farm.name}
+   return <section ref={root} className="farm-dashboard" style={style} data-theme={theme} data-farm-scenario={scenario} data-weather-tone={weatherTone} aria-label={dashboard.farm.name}
       onPointerOver={moveDashboardGlow} onPointerMove={moveDashboardGlow}>
       <header className="farm-header" data-alert={urgentAlert?.severity} data-weather={weatherCondition}>
          <div className="farm-header-effects" ref={headerEffects} data-wind={headerWind} aria-hidden="true">
@@ -383,12 +392,12 @@ export default function FarmDashboard({ snapshot, telemetry, scenario, step, vis
          </div>
          <span className="farm-header-gradient" key={`${weatherTone}:${weatherCondition}:${headerWind}`} aria-hidden="true" />
          {headerWeather}
-         <div className="farm-header-actions">
-            <button type="button" className="farm-notifications" data-severity={unreadAlerts.length ? urgentAlert?.severity ?? "info" : undefined} aria-label={`Notificaciones${unreadAlerts.length ? `: ${unreadAlerts.length} sin leer` : ""}`} aria-current={page === "alerts" ? "page" : undefined} onClick={() => openAlerts()}>
+         <div className="farm-header-actions" ref={setTourToggleHost}>
+            <button type="button" className="farm-notifications" data-tour-target="header-alerts" data-tour-click="true" data-severity={unreadAlerts.length ? urgentAlert?.severity ?? "info" : undefined} aria-label={`Notificaciones${unreadAlerts.length ? `: ${unreadAlerts.length} sin leer` : ""}`} aria-current={page === "alerts" ? "page" : undefined} onClick={() => openAlerts()}>
                <Bell size={21} aria-hidden="true" />
                {unreadAlerts.length > 0 && <>{urgentAlert && <span className="farm-profile-trail" aria-hidden="true" />}<span className="farm-notification-count" aria-hidden="true"><LiveValue value={unreadAlerts.length > 9 ? "+9" : unreadAlerts.length} /></span></>}
             </button>
-            <button type="button" className="farm-avatar" aria-label="Abrir perfil de la operadora" aria-current={page === "profile" ? "page" : undefined} onClick={() => navigate("profile")}><img src={farmerPortrait} alt="" /><span className="farm-profile-trail" aria-hidden="true" /></button>
+            <button type="button" className="farm-avatar" data-tour-target="header-profile" data-tour-click="true" aria-label="Abrir perfil de la operadora" aria-current={page === "profile" ? "page" : undefined} onClick={() => navigate("profile")}><img src={farmerPortrait} alt="" /><span className="farm-profile-trail" aria-hidden="true" /></button>
          </div>
       </header>
       {page === "overview" && latestAlert && !latestAlert.seen && <div className="farm-alert-bar" data-severity={latestAlert.severity}>
@@ -396,9 +405,9 @@ export default function FarmDashboard({ snapshot, telemetry, scenario, step, vis
          <button type="button" className="farm-alert-hide" onClick={() => markSeen(latestAlert.id)}>Cerrar</button>
       </div>}
       <div className="farm-layout">
-         <nav className="farm-nav" data-severity={urgentAlert?.severity} aria-label="Navegación de la granja">
+         <nav className="farm-nav" data-tour-nav data-severity={urgentAlert?.severity} aria-label="Navegación de la granja">
             <NavigationSurface />
-            {navigation.map(({ id, label, icon: Icon }) => <button type="button" key={id} aria-current={page === id ? "page" : undefined}
+            {navigation.map(({ id, label, icon: Icon }) => <button type="button" key={id} data-tour-target={`nav-${id}`} data-tour-click="true" aria-current={page === id ? "page" : undefined}
                className={id === "overview" ? "farm-nav-home" : undefined} aria-label={id === "overview" ? label : undefined}
                data-stage-focus={(stageFocus?.page === "monitor" ? "overview" : stageFocus?.page) === id} onClick={() => { if (id === "overview") selectMonitor("system"); navigate(id, false); }}>
                {id === "overview" ? <>
@@ -415,7 +424,7 @@ export default function FarmDashboard({ snapshot, telemetry, scenario, step, vis
             <ScanLine size={15} aria-hidden="true" /><span>En esta etapa</span><strong><LiveValue value={stageFocus.label} /></strong><ChevronRight size={15} aria-hidden="true" />
          </button>}
          <div className="farm-scroll" ref={content} tabIndex={0} role="region" aria-label="Contenido de la aplicación">
-            <div className="farm-content">
+            <div className="farm-content" data-tour-page={page} data-tour-area={page === "overview" ? selected : undefined}>
                {page === "overview" && <>
                   <DashboardAreas selected={selected} onSelect={selection => { selectMonitor(selection); }} />
                   {selected === "system" ? <DashboardOverview active={scenario} snapshots={snapshots} recent={recentAlerts} hour={weatherHour}
@@ -428,7 +437,7 @@ export default function FarmDashboard({ snapshot, telemetry, scenario, step, vis
                   onScan={startCameraScan && (() => { openMonitor("entities"); startCameraScan(); })} />}
                {page === "devices" && <DashboardDevices devices={devices} snapshots={snapshots} sampleStart={sampleStart} onOpenMonitor={openMonitor} />}
                {page === "alerts" && <DashboardAlerts alerts={alerts} category={alertCategory} filter={alertFilter} visible={visible}
-                  onCategory={setAlertCategory} onFilter={setAlertFilter} onSeen={markSeen} onOpenMonitor={openMonitor} />}
+                  onCategory={setAlertCategory} onFilter={setAlertFilter} onSeen={markSeenFromPanel} onOpenMonitor={openMonitor} />}
                {page === "reports" && <DashboardReports key={reportMetric} active={scenario} snapshots={snapshots} initialMetric={reportMetric} />}
                {page === "settings" && <DashboardSettings enabled={enabled} onChange={changeNotification} />}
                {page === "profile" && <section className="farm-profile">
@@ -441,7 +450,7 @@ export default function FarmDashboard({ snapshot, telemetry, scenario, step, vis
                      </div>
                      <div><h2>{profile.name}</h2><p>{profile.role}</p></div>
                   </div>
-                  <form className="farm-profile-form" onSubmit={event => {
+                  <form className="farm-profile-form" data-tour-target="profile-details" onSubmit={event => {
                      event.preventDefault();
                      setProfile(profileDraft);
                      savePreference("poultry-track:operator-profile", JSON.stringify(profileDraft));
@@ -461,7 +470,7 @@ export default function FarmDashboard({ snapshot, telemetry, scenario, step, vis
                      <div className="farm-profile-save">{profileEditing && <><button type="submit">Guardar cambios</button><button type="button" className="farm-profile-cancel" onClick={() => { setProfileDraft(profile); setProfileEditing(false); }}>Cancelar</button></>}<span role="status">{profileSaved ? "Cambios guardados" : ""}</span></div>
                   </form>
                   <section className="farm-profile-security"><h3>Configuración del perfil</h3><div className="farm-profile-actions"><button type="button" onClick={toggleTheme}>{theme === "dark" ? <Sun size={16} aria-hidden="true" /> : <Moon size={16} aria-hidden="true" />} {theme === "dark" ? "Activar tema claro" : "Activar tema oscuro"}<ChevronRight size={16} aria-hidden="true" /></button></div></section>
-                  <section className="farm-profile-security" aria-labelledby={id + "-security"}>
+                  <section className="farm-profile-security" data-tour-target="profile-security" aria-labelledby={id + "-security"}>
                      <h3 id={id + "-security"}>Seguridad y recuperación</h3>
                      <p>Administrá el acceso a tu cuenta.</p>
                      <div className="farm-profile-actions">
@@ -481,5 +490,7 @@ export default function FarmDashboard({ snapshot, telemetry, scenario, step, vis
          </div>
          <span className="farm-scroll-indicator" ref={scrollIndicator} aria-hidden="true" />
       </div>
+      <DashboardTour scenario={scenario} step={step} visible={visible} scroll={content} toggleHost={tourToggleHost}
+         readSceneSeconds={readTourSeconds} readSceneEvent={readTourEvent} />
    </section>;
 }

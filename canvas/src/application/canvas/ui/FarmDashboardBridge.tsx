@@ -1,5 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
-import { Video } from "lucide-react";
+import { Video, Camera, Circle, Crosshair, MoveUp, MoveDown, MoveLeft, MoveRight, Plus, Minus, ScanEye } from "lucide-react";
 import { useShallow } from "zustand/react/shallow";
 import { useTransitionHour } from "@/components/useTransitionHour";
 import { useEditorStore } from "@/zustand/editor/editor.store";
@@ -9,7 +9,7 @@ import { dashboard, type DashboardScenario, type DeviceKind } from "@/applicatio
 import { airScenarioClimate, dashboardSnapshot, type DashboardTelemetry, type FarmDevice } from "@/application/app/main/data/dashboardSnapshot";
 import { useFarmControls } from "@/application/app/main/data/farmControls";
 import { useSensorSample } from "@/application/app/main/data/sensorSampling";
-import { useFarmCameraCapture } from "../core/canvasCapture";
+import { defaultCameraView, useFarmCameraCapture } from "../core/canvasCapture";
 import { stageBoundary, stageControls } from "../data/stageSchema";
 import { ventilationAnimation } from "../scene/simulation/stageRuntime";
 import { corralLayouts, insideCorral } from "../scene/assemblies/corralLayout";
@@ -61,13 +61,18 @@ function CameraMonitor({ devices, selected, previewOnly, visible, thermal, light
    const setInfrared = useFarmControls(state => state.setInfrared);
    const thumbnailLight = useCameraThumbnailLighting(lighting);
    const camera = cameras.find(device => device.id === choice) ?? cameras[0];
+   const view = useFarmCameraCapture(state => state.views[camera?.id] ?? defaultCameraView);
+   const adjust = useFarmCameraCapture(state => state.adjust);
    if (!camera) return <p className="farm-empty">La escena no tiene cámaras instaladas.</p>;
    const status = mode === "scanning" ? "Escaneo en curso" : mode === "result" ? "Vista infrarroja" : "Vista óptica";
    return <section className="farm-camera-panel" aria-label="Cámaras de la granja">
-      <div className="farm-camera-picker" role="group" aria-label="Seleccionar cámara" style={thumbnailLight}>
-         {cameras.map(device => {
+      <div className="farm-camera-picker" data-tour-target="camera-picker" role="group" aria-label="Seleccionar cámara" style={thumbnailLight}>
+         {cameras.map((device, index) => {
             const thumbnail = cameraThumbnails[device.id];
+            const tourTarget = cameras.length === 1 ? "camera-first camera-last"
+               : index === 0 ? "camera-first" : index === cameras.length - 1 ? "camera-last" : undefined;
             return <button key={device.id} type="button" aria-pressed={camera.id === device.id}
+               data-tour-target={tourTarget} data-tour-click={tourTarget ? "true" : undefined}
                aria-controls={feedId} onClick={() => setChoice(device.id)}>
                {thumbnail ? <CameraThumbnail name={thumbnail} />
                   : <Video size={20} aria-hidden="true" />}
@@ -86,22 +91,31 @@ function CameraMonitor({ devices, selected, previewOnly, visible, thermal, light
                </button>)}
             </div>}
          </div>
-         <button type="button" className="farm-camera-show-all" aria-expanded={showAll}
+         <button type="button" className="farm-camera-show-all" data-tour-target="camera-expand" data-tour-click="true" aria-expanded={showAll}
             aria-controls={extraCamerasId} onClick={() => setShowAll(previous => !previous)}>
             {showAll ? "Cerrar" : "Ver todas"}
          </button>
       </>}
-      <div id={feedId} className="farm-camera-screen">
+      <div id={feedId} className="farm-camera-screen" data-tour-target="camera-feed">
          {!previewOnly && visible && <CameraImage key={camera.id} id={camera.id} />}
          <div className="farm-camera-placeholder"><Video size={24} aria-hidden="true" /><span>{previewOnly ? "Disponible en el recorrido con 3D activo" : "Esperando imagen de la cámara"}</span></div>
       </div>
       <div className="farm-camera-caption"><span>{camera.name}</span><span role="status">{status}</span></div>
+      <div className="farm-camera-controls" role="group" aria-label="Controles de cámara">
+         <button type="button" data-tour-target="camera-auto" data-tour-click="true" aria-label="Movimiento automático" aria-pressed={view.automatic} title="Movimiento automático" onClick={() => adjust(camera.id, { automatic: !view.automatic })}><ScanEye size={16} /></button>
+         {([{ label: "Izquierda", icon: MoveLeft, patch: { pan: view.pan + .12 } }, { label: "Arriba", icon: MoveUp, patch: { tilt: Math.min(.8, view.tilt + .1) } }, { label: "Abajo", icon: MoveDown, patch: { tilt: Math.max(-.8, view.tilt - .1) } }, { label: "Derecha", icon: MoveRight, patch: { pan: view.pan - .12 } }] as const).map(({ label, icon: Icon, patch }) => <button key={label} type="button" aria-label={label} title={label} disabled={view.automatic} onClick={() => adjust(camera.id, patch)}><Icon size={16} /></button>)}
+         <button type="button" data-tour-target="camera-aim" data-tour-click="true" aria-label="Apuntar al ave detectada" title="Apuntar al ave detectada" disabled={view.automatic} onClick={() => adjust(camera.id, { aim: view.aim + 1, pan: 0, tilt: 0 })}><Crosshair size={16} /></button>
+         <button type="button" data-tour-target="camera-zoom-in" data-tour-click="true" aria-label="Acercar" title="Acercar" disabled={view.automatic} onClick={() => adjust(camera.id, { zoom: Math.min(4, view.zoom + .5) })}><Plus size={16} /></button>
+         <button type="button" aria-label="Alejar" title="Alejar" disabled={view.automatic} onClick={() => adjust(camera.id, { zoom: Math.max(1, view.zoom - .5) })}><Minus size={16} /></button>
+         <button type="button" aria-label="Sacar fotografía" title="Sacar fotografía"><Camera size={16} /></button>
+         <button type="button" aria-label="Grabar" title="Grabar"><Circle size={14} /></button>
+      </div>
       <label className="farm-setting farm-control-switch">
          <span>Modo infrarrojo</span>
-         <input type="checkbox" role="switch" checked={mode !== "off"} disabled={!onScan} onChange={event => setInfrared(event.currentTarget.checked)} />
+         <input data-tour-target="camera-infrared" data-tour-click="true" type="checkbox" role="switch" checked={mode !== "off"} disabled={!onScan} onChange={event => setInfrared(event.currentTarget.checked)} />
          <span className="farm-switch-track" aria-hidden="true" />
       </label>
-      <button type="button" className="farm-button farm-button-primary" disabled={!onScan || mode === "scanning"} onClick={onScan}>Escanear entidades</button>
+      <button type="button" className="farm-button farm-button-primary" data-tour-target="camera-scan" data-tour-click="true" disabled={!onScan || mode === "scanning"} onClick={onScan}>Escanear entidades</button>
    </section>;
 }
 
@@ -132,7 +146,27 @@ interface BridgeProps {
 export default function FarmDashboardBridge({ scenario, step, previewOnly = false, visible, cameraLighting, onAdvance }: BridgeProps) {
    const sample = useSensorSample();
    const manualVentilation = useFarmControls(state => state.ventilation);
+   const [ventilationStarted, setVentilationStarted] = useState<number | null>(null);
+   useEffect(() => {
+      if (scenario === "air-quality") { useFarmControls.getState().setVentilation(false); setVentilationStarted(null); }
+   }, [scenario]);
+   useEffect(() => {
+      if (manualVentilation) setVentilationStarted(performance.now());
+      else setVentilationStarted(null);
+   }, [manualVentilation]);
+   const [coolingSeconds, setCoolingSeconds] = useState(0);
+   useEffect(() => {
+      if (ventilationStarted === null) { setCoolingSeconds(0); return; }
+      const timer = window.setInterval(() => setCoolingSeconds((performance.now() - ventilationStarted) / 1000), 200);
+      return () => clearInterval(timer);
+   }, [ventilationStarted]);
    const thresholds = useFarmControls(state => state.thresholds);
+   useEffect(() => {
+      if (scenario === "entities" && step !== "respond") {
+         useFarmControls.getState().setInfrared(false);
+         useFarmCameraCapture.setState({ views: {} });
+      }
+   }, [scenario, step]);
    const scene = useEditorStore(state => state.db.scenarios.find(entry => entry.id === "main-3"));
    const devices = useMemo(() => {
       if (!scene) return [];
@@ -156,7 +190,6 @@ export default function FarmDashboardBridge({ scenario, step, previewOnly = fals
       return {
          stage,
          elapsed: active ? stageBoundary(stage, state.elapsed) : 0,
-         coolingElapsed: active && scenario === "air-quality" ? Math.floor(state.elapsed * 5) / 5 : 0,
          supply: active && scenario === "supplies" ? state.supplyLevels : null,
          carried: active && scenario === "entities" && state.entityCarried,
          rescued: active && scenario === "entities" && state.entityRescueComplete,
@@ -168,6 +201,9 @@ export default function FarmDashboardBridge({ scenario, step, previewOnly = fals
    const profile = stageControls(base, live.stage, elapsed);
    const rule = live.stage?.ventilation;
    const carried = live.carried;
+   useEffect(() => {
+      if (carried) useFarmControls.getState().setInfrared(false);
+   }, [carried]);
    const rescued = live.rescued || live.stage?.entityRoutine === "sleep"
       || (previewOnly && live.stage?.entityRoutine === "rescue" && elapsed >= preview.rescueCompleteAt);
    const supply = live.supply ?? (previewOnly && live.stage?.supplyRoutine === "refill"
@@ -175,11 +211,13 @@ export default function FarmDashboardBridge({ scenario, step, previewOnly = fals
       : { corn: live.stage?.supplyRoutine === "water" ? 100 : 0, water: 0 });
    const telemetry: DashboardTelemetry = {
       sample,
-      airClimate: scenario === "air-quality" ? airScenarioClimate(step, manualVentilation === false ? 0 : previewOnly ? previewElapsed : live.coolingElapsed) : undefined,
+      airClimate: scenario === "air-quality" ? airScenarioClimate(step, manualVentilation ? coolingSeconds : 0) : undefined,
       weather: profile.weather, wind: profile.windMode, thermal: carried || rescued ? "off" : profile.infrared,
       carried, rescued, supply, deviceCount: devices.length,
       ventilation: manualVentilation !== null ? {
-         ammonia: rule?.ammoniaPpm ?? (scenario === "air-quality" ? dashboard.simulation.air.ammonia : dashboard.simulation.reference.ammonia),
+         ammonia: scenario === "air-quality" && manualVentilation
+            ? dashboard.simulation.air.ammonia + (dashboard.simulation.reference.ammonia - dashboard.simulation.air.ammonia) * Math.min(1, coolingSeconds / dashboard.simulation.air.coolingSeconds)
+            : rule?.ammoniaPpm ?? (scenario === "air-quality" ? dashboard.simulation.air.ammonia : dashboard.simulation.reference.ammonia),
          threshold: rule?.activationPpm ?? dashboard.simulation.air.threshold,
          mode: manualVentilation ? "manual" : "off",
       } : rule ? {
@@ -192,12 +230,17 @@ export default function FarmDashboardBridge({ scenario, step, previewOnly = fals
    const weatherSnapshot = dashboardSnapshot("storm", step, telemetry);
    const action = step === "detect" && scenario === "air-quality" && onAdvance
       ? { label: "Activar ventilación", onClick: onAdvance } : undefined;
-   const startCameraScan = !previewOnly && devices.some(device => device.kind === "camera") ? () => {
+   const startCameraScan = devices.some(device => device.kind === "camera") ? () => {
       useFarmControls.getState().startScan(profile.scanDuration);
       if (scenario === "entities" && step === "detect") onAdvance?.();
    } : undefined;
    const raining = profile.weather !== "clear" && profile.weather !== "overcast";
-   return <FarmDashboard snapshot={snapshot} telemetry={telemetry} action={action} scenario={scenario} step={step} visible={visible} devices={devices}
+   const readTourStage = () => {
+      const state = useStages.getState();
+      return !previewOnly && state.active.scenario === scenario && state.active.stage === step && live.stage?.scene ? state : undefined;
+   };
+   return <FarmDashboard readTourSeconds={() => readTourStage()?.elapsed} readTourEvent={event => event === "scan-complete" ? useFarmControls.getState().scanCompleted : event === "entity-at-door" ? readTourStage()?.entityAtDoor : readTourStage()?.entityCarried}
+      snapshot={snapshot} telemetry={telemetry} action={action} scenario={scenario} step={step} visible={visible} devices={devices}
       cameraLighting={cameraLighting ?? profile}
       weatherSnapshot={{ ...weatherSnapshot, alert: undefined, detail: "Estación exterior" }}
       weatherCondition={profile.weather} weatherWind={profile.windMode} weatherHour={profile.hour ?? scene?.hour ?? 12} portraitEvent={profile.portraitEvent}

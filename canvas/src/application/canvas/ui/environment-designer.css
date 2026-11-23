@@ -260,7 +260,7 @@
 /* Loading placeholders preserve panel geometry and stay below the global loader. */
 .story-section-navigation { display: contents; }
 .story-scenarios, .story-progress { position: relative; }
-.environment-designer[data-loading="true"] :is(.story-scenarios, .story-progress, .story-camera-tools, .story-app-panel) > :not(.story-menu-skeleton),
+.environment-designer[data-loading="true"] :is(.story-scenarios, .story-progress, .story-camera-tools) > :not(.story-menu-skeleton),
 .environment-designer[data-loading="true"] :is(.story-eyebrow, .story-caption, .story-view-error) {
  visibility: hidden;
 }
@@ -294,13 +294,6 @@
 .story-menu-skeleton--dialogue .story-skeleton-item:not(:first-child) span:last-child { width: 72%; }
 .story-menu-skeleton--dialogue .story-skeleton-item:first-child span,
 .story-menu-skeleton--dialogue .story-skeleton-item:last-child { display: none; }
-.story-menu-skeleton--app { grid-template-columns: 1fr; grid-template-rows: 50px 45px 1fr 30px; gap: 18px; padding: 24px 20px; }
-.story-menu-skeleton--app .story-skeleton-item { align-items: flex-start; gap: 12px; }
-.story-menu-skeleton--app .story-skeleton-item i { width: 48%; height: 12px; border-radius: 6px; }
-.story-menu-skeleton--app .story-skeleton-item:nth-child(2) { border: 1px solid #343940; border-radius: 12px; padding: 10px; }
-.story-menu-skeleton--app .story-skeleton-item:nth-child(3) { border: 1px dashed #343940; border-radius: 18px; align-items: center; padding: 22px; }
-.story-menu-skeleton--app .story-skeleton-item:nth-child(3) i { width: 62px; height: 62px; border-radius: 20px; margin-bottom: 20px; }
-.story-menu-skeleton--app .story-skeleton-item:last-child i { display: none; }
 .environment-designer[data-loading="true"] .canvas-section-menu { pointer-events: none; }
 .environment-designer[data-loading="true"] .canvas-section-menu button {
  background: #1b1f23; border-color: #42484f; color: transparent; box-shadow: none;
@@ -314,12 +307,10 @@
 .story-narrator { --story-entry-y: calc(100% + 110px); --story-entry-delay: 20ms; }
 .canvas-section-menu { --story-entry-y: 24px; --story-entry-delay: 20ms; }
 .story-caption { --story-entry-y: 300px; --story-entry-delay: 30ms; }
-.story-app-panel { --story-entry-y: 100dvh; --story-entry-delay: 40ms; }
-.environment-designer :is(.story-top, .story-camera-tools, .story-narrator, .story-caption, .canvas-section-menu, .story-app-panel) {
+.environment-designer :is(.story-top, .story-camera-tools, .story-narrator, .story-caption, .canvas-section-menu) {
  animation: story-panel-enter 200ms cubic-bezier(.22, 1, .36, 1) var(--story-entry-delay) backwards;
 }
-.environment-designer[data-app-minimized="true"] .story-app-panel { animation: none; }
-.environment-designer[data-loading="false"] :is(.story-scenarios, .story-progress, .story-camera-tools, .story-app-panel) > :not(.story-menu-skeleton),
+.environment-designer[data-loading="false"] :is(.story-scenarios, .story-progress, .story-camera-tools) > :not(.story-menu-skeleton),
 .environment-designer[data-loading="false"] .canvas-section-menu button > * {
  animation: story-content-reveal 400ms ease-out both;
 }
@@ -337,8 +328,8 @@
  .story-menu-skeleton--dialogue .story-skeleton-item:nth-child(3) { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
- .environment-designer :is(.story-top, .story-camera-tools, .story-narrator, .story-caption, .canvas-section-menu, .story-app-panel),
- .environment-designer[data-loading="false"] :is(.story-scenarios, .story-progress, .story-camera-tools, .story-app-panel) > :not(.story-menu-skeleton),
+ .environment-designer :is(.story-top, .story-camera-tools, .story-narrator, .story-caption, .canvas-section-menu),
+ .environment-designer[data-loading="false"] :is(.story-scenarios, .story-progress, .story-camera-tools) > :not(.story-menu-skeleton),
  .environment-designer[data-loading="false"] .canvas-section-menu button > * { animation: none; }
  .story-menu-skeleton::after, .environment-designer[data-loading="true"] .canvas-section-menu button { animation: none; }
 }
@@ -500,11 +491,8 @@
 .environment-designer[data-app-layout="overlay"][data-app-minimized="true"] .story-app-panel {
  height: calc(100% - var(--overlay-gap) * 2); translate: 0 calc(100% + var(--overlay-gap)); opacity: 0;
 }
-.environment-designer[data-app-layout="overlay"][data-app-minimized="false"][data-loading="false"] .story-app-panel { animation: story-sheet-enter 360ms cubic-bezier(.22, 1, .36, 1); }
-@keyframes story-sheet-enter { from { translate: 0 calc(100% + var(--overlay-gap)); opacity: 0; } to { translate: 0 0; opacity: 1; } }
 @media (prefers-reduced-motion: reduce) {
  .story-app-backdrop, .environment-designer[data-app-layout="overlay"] .story-app-panel { transition: none; }
- .environment-designer[data-app-layout="overlay"][data-app-minimized="false"][data-loading="false"] .story-app-panel { animation: none; }
 }
 
 /* Compact HUD geometry follows usable space, including a docked tools panel. */

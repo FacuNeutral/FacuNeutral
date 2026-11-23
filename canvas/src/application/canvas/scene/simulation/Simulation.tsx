@@ -17,6 +17,7 @@ import { useLoadingSession, useScenePreparing } from "../../core/loadingContext"
 import { INITIAL_ZOOM } from "../../core/CanvasViewport";
 import { advanceStage, stagePlaybackRate, useStages } from "../../state/stagesStore";
 import { dashboard } from "../../../app/main/config/dashboard";
+import { useFarmControls } from "../../../app/main/data/farmControls";
 import { buildCollisionWorld } from "./buildCollisionWorld";
 import { containsPoint, projectPoint } from "./collisions";
 import { createBird } from "./flock";
@@ -28,6 +29,8 @@ import { SimulationContext, type SimulationState } from "./simulationContext";
 import { initializeSupplies, stepSupplies, type SupplyRoutine } from "./supplyRoutine";
 
 function entityScanHasResult() {
+   const mode = useFarmControls.getState().cameraMode;
+   if (mode !== null) return mode === "result" && useFarmControls.getState().scanCompleted;
    const state = useStages.getState();
    const stage = state.database.scenarios.entities.find(entry => entry.id === state.active.stage);
    return state.active.scenario === "entities" && !!stage?.events.some(event => event.kind === "environment" && event.values.infrared === "result" && event.at <= state.elapsed);
@@ -124,6 +127,8 @@ export function Simulation({ objects, enabled, children }: { objects: SceneObjec
          if (state.routine.entities) {
             stepEntities(state.birds, state.world, state.routine, step);
             const entities = state.routine.entities;
+            const farmer = state.routine.farmer;
+            if (entities.phase === "return" && farmer && Math.hypot(farmer.x - entities.doorway.x, farmer.z - entities.doorway.z) < 1.1 && !useStages.getState().entityAtDoor) useStages.setState({ entityAtDoor: true });
             if (entities.carried && !useStages.getState().entityCarried) useStages.setState({ entityCarried: true });
             if (entities.phase === "done" && !useStages.getState().entityRescueComplete) useStages.setState({ entityRescueComplete: true });
          } else if (state.routine.supplies) {

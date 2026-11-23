@@ -10,7 +10,7 @@ interface DashboardSettingsProps {
 export default function DashboardSettings({ enabled, onChange }: DashboardSettingsProps) {
    return <>
       <header className="farm-page-heading"><span className="farm-kicker">Preferencias</span><h2>Configuración</h2><p>Elegí qué tipos de eventos generan un aviso en la app.</p></header>
-      <fieldset className="farm-setting-group farm-stack">
+      <fieldset className="farm-setting-group farm-stack" data-tour-target="notification-settings">
          <legend>Notificaciones de alertas</legend>
          {dashboardScenarios.map(category => {
             const Icon = scenarioIcons[category];

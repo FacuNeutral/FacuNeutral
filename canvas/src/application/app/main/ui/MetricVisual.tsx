@@ -22,6 +22,7 @@ export default function MetricVisual({ reading, gauge, expanded, controls, onCli
    const quantity = (level / 100) * capacity;
    const style = { "--metric-level": level, "--metric-empty": `${35 - level * .35}px` } as CSSProperties;
    return <button type="button" className="farm-metric-visual" data-metric={reading.id} data-gauge={gauge} data-state={gauge ? undefined : airState(airReadingLevel(reading).level)} style={style}
+      data-tour-target={gauge && (reading.silo?.id === "yard-water" || reading.silo?.id === "main-feed") ? "supply-affected" : !gauge && ["ammonia", "indoorTemperature", "indoorHumidity", "indoorFeelsLike"].includes(reading.id) ? "sensor-air-affected" : reading.id === "airSpeed" ? "sensor-airflow" : undefined}
       data-reserve-state={gauge ? reserveState(reading.value) : undefined}
       aria-expanded={expanded} aria-controls={controls} onClick={onClick}>
       <span className="farm-metric-name">

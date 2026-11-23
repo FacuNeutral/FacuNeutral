@@ -1,0 +1,98 @@
+.farm-dashboard { position: relative; }
+
+.farm-header-actions .farm-tour-toggle {
+   order: -1;
+   flex: none;
+   width: 33px;
+   height: 33px;
+   padding: 0;
+   border: 1px solid #ffffff36;
+   border-radius: 50%;
+   color: #fff;
+   background: #151c19aa;
+}
+.farm-tour-toggle svg { pointer-events: none; }
+.farm-header-actions .farm-tour-toggle[aria-pressed="false"] { opacity: .62; }
+@container (max-width: 360px) {
+   .farm-header-actions:has(.farm-tour-toggle) { gap: 6px; }
+}
+
+.farm-tour-overlay {
+   position: absolute;
+   z-index: 14;
+   inset: 0;
+   overflow: hidden;
+   pointer-events: none;
+   opacity: 0;
+   transition: opacity 220ms ease;
+}
+.farm-tour-overlay[data-active="true"] { opacity: 1; }
+
+.farm-tour-ink, .farm-tour-ink > g { overflow: visible; }
+.farm-tour-ink { position: absolute; inset: 0; width: 100%; height: 100%; }
+.farm-tour-ink > g { opacity: 0; transition: opacity 180ms ease; }
+.farm-tour-ink path {
+   fill: none;
+   stroke-width: 2.6;
+   stroke-linecap: round;
+   stroke-linejoin: round;
+   filter: drop-shadow(0 0 2px #153b2dcc);
+}
+.farm-tour-ink .farm-tour-trail {
+   stroke: #e4ff95;
+   stroke-linecap: butt;
+   filter: drop-shadow(0 0 4px #b5ff5a) drop-shadow(0 0 7px #4bffb0);
+}
+
+.farm-tour-hand {
+   position: absolute;
+   left: 0;
+   top: 0;
+   width: 0;
+   height: 0;
+   filter: drop-shadow(0 3px 4px #14201a70);
+   transition: opacity 120ms ease-out;
+}
+.farm-tour-overlay:is([data-status="complete"], [data-status="waiting"], [data-status="disabled"]) .farm-tour-hand { opacity: 0; }
+@media (prefers-reduced-motion: reduce) {
+   .farm-tour-hand { transition: none; }
+}
+.farm-tour-hand > span {
+   position: absolute;
+   width: 100px;
+   height: 100px;
+   overflow: hidden;
+   left: -23px;
+   top: -24px;
+   transform-origin: 23px 24px;
+   transform: rotate(var(--farm-hand-angle, 0deg)) scaleX(-1);
+   opacity: 0;
+   transition: opacity 130ms ease, transform 200ms ease;
+}
+.farm-tour-hand > span[data-pose="press"] {
+   left: -22px;
+   top: -39px;
+   transform-origin: 22px 39px;
+   transition-duration: 65ms, 200ms;
+}
+.farm-tour-hand[data-variant="farmer"] > span { scale: .85; }
+.farm-tour-hand img {
+   position: absolute;
+   top: 0;
+   left: -100px;
+   width: 300px;
+   height: 100px;
+   max-width: none;
+}
+.farm-tour-hand > span[data-pose="press"] img { left: -200px; }
+.farm-tour-hand[data-pose="point"] > span[data-pose="point"],
+.farm-tour-hand[data-pose="press"] > span[data-pose="press"] { opacity: 1; }
+.farm-tour-hand[data-approach="above"] {
+   --farm-hand-angle: 78deg;
+}
+@media (prefers-reduced-motion: no-preference) {
+   .farm-tour-hand[data-approach] > span { transition-property: transform; }
+}
+@media (prefers-reduced-motion: reduce) {
+   .farm-tour-hand > span { transition: none; }
+}

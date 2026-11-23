@@ -1103,3 +1103,7 @@
 @media (prefers-reduced-motion: reduce) {
    .farm-dashboard *, .farm-dashboard *::before, .farm-dashboard *::after { animation: none !important; transition: none !important; }
 }
+.farm-camera-controls { display: flex; gap: 2px; margin: 8px 0 12px; overflow-x: auto; }
+.farm-camera-controls button { display: grid; place-items: center; flex: 1 0 26px; min-width: 26px; min-height: 32px; padding: 4px; border: 0; border-radius: 7px; color: var(--farm-muted); background: #ffffff08; }
+.farm-camera-controls button[aria-pressed="true"] { color: var(--farm-logo-mint); background: #75dfb51c; }
+.farm-camera-controls button:disabled { opacity: .3; cursor: default; }

@@ -95,24 +95,13 @@
 .sensor-card:has(.sensor-visual[data-revealed="true"]) figcaption p { opacity: 0; max-height: 0; min-height: 0; margin-top: 0; transform: translateY(5px); }
 @keyframes sensor-metric-icon { 0%, 32%, 94%, 100% { opacity: 1; transform: translateY(0) scale(1); filter: blur(0); } 42%, 84% { opacity: 0; transform: translateY(-6px) scale(.65); filter: blur(3px); } }
 @keyframes sensor-metric-value { 0%, 32%, 94%, 100% { opacity: 0; transform: translateY(6px) scale(.75); filter: blur(3px); } 44%, 82% { opacity: 1; transform: translateY(0) scale(1); filter: blur(0); } }
-.sensor-diamonds {
- position: absolute; z-index: -1; left: 0; top: 0; width: var(--sensor-card-size, 280px); aspect-ratio: 1;
- pointer-events: none; opacity: 0; transform: translate3d(calc(var(--sensor-center-x, 290px) - 50%), calc(var(--sensor-center-y, 205px) - 50%), 0) scale(.92); will-change: transform;
- transition: opacity 220ms ease, transform 160ms ease-out;
-}
-.sensor-grid[data-active="true"] .sensor-diamonds { opacity: .65; transform: translate3d(calc(var(--sensor-center-x, 290px) - 50%), calc(var(--sensor-center-y, 205px) - 50%), 0) scale(1); }
-.sensor-diamonds i { position: absolute; inset: -12%; border: 1px solid color-mix(in srgb, var(--story-accent) 24%, transparent); transform: rotate(45deg); animation: sensor-diamond-turn 22s linear infinite; animation-play-state: paused; }
-.sensor-diamonds i > span { position: absolute; inset: -1px; padding: 1px; mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0); mask-composite: exclude; filter: drop-shadow(0 0 4px var(--story-accent)); overflow: hidden; }
-.sensor-diamonds i > span::before { content: ""; position: absolute; inset: -25%; background: conic-gradient(transparent 0deg 205deg, color-mix(in srgb, var(--story-accent) 10%, transparent) 250deg, var(--story-accent) 345deg, transparent 360deg); animation: sensor-diamond-trail 3s linear infinite; animation-play-state: paused; will-change: transform; }
-.sensor-grid[data-active="true"] .sensor-diamonds i, .sensor-grid[data-active="true"] .sensor-diamonds i > span::before { animation-play-state: running; }
-.sensor-diamonds i:nth-child(2) { animation-duration: 28s; animation-direction: reverse; }
-.sensor-diamonds i:nth-child(2) > span::before { animation-duration: 4s; animation-delay: -1s; }
-.sensor-diamonds i:nth-child(3) { animation-duration: 34s; }
-.sensor-diamonds i:nth-child(3) > span::before { animation-duration: 5s; animation-delay: -2s; }
-@keyframes sensor-diamond-turn { to { rotate: 360deg; } }
-@keyframes sensor-diamond-trail { to { transform: rotate(360deg); } }
-.sensor-diamonds i:nth-child(2) { inset: -30%; opacity: .65; }
-.sensor-diamonds i:nth-child(3) { inset: -48%; opacity: .35; }
+.sensor-data-link { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.environment-designer:has(.device-preview:not([data-phase="idle"])) .sensor-data-link { visibility: hidden; }
+.sensor-data-link path { fill: none; stroke-linecap: round; }
+.sensor-data-line { stroke-width: 2; opacity: .72; }
+.sensor-data-packets { stroke: #e6ff9e; stroke-width: 3.5; stroke-dasharray: 14 56; filter: drop-shadow(0 0 4px #c7f45a); animation: sensor-data-flow 340ms linear infinite; }
+.sensor-data-receiver { fill: #e6ff9e; filter: drop-shadow(0 0 5px #c7f45a); }
+@keyframes sensor-data-flow { to { stroke-dashoffset: -70; } }
 .story-loading { position: absolute; left: 50%; bottom: calc(100% + 24px); transform: translateX(-50%); width: min(340px, calc(85% - 20.4px)); display: grid; gap: 10.2px; pointer-events: none; }
 .story-loading-percent { color: #3de0c5; font-size: 20.4px; line-height: 1; text-align: center; text-shadow: 0 2px 8px #000; }
 .story-loading-track { position: relative; height: 21.25px; margin: 5.1px 10.2px; border-radius: 4px; background: #071c1b; box-shadow: 0 2px 10px #0004; }
@@ -243,7 +232,7 @@
 .sensor-carousel-pagination button::after { content: ""; width: 5px; height: 5px; border-radius: 50%; background: #7a9188; transition: background 150ms ease, transform 150ms ease; }
 .sensor-carousel-pagination button[aria-current]::after { background: #3de0c5; transform: scale(1.4); }
 .sensor-carousel-pagination button:focus-visible { outline: 1px solid #3de0c5; }
-@media (prefers-reduced-motion: reduce) { .sensor-card, .sensor-card::before, .sensor-card::after, .sensor-diamonds { transition: none; } .sensor-card-content, .introduction-loading-status i, .sensor-diamonds i, .sensor-diamonds i > span::before { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .sensor-card, .sensor-card::before, .sensor-card::after { transition: none; } .sensor-card-content, .introduction-loading-status i { animation: none; } .sensor-data-packets { display: none; animation: none; } }
 @media (prefers-reduced-motion: reduce) {
  .sensor-build-piece, .sensor-network-router, .sensor-network-packet, .sensor-camera-lens, .sensor-camera-scan, .sensor-illustration :is(path, circle, ellipse) { animation: none !important; }
  .sensor-network-router, .sensor-network-links, .sensor-network-links > g > path, .sensor-card figcaption p { transition: none; }

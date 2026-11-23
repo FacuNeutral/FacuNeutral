@@ -25,7 +25,8 @@ interface DashboardOverviewProps {
 export default function DashboardOverview({ active, snapshots, recent, onOpenMonitor, onOpenAlert, onOpenReports, hour }: DashboardOverviewProps) {
    const air = snapshots["air-quality"];
    const ammonia = air.readings.find(item => item.id === "ammonia")!;
-   const temperature = snapshots.storm.readings.find(item => item.id === "temperature")!;
+   const temperature = air.readings.find(item => item.id === "indoorTemperature")!;
+   const outdoorTemperature = snapshots.storm.readings.find(item => item.id === "temperature")!;
    const oxygen = air.readings.find(item => item.id === "oxygen")!;
    const carbonDioxide = air.readings.find(item => item.id === "carbonDioxide")!;
    const measurements = [
@@ -41,7 +42,7 @@ export default function DashboardOverview({ active, snapshots, recent, onOpenMon
       .filter((reading, index, sorted) => sorted.findIndex(item => item.id === reading.id) === index);
    return <>
       <div className="farm-operation-grid">
-         <button type="button" className="farm-operation-card farm-air-summary" data-state={overallState} onClick={() => onOpenMonitor("air-quality")}>
+         <button type="button" className="farm-operation-card farm-air-summary" data-tour-target="overview-air" data-tour-click="true" data-state={overallState} onClick={() => onOpenMonitor("air-quality")}>
             <ArrowUpRight className="farm-operation-arrow" size={15} aria-hidden="true" />
             <span className="farm-operation-top"><span className="farm-operation-title"><Fence size={cardIconSize} aria-hidden="true" />{air.title}</span><small className="farm-operation-context">{dashboard.corrals[0].name}</small></span>
             <span className="farm-air-summary-body">
@@ -52,11 +53,12 @@ export default function DashboardOverview({ active, snapshots, recent, onOpenMon
                </span>
                <span className="farm-air-measurements" role="list" aria-label="Mediciones del ambiente">
                   {measurements.map(({ reading, symbol, level }) => {
-                     const name = reading.id === "temperature" ? "Temperatura exterior" : reading.label;
+                     const name = reading.label;
                      const state = airState(level);
                      return <span role="listitem" className="farm-air-measurement" data-state={state} key={reading.id}
+                        data-tour-target={reading.id === "ammonia" || reading.id === "indoorTemperature" ? "overview-air-affected" : undefined}
                         aria-label={`${name}: ${formatReading(reading.value)} ${reading.unit}. ${airStateLabels[state]}`}>
-                        <span className="farm-chemical-symbol" title={name}>{reading.id === "temperature" ? <Thermometer size={17} aria-hidden="true" /> : symbol}</span>
+                        <span className="farm-chemical-symbol" title={name}>{reading.id === "indoorTemperature" ? <Thermometer size={17} aria-hidden="true" /> : symbol}</span>
                         <span className="farm-air-measurement-value">
                            <strong><LiveValue value={reading.value} /> <small>{reading.unit === "% vol" ? "%" : reading.unit}</small></strong>
                         </span>
@@ -65,10 +67,10 @@ export default function DashboardOverview({ active, snapshots, recent, onOpenMon
                </span>
             </span>
          </button>
-         <button type="button" className="farm-operation-card farm-reserves-overview" onClick={() => onOpenMonitor("supplies")}>
+         <button type="button" className="farm-operation-card farm-reserves-overview" data-tour-target="overview-reserves" data-tour-click="true" onClick={() => onOpenMonitor("supplies")}>
             <ArrowUpRight className="farm-operation-arrow" size={15} aria-hidden="true" />
             <span className="farm-operation-top"><span className="farm-operation-title"><Container size={cardIconSize} aria-hidden="true" />Reservas</span><small className="farm-operation-context">Silos con menos recursos</small></span>
-            <span className="farm-reserve-grid">
+            <span className="farm-reserve-grid" data-tour-target="overview-low-reserves">
                {reserves.map(reading => {
                   const level = Math.max(0, Math.min(100, reading.value));
                   const kind = reading.id === "water" ? "water" : "corn";
@@ -87,14 +89,14 @@ export default function DashboardOverview({ active, snapshots, recent, onOpenMon
                })}
             </span>
          </button>
-         <button type="button" className="farm-operation-card farm-forecast" onClick={() => onOpenMonitor("storm")}>
+         <button type="button" className="farm-operation-card farm-forecast" data-tour-target="overview-forecast" data-tour-click="true" onClick={() => onOpenMonitor("storm")}>
             <ArrowUpRight className="farm-operation-arrow" size={15} aria-hidden="true" />
             <span className="farm-operation-top"><span className="farm-operation-title"><CloudSun size={cardIconSize} aria-hidden="true" />Próximas horas</span><small className="farm-operation-context">Temperatura y probabilidad de lluvia</small></span>
-            <span className="farm-forecast-hours">{dashboard.simulation.forecast.map(item => {
+            <span className="farm-forecast-hours">{dashboard.simulation.forecast.map((item, index) => {
                const forecastHour = (hour + item.afterHours) % 24;
                const displayHour = Math.floor(forecastHour);
-               const forecastTemperature = temperature.value + item.temperatureOffset;
-               return <span className="farm-forecast-hour" key={item.afterHours}>
+               const forecastTemperature = outdoorTemperature.value + item.temperatureOffset;
+               return <span className="farm-forecast-hour" key={item.afterHours} data-tour-target={index === 1 ? "forecast-second" : undefined}>
                   <span><LiveValue value={`${displayHour} h`} /></span><WeatherIllustration hour={forecastHour} weather={item.condition} />
                   <strong><LiveValue value={forecastTemperature} />°</strong><small>{item.rainChance}% lluvia</small>
                   <span className="sr-only">{WEATHER_SETTINGS[item.condition].label}</span>

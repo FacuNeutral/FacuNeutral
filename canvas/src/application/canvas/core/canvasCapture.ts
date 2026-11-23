@@ -4,7 +4,16 @@
 
 import { create } from "zustand";
 
-export const useFarmCameraCapture = create<{ request: { id: string; canvas: HTMLCanvasElement } | null }>(() => ({ request: null }));
+export interface CameraView { automatic: boolean; pan: number; tilt: number; zoom: number; aim: number }
+export const defaultCameraView: CameraView = { automatic: true, pan: 0, tilt: 0, zoom: 1, aim: 0 };
+export const useFarmCameraCapture = create<{
+   request: { id: string; canvas: HTMLCanvasElement } | null;
+   views: Record<string, CameraView>;
+   adjust: (id: string, patch: Partial<CameraView>) => void;
+}>((set, get) => ({
+   request: null, views: {},
+   adjust: (id, patch) => set({ views: { ...get().views, [id]: { ...(get().views[id] ?? defaultCameraView), ...patch } } }),
+}));
 
 let active: HTMLCanvasElement | null = null;
 

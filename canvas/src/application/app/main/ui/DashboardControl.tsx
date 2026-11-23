@@ -11,7 +11,7 @@ export default function DashboardControl({ supplies, ventilating, onScan }: { su
    return <>
       <header className="farm-page-heading"><span className="farm-kicker">Tu granja</span><h2>Control</h2><p>Equipos y reglas de aviso, en un solo lugar.</p></header>
       <SiloNamesForm supplies={supplies} />
-      <form className="farm-control-panel" onChange={() => setMotionMessage("")} onSubmit={event => {
+      <form className="farm-control-panel" data-tour-target="control-cameras" onChange={() => setMotionMessage("")} onSubmit={event => {
          event.preventDefault();
          const form = new FormData(event.currentTarget);
          const saved = saveMotionSchedule({ enabled: form.has("motion"), from: String(form.get("from")), to: String(form.get("to")) });
@@ -35,13 +35,13 @@ export default function DashboardControl({ supplies, ventilating, onScan }: { su
          <button type="submit" className="farm-button">Guardar horario</button>
          <p className="farm-control-feedback" role="status">{motionMessage}</p>
       </form>
-      <section className="farm-control-panel" aria-labelledby="farm-ventilation-title">
+      <section className="farm-control-panel" data-tour-target="control-ventilation" aria-labelledby="farm-ventilation-title">
          <div className="farm-control-heading"><span className="farm-icon-tile"><Fan size={20} aria-hidden="true" /></span><div><h3 id="farm-ventilation-title">Ventilación</h3><p><LiveValue value={ventilation === null ? "Siguiendo el escenario" : "Control manual"} /> · <LiveValue value={ventilating ? "Encendida" : "Apagada"} /></p></div></div>
-         <label className="farm-setting farm-control-switch"><span>Encender ventilación</span><input type="checkbox" role="switch" checked={ventilating} onChange={event => setVentilation(event.currentTarget.checked)} /><span className="farm-switch-track" aria-hidden="true" /></label>
+         <label className="farm-setting farm-control-switch"><span>Encender ventilación</span><input data-tour-target="ventilation-switch" data-tour-click="true" type="checkbox" role="switch" checked={ventilating} onChange={event => setVentilation(event.currentTarget.checked)} /><span className="farm-switch-track" aria-hidden="true" /></label>
          {ventilation !== null && <button type="button" className="farm-control-reset" onClick={() => setVentilation(null)}><RotateCcw size={13} aria-hidden="true" />Volver al escenario</button>}
          <p className="farm-caption">El modo manual se mantiene durante esta sesión.</p>
       </section>
-      <form className="farm-control-panel" onChange={() => setMessage("")} onSubmit={event => {
+      <form className="farm-control-panel" data-tour-target="control-thresholds" onChange={() => setMessage("")} onSubmit={event => {
          event.preventDefault();
          const form = new FormData(event.currentTarget);
          const saved = saveThresholds({ water: Number(form.get("water")), corn: Number(form.get("corn")), ammonia: Number(form.get("ammonia")) });
@@ -65,7 +65,7 @@ function SiloNamesForm({ supplies }: { supplies: DashboardReading[] }) {
    const setSiloImportance = useFarmControls(state => state.setSiloImportance);
    const [draft, setDraft] = useState<Record<string, string>>({});
    const [message, setMessage] = useState("");
-   return <form className="farm-control-panel" onSubmit={event => {
+   return <form className="farm-control-panel" data-tour-target="control-silos" onSubmit={event => {
       event.preventDefault();
       const names = Object.fromEntries(new FormData(event.currentTarget));
       if (Object.values(names).some(name => !String(name).trim())) {

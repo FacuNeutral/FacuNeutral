@@ -31,7 +31,8 @@ export default function DashboardDevices({ devices, snapshots, sampleStart, onOp
    for (const device of devices) {
       const type = dashboard.devices.types[device.kind];
       const zone = snapshots[type.scenario].zone;
-      if (!searchText([device.name, device.id, zone, type.group].join(" ")).includes(search)) continue;
+      const aliases = { water: "silos", corn: "silos", weather: "clima", camera: "camara", air: "aire" };
+      if (!searchText([device.name, device.id, zone, type.group, aliases[device.kind]].join(" ")).includes(search)) continue;
       const group = groups.get(type.group) ?? [];
       group.push(device);
       groups.set(type.group, group);
@@ -43,9 +44,9 @@ export default function DashboardDevices({ devices, snapshots, sampleStart, onOp
          <h2>Dispositivos conectados</h2>
          <p><LiveValue value={devices.length} /> sensores en línea.</p>
       </header>
-      <label className="farm-search farm-device-search"><Search size={16} aria-hidden="true" /><input type="search" value={query} onChange={event => setQuery(event.currentTarget.value)} placeholder="Nombre, ID o tipo" aria-label="Buscar dispositivos" /></label>
+      <label className="farm-search farm-device-search" data-tour-target="device-search"><Search size={16} aria-hidden="true" /><input type="search" value={query} onChange={event => setQuery(event.currentTarget.value)} placeholder="Nombre, ID o tipo" aria-label="Buscar dispositivos" /></label>
       {groups.size === 0 && <p className="farm-empty" role="status">{devices.length ? "No hay dispositivos que coincidan con la búsqueda." : "La escena no tiene sensores instalados."}</p>}
-      <div className="farm-stack">
+      <div className="farm-stack" data-tour-target="device-list">
          {[...groups].map(([group, members]) => <section className="farm-stack farm-device-group" key={group}>
             <h3>{group}<small><LiveValue value={members.length} /></small></h3>
             {members.map(device => {

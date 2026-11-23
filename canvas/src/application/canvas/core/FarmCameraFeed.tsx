@@ -1,14 +1,14 @@
 import { useLayoutEffect, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import { CopyPass, EffectComposer, EffectPass, RenderPass, ToneMappingEffect, ToneMappingMode } from "postprocessing";
-import { Color, PerspectiveCamera, Quaternion, SRGBColorSpace, Vector3, WebGLRenderTarget } from "three";
+import { Color, Euler, PerspectiveCamera, Quaternion, SRGBColorSpace, Vector3, WebGLRenderTarget } from "three";
 import type { Object3D, Scene, WebGLRenderer } from "three";
 import { InfraredVisionEffect } from "../environment/effects/InfraredVisionEffect";
 import type { InfraredSettings } from "../environment/effects/infraredVision";
 import { insideCorral, type CorralLayout } from "../scene/assemblies/corralLayout";
 import { motionScheduleIncludes, useFarmControls } from "@/application/app/main/data/farmControls";
 import { useStages } from "../state/stagesStore";
-import { useFarmCameraCapture } from "./canvasCapture";
+import { defaultCameraView, useFarmCameraCapture } from "./canvasCapture";
 
 const width = 384, height = 216, frameInterval = 1 / 8;
 
@@ -87,6 +87,10 @@ function CameraCapture({ request, settings, subjects, corrals }: FarmCameraFeedP
    const pipeline = useRef<ReturnType<typeof createPipeline> | null>(null);
    const head = useRef<Object3D>(undefined);
    const elapsed = useRef(frameInterval);
+   const manualRotation = useRef(new Quaternion());
+   const previousView = useRef({ automatic: true, aim: 0 });
+   const offset = useRef(new Quaternion());
+   const targetPosition = useRef(new Vector3());
    const infraredEnabled = settings.mode !== "off";
 
    useLayoutEffect(() => {
@@ -121,6 +125,23 @@ function CameraCapture({ request, settings, subjects, corrals }: FarmCameraFeedP
       lens.updateWorldMatrix(true, false);
       view.camera.position.copy(view.origin.set(0, -.008, .56).applyMatrix4(lens.matrixWorld));
       view.camera.quaternion.copy(lens.getWorldQuaternion(view.rotation)).multiply(view.forward);
+      const controls = useFarmCameraCapture.getState().views[request.id] ?? defaultCameraView;
+      if (!controls.automatic) {
+         if (previousView.current.automatic) manualRotation.current.copy(view.camera.quaternion);
+         if (controls.aim !== previousView.current.aim) {
+            let subject: Object3D | undefined;
+            scene.traverse(object => { if (object.userData.infraredReveal && subjects.has(object.userData.sceneObjectId)) subject = object; });
+            if (subject) {
+               subject.getWorldPosition(targetPosition.current).y += .3;
+               view.camera.lookAt(targetPosition.current);
+               manualRotation.current.copy(view.camera.quaternion);
+            }
+         }
+         view.camera.quaternion.copy(manualRotation.current).multiply(offset.current.setFromEuler(new Euler(controls.tilt, controls.pan, 0, "YXZ")));
+      }
+      previousView.current = controls;
+      view.camera.zoom = controls.zoom;
+      view.camera.updateProjectionMatrix();
       view.camera.updateMatrixWorld();
 
       const target = gl.getRenderTarget(), alpha = gl.getClearAlpha(), autoClear = gl.autoClear, shadows = gl.shadowMap.autoUpdate;

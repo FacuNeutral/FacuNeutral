@@ -1,4 +1,4 @@
-import { memo, useEffect, useId, useMemo, useRef, useState, type CSSProperties, type PointerEvent, type FocusEvent } from "react";
+import { memo, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent } from "react";
 import { Activity, Bird, ChevronLeft, ChevronRight, CircleDot, CloudRain, Droplets, FlaskConical, PersonStanding, Scale, Signal, Thermometer, Timer, Wheat, Wifi, Wind, type LucideIcon } from "lucide-react";
 import type { LoadingSnapshot } from "../core/loadingContext";
 import { positionPointerGlow } from "@/components/ui/pointer-glow";
@@ -126,9 +126,79 @@ const SensorVisual = memo(function SensorVisual({ kind, name, revealed }: { kind
    </div>;
 });
 
+type AppLinkTarget = "panel" | "device";
+
+function SensorDataLink({ sensor, target }: { sensor: string; target: AppLinkTarget }) {
+   const layer = useRef<SVGSVGElement>(null);
+   const gradient = useId();
+   const [route, setRoute] = useState<{ path: string; x: number; y: number } | null>(null);
+
+   useLayoutEffect(() => {
+      const svg = layer.current!;
+      const section = svg.parentElement!;
+      const host = section.closest(".environment-designer");
+      const grid = section.querySelector(".sensor-grid");
+      const card = grid?.querySelector(`[data-sensor="${sensor}"]`);
+      const app = host?.querySelector(target === "device" ? ".device-preview" : ".story-app-panel");
+      const dialogue = host?.querySelector(".story-narrator");
+      if (!host || !grid || !card || !app || !dialogue) return;
+
+      const update = () => {
+         const origin = svg.getBoundingClientRect();
+         const { left, bottom, width, height } = card.getBoundingClientRect();
+         const cards = grid.getBoundingClientRect();
+         const panel = app.getBoundingClientRect();
+         const clearY = Math.min(dialogue.getBoundingClientRect().top - 16, panel.bottom - 12);
+         const startX = Math.round(left + width / 2 - origin.left);
+         const startY = Math.round(bottom - origin.top);
+         const x = Math.round(panel.left - origin.left - 2);
+         const y = Math.round(Math.min(cards.bottom + 88, clearY) - origin.top);
+         if (!width || !height || x <= startX + 8 || y <= startY + 8 || y + origin.top <= panel.top) {
+            setRoute(null);
+            return;
+         }
+         // Cards above the bottom row leave through the nearest usable gutter.
+         let path = `M ${startX} ${startY}`;
+         let turnX = startX;
+         if (bottom < cards.bottom - 48) {
+            const rightGutter = Math.round(cards.right - origin.left + 10);
+            turnX = rightGutter < x - 8 && left + width / 2 >= cards.left + cards.width / 2 - 1
+               ? rightGutter : Math.round(cards.left - origin.left - 10);
+            path += ` V ${startY + 3} H ${turnX}`;
+         }
+         const radius = Math.min(8, (x - turnX) / 2, (y - startY) / 2);
+         path += ` V ${y - radius} Q ${turnX} ${y} ${turnX + radius} ${y} H ${x}`;
+         setRoute(previous => previous?.path === path ? previous : { path, x, y });
+      };
+
+      const observer = new ResizeObserver(update);
+      for (const element of [host, svg, grid, card, app, dialogue]) observer.observe(element);
+      // Entry and drawer transitions can move the panel without resizing it.
+      const layoutSettled = (event: Event) => {
+         if (event.target instanceof Element && (event.target === card || event.target === dialogue || event.target.contains(app))) update();
+      };
+      host.addEventListener("transitionend", layoutSettled);
+      host.addEventListener("animationend", layoutSettled);
+      update();
+      return () => {
+         observer.disconnect();
+         host.removeEventListener("transitionend", layoutSettled);
+         host.removeEventListener("animationend", layoutSettled);
+      };
+   }, [sensor, target]);
+
+   return <svg ref={layer} className="sensor-data-link" data-link-sensor={sensor} aria-hidden="true">
+      <defs><linearGradient id={gradient}><stop stopColor="#42e2b4" /><stop offset="1" stopColor="#cefa56" /></linearGradient></defs>
+      {route && <>
+         <path className="sensor-data-line" d={route.path} stroke={`url(#${gradient})`} />
+         <path className="sensor-data-packets" d={route.path} />
+         <circle className="sensor-data-receiver" cx={route.x} cy={route.y} r="3" />
+      </>}
+   </svg>;
+}
+
 /** Lightweight sensor illustrations keep the introduction independent of the 3D renderer. */
-/** One shared diamond field follows the hovered card instead of restarting for each sensor. */
-export default function SensorIntroduction() {
+export default function SensorIntroduction({ linkTarget }: { linkTarget: AppLinkTarget | null }) {
    const grid = useRef<HTMLDivElement>(null);
    const pointerBounds = useRef<{ card: HTMLElement; rect: DOMRect } | null>(null);
    const pointerFrame = useRef(0);
@@ -140,6 +210,10 @@ export default function SensorIntroduction() {
    }, []);
    const [hovered, setHovered] = useState<string | null>(null);
    const [focused, setFocused] = useState<string | null>(null);
+   const revealed = hovered ?? focused;
+   useEffect(() => {
+      window.dispatchEvent(new CustomEvent("farm-sensor-hover", { detail: revealed }));
+   }, [revealed]);
    const [carousel, setCarousel] = useState(() => window.matchMedia("(max-width: 1071px)").matches);
    const [position, setPosition] = useState(0);
    const activeIndex = ((position % SENSORS.length) + SENSORS.length) % SENSORS.length;
@@ -148,7 +222,6 @@ export default function SensorIntroduction() {
       const distance = ((index - activeIndex + SENSORS.length + 2) % SENSORS.length) - 2;
       setPosition(current => current + distance);
       setHovered(null); setFocused(null);
-      if (grid.current) grid.current.dataset.active = "false";
    };
    useEffect(() => {
       const media = window.matchMedia("(max-width: 1071px)");
@@ -169,21 +242,12 @@ export default function SensorIntroduction() {
          if (Math.abs(accumulated) < 28) return;
          const direction = accumulated > 0 ? 1 : -1;
          setPosition(current => current + direction);
-         setHovered(null); setFocused(null); root.dataset.active = "false";
+         setHovered(null); setFocused(null);
          accumulated = 0; lastMove = performance.now();
       };
       root.addEventListener("wheel", wheel, { passive: false });
       return () => root.removeEventListener("wheel", wheel);
    }, [carousel]);
-   const highlight = (card: HTMLElement) => {
-      const root = grid.current!;
-      const bounds = root.getBoundingClientRect(), rect = card.getBoundingClientRect();
-      pointerBounds.current = { card, rect };
-      root.style.setProperty("--sensor-center-x", `${rect.left - bounds.left + rect.width / 2}px`);
-      root.style.setProperty("--sensor-center-y", `${rect.top - bounds.top + rect.height / 2}px`);
-      root.style.setProperty("--sensor-card-size", `${Math.max(rect.width, rect.height)}px`);
-      root.dataset.active = "true";
-   };
    const move = (event: PointerEvent<HTMLElement>) => {
       const card = event.currentTarget, clientX = event.clientX, clientY = event.clientY;
       cancelAnimationFrame(pointerFrame.current);
@@ -193,12 +257,9 @@ export default function SensorIntroduction() {
          positionPointerGlow(card, rect, clientX, clientY);
       });
    };
-   const blur = (event: FocusEvent<HTMLElement>) => {
-      setFocused(null);
-      if (!grid.current?.contains(event.relatedTarget)) grid.current!.dataset.active = "false";
-   };
    return <section className="sensor-introduction" aria-label="Sensores de la granja">
-      <div ref={grid} className="sensor-grid" data-active="false" data-carousel={carousel} role={carousel ? "region" : undefined} aria-roledescription={carousel ? "carrusel" : undefined} aria-label={carousel ? "Sensores · desplaza para explorar" : undefined}
+      {revealed && linkTarget && <SensorDataLink key={revealed} sensor={revealed} target={linkTarget} />}
+      <div ref={grid} className="sensor-grid" data-carousel={carousel} role={carousel ? "region" : undefined} aria-roledescription={carousel ? "carrusel" : undefined} aria-label={carousel ? "Sensores · desplaza para explorar" : undefined}
          onPointerDown={event => { if (carousel && event.pointerType !== "mouse") touchStart.current = { x: event.clientX, y: event.clientY }; }}
          onPointerCancel={() => { touchStart.current = null; }}
          onPointerUp={event => {
@@ -214,11 +275,10 @@ export default function SensorIntroduction() {
             navigate(event.key === "Home" ? 0 : event.key === "End" ? SENSORS.length - 1 : activeIndex + (["ArrowRight", "ArrowDown"].includes(event.key) ? 1 : -1));
             grid.current?.focus();
          }} tabIndex={carousel ? 0 : undefined}>
-         <div className="sensor-diamonds" aria-hidden="true"><i><span /></i><i><span /></i><i><span /></i></div>
          {SENSORS.map((sensor, index) => <figure key={sensor.id} data-sensor={sensor.id} data-current={index === activeIndex} data-near={Math.abs(((index - activeIndex + 7) % 5) - 2) <= 1} style={{ "--orbit-angle": `${(index - position) * 72}deg`, zIndex: carousel ? 5 - Math.abs(((index - activeIndex + 7) % 5) - 2) : undefined } as CSSProperties} className={`sensor-card${sensor.id === "internet" ? " sensor-card-network" : ""}`} tabIndex={carousel && index !== activeIndex ? -1 : 0} inert={carousel && index !== activeIndex} aria-hidden={carousel && index !== activeIndex}
-            onPointerEnter={event => { setHovered(sensor.id); highlight(event.currentTarget); move(event); }} onPointerMove={move} onPointerLeave={() => { setHovered(null); grid.current!.dataset.active = "false"; }}
-            onFocus={event => { setFocused(sensor.id); highlight(event.currentTarget); }} onBlur={blur}>
-            <div className="sensor-card-content"><SensorVisual kind={sensor.id} name={sensor.name} revealed={(hovered ?? focused) === sensor.id} /><figcaption><strong>{sensor.name}</strong><p>{sensor.id === "air" ? <>Supervisa el ambiente<br />del gallinero.</> : sensor.id === "camera" ? <>Identifica personas<br />y animales.</> : sensor.id === "supplies" ? <>Mide el peso del contenido<br />del silo.</> : sensor.id === "internet" ? <>Conecta los sensores<br />con la aplicación.</> : sensor.description}</p></figcaption></div>
+            onPointerEnter={event => { setHovered(sensor.id); pointerBounds.current = null; move(event); }} onPointerMove={move} onPointerLeave={() => setHovered(null)}
+            onFocus={event => { if (event.currentTarget.matches(":focus-visible")) setFocused(sensor.id); }} onBlur={() => setFocused(null)}>
+            <div className="sensor-card-content"><SensorVisual kind={sensor.id} name={sensor.name} revealed={revealed === sensor.id} /><figcaption><strong>{sensor.name}</strong><p>{sensor.id === "air" ? <>Supervisa el ambiente<br />del gallinero.</> : sensor.id === "camera" ? <>Identifica personas<br />y animales.</> : sensor.id === "supplies" ? <>Mide el peso del contenido<br />del silo.</> : sensor.id === "internet" ? <>Conecta los sensores<br />con la aplicación.</> : sensor.description}</p></figcaption></div>
          </figure>)}
          {carousel && <><button className="sensor-carousel-arrow sensor-carousel-previous" aria-label="Sensor anterior" onClick={() => navigate(activeIndex - 1)}><ChevronLeft /></button><button className="sensor-carousel-arrow sensor-carousel-next" aria-label="Sensor siguiente" onClick={() => navigate(activeIndex + 1)}><ChevronRight /></button><div className="sensor-carousel-pagination" aria-label="Seleccionar sensor">{SENSORS.map((sensor, index) => <button key={sensor.id} aria-label={sensor.name} aria-current={index === activeIndex ? "true" : undefined} onClick={() => navigate(index)} />)}</div></>}
       </div>

@@ -1,6 +1,6 @@
 ---
 name: canvas
-description: "Always read the 3D canvas README before creating or editing anything in the canvas, and keep it in sync with what the user asks for. Covers architecture, scenes, folder structure, piece contract, assets and build order. Use when the work touches canvas, 3D scene, Three.js, react-three-fiber, drei, Canvas, CanvasSandBox, CanvasViewport, pieces, objects, entities, assemblies, lighting, weather or src/application/canvas/**. Also use for project Gaussian noise dissolves, including mentions of ruido gaussiano or ruido de gassio."
+description: "Always read the 3D canvas README before editing the canvas. Covers scenes, assets, rendering and the app tour. Use for Three.js, React Three Fiber, Canvas, CanvasSandBox, CanvasViewport, pieces, entities, lighting, weather, src/application/canvas/**, or dashboard changes that could affect the tour. Also use for project Gaussian noise dissolves, including ruido gaussiano or ruido de gassio."
 ---
 
 # Canvas
@@ -13,6 +13,7 @@ The 3D canvas README lives inside this skill, at [resources/README.md](resources
 - Creating or modifying 3D pieces, assemblies, entities, lighting, weather, assets or previews.
 - Editing `src/pages/CanvasPage.tsx` or the `VITE_CANVAS_SANDBOX` variable.
 - Reviewing or deciding the canvas structure, piece contract or build order.
+- Changing the dashboard layout, navigation, controls or story stages covered by the app tour.
 
 ## Reference Images
 
@@ -73,3 +74,9 @@ When changing visual effects (including infrared scanning/result, lighting, weat
 - [ ] I placed new files according to `Structure` and followed `Piece Contract`.
 - [ ] I checked whether the user's request changes anything documented in the README.
 - [ ] If it does, I asked the user and updated only after confirmation.
+
+## App Tour Verification
+
+After changing the dashboard layout, navigation, controls or story stages, verify the app tour with `renderMode=off` at phone and tablet sizes. Keep stable, unique `data-tour-target` IDs for cues in `canvas/src/application/app/main/config/dashboard-tour.json`. Update the JSON and its targets together when a destination changes. Compare the cue order and destinations across layouts. Check that stage transitions preserve the hand and app scroll, and that a new scenario or a stage change after manual navigation starts at Mi Granja. Check that pointer, keyboard and wheel input hold the hand in place and that the next cue restores its authored route and scroll after the operator stops. Verify the header toggle across stage changes and reloads. When changing cue timing, confirm elapsed-time gates against the corresponding events in the live canvas.
+
+From `canvas/`, run `node scripts/dashboard-tour-check.mjs http://127.0.0.1:8081` against the development server for the responsive navigation and input checks. Review the hand motion and target alignment at normal playback speed.

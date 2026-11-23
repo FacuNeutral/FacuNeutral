@@ -83,6 +83,7 @@ interface FarmControls {
    saveThresholds: (thresholds: AlertThresholds) => boolean;
    setVentilation: (enabled: boolean | null) => void;
    cameraMode: "off" | "scanning" | "result" | null;
+   scanCompleted: boolean;
    setInfrared: (enabled: boolean) => void;
    startScan: (seconds: number) => void;
    motionSchedule: MotionSchedule;
@@ -121,14 +122,15 @@ export const useFarmControls = create<FarmControls>((set, get) => ({
    },
    setVentilation: ventilation => set({ ventilation }),
    cameraMode: null,
+   scanCompleted: false,
    setInfrared: enabled => {
       clearTimeout(scanTimer);
-      set({ cameraMode: enabled ? "result" : "off" });
+      set({ cameraMode: enabled ? "result" : "off", scanCompleted: enabled && get().scanCompleted });
    },
    startScan: seconds => {
       clearTimeout(scanTimer);
-      set({ cameraMode: "scanning" });
-      scanTimer = setTimeout(() => set({ cameraMode: "result" }), seconds * 1000);
+      set({ cameraMode: "scanning", scanCompleted: false });
+      scanTimer = setTimeout(() => set({ cameraMode: "result", scanCompleted: true }), seconds * 1000);
    },
    motionSchedule: initialMotion.schedule,
    motionAlerts: initialMotion.alerts,
