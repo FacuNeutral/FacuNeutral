@@ -28,12 +28,38 @@ function StatusBar() {
    </div>;
 }
 
-export default function DevicePreview({ children, size, onSizeChange, minimized, onMinimize, sceneKey, onHidden, environment }: {
-   children: ReactNode; size: "mobile" | "tablet"; onSizeChange: (size: "mobile" | "tablet") => void;
-   minimized: boolean; onMinimize: (minimized: boolean) => void; sceneKey: string; onHidden?: () => void;
+type DeviceControls = {
+   onSizeChange: (size: "mobile" | "tablet") => void;
+   onMinimize: (minimized: boolean) => void;
+};
+
+function DevicePreviewActions({ size, onSizeChange, minimized, onMinimize, contentId }: DeviceControls & {
+   size: "mobile" | "tablet";
+   minimized: boolean;
+   contentId: string;
+}) {
+   const sizeLabel = size === "mobile" ? "Cambiar a tablet" : "Cambiar a celular";
+   const visibilityLabel = minimized ? "Mostrar app" : "Minimizar app";
+   return <div className="device-actions canvas-control-stack" role="group" aria-label="Controles del dispositivo">
+      <button type="button" aria-label={sizeLabel} title={sizeLabel} onClick={() => onSizeChange(size === "mobile" ? "tablet" : "mobile")}>
+         {size === "mobile" ? <Tablet size={18} /> : <Smartphone size={18} />}
+      </button>
+      <button type="button" aria-label={visibilityLabel} title={visibilityLabel} aria-controls={contentId} aria-expanded={!minimized} onClick={() => onMinimize(!minimized)}>
+         {minimized ? <PanelRightOpen size={18} /> : <Minus size={18} />}
+      </button>
+   </div>;
+}
+
+export default function DevicePreview({ children, size, minimized, controls, sceneKey, onHidden, environment, contentId }: {
+   size: "mobile" | "tablet";
+   minimized: boolean;
+   controls?: DeviceControls;
+   children: ReactNode; sceneKey: string; onHidden?: () => void;
+   contentId?: string;
    environment: Pick<ControlProfile, "weather" | "hour" | "screenReflection">;
 }) {
-   const id = useId();
+   const generatedId = useId();
+   const id = contentId ?? generatedId;
    const content = useRef<HTMLDivElement>(null);
    const blackout = useRef<HTMLDivElement>(null);
    const latest = useRef({ sceneKey, children });
@@ -53,16 +79,15 @@ export default function DevicePreview({ children, size, onSizeChange, minimized,
    const [ready, setReady] = useState(false);
    const onReady = useCallback(() => setReady(true), []);
    const [previous, setPrevious] = useState({ minimized, sceneKey });
+   const active = phase !== "idle" && phase !== "hidden";
    if (previous.minimized !== minimized || previous.sceneKey !== sceneKey) {
       setPrevious({ minimized, sceneKey });
       if (phase === "idle" || phase === "hidden") setReady(false);
       if (previous.minimized !== minimized) setPhase(minimized ? "exit" : "enter");
       else if (!minimized) setPhase("shake");
+   } else if (!active && (shown.sceneKey !== sceneKey || shown.children !== children)) {
+      setShown({ sceneKey, children });
    }
-   const active = phase !== "idle" && phase !== "hidden";
-   useLayoutEffect(() => {
-      if (!active) setShown({ sceneKey, children });
-   }, [active, sceneKey, children]);
    useEffect(() => { if (phase === "hidden") onHidden?.(); }, [phase, onHidden]);
 
    useLayoutEffect(() => {
@@ -149,14 +174,7 @@ export default function DevicePreview({ children, size, onSizeChange, minimized,
    }, [phase, active, no3D, ready, bounds.height, minimized, sceneKey]);
 
    return <aside className="device-preview" data-size={size} data-phase={phase} data-minimized={minimized} style={{ "--screen-reflection-color": reflectionColor, "--screen-reflection-opacity": reflectionOpacity } as CSSProperties} aria-label="Preview de la aplicación">
-      <div className="device-actions" role="group" aria-label="Controles del dispositivo">
-         <button type="button" aria-label={size === "mobile" ? "Cambiar a tablet" : "Cambiar a celular"} title={size === "mobile" ? "Cambiar a tablet" : "Cambiar a celular"} onClick={() => onSizeChange(size === "mobile" ? "tablet" : "mobile")}>
-            {size === "mobile" ? <Tablet size={18} /> : <Smartphone size={18} />}
-         </button>
-         <button type="button" aria-label={minimized ? "Mostrar app" : "Minimizar app"} title={minimized ? "Mostrar app" : "Minimizar app"} aria-controls={id} aria-expanded={!minimized} onClick={() => onMinimize(!minimized)}>
-            {minimized ? <PanelRightOpen size={18} /> : <Minus size={18} />}
-         </button>
-      </div>
+      {controls && <DevicePreviewActions size={size} minimized={minimized} contentId={id} {...controls} />}
       <div ref={stage} className="device-stage" aria-hidden={minimized} inert={minimized || active}>
          {active && phase !== "shake" && !no3D && <div className="device-renderer" aria-hidden="true"><PhoneRenderBoundary onReady={onReady}><Suspense fallback={null}><PhoneRenderer pose={pose} {...bounds} onReady={onReady} /></Suspense></PhoneRenderBoundary></div>}
          {active && phase !== "shake" && <div ref={fallback} className="device-fallback-back" aria-hidden="true"><span className="device-fallback-cameras"><i /><i /><i /></span><span className="device-back-emblem">◒</span></div>}

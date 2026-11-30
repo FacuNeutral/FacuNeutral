@@ -10,10 +10,10 @@ const [story, tour] = await Promise.all([
 const url = new URL("/", process.argv[2] ?? "http://127.0.0.1:8081");
 url.search = "renderMode=off&canvasSection=designer";
 const browser = await chromium.launch();
-const jobs = story.scenarios.flatMap((scenario, tab) => ["phone", "tablet"].map(size => ({ scenario, tab, size })));
+const jobs = story.scenarios.flatMap(scenario => ["phone", "tablet"].map(size => ({ scenario, size })));
 const routes = new Map();
 
-async function checkScenario({ scenario, tab, size }) {
+async function checkScenario({ scenario, size }) {
    const page = await browser.newPage({ viewport: { width: 1450, height: 920 }, reducedMotion: "reduce", serviceWorkers: "block" });
    await page.addInitScript(() => {
       const key = "poultry-track:automatic-guide";
@@ -38,7 +38,7 @@ async function checkScenario({ scenario, tab, size }) {
       const content = root.locator("[data-tour-page]");
       const toggle = root.locator("[data-tour-toggle]");
       await root.waitFor();
-      if (size === "tablet") await page.locator(".story-app-sizes button").last().click();
+      if (size === "tablet") await page.getByRole("button", { name: "Cambiar a tablet" }).click();
       assert.ok(await root.evaluate((node, tablet) => tablet ? node.clientWidth > 650 : node.clientWidth < 430, size === "tablet"));
 
       await root.evaluate(node => {
@@ -57,7 +57,8 @@ async function checkScenario({ scenario, tab, size }) {
          observer.observe(node, { attributes: true, attributeFilter: ["data-tour-cue-index"] });
       });
 
-      if (tab > 0) await page.locator(".story-scenarios > button").nth(tab).click();
+      const selectScenario = id => page.locator(`[data-scenario-option="${id}"]`).click();
+      if (scenario.id !== story.initialScenarioId) await selectScenario(scenario.id);
       await toggle.click();
 
       const readScroll = () => root.locator(".farm-scroll").evaluate(element => element.scrollTop);
@@ -94,7 +95,6 @@ async function checkScenario({ scenario, tab, size }) {
       }
 
       if (scenario.id === "supplies") {
-         const tabFor = index => page.locator(".story-scenarios > button").nth(index);
          const stageFor = index => page.locator(".story-stage-dot").nth(index);
          await root.locator("[data-tour-target=nav-settings]").click();
          assert.equal(await content.getAttribute("data-tour-page"), "settings");
@@ -102,7 +102,7 @@ async function checkScenario({ scenario, tab, size }) {
          await page.waitForFunction(() => window.guideTrace.some(cue => cue.stage === "supplies/detect"
             && cue.target === "overview-low-reserves" && cue.page === "overview" && cue.area === "system" && cue.scroll === 0));
 
-         await tabFor(4).click();
+         await selectScenario("entities");
          await page.waitForFunction(() => document.querySelector(".farm-dashboard").dataset.tourCue === "camera-last");
          await root.locator("[data-tour-target=nav-devices]").click();
          assert.equal(await guide.getAttribute("data-status"), "waiting");

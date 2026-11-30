@@ -1,9 +1,13 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { createContext, useEffect, useId, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { Box, Check, Gauge, Layers, MonitorOff, Sparkles, Zap } from "lucide-react";
 import { useQuickRenderSettings } from "../state/quickRenderSettings";
 import "./quick-render-controls.css";
 
-export default function QuickRenderControls() {
+// eslint-disable-next-line react-refresh/only-export-components -- The startup toolbar can dock in the designer.
+export const QuickRenderControlsTarget = createContext<(element: HTMLDivElement | null) => void>(() => {});
+
+export default function QuickRenderControls({ target }: { target: HTMLDivElement | null }) {
    const { sceneMode, effectsMode, setSceneMode, setEffectsMode } = useQuickRenderSettings();
    const [open, setOpen] = useState<"effects" | "scene" | null>(null);
    const root = useRef<HTMLElement>(null);
@@ -34,7 +38,7 @@ export default function QuickRenderControls() {
             { value: "off", label: "Sin 3D", hint: "Solo interfaz · sin renderizador", icon: MonitorOff },
          ] },
    ];
-   return <nav ref={root} className="quick-render-controls" aria-label="Pruebas rápidas de rendimiento">
+   const controls = <nav ref={root} className="quick-render-controls canvas-control-stack" data-docked={!!target} aria-label="Pruebas rápidas de rendimiento">
       {groups.map(group => <div className="quick-render-group" key={group.key}>
          {open === group.key && <div id={`${id}-${group.key}`} className="quick-render-options" role="group" aria-label={group.label}>
             <div className="quick-render-heading"><Gauge size={14} />{group.label}</div>
@@ -48,4 +52,5 @@ export default function QuickRenderControls() {
          <button className="quick-render-trigger" type="button" aria-label={`${group.label}: ${group.options.find(option => option.value === group.value)?.label}`} title={group.label} aria-expanded={open === group.key} aria-controls={`${id}-${group.key}`} data-reduced={group.value !== "full"} onClick={() => setOpen(open === group.key ? null : group.key)}><group.icon size={21} /></button>
       </div>)}
    </nav>;
+   return target ? createPortal(controls, target) : controls;
 }

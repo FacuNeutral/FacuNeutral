@@ -6,7 +6,6 @@ import { LoadingHologramContext } from "./LoadingHologram";
 import { DEFAULT_LOADING, type LoadingSettings } from "./loadingPolicy";
 import { INITIAL, LoadingContext, type LoadingSnapshot, type LoadingTask } from "./loadingContext";
 import { DebugContext } from "../development/debug/debugOptions";
-import DeveloperCredit from "../ui/DeveloperCredit";
 import { useDisplayedLoadingProgress } from "../ui/useDisplayedLoadingProgress";
 import "./loadingSession.css";
 import { initializeSceneCache, isScenePrepared, rememberPreparedScene, sceneCacheKey } from "./persistentSceneCache";
@@ -130,7 +129,6 @@ function LoadingOverlay({ settings, snapshot, label, accent, hologramCanvas, onF
             </div>
             {snapshot.error && <div className="scenario-loading-error"><p>{snapshot.error}</p><button onClick={() => location.reload()}>Reintentar carga</button></div>}
          </section>
-         <DeveloperCredit className="scenario-loading-credit" />
          </div>
       </motion.div>;
 }

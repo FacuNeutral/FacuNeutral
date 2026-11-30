@@ -4,9 +4,15 @@
 
 import { Color } from "three";
 import type { Scenario } from "../../data/scenarioSchema";
+import { tintForWeather, type WeatherSettings } from "../weather/weatherMode";
 
 export type TimeOfDay = "morning" | "day" | "sunset" | "night";
 export const DEFAULT_CROP_GRASS_TINT_INFLUENCE = 0.1;
+export const UNLIT_SKY_COLOR = "#7d8b96";
+
+export function skyGradientColors(sky: readonly string[], weather: WeatherSettings) {
+   return sky.map(color => tintForWeather(color, weather, weather.skyDesaturate));
+}
 
 export interface TimeOfDayPreset {
    label: string;

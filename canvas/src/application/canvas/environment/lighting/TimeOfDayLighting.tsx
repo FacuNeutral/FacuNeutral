@@ -6,7 +6,7 @@ import { useCanvasDebug, debugEffectEnabled } from "../../development/debug/debu
 import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import { CanvasTexture, Color, DirectionalLight, HemisphereLight, Object3D, ShaderChunk, SRGBColorSpace, type Texture } from "three";
-import { resolveLighting, resolveTimeOfDay } from "./timeOfDay";
+import { resolveLighting, resolveTimeOfDay, skyGradientColors, UNLIT_SKY_COLOR } from "./timeOfDay";
 import { setProfileGrassHue, setTreeNightWeight } from "../../state/terrainTextureTuning";
 import { type WeatherMode, type WeatherSettings, tintForWeather, weatherSettings } from "../weather/weatherMode";
 
@@ -55,6 +55,7 @@ interface LightingProps {
    weather?: WeatherMode | WeatherSettings;
    shadowExtent?: number;
    shadowCenter?: [number, number];
+   onSkyGradient?: (colors: string[]) => void;
 }
 
 function useSceneBackground(background: Color | Texture) {
@@ -67,9 +68,10 @@ function useSceneBackground(background: Color | Texture) {
    }, [scene, background]);
 }
 
-export function UnlitLighting() {
-   const background = useMemo(() => new Color("#7d8b96"), []);
+export function UnlitLighting({ onSkyGradient }: Pick<LightingProps, "onSkyGradient"> = {}) {
+   const background = useMemo(() => new Color(UNLIT_SKY_COLOR), []);
    useSceneBackground(background);
+   useLayoutEffect(() => { onSkyGradient?.([UNLIT_SKY_COLOR]); }, [onSkyGradient]);
    return <ambientLight intensity={2} />;
 }
 
@@ -89,10 +91,10 @@ export default function TimeOfDayLighting(props: LightingProps) {
    }, [nightWeight]);
    // Disabled lighting never constructs a sky texture or subscribes to frames.
    return debugEffectEnabled(debug, "lighting") ? <ActiveLighting {...props} />
-      : <UnlitLighting />;
+      : <UnlitLighting onSkyGradient={props.onSkyGradient} />;
 }
 
-function ActiveLighting({ hour, settings, weather, shadowExtent = 12, shadowCenter = [0, 0] }: LightingProps) {
+function ActiveLighting({ hour, settings, weather, shadowExtent = 12, shadowCenter = [0, 0], onSkyGradient }: LightingProps) {
    const debug = useCanvasDebug();
    const sky = typeof weather === "object" ? weather : weatherSettings(weather);
    const resolved = useMemo(() => resolveTimeOfDay(hour), [hour]);
@@ -145,13 +147,14 @@ function ActiveLighting({ hour, settings, weather, shadowExtent = 12, shadowCent
          hemisphere.current.color.set(tintForWeather(preset.hemisphere.sky, sky));
          hemisphere.current.groundColor.set(tintForWeather(preset.hemisphere.ground, sky));
       }
-      const colors = preset.sky.map(color => tintForWeather(color, sky, sky.skyDesaturate));
+      const colors = skyGradientColors(preset.sky, sky);
       const key = colors.join();
       if (lastSky.current !== key) {
          drawSky(texture.image, colors, starsLevel);
          // eslint-disable-next-line react-hooks/immutability -- Upload the repainted Three.js canvas texture.
          texture.needsUpdate = true;
          lastSky.current = key;
+         onSkyGradient?.(colors);
       }
    });
 

@@ -294,7 +294,7 @@ function SelectedModelOutline({ id, color }: { id: string; color: string }) {
 }
 
 /** Keep weather animation renders local: terrain and model placement must not rebuild every frame. */
-function SceneWeather({ scene: source, terrainScene, lightingOnly = false, effectsOnly = false, bloom = true, hourTransitionSeconds = 0, celestialBodies = false, celestialOpacity = .8, lightingSource, cameraFeed = false }: { scene: Scenario; terrainScene: Scenario; lightingOnly?: boolean; effectsOnly?: boolean; bloom?: boolean; hourTransitionSeconds?: number; celestialBodies?: boolean; celestialOpacity?: number; lightingSource?: Scenario["lighting"]; cameraFeed?: boolean }) {
+function SceneWeather({ scene: source, terrainScene, lightingOnly = false, effectsOnly = false, bloom = true, hourTransitionSeconds = 0, celestialBodies = false, celestialOpacity = .8, lightingSource, cameraFeed = false, onSkyGradient }: { scene: Scenario; terrainScene: Scenario; lightingOnly?: boolean; effectsOnly?: boolean; bloom?: boolean; hourTransitionSeconds?: number; celestialBodies?: boolean; celestialOpacity?: number; lightingSource?: Scenario["lighting"]; cameraFeed?: boolean; onSkyGradient?: (colors: string[]) => void }) {
    const hour = useTransitionHour(source.hour, hourTransitionSeconds);
    const scene = useMemo(() => ({ ...source, hour, lighting: resolveLighting(hour, lightingSource) }), [source, hour, lightingSource]);
    const infraredCorrals = useMemo(() => corralLayouts(source, source.objects), [source]);
@@ -324,7 +324,7 @@ function SceneWeather({ scene: source, terrainScene, lightingOnly = false, effec
    // Weather meshes stay mounted and warm invisibly once, then skip rendering while idle.
    return <>
       {!effectsOnly && (effect("lighting") ? <TimeOfDayLighting hour={scene.hour} settings={scene.lighting} weather={sky} shadowExtent={shadowExtent}
-         shadowCenter={[(lightBounds.minX + lightBounds.maxX) * TILE_SIZE / 2, (lightBounds.minZ + lightBounds.maxZ) * TILE_SIZE / 2]} /> : <UnlitLighting />)}
+         onSkyGradient={onSkyGradient} shadowCenter={[(lightBounds.minX + lightBounds.maxX) * TILE_SIZE / 2, (lightBounds.minZ + lightBounds.maxZ) * TILE_SIZE / 2]} /> : <UnlitLighting onSkyGradient={onSkyGradient} />)}
       {!effectsOnly && celestialBodies && atmosphere.weather !== "overcast" && effect("lighting") && <CelestialBodies hour={hour} opacity={celestialOpacity} bounds={[lightBounds.minX * TILE_SIZE, lightBounds.maxX * TILE_SIZE, lightBounds.minZ * TILE_SIZE, lightBounds.maxZ * TILE_SIZE]} extent={shadowExtent} center={[(lightBounds.minX + lightBounds.maxX) * TILE_SIZE / 2, (lightBounds.minZ + lightBounds.maxZ) * TILE_SIZE / 2]} />}
       {!lightingOnly && <>
       {cameraFeed && <FarmCameraFeed settings={infraredSettings} subjects={infraredLabels} corrals={infraredCorrals} infraredAvailable={infraredEnabled} />}
@@ -341,7 +341,7 @@ function SceneWeather({ scene: source, terrainScene, lightingOnly = false, effec
    </>;
 }
 
-export default function EditorScene({ scene: authoredScene, interactive = false, simulation = false, connectivityView, cameraScope, automaticCamera = true, hourTransitionSeconds = 0, celestialBodies = false, celestialOpacity = .8 }: { scene: Scenario; interactive?: boolean; simulation?: boolean; connectivityView?: ConnectivityView; cameraScope?: string; automaticCamera?: boolean; hourTransitionSeconds?: number; celestialBodies?: boolean; celestialOpacity?: number }) {
+export default function EditorScene({ scene: authoredScene, interactive = false, simulation = false, connectivityView, cameraScope, automaticCamera = true, hourTransitionSeconds = 0, celestialBodies = false, celestialOpacity = .8, onSkyGradient }: { scene: Scenario; interactive?: boolean; simulation?: boolean; connectivityView?: ConnectivityView; cameraScope?: string; automaticCamera?: boolean; hourTransitionSeconds?: number; celestialBodies?: boolean; celestialOpacity?: number; onSkyGradient?: (colors: string[]) => void }) {
    const airQualityShot = useStages(s => simulation && !interactive ? s.database.scenarios[s.active.scenario].find(stage => stage.id === s.active.stage)?.airQualityShot : undefined);
    const [airCorralOpen, setAirCorralOpen] = useState(false);
    const scene = useMemo(() => ({ ...authoredScene, lighting: resolveLighting(authoredScene.hour, authoredScene.lighting) }), [authoredScene]);
@@ -610,7 +610,7 @@ export default function EditorScene({ scene: authoredScene, interactive = false,
    </> });
    parts.sort((a, b) => LOADING_STAGES.indexOf(a.stage) - LOADING_STAGES.indexOf(b.stage));
    return <Simulation objects={groundedObjects} enabled={simulation && !interactive}><InfraredResultContext.Provider value={resolveInfrared(atmosphere).mode === "result"}><InfraredVisionContext.Provider value={resolveInfrared(atmosphere).mode === "scanning"}><WindModeContext.Provider value={windy}><CorralHeatContext.Provider value={corralHeat}>
-      <SceneWeather scene={scene} terrainScene={terrainScene} lightingOnly hourTransitionSeconds={hourTransitionSeconds} lightingSource={authoredScene.lighting} celestialBodies={celestialBodies} celestialOpacity={celestialOpacity} />
+      <SceneWeather scene={scene} terrainScene={terrainScene} lightingOnly hourTransitionSeconds={hourTransitionSeconds} lightingSource={authoredScene.lighting} celestialBodies={celestialBodies} celestialOpacity={celestialOpacity} onSkyGradient={onSkyGradient} />
       <Bounds key={scene.id} fit={!interactive} clip={!interactive} margin={1.15}>
          <ProgressiveScene key={scene.id} parts={parts} postprocessing={effect("toneMapping") || atmosphere.effects.enabled || atmosphere.groundDust > 0} />
          {effect("lanternLights") && <PathLanternLights scene={terrainScene} placements={[...lanterns, ...objectLanternPlacements(optimizedObjects.solid)]} hour={scene.hour} intensity={scene.lighting?.lanternIntensity} />}

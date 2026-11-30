@@ -25,7 +25,6 @@
 .app-preview [data-minimized="true"] .story-app-header { padding: 10px; border: 0; }
 .app-preview .story-app-content[hidden] { display: none; }
 .app-preview .story-app-header span { display: inline; }
-.app-preview .story-app-sizes button[aria-pressed="true"] { color: #8be9db; background: #193837; box-shadow: inset 0 0 0 1px #2adbc8; }
 .app-preview .story-app-panel button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 
 .app-preview-timeline { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 10px; }
@@ -42,27 +41,8 @@
    background: var(--ui-card-bg);
 }
 .app-preview-mount { margin-top: 10px; }
-.story-app-view { display: flex; gap: 4px; margin-top: 8px; }
-.story-app-view button { flex: 1; min-height: 34px; border: 1px solid #4a5057; border-radius: 8px; font-size: 12px; cursor: pointer; }
-.story-app-view button[aria-pressed="true"] { color: #8be9db; background: #193837; border-color: #39867b; }
 .story-dashboard-mount[data-drawer-hidden="true"] .farm-sensor-art * { animation-play-state: paused; }
-
-@media (max-width: 880px) {
-   .app-preview { --overlay-gap: 12px; --app-panel-top: 76px; --app-panel-bottom: 76px; }
-   .app-preview .canvas-section-menu { top: var(--overlay-gap); left: 50%; transform: translateX(-50%); flex-direction: row; gap: 4px; }
-   .app-preview .canvas-section-menu button { width: clamp(26px, 10vw, 42px); height: clamp(26px, 10vw, 42px); }
-   .app-preview .canvas-section-menu button:hover { transform: none; }
-   .app-preview .canvas-section-menu button span { left: 50%; top: calc(100% + 10px); transform: translateX(-50%); }
-}
-
-/* The App section is a production presentation; editing stays in the designer. */
-[data-canvas-page] > .canvas-section-menu { z-index: 90; background: #14201db3; backdrop-filter: blur(20px); }
-@media (max-width: 880px) {
-   [data-canvas-page] > .canvas-section-menu { top: 12px; left: 50%; transform: translateX(-50%); flex-direction: row; gap: 4px; }
-   [data-canvas-page] > .canvas-section-menu button { width: clamp(26px, 10vw, 42px); height: clamp(26px, 10vw, 42px); }
-   [data-canvas-page] > .canvas-section-menu button:hover { transform: none; }
-   [data-canvas-page] > .canvas-section-menu button span { left: 50%; top: calc(100% + 10px); transform: translateX(-50%); }
-}
 
 /* Keep the same viewport bounds as the designer and its attribution overlay. */
 .app-preview { --overlay-gap: 24px; width: 100%; height: 100%; margin: 0; }
+@media (max-width: 600px) { .app-preview { --overlay-gap: 12px; --canvas-control-size: 36px; } }

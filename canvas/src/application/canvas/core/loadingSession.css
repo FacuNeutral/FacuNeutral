@@ -124,7 +124,6 @@
    display: flex; min-height: 0; isolation: isolate;
    animation: loading-card-pulse 5s ease-in-out infinite;
 }
-.scenario-loading-credit { position: absolute; top: calc(100% + 18px); left: 0; width: 100%; }
 .scenario-loading-card {
    position: relative; width: 100%; min-height: 0; overflow-y: auto; box-sizing: border-box;
    padding: 18px clamp(18px, 3vh, 30px); border: 1px solid #ffffff38;
