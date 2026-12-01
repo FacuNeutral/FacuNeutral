@@ -8,10 +8,8 @@
   },
   "ui": {
     "developerCredit": {
-      "label": "Desarrollado por",
       "name": "Facundo Alvarez",
       "linkedinUrl": "https://www.linkedin.com/in/facundo-alvarez-full-stack/",
-      "githubLabel": "GitHub",
       "githubUrl": "https://github.com/FacuNeutral",
       "email": "facu995electro@hotmail.com"
     },

@@ -16,7 +16,6 @@ import ScenarioControlTools from "./ScenarioControlTools";
 import FarmDashboardBridge from "./FarmDashboardBridge";
 import { scenarioId as dashboardScenarioId } from "@/application/app/main/config/dashboard";
 import SensorIntroduction, { IntroductionLoadingStatus } from "./SensorIntroduction";
-import DeveloperCredit from "./DeveloperCredit";
 import IntroductionBackdrop from "./IntroductionBackdrop";
 import { useScenarioControls } from "../state/scenarioControlsStore";
 import { ACTOR_DISSOLVE_MS, startActorDissolve, useStages } from "../state/stagesStore";
@@ -610,17 +609,19 @@ export default function EnvironmentDesigner({ production = false }: { production
 
    return <div ref={hostRef} className="environment-designer" data-device-preview={devicePreview} data-desktop-device-preview={desktopDevicePreview} data-device-docked={deviceDocked} data-introduction={introduction} data-scenario={scenario.id} data-hud-layout={compactHud ? "compact" : "regular"} data-loading={loading} data-app-size={appSize} data-app-layout={appOverlay ? "overlay" : "docked"} data-app-minimized={appMinimized} style={{ "--app-preview-width": `${appWidth}px`, "--story-hud-inset": `${hudInset}px`, "--story-scene-left": `${sceneLeft}px`, "--story-scene-right": `${sceneRight}px`, "--story-sky": `linear-gradient(in srgb, ${fallbackSky.join(", ")})` } as CSSProperties}>
       <ScenarioPointer />
-      <div ref={appToolsRef} className="story-app-tools canvas-control-stack" role="group" aria-label="Controles de la app" hidden={appSuppressed}>
-         {!production && <button type="button" aria-label={previewToggleLabel} title={previewToggleLabel} aria-pressed={previewPreference} onClick={togglePreview}>{previewPreference ? <EyeOff size={18} /> : <Eye size={18} />}</button>}
-         <button type="button" aria-label={sizeLabel} title={sizeLabel} onClick={() => setAppSize(appSize === "mobile" ? "tablet" : "mobile")}>{appSize === "mobile" ? <Tablet size={18} /> : <Smartphone size={18} />}</button>
-         {!production && !devicePreview && !appMinimized && <button type="button" aria-label={appViewLabel} title={appViewLabel} aria-pressed={!showDashboard} onClick={() => {
-            setAppView(showDashboard ? "tools" : "dashboard");
-            if (!showDashboard && dashboardScenario && controlProfile !== dashboardScenario) useScenarioControls.getState().select(dashboardScenario);
-         }}><Settings size={18} /></button>}
-         <button type="button" aria-label={visibilityLabel} title={visibilityLabel} aria-expanded={!appMinimized} aria-controls={devicePreview ? deviceContentId : "story-app-content"} onClick={() => setAppMinimized(!appMinimized)}>{appMinimized ? <PanelRightOpen size={18} /> : <Minus size={18} />}</button>
+      <div className="story-side-tools">
+         <div ref={appToolsRef} className="story-app-tools canvas-control-stack" role="group" aria-label="Controles de la app" hidden={appSuppressed}>
+            {!production && <button type="button" aria-label={previewToggleLabel} title={previewToggleLabel} aria-pressed={previewPreference} onClick={togglePreview}>{previewPreference ? <EyeOff size={18} /> : <Eye size={18} />}</button>}
+            <button type="button" aria-label={sizeLabel} title={sizeLabel} onClick={() => setAppSize(appSize === "mobile" ? "tablet" : "mobile")}>{appSize === "mobile" ? <Tablet size={18} /> : <Smartphone size={18} />}</button>
+            {!production && !devicePreview && !appMinimized && <button type="button" aria-label={appViewLabel} title={appViewLabel} aria-pressed={!showDashboard} onClick={() => {
+               setAppView(showDashboard ? "tools" : "dashboard");
+               if (!showDashboard && dashboardScenario && controlProfile !== dashboardScenario) useScenarioControls.getState().select(dashboardScenario);
+            }}><Settings size={18} /></button>}
+            <button type="button" aria-label={visibilityLabel} title={visibilityLabel} aria-expanded={!appMinimized} aria-controls={devicePreview ? deviceContentId : "story-app-content"} onClick={() => setAppMinimized(!appMinimized)}>{appMinimized ? <PanelRightOpen size={18} /> : <Minus size={18} />}</button>
+         </div>
+         {!production && <div className="story-render-tools" ref={setRenderControlsTarget} />}
       </div>
       <div className="story-view-tools">
-      {!production && <div className="story-render-tools" ref={setRenderControlsTarget} />}
       <nav ref={cameraToolsRef} className="story-camera-tools canvas-control-stack" aria-label={ui.viewControls.label} inert={loading || overlayOpen} aria-hidden={loading || overlayOpen}>
          {loading && <MenuSkeleton layout="column" />}
          <button disabled={cameraControlsDisabled} aria-label={ui.viewControls.zoomIn} title={ui.viewControls.zoomIn} onClick={() => { if (cameraLocked) showCameraHint(); viewControls.current?.zoom(1.2); }}><Plus size={26} /></button>
@@ -667,7 +668,6 @@ export default function EnvironmentDesigner({ production = false }: { production
          ? devicePreview ? "device" : "panel" : null} />}
       <section ref={dialogueRef} className="story-narrator story-glass" aria-label={ui.dialogueLabel}>
          <IntroductionLoadingStatus snapshot={loadingSnapshot} active={loading} progress={displayedProgress} />
-         {introduction && <DeveloperCredit />}
          <ScenarioPortrait transitionKey={controlProfile} characterId={portrait.character.id} resource={farmerPortrait} alt={portrait.character.name} paused={false} weather={(controlProfile === "supplies" && sackStowed ? "none" : portraitSettings.portraitEvent)} hour={portraitSettings.hour} hourTransitionSeconds={portraitSettings.hourTransitionSeconds} tint={portraitSettings.portraitTint} tintIntensity={portraitSettings.portraitTintIntensity} skyWeather={portraitSettings.weather} tintColors={portraitSettings.portraitTintColors} />
          <div className="story-narration" aria-live="polite" aria-atomic="true">
             <div className="story-speaker"><span>{portrait.character.name === "dev" ? "Desarrollador de Software" : controlProfile === "supplies" ? "Granjera" : portrait.character.name}</span><span className="story-dialogue-stage">{stages[stageIndex].label}</span></div>
