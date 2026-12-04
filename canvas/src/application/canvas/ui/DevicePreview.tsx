@@ -50,12 +50,13 @@ function DevicePreviewActions({ size, onSizeChange, minimized, onMinimize, conte
    </div>;
 }
 
-export default function DevicePreview({ children, size, minimized, controls, sceneKey, onHidden, environment, contentId }: {
+export default function DevicePreview({ children, size, minimized, controls, sceneKey, onHidden, environment, contentId, render3D = true }: {
    size: "mobile" | "tablet";
    minimized: boolean;
    controls?: DeviceControls;
    children: ReactNode; sceneKey: string; onHidden?: () => void;
    contentId?: string;
+   render3D?: boolean;
    environment: Pick<ControlProfile, "weather" | "hour" | "screenReflection">;
 }) {
    const generatedId = useId();
@@ -73,7 +74,8 @@ export default function DevicePreview({ children, size, minimized, controls, sce
    const front = useRef<HTMLDivElement>(null);
    const fallback = useRef<HTMLDivElement>(null);
    const pose = useRef<DevicePose>({ y: 0, rotation: 0, tilt: 0 });
-   const no3D = useQuickRenderSettings(state => state.sceneMode === "off");
+   const sceneMode = useQuickRenderSettings(state => state.sceneMode);
+   const no3D = !render3D || sceneMode === "off";
    const [bounds, setBounds] = useState({ width: 390, height: 820 });
    const [phase, setPhase] = useState<Phase>(minimized ? "hidden" : "enter");
    const [ready, setReady] = useState(false);

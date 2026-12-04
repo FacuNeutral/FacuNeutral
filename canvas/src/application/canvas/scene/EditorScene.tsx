@@ -189,6 +189,8 @@ function SceneCamera({ scene, objects }: { scene: Scenario; objects: SceneObject
    const { camera, controls } = useThree();
    const focusId = useEditorStore((s) => s.focusId), revision = useEditorStore((s) => s.cameraRevision);
    useEffect(() => {
+      // Wait for the default orbit so the initial eye and target are framed together.
+      if (!controls) return;
       const object = objects.find((o) => o.id === focusId);
       if (object) {
          const d = sandboxDimensions(objectSlot(object)), span = Math.max(d.width, d.height, d.depth) * object.size;
@@ -201,8 +203,8 @@ function SceneCamera({ scene, objects }: { scene: Scenario; objects: SceneObject
          const centerX = (terrainBounds.minX + terrainBounds.maxX) * TILE_SIZE / 2;
          const centerZ = (terrainBounds.minZ + terrainBounds.maxZ) * TILE_SIZE / 2;
          camera.position.set(centerX + distance, distance, centerZ + distance);
-         const orbit = controls as unknown as { target: Vector3; update: () => void } | null;
-         orbit?.target.set(centerX, 0, centerZ); orbit?.update();
+         const orbit = controls as OrbitControls;
+         orbit.target.set(centerX, 0, centerZ); orbit.update();
          const minX = (terrainBounds.minX - 0.5) * TILE_SIZE, maxX = (terrainBounds.maxX + 0.5) * TILE_SIZE;
          const minZ = (terrainBounds.minZ - 0.5) * TILE_SIZE, maxZ = (terrainBounds.maxZ + 0.5) * TILE_SIZE;
          bounds.refresh(new Box3(new Vector3(minX, -0.6, minZ), new Vector3(maxX, 3, maxZ))).clip().fit();
@@ -212,7 +214,7 @@ function SceneCamera({ scene, objects }: { scene: Scenario; objects: SceneObject
       }
       // Camera framing runs on explicit requests, not on each object edit.
       // eslint-disable-next-line react-hooks/exhaustive-deps
-   }, [revision, scene.id]);
+   }, [revision, scene.id, controls]);
    return null;
 }
 
@@ -348,12 +350,13 @@ export default function EditorScene({ scene: authoredScene, interactive = false,
    const debug = useCanvasDebug();
    const loading = useLoadingSession();
    const orbit = useThree(state => state.controls) as OrbitControls | null;
-   const previousCameraScope = useRef(cameraScope);
+   const previousCamera = useRef({ scope: cameraScope, automatic: automaticCamera });
    useLayoutEffect(() => {
-      if (!orbit || loading?.ready === false || previousCameraScope.current === cameraScope) return;
-      previousCameraScope.current = cameraScope;
-      if (!automaticCamera) return;
-      // Reset the shared view before the incoming story's camera captures its starting shot.
+      if (!orbit || loading?.ready === false) return;
+      const previous = previousCamera.current;
+      previousCamera.current = { scope: cameraScope, automatic: automaticCamera };
+      if (!automaticCamera || (previous.automatic && previous.scope === cameraScope)) return;
+      // Restore the saved orbit before the scripted camera captures its starting shot.
       const damping = orbit.enableDamping;
       orbit.enableDamping = false;
       orbit.update();

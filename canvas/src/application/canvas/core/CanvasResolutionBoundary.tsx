@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { canvasResolution } from "./canvasResolution";
+import { canvasResolution, MAX_CANVAS_WIDTH } from "./canvasResolution";
 import "./canvas-resolution.css";
 
 export default function CanvasResolutionBoundary({ requestedDpr, children }: { requestedDpr?: number; children: (dpr: number) => ReactNode }) {
@@ -24,7 +24,7 @@ export default function CanvasResolutionBoundary({ requestedDpr, children }: { r
    const targetDpr = requestedDpr ?? Math.min(measurement.deviceDpr, 2);
    const resolution = canvasResolution(measurement.width, targetDpr);
    return <div ref={host} className="canvas-resolution-host">
-      <div className="canvas-resolution-container">
+      <div className="canvas-resolution-container" style={{ maxWidth: MAX_CANVAS_WIDTH }}>
          {measurement.width > 0 && children(resolution.dpr)}
       </div>
    </div>;

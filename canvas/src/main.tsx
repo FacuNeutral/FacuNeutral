@@ -6,6 +6,7 @@ import { createRoot } from "react-dom/client";
 import { lazy, Suspense, useState } from "react";
 import { BrowserRouter, useLocation } from "react-router-dom";
 import { initializeCanvasCache } from "./application/canvas/core/persistentSceneCache";
+import { resolvePortfolioView } from "./application/canvas/data/portfolioProjects";
 import QuickRenderControls, { QuickRenderControlsTarget } from "./application/canvas/ui/QuickRenderControls";
 import "./styles/index.css";
 import { loadAppearanceSettings } from "./application/canvas/state/appearanceSettings";
@@ -16,9 +17,11 @@ const App = lazy(async () => { await loadAppearanceSettings(); return import("./
 
 // eslint-disable-next-line react-refresh/only-export-components -- Startup controls must mount before App imports.
 function CanvasApplication() {
-   const { pathname } = useLocation();
+   const { pathname, search } = useLocation();
    const [target, setTarget] = useState<HTMLDivElement | null>(null);
-   const showControls = pathname === "/" && import.meta.env.VITE_PRODUCTION?.toLowerCase() !== "true";
+   const showControls = pathname === "/" &&
+      import.meta.env.VITE_PRODUCTION?.toLowerCase() !== "true" &&
+      resolvePortfolioView(new URLSearchParams(search)).isSimulation;
    return <QuickRenderControlsTarget.Provider value={setTarget}>
       <Suspense fallback={<main data-canvas-startup className="grid h-dvh place-items-center bg-canvas text-slate-300"><p role="status">Iniciando interfaz…</p></main>}><App /></Suspense>
       {showControls && <QuickRenderControls target={target} />}

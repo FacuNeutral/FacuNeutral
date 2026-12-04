@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg">
+  <symbol id="brujula-urbana" viewBox="0 0 32 32">
+    <rect x="1" y="1" width="30" height="30" rx="8" fill="#223d53"/>
+    <circle cx="23" cy="8" r="3.5" fill="#ffdeaa"/>
+    <path d="M2 22L12 7L20 18L24 13L30 21V23Q30 30 23 30H9Q2 30 2 23Z" fill="#6894b2"/>
+    <path d="M8 13L12 7L16 13L13 12L12 14L11 12Z" fill="#e6f3f2"/>
+    <path d="M2 23Q9 18 15 22T30 22V23Q30 30 23 30H9Q2 30 2 23Z" fill="#295c61"/>
+    <path d="M11 29C8 26 14 25 18 24S22 21 19 20" fill="none" stroke="#e2c182" stroke-linecap="round" stroke-width="1.6"/>
+  </symbol>
+  <symbol id="mercado-circular" viewBox="0 0 32 32">
+    <rect x="1" y="1" width="30" height="30" rx="8" fill="#234339"/>
+    <circle cx="16" cy="14" r="9" fill="#43715b"/>
+    <path d="M2 23Q10 18 17 22T30 21V23Q30 30 23 30H9Q2 30 2 23Z" fill="#376454"/>
+    <path d="M11 6L5 17H8L4 22H18L14 17H17ZM22 9L17 18H19L16 23H28L25 18H27Z" fill="#83c097"/>
+    <path d="M11 21V26M22 22V27" stroke="#d7bb82" stroke-linecap="round" stroke-width="1.6"/>
+    <path d="M7 26H9M14 27H17M25 26H27" stroke="#b9d19a" stroke-linecap="round"/>
+  </symbol>
+  <symbol id="bitacora-solar" viewBox="0 0 32 32">
+    <rect x="1" y="1" width="30" height="30" rx="8" fill="#5a3d4c"/>
+    <circle cx="21" cy="11" r="5.5" fill="#ffd174"/>
+    <path d="M2 21Q11 11 20 18Q25 19 30 17V23Q30 30 23 30H9Q2 30 2 23Z" fill="#cb795e"/>
+    <path d="M2 24Q12 18 20 24Q25 26 30 21V23Q30 30 23 30H9Q2 30 2 24Z" fill="#f0a064"/>
+    <path d="M5 24Q13 22 19 26T27 26M7 19L11 17" fill="none" stroke="#ffd29b" stroke-linecap="round"/>
+  </symbol>
+  <symbol id="riego-vivo" viewBox="0 0 32 32">
+    <rect x="1" y="1" width="30" height="30" rx="8" fill="#203f4d"/>
+    <circle cx="8" cy="8" r="3.4" fill="#f4e4a2"/>
+    <path d="M2 18L10 13L16 16L22 10L30 15V23Q30 30 23 30H9Q2 30 2 23Z" fill="#46917a"/>
+    <path d="M2 21Q9 15 19 18Q26 17 30 16V23Q30 30 23 30H9Q2 30 2 23Z" fill="#2b7164"/>
+    <path d="M13 30C6 25 24 24 20 21C18 19 14 19 18 18L21 17C18 19 24 19 24 22C24 25 18 26 21 30Z" fill="#8bdde7"/>
+    <path d="M6 22L5 19M9 21L8 18M26 25L28 22" stroke="#a1ce86" stroke-linecap="round"/>
+  </symbol>
+  <symbol id="archivo-sonoro" viewBox="0 0 32 32">
+    <rect x="1" y="1" width="30" height="30" rx="8" fill="#252d52"/>
+    <path d="M23 5A5 5 0 1 0 27 12A5 5 0 0 1 23 5Z" fill="#f0deb0"/>
+    <path d="M8 7H10M9 6V8M15 11H16M26 18H27" stroke="#c1bee8" stroke-linecap="round"/>
+    <path d="M2 20L10 12L17 19L22 16L30 20V23Q30 30 23 30H9Q2 30 2 23Z" fill="#6878aa"/>
+    <path d="M2 23Q10 21 16 23T30 22V23Q30 30 23 30H9Q2 30 2 23Z" fill="#435b84"/>
+    <path d="M7 25H13M11 27H23M20 24H26" stroke="#a3aee7" stroke-linecap="round"/>
+  </symbol>
+  <symbol id="turno-claro" viewBox="0 0 32 32">
+    <rect x="1" y="1" width="30" height="30" rx="8" fill="#243f5b"/>
+    <circle cx="10" cy="8" r="3.6" fill="#ffda91"/>
+    <path d="M2 22L9 17L16 18L20 9H24L30 16V23Q30 30 23 30H9Q2 30 2 23Z" fill="#9a8ca5"/>
+    <path d="M19 12H25L27 15H19ZM17 18H29L30 21H16Z" fill="#c0a3b4"/>
+    <path d="M2 24Q9 20 17 23T30 22V23Q30 30 23 30H9Q2 30 2 24Z" fill="#536c83"/>
+    <path d="M6 25Q9 24 12 25T18 25M15 28Q18 27 21 28T27 28" fill="none" stroke="#a7cee4" stroke-linecap="round"/>
+  </symbol>
+</svg>

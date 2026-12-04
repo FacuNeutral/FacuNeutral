@@ -3,6 +3,8 @@
 //* @utility FPS, device GPU utilization, page heap memory and zoom. Ctrl + Alt + R toggles visibility.
 
 import { useEffect, useState, type RefObject } from "react";
+import { useGlobalShortcut } from "@/components/keyboard-shortcuts/useGlobalShortcut";
+import { canvasMetricsShortcut } from "@/components/keyboard-shortcuts/portfolioShortcuts";
 import type { OrthographicCamera } from "three";
 import type { ViewportSample } from "./ViewportMetrics";
 import useHardwareTelemetry from "../development/debug/useHardwareTelemetry";
@@ -23,16 +25,7 @@ export default function FpsCounter({ cameraRef, initialZoom, metricsRef, onVisib
 
    useEffect(() => { onVisibilityChange(visible); }, [visible, onVisibilityChange]);
 
-   useEffect(() => {
-      const onKeyDown = (event: KeyboardEvent) => {
-         if (event.ctrlKey && event.altKey && event.code === "KeyR") {
-            event.preventDefault();
-            setVisible((v) => !v);
-         }
-      };
-      window.addEventListener("keydown", onKeyDown);
-      return () => window.removeEventListener("keydown", onKeyDown);
-   }, []);
+   useGlobalShortcut(canvasMetricsShortcut, () => setVisible(value => !value));
 
    return visible ? <CounterReadings cameraRef={cameraRef} initialZoom={initialZoom} metricsRef={metricsRef} /> : null;
 }

@@ -1,6 +1,6 @@
 import { Vector2, type WebGLRenderer } from "three";
 
-export const MAX_CANVAS_WIDTH = 1920;
+export const MAX_CANVAS_WIDTH = 2560;
 
 /** The saved DPR is a ceiling, including on high-density screens and browser zoom. */
 export function canvasResolution(width: number, requestedDpr: number) {

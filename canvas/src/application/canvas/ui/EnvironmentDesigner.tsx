@@ -32,11 +32,78 @@ import "./environment-designer.css";
 import "./app-preview.css";
 
 const { scenarios, stages, ui } = story;
+
+type AmbientFramePainter = (canvas: HTMLCanvasElement) => void;
+
+function SceneAmbientEdges({ setPainter }: { setPainter: (paint: AmbientFramePainter | null) => void }) {
+   const left = useRef<HTMLCanvasElement>(null);
+   const right = useRef<HTMLCanvasElement>(null);
+
+   useEffect(() => {
+      const leftContext = left.current?.getContext("2d");
+      const rightContext = right.current?.getContext("2d");
+      if (!leftContext || !rightContext) return;
+      leftContext.globalCompositeOperation = "copy";
+      rightContext.globalCompositeOperation = "copy";
+
+      const paint: AmbientFramePainter = source => {
+         if (!source.width || !source.height) return;
+         const sampleWidth = Math.max(1, Math.round(source.width * .18));
+         // Mirror a small strip from each side so the scene edge meets its own colors.
+         for (const [context, x] of [[leftContext, 0], [rightContext, source.width - sampleWidth]] as const) {
+            const { width, height } = context.canvas;
+            context.drawImage(source, x, 0, sampleWidth, source.height, 0, 0, width, height);
+         }
+      };
+
+      setPainter(paint);
+      return () => setPainter(null);
+   }, [setPainter]);
+
+   return <div className="story-ambient" aria-hidden="true">
+      <div><canvas ref={left} width={20} height={64} /></div>
+      <div><canvas ref={right} width={20} height={64} /></div>
+   </div>;
+}
 const Canvas = memo(lazy(() => import("../Canvas")));
 // Keep the loading illustration terminal across designer/section remounts in this page session.
 let introductionLoadingCompleted = false;
 // Remember starting only until the page reloads, including across section remounts.
-const useStorySession = create(() => ({ started: false, reviewed: new Set<string>() }));
+type ResolutionChoice = "ignore" | "fit";
+const useStorySession = create(() => ({ started: false, reviewed: new Set<string>(), resolutionChoice: null as ResolutionChoice | null }));
+
+function ResolutionPrompt({ onChoose }: { onChoose: (choice: ResolutionChoice) => void }) {
+   const title = useId();
+   const ignore = useRef<HTMLButtonElement>(null);
+   const fit = useRef<HTMLButtonElement>(null);
+   useEffect(() => {
+      const previous = document.activeElement;
+      ignore.current?.focus();
+      return () => {
+         if (previous instanceof HTMLElement && previous.isConnected) previous.focus();
+      };
+   }, []);
+
+   return <div className="story-resolution-overlay">
+      <section className="story-resolution-prompt story-glass" role="dialog" aria-modal="true" aria-labelledby={title} onKeyDown={event => {
+         if (event.key === "Escape") {
+            event.preventDefault();
+            onChoose("ignore");
+         } else if (event.key === "Tab") {
+            event.preventDefault();
+            (document.activeElement === ignore.current ? fit : ignore).current?.focus();
+         }
+      }}>
+         <div className="story-narration">
+            <p id={title}>¿Quieres que ajuste la resolución para mejorar la experiencia?</p>
+            <div className="story-resolution-actions story-actions"><div>
+               <PrimaryButton ref={ignore} variant="subtle" onClick={() => onChoose("ignore")}>Ignorar</PrimaryButton>
+               <PrimaryButton ref={fit} onClick={() => onChoose("fit")}>Ajustar automáticamente <ChevronRight aria-hidden="true" /></PrimaryButton>
+            </div></div>
+         </div>
+      </section>
+   </div>;
+}
 const POINTER_PARTICLE_COLORS: Record<string, string[]> = {
    leaves: ["#7fa94c", "#a9bd5b", "#537b35"], feathers: ["#fff6df", "#d9c8a7", "#bf9367"],
    straw: ["#ebc34e", "#f6da78", "#bd9238"], water: ["#71cfff", "#b5eaff", "#419edd"], sensor: ["#ff6975", "#ffb4bb"],
@@ -50,7 +117,7 @@ const POINTER_FEATHER_COLORS = {
 };
 
 /** Decorative pointer feedback stays outside the application preview. */
-function ScenarioPointer() {
+function ScenarioPointer({ pageZoom }: { pageZoom: number }) {
    const effect = useRef<HTMLDivElement>(null);
    useEffect(() => {
       const root = effect.current!;
@@ -66,14 +133,10 @@ function ScenarioPointer() {
       let sensorHovered = false;
       let pointerFrame = 0;
       let pointerX = 0, pointerY = 0;
-      let bounds: DOMRect | null = null;
-      const invalidateBounds = () => { bounds = null; };
-      const observer = new ResizeObserver(invalidateBounds);
-      observer.observe(host);
       const kindAt = (event: PointerEvent, target: Element, sensorsOnly = false, activate = false): { kind: string; featherPalette?: PointerPickRequest["featherPalette"] } => {
          if (target.closest(".sensor-card")) return { kind: "electric" };
          if (target.closest("button, a, input, select, textarea, [role='button']")) return { kind: "electric" };
-         const canvas = target.closest(".story-scene")?.querySelector("canvas");
+         const canvas = target.closest(".story-scene")?.querySelector("canvas[data-render-state]");
          if (!canvas) return { kind: "electric" };
          const request: PointerPickRequest = { x: event.clientX, y: event.clientY, sensorsOnly, activate, activationStamp: event.timeStamp, kind: null };
          canvas.dispatchEvent(new CustomEvent("canvas:pointer-pick", { detail: request }));
@@ -98,9 +161,9 @@ function ScenarioPointer() {
          if (target.closest(".story-app-panel, iframe")) {
             hide(); return null;
          }
-         bounds ??= host.getBoundingClientRect();
-         pointerX = event.clientX - bounds.left;
-         pointerY = event.clientY - bounds.top;
+         const bounds = root.getBoundingClientRect();
+         pointerX = (event.clientX - bounds.left) / pageZoom;
+         pointerY = (event.clientY - bounds.top) / pageZoom;
          if (!target.closest(".story-scene")) sensorHovered = false;
          else if (performance.now() - lastPick > 100) {
             sensorHovered = kindAt(event, target, true).kind === "sensor";
@@ -157,8 +220,6 @@ function ScenarioPointer() {
       window.addEventListener("blur", hide);
       window.addEventListener("pointerup", release);
       window.addEventListener("pointercancel", hide);
-      window.addEventListener("resize", invalidateBounds);
-      window.addEventListener("scroll", invalidateBounds, true);
       return () => {
          host.removeEventListener("pointermove", move);
          host.removeEventListener("pointerover", move);
@@ -167,15 +228,12 @@ function ScenarioPointer() {
          window.removeEventListener("blur", hide);
          window.removeEventListener("pointerup", release);
          window.removeEventListener("pointercancel", hide);
-         window.removeEventListener("resize", invalidateBounds);
-         window.removeEventListener("scroll", invalidateBounds, true);
          cancelAnimationFrame(pointerFrame);
-         observer.disconnect();
          clearFeathers();
          glowPulse?.cancel();
          ringPulse?.cancel();
       };
-   }, []);
+   }, [pageZoom]);
    return <div ref={effect} className="story-pointer-effect" data-visible="false" aria-hidden="true">
       <span className="story-pointer-glow" />
       <span className="story-pointer-position"><svg className="story-pointer-ring" width="48" height="48" viewBox="0 0 48 48"><circle cx="24" cy="24" r="18" pathLength="100" /><path className="story-pointer-mesh" d="M12 11v26m6-30v34m6-35v36m6-35v34m6-30v26M11 12h26M7 18h34M6 24h36M7 30h34M11 36h26" /></svg></span>
@@ -267,21 +325,13 @@ function MenuSkeleton({ layout = "row", count = 4 }: { layout?: "row" | "column"
 }
 
 /** Story navigation previews saved control profiles without rewriting the authored farm. */
-export default function EnvironmentDesigner({ production = false }: { production?: boolean }) {
+export default function EnvironmentDesigner({ production = false, pageZoom, onAutoZoom }: { production?: boolean; pageZoom: number; onAutoZoom: () => void }) {
    const no3D = useQuickRenderSettings(state => state.sceneMode === "off");
    const [scenarioId, setScenarioId] = useState(story.initialScenarioId);
    const scenario = scenarios.find(entry => entry.id === scenarioId)!;
    const dashboardScenario = dashboardScenarioId.safeParse(scenarioId).data;
    const rawLoading = useDebugRenderStore(state => state.options?.hideLoadingInterface === true);
    const [sceneRequested, setSceneRequested] = useState(false);
-   useEffect(() => {
-      // Paint the menu before evaluating the lazy 3D module and constructing its tree.
-      let second = 0;
-      const first = requestAnimationFrame(() => {
-         second = requestAnimationFrame(() => startTransition(() => setSceneRequested(true)));
-      });
-      return () => { cancelAnimationFrame(first); cancelAnimationFrame(second); };
-   }, []);
    const { database: portraitDatabase } = usePortraitDatabase();
    useEffect(() => { void useScenarioControls.getState().load(); void useStages.getState().load(); }, []);
    const controlProfile = useScenarioControls(state => production && dashboardScenario ? dashboardScenario : state.database.selected);
@@ -306,13 +356,36 @@ export default function EnvironmentDesigner({ production = false }: { production
    const dialogueRef = useRef<HTMLElement>(null);
    const cameraToolsRef = useRef<HTMLElement>(null);
    const [hostSize, setHostSize] = useState(() => ({ width: window.innerWidth, height: window.innerHeight }));
+   const sceneArea = useRef<HTMLDivElement>(null);
+   const [sceneWidth, setSceneWidth] = useState(0);
+   const resolutionChoice = useStorySession(state => state.resolutionChoice);
+   const showResolutionPrompt = !no3D && sceneWidth > MAX_CANVAS_WIDTH && resolutionChoice === null;
+   const canStartScene = !no3D && sceneWidth > 0 && !showResolutionPrompt;
+   useLayoutEffect(() => {
+      const area = sceneArea.current;
+      if (!area) return;
+      const measure = () => setSceneWidth(area.clientWidth);
+      const observer = new ResizeObserver(measure);
+      observer.observe(area);
+      measure();
+      return () => observer.disconnect();
+   }, []);
+   useEffect(() => {
+      if (!canStartScene || sceneRequested) return;
+      // Paint the menu and apply any chosen zoom before requesting the 3D scene.
+      let second = 0;
+      const first = requestAnimationFrame(() => {
+         second = requestAnimationFrame(() => startTransition(() => setSceneRequested(true)));
+      });
+      return () => { cancelAnimationFrame(first); cancelAnimationFrame(second); };
+   }, [canStartScene, sceneRequested]);
    const [sceneLoading, setLoading] = useState(true);
    const loading = !rawLoading && !no3D && sceneLoading;
    const [loadingSnapshot, setLoadingSnapshot] = useState(INITIAL);
    const displayedProgress = useDisplayedLoadingProgress(loadingSnapshot, loading);
    const started = useStorySession(state => state.started);
    useEffect(() => useQuickRenderSettings.subscribe((state, previous) => {
-      if (state.sceneMode === "off" && previous.sceneMode !== "off") { setLoading(true); setLoadingSnapshot(INITIAL); }
+      if (state.sceneMode === "off" && previous.sceneMode !== "off") { setSceneRequested(false); setLoading(true); setLoadingSnapshot(INITIAL); }
    }), []);
    const onLoadingComplete = useCallback(() => {
       introductionLoadingCompleted = true;
@@ -353,6 +426,9 @@ export default function EnvironmentDesigner({ production = false }: { production
    const cameraHintTimer = useRef<number | undefined>(undefined);
    const cameraRestoreTimer = useRef<number | undefined>(undefined);
    const sceneRef = useRef<HTMLDivElement>(null);
+   const ambientFrame = useRef<AmbientFramePainter | null>(null);
+   const setAmbientFrame = useCallback((paint: AmbientFramePainter | null) => { ambientFrame.current = paint; }, []);
+   const paintAmbientFrame = useCallback((canvas: HTMLCanvasElement) => ambientFrame.current?.(canvas), []);
    useEffect(() => () => { window.clearTimeout(cameraHintTimer.current); window.clearTimeout(cameraRestoreTimer.current); }, []);
    const showCameraHint = useCallback(() => {
       if (cameraHintTimer.current !== undefined) return;
@@ -400,10 +476,16 @@ export default function EnvironmentDesigner({ production = false }: { production
          commit();
       }, ACTOR_DISSOLVE_MS);
    };
-   const commitStepId = (id: string) => {
+   const commitStoryPosition = useCallback((nextScenarioId: string, id: string) => {
+      if (nextScenarioId === scenarioId && id === stepId) return;
+      window.clearTimeout(cameraRestoreTimer.current);
+      setCameraRestoreHint(false);
+      hideCameraHint();
+      setCameraAutomatic(true);
+      setScenarioId(nextScenarioId);
       setCurrentStepId(id);
-   };
-   const setStepId = (id: string) => navigate(scenarioId === "supplies" && stepId !== id, () => commitStepId(id));
+   }, [scenarioId, stepId, hideCameraHint]);
+   const setStepId = (id: string) => navigate(scenarioId === "supplies" && stepId !== id, () => commitStoryPosition(scenarioId, id));
    const introduction = (!rawLoading || no3D) && scenarioId === "system" && stepId === scenario.initialStepId;
    const connectivityView = scenarioId === "system"
       ? stepId === "running" ? "farm" : stepId === "connected-apps" ? "desk" : undefined
@@ -418,12 +500,12 @@ export default function EnvironmentDesigner({ production = false }: { production
       if (!automaticAdvance || !next) return;
       const advanceOnEntry = (state: ReturnType<typeof useStages.getState>) => {
          if (state.active.scenario !== scenarioId || state.active.stage !== stepId || !(step.autoAdvance === "entityFound" ? state.entityFound : step.autoAdvance === "entityRescueComplete" ? state.entityRescueComplete : state.farmerEnteredCorral)) return;
-         setCurrentStepId(next);
+         commitStoryPosition(scenarioId, next);
       };
       const unsubscribe = useStages.subscribe(advanceOnEntry);
       advanceOnEntry(useStages.getState());
       return unsubscribe;
-   }, [automaticAdvance, scenarioId, stepId, step.nextStepId, step.autoAdvance]);
+   }, [automaticAdvance, scenarioId, stepId, step.nextStepId, step.autoAdvance, commitStoryPosition]);
    const [selectedAppView, setAppView] = useState<"dashboard" | "tools">();
    const [appSize, setAppSize] = useState<"mobile" | "tablet">("mobile");
    const [appMinimizedPreference, setAppMinimized] = useState(false);
@@ -461,6 +543,7 @@ export default function EnvironmentDesigner({ production = false }: { production
    const hudInset = desktopDevicePreview ? sceneRight + previewHudInset : appOverlay || appMinimized ? (hostSize.width <= 600 ? 60 : 72) : appWidth + 118;
    const compactHud = hostSize.width - hudInset - (desktopDevicePreview ? sceneLeft : 0) <= 760;
    const overlayOpen = appOverlay && !appMinimized && !devicePreview;
+   const showAmbientEdges = sceneWidth > MAX_CANVAS_WIDTH && sceneRequested && !no3D && !introduction && !loading;
    const restoreAppLabel = production ? "Abrir aplicación de la granja" : ui.appPreview.restore;
    const minimizeAppLabel = production ? "Minimizar aplicación" : ui.appPreview.minimize;
    useEffect(() => {
@@ -482,13 +565,13 @@ export default function EnvironmentDesigner({ production = false }: { production
       if (!host) return;
       const observer = new ResizeObserver(([entry]) => {
          const { left, top } = host.getBoundingClientRect();
-         host.style.setProperty("--story-content-left", `${left}px`);
-         host.style.setProperty("--story-content-top", `${top}px`);
+         host.style.setProperty("--story-content-left", `${left / pageZoom}px`);
+         host.style.setProperty("--story-content-top", `${top / pageZoom}px`);
          setHostSize({ width: entry.contentRect.width, height: entry.contentRect.height });
       });
       observer.observe(host);
       return () => observer.disconnect();
-   }, []);
+   }, [pageZoom]);
    useEffect(() => {
       if (!dialogueRef.current || !hostRef.current) return;
       const host = hostRef.current;
@@ -506,7 +589,7 @@ export default function EnvironmentDesigner({ production = false }: { production
       return () => observer.disconnect();
    }, []);
    useEffect(() => {
-      if (!overlayOpen || !appPanelRef.current) return;
+      if (!overlayOpen || showResolutionPrompt || !appPanelRef.current) return;
       const panel = appPanelRef.current;
       const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
       const selector = 'a[href], button:not(:disabled), select:not(:disabled), input:not(:disabled), textarea:not(:disabled), [tabindex="0"]';
@@ -539,7 +622,7 @@ export default function EnvironmentDesigner({ production = false }: { production
             if (previousFocus?.isConnected && !previousFocus.closest("[inert]")) previousFocus.focus();
          });
       };
-   }, [overlayOpen]);
+   }, [overlayOpen, showResolutionPrompt]);
    const previousHudProfile = useRef(controlProfile);
    useEffect(() => {
       if (previousHudProfile.current === controlProfile) return;
@@ -564,8 +647,8 @@ export default function EnvironmentDesigner({ production = false }: { production
    const nextScenario = scenarios.find(entry => entry.id === scenario.nextScenarioId);
    const destinationScenario = nextScenario ?? scenarios.find(entry => entry.id === story.initialScenarioId);
    useEffect(() => {
-      if (!no3D) void import("../assets/manifest").then(module => module.preloadStoryScene()).catch(error => console.error("Story asset preload failed", error));
-   }, [no3D]);
+      if (!no3D && sceneRequested) void import("../assets/manifest").then(module => module.preloadStoryScene()).catch(error => console.error("Story asset preload failed", error));
+   }, [no3D, sceneRequested]);
    useEffect(() => {
       const nextScenario = step.nextStepId ? scenario : destinationScenario;
       const nextStep = nextScenario?.steps.find(entry => entry.id === (step.nextStepId ?? nextScenario.initialStepId));
@@ -585,8 +668,7 @@ export default function EnvironmentDesigner({ production = false }: { production
       const suppliesTransition = scenarioId === "supplies" || id === "supplies";
       navigate(suppliesTransition && (scenarioId !== id || stepId !== next.initialStepId), () => {
          // Story profiles update the mounted farm without starting a new loading session.
-         setScenarioId(next.id);
-         commitStepId(next.initialStepId);
+         commitStoryPosition(next.id, next.initialStepId);
          if (!production && CONTROL_IDS.includes(id as ControlId) && controlProfile !== id) useScenarioControls.getState().select(id as ControlId);
       });
    };
@@ -606,9 +688,12 @@ export default function EnvironmentDesigner({ production = false }: { production
    const visibilityLabel = appMinimized ? restoreAppLabel : minimizeAppLabel;
    const appViewLabel = showDashboard ? "Ajustes de escenario" : "Volver a la app";
    const setRenderControlsTarget = useContext(QuickRenderControlsTarget);
+   const speaker = portrait.character.name === "dev" ? "Desarrollador de Software" : controlProfile === "supplies" ? "Granjera" : portrait.character.name;
+   const narratorPortrait = <ScenarioPortrait transitionKey={controlProfile} characterId={portrait.character.id} resource={farmerPortrait} alt={portrait.character.name} paused={false} weather={(controlProfile === "supplies" && sackStowed ? "none" : portraitSettings.portraitEvent)} hour={portraitSettings.hour} hourTransitionSeconds={portraitSettings.hourTransitionSeconds} tint={portraitSettings.portraitTint} tintIntensity={portraitSettings.portraitTintIntensity} skyWeather={portraitSettings.weather} tintColors={portraitSettings.portraitTintColors} />;
 
-   return <div ref={hostRef} className="environment-designer" data-device-preview={devicePreview} data-desktop-device-preview={desktopDevicePreview} data-device-docked={deviceDocked} data-introduction={introduction} data-scenario={scenario.id} data-hud-layout={compactHud ? "compact" : "regular"} data-loading={loading} data-app-size={appSize} data-app-layout={appOverlay ? "overlay" : "docked"} data-app-minimized={appMinimized} style={{ "--app-preview-width": `${appWidth}px`, "--story-hud-inset": `${hudInset}px`, "--story-scene-left": `${sceneLeft}px`, "--story-scene-right": `${sceneRight}px`, "--story-sky": `linear-gradient(in srgb, ${fallbackSky.join(", ")})` } as CSSProperties}>
-      <ScenarioPointer />
+   return <div ref={hostRef} className="environment-designer" data-device-preview={devicePreview} data-desktop-device-preview={desktopDevicePreview} data-device-docked={deviceDocked} data-introduction={introduction} data-scenario={scenario.id} data-hud-layout={compactHud ? "compact" : "regular"} data-loading={loading} data-app-size={appSize} data-app-layout={appOverlay ? "overlay" : "docked"} data-app-minimized={appMinimized} style={{ "--app-preview-width": `${appWidth}px`, "--story-hud-inset": `${hudInset}px`, "--story-scene-left": `${sceneLeft}px`, "--story-scene-right": `${sceneRight}px`, "--story-canvas-gutter": `${Math.max(0, (sceneWidth - MAX_CANVAS_WIDTH) / 2)}px`, "--story-sky": `linear-gradient(in srgb, ${fallbackSky.join(", ")})` } as CSSProperties}>
+      {!showResolutionPrompt && <ScenarioPointer pageZoom={pageZoom} />}
+      <div className="story-content" inert={showResolutionPrompt}>
       <div className="story-side-tools">
          <div ref={appToolsRef} className="story-app-tools canvas-control-stack" role="group" aria-label="Controles de la app" hidden={appSuppressed}>
             {!production && <button type="button" aria-label={previewToggleLabel} title={previewToggleLabel} aria-pressed={previewPreference} onClick={togglePreview}>{previewPreference ? <EyeOff size={18} /> : <Eye size={18} />}</button>}
@@ -631,11 +716,12 @@ export default function EnvironmentDesigner({ production = false }: { production
       </nav>
       </div>
       <div className="story-workspace" inert={overlayOpen} aria-busy={loading}>
-      <div className="story-scene">
+      <div ref={sceneArea} className="story-scene">
          {introduction && <IntroductionBackdrop progress={progress} complete={!loading || introductionLoadingCompleted} />}
          <div ref={sceneRef} className="story-live-scene" aria-hidden={introduction || loading} inert={introduction || loading}>
-            {no3D ? <div className="canvas-ui-only" role="status">Vista de interfaz · 3D desactivado</div> : sceneRequested && <Suspense fallback={null}><Canvas background={introduction || loading} inlineLoading storySimulation storyId={scenarioId} loadingAccent={scenario.color} onLoadingProgress={setLoadingSnapshot} presentation showDiagnostics={!production} controlProfile={controlProfile} connectivityView={connectivityView} cameraLocked={cameraLocked} viewControlsRef={viewControls} onLoadingComplete={onLoadingComplete} onSkyGradient={updateSkyGradient} /></Suspense>}
+            {no3D ? <div className="canvas-ui-only" role="status">Vista de interfaz · 3D desactivado</div> : sceneRequested && <Suspense fallback={null}><Canvas background={introduction || loading} inlineLoading storySimulation storyId={scenarioId} storyStepId={stepId} loadingAccent={scenario.color} onLoadingProgress={setLoadingSnapshot} presentation showDiagnostics={!production} controlProfile={controlProfile} connectivityView={connectivityView} cameraLocked={cameraLocked} viewControlsRef={viewControls} onLoadingComplete={onLoadingComplete} onSkyGradient={updateSkyGradient} onFrameRendered={paintAmbientFrame} measureUnscaled /></Suspense>}
          </div>
+         {showAmbientEdges && <SceneAmbientEdges setPainter={setAmbientFrame} />}
       </div>
       {(!desktopDevicePreview || appMinimized) && <EnvironmentWeatherCard loading={loading} controlProfile={controlProfile} />}
       {cameraHint && <div className="story-camera-hint" role="alert"><span>Presiona Esc para controlar la cámara manualmente</span></div>}
@@ -664,13 +750,13 @@ export default function EnvironmentDesigner({ production = false }: { production
          </nav>
       </div>
 
-      {introduction && <SensorIntroduction linkTarget={appVisible && !overlayOpen
+      {introduction && <SensorIntroduction pageZoom={pageZoom} linkTarget={appVisible && !overlayOpen
          ? devicePreview ? "device" : "panel" : null} />}
       <section ref={dialogueRef} className="story-narrator story-glass" aria-label={ui.dialogueLabel}>
          <IntroductionLoadingStatus snapshot={loadingSnapshot} active={loading} progress={displayedProgress} />
-         <ScenarioPortrait transitionKey={controlProfile} characterId={portrait.character.id} resource={farmerPortrait} alt={portrait.character.name} paused={false} weather={(controlProfile === "supplies" && sackStowed ? "none" : portraitSettings.portraitEvent)} hour={portraitSettings.hour} hourTransitionSeconds={portraitSettings.hourTransitionSeconds} tint={portraitSettings.portraitTint} tintIntensity={portraitSettings.portraitTintIntensity} skyWeather={portraitSettings.weather} tintColors={portraitSettings.portraitTintColors} />
+         {narratorPortrait}
          <div className="story-narration" aria-live="polite" aria-atomic="true">
-            <div className="story-speaker"><span>{portrait.character.name === "dev" ? "Desarrollador de Software" : controlProfile === "supplies" ? "Granjera" : portrait.character.name}</span><span className="story-dialogue-stage">{stages[stageIndex].label}</span></div>
+            <div className="story-speaker"><span>{speaker}</span><span className="story-dialogue-stage">{stages[stageIndex].label}</span></div>
             <div key={`${scenarioId}-${stepId}`} className="story-dialogue"><DialogueText paragraphs={step.dialogue} /></div>
          </div>
          <div className="story-actions"><div><PrimaryButton variant="subtle" size="icon" aria-label={ui.backLabel} title={ui.backLabel} disabled={loading || stepIndex === 0} onClick={() => setStepId(scenario.steps[stepIndex - 1].id)}><ChevronLeft /></PrimaryButton><PrimaryButton className="story-next" disabled={loading || reviewRemaining > 0} onClick={advance} aria-label={loading ? `Cargando: ${Math.round(displayedProgress)}%` : nextLabel} title={loading ? loadingSnapshot.error ?? loadingSnapshot.label : nextLabel}>
@@ -686,7 +772,7 @@ export default function EnvironmentDesigner({ production = false }: { production
       </div>
       </div>
       <div className="story-app-backdrop" data-open={overlayOpen} aria-hidden="true" onClick={() => setAppMinimized(true)} />
-      {devicePreview && <DevicePreview contentId={deviceContentId} size={appSize} minimized={appMinimized} onHidden={leavingPreview ? () => { setLeavingPreview(false); setAppMinimized(false); } : undefined} environment={portraitSettings} sceneKey={`${scenarioId}:${stepId}`}>
+      {devicePreview && <DevicePreview render3D={canStartScene || sceneRequested} contentId={deviceContentId} size={appSize} minimized={appMinimized} onHidden={leavingPreview ? () => { setLeavingPreview(false); setAppMinimized(false); } : undefined} environment={portraitSettings} sceneKey={`${scenarioId}:${stepId}`}>
          {dashboardScenario && <FarmDashboardBridge scenario={dashboardScenario} step={stepId} previewOnly={no3D} visible={appVisible}
             cameraLighting={portraitSettings} onAdvance={step.nextStepId ? advance : undefined} />}
       </DevicePreview>}
@@ -702,5 +788,10 @@ export default function EnvironmentDesigner({ production = false }: { production
             {!showDashboard && <ScenarioControlTools portraitDatabase={portraitDatabase} />}
          </div>
       </aside>}
+      </div>
+      {showResolutionPrompt && <ResolutionPrompt onChoose={choice => {
+         useStorySession.setState({ resolutionChoice: choice });
+         if (choice === "fit") onAutoZoom();
+      }} />}
    </div>;
 }

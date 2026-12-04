@@ -1,5 +1,24 @@
 .environment-designer { --story-accent: #c16aff; --overlay-gap: 18px; --app-offset: var(--overlay-gap); --app-width: 390px; --hud-clearance: calc(var(--app-width) + var(--app-offset) + 100px); position: relative; width: 100%; height: 100%; overflow: hidden; font-family: "Inter", system-ui, sans-serif; color: #d0d5de; background: var(--story-live-sky, var(--story-sky, #202a30)); }
-.environment-designer { --story-menu-height: 86.26px; }
+.environment-designer {
+ --story-menu-height: 86.26px;
+ --story-control-edge: calc(var(--story-canvas-gutter) + var(--overlay-gap));
+}
+.story-content { display: contents; }
+.story-resolution-overlay {
+ position: absolute; inset: 0; z-index: 110;
+ display: grid; place-items: safe center;
+ overflow: auto; padding: 16px;
+ background: #03060bbd;
+}
+.story-resolution-prompt {
+ width: min(100%, 490px); padding: 20px 24px; border-radius: 27.2px; zoom: 1.5;
+}
+.story-resolution-prompt .story-narration p { font-size: 18px; }
+.story-resolution-actions { margin-top: 20px; }
+.story-resolution-actions > div { justify-content: flex-end; flex-wrap: wrap; }
+@media (max-width: 580px) {
+ .story-resolution-prompt { padding: 16px; }
+}
 .story-pointer-effect { position: absolute; z-index: 100; inset: 0; pointer-events: none; color: color-mix(in srgb, var(--story-accent) 45%, white); opacity: 0; }
 .story-pointer-effect[data-visible="true"] { opacity: 1; }
 .story-pointer-position { position: absolute; left: 0; top: 0; width: 0; height: 0; }
@@ -197,10 +216,21 @@
  position: fixed; inset: 0; z-index: 0; isolation: isolate;
  background: var(--story-live-sky, var(--story-sky, #202a30));
 }
+.story-ambient {
+ position: absolute; inset: 0; pointer-events: none;
+ display: grid; grid-template-columns: repeat(2, var(--story-canvas-gutter)); justify-content: space-between;
+}
+.story-ambient > div { position: relative; overflow: clip; }
+.story-ambient canvas {
+ --story-ambient-blur: 36px;
+ position: absolute; inset: calc(-1 * var(--story-ambient-blur));
+ width: calc(100% + 2 * var(--story-ambient-blur)); height: calc(100% + 2 * var(--story-ambient-blur));
+ transform: scaleX(-1); filter: blur(var(--story-ambient-blur)) saturate(1.1) brightness(.86);
+}
 .environment-designer .canvas-fps-counter {
  position: fixed;
  top: calc(var(--story-content-top, 0px) + var(--story-fps-offset, 8px));
- left: max(calc(var(--story-content-left, 0px) + 8px), calc((100vw - 1920px) / 2 + 8px));
+ left: calc(max(var(--story-content-left, 0px), var(--story-canvas-gutter)) + 8px);
 }
 .story-hud { z-index: 20; }
 
@@ -602,8 +632,9 @@
 
 /* Keep the desktop toolbar and device aligned to the capped scene. */
 .story-view-tools {
+ --story-view-tools-right: max(var(--story-workspace-inset), calc(var(--story-scene-right) + var(--overlay-gap)));
  position: absolute; z-index: 35; bottom: var(--overlay-gap);
- right: max(var(--story-workspace-inset), calc(var(--story-scene-right) + var(--overlay-gap)));
+ right: max(var(--story-view-tools-right), var(--story-control-edge));
  display: grid; gap: 10px;
 }
 .story-render-tools:empty { display: none; }
@@ -645,9 +676,9 @@
  inset: var(--overlay-gap) calc(var(--story-scene-right) + var(--overlay-gap)) auto auto;
  height: var(--story-menu-height); transform: none;
 }
-.environment-designer[data-desktop-device-preview="true"] .story-view-tools { right: calc(var(--story-scene-right) + var(--overlay-gap)); }
+.environment-designer[data-desktop-device-preview="true"] .story-view-tools { --story-view-tools-right: calc(var(--story-scene-right) + var(--overlay-gap)); }
 .environment-designer[data-desktop-device-preview="true"][data-app-minimized="false"] .story-view-tools {
- right: max(calc(var(--story-scene-right) + var(--overlay-gap)), calc(var(--app-offset) + var(--app-preview-width) + 12px));
+ --story-view-tools-right: max(calc(var(--story-scene-right) + var(--overlay-gap)), calc(var(--app-offset) + var(--app-preview-width) + 12px));
  bottom: var(--story-device-bottom);
 }
 .environment-designer[data-desktop-device-preview="true"][data-hud-layout] .story-camera-tools {
@@ -677,18 +708,20 @@
 /* Keep the app and render controls together beside the preview. */
 .environment-designer {
  --app-tools-gutter: 54px;
- --app-present-width: min(var(--app-preview-width), calc(100% - var(--overlay-gap) * 2 - var(--app-tools-gutter)));
+ --app-present-width: min(var(--app-preview-width), calc(100cqw - var(--overlay-gap) * 2 - var(--app-tools-gutter)));
  --app-present-right: var(--app-offset);
  --app-tools-right: calc(var(--app-present-right) + var(--app-present-width) + 12px);
 }
 .story-side-tools {
- position: absolute; z-index: 63; top: var(--overlay-gap); right: var(--app-tools-right);
+ --story-side-tools-right: var(--app-tools-right);
+ position: absolute; z-index: 63; top: var(--overlay-gap); right: var(--story-side-tools-right);
  display: grid; gap: 10px;
 }
-.environment-designer[data-app-minimized="true"] .story-side-tools { right: max(var(--app-offset), var(--overlay-gap)); }
+.environment-designer[data-app-minimized="true"] .story-side-tools { --story-side-tools-right: max(var(--app-offset), var(--overlay-gap)); }
+.story-render-tools { position: relative; right: max(0px, calc(var(--story-control-edge) - var(--story-side-tools-right))); }
 .story-render-tools .quick-render-controls[data-docked="true"] .quick-render-options { top: 0; bottom: auto; }
 .environment-designer[data-device-preview="false"][data-app-layout="overlay"] {
- --app-present-right: max(var(--overlay-gap), calc((100% - var(--app-present-width) - var(--app-tools-gutter)) / 2));
+ --app-present-right: max(var(--overlay-gap), calc((100cqw - var(--app-present-width) - var(--app-tools-gutter)) / 2));
 }
 .environment-designer[data-device-preview="false"][data-app-layout="overlay"] .story-app-panel {
  right: var(--app-present-right);
@@ -696,7 +729,7 @@
  transform: none;
 }
 .environment-designer[data-device-preview="false"][data-app-minimized="false"] .story-view-tools {
- right: var(--app-tools-right);
+ --story-view-tools-right: var(--app-tools-right);
 }
 .environment-designer[data-device-preview="false"][data-hud-layout="regular"][data-app-layout="docked"][data-app-minimized="false"] .story-weather {
  right: calc(var(--app-tools-right) + var(--canvas-control-size, 39px) + 14px);
@@ -705,7 +738,7 @@
  z-index: 52;
 }
 .environment-designer[data-device-preview="true"][data-desktop-device-preview="false"][data-app-minimized="false"] .story-view-tools {
- right: var(--app-tools-right);
+ --story-view-tools-right: var(--app-tools-right);
 }
 .environment-designer[data-device-preview="true"][data-desktop-device-preview="true"] .story-side-tools {
  top: calc(100% - var(--story-device-bottom) - var(--story-device-height));
@@ -733,6 +766,7 @@
  color: #7ef0da;
 }
 .environment-designer[data-hud-layout="regular"] .story-top { max-width: calc(100% - var(--overlay-gap) * 2); }
+.environment-designer .story-app-tools > button:is(:enabled:hover, [aria-pressed="true"]) { color: #fff; }
 .environment-designer .story-app-tools button:focus-visible { outline-offset: -3px; }
 
 @media (max-width: 600px) {

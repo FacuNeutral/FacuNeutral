@@ -16,6 +16,7 @@ import "./canvas-debug.css";
 import { PersistentViewportContext } from "../../core/persistentViewportContext";
 import { clearSceneCache } from "../../core/persistentSceneCache";
 import { clearTerrainDownloads, rebuildTerrainCache } from "../../core/prebuiltTerrain";
+import { MAX_CANVAS_WIDTH } from "../../core/canvasResolution";
 
 const CanvasViewport = lazy(() => import("../../core/CanvasViewport"));
 const EditorScene = lazy(() => import("../../scene/EditorScene"));
@@ -191,7 +192,7 @@ export default function CanvasDebugMode({ source, no3D = false }: { source: Scen
             </section>
             <section><h2>Renderizado</h2>
                <label>Resolución del canvas · {Math.round(options.dpr * 100)} % (DPR {options.dpr.toFixed(2)})<input aria-label="Resolución del canvas" aria-describedby="canvas-resolution-help" type="range" min="0.5" max="2" step="0.25" value={options.dpr} onChange={event => patch({ dpr: +event.target.value })} /></label>
-               <p id="canvas-resolution-help">Calidad máxima: 50 % reduce la resolución; 100 % usa un píxel por píxel de pantalla CSS; 200 % duplica el ancho y el alto. El canvas ajusta la escala automáticamente para no superar 1920 px de ancho, incluso al cambiar la ventana o el zoom. Se conserva al salir.</p>
+               <p id="canvas-resolution-help">Calidad máxima: 50 % reduce la resolución; 100 % usa un píxel por píxel de pantalla CSS; 200 % duplica el ancho y el alto. El canvas ajusta la escala automáticamente para no superar {MAX_CANVAS_WIDTH} px de ancho, incluso al cambiar la ventana o el zoom. Se conserva al salir.</p>
                <label>Texturas del terreno<select value={options.textureQuality} onChange={event => patch({ textureQuality: event.target.value as DebugOptions["textureQuality"] })}><option value="original">Calidad original</option><option value="low">Baja</option><option value="full">Completa</option></select></label>
                <label>Resolución de sombras<select value={options.shadowSize} onChange={event => patch({ shadowSize: +event.target.value })}>{[512, 1024, 2048, 4096].map(size => <option key={size} value={size}>{size} × {size}</option>)}</select></label>
                <label>MSAA del posprocesado<select value={options.multisampling} onChange={event => patch({ multisampling: +event.target.value })}>{[0, 2, 4, 8].map(size => <option key={size} value={size}>{size === 0 ? "Desactivado" : `${size} muestras`}</option>)}</select></label>

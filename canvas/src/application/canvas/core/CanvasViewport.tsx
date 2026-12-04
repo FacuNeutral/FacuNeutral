@@ -187,7 +187,7 @@ function ScenarioPointerPicking({ scenario }: { scenario?: Scenario }) {
 }
 
 /** Pause the prepared background unless the camera panel needs live frames. */
-export function CappedFrameLoop({ active, background = false, prepared = false }: { active: boolean; background?: boolean; prepared?: boolean }) {
+export function CappedFrameLoop({ active, background = false, prepared = false, onFrameRendered }: { active: boolean; background?: boolean; prepared?: boolean; onFrameRendered?: (canvas: HTMLCanvasElement) => void }) {
    const advance = useThree(state => state.advance);
    const clock = useThree(state => state.clock);
    const gl = useThree(state => state.gl);
@@ -227,6 +227,7 @@ export function CappedFrameLoop({ active, background = false, prepared = false }
             gl.autoClear = true;
             advance(elapsed, true);
          } finally { gl.autoClear = autoClear; }
+         onFrameRendered?.(gl.domElement);
          if (canPause && ++finalFrames >= 2) {
             cancelAnimationFrame(request);
             request = 0;
@@ -244,7 +245,7 @@ export function CappedFrameLoop({ active, background = false, prepared = false }
       request = requestAnimationFrame(frame);
       gl.domElement.addEventListener("canvas:refresh", refresh);
       return () => { cancelAnimationFrame(request); gl.domElement.removeEventListener("canvas:refresh", refresh); };
-   }, [active, advance, clock, gl, background, canPause, prepared, size, dpr]);
+   }, [active, advance, clock, gl, background, canPause, prepared, size, dpr, onFrameRendered]);
    return null;
 }
 
@@ -297,6 +298,7 @@ export interface CanvasViewportProps {
    initialZoomPercent?: number;
    controlsEnabled?: boolean;
    restoreAutomaticCamera?: boolean;
+   cameraScope?: string;
    onPointerMissed?: () => void;
    loadingScene?: Scenario;
    debugDpr?: number;
@@ -308,6 +310,8 @@ export interface CanvasViewportProps {
    onLoadingProgress?: (snapshot: LoadingSnapshot) => void;
    onLoadingComplete?: () => void;
    onLoadingFinishing?: () => void;
+   onFrameRendered?: (canvas: HTMLCanvasElement) => void;
+   measureUnscaled?: boolean;
 }
 
 type CameraReturn = { eye: Vector3; target: Vector3; zoom: number; returning: boolean; elapsed: number };
@@ -344,7 +348,7 @@ export default function CanvasViewport(props: CanvasViewportProps) {
    return persistent ? <div ref={host} className="relative h-full w-full" /> : <CanvasViewportRenderer {...props} />;
 }
 
-export function CanvasViewportRenderer({ children, background = false, initialZoomPercent, controlsEnabled = true, restoreAutomaticCamera = false, onPointerMissed, loadingScene, debugDpr, showDiagnostics = true, viewControlsRef, inlineLoading, loadingLabel, loadingAccent, onLoadingProgress, onLoadingComplete, onLoadingFinishing, active = true }: CanvasViewportProps & { active?: boolean }) {
+export function CanvasViewportRenderer({ children, background = false, initialZoomPercent, controlsEnabled = true, restoreAutomaticCamera = false, cameraScope, onPointerMissed, loadingScene, debugDpr, showDiagnostics = true, viewControlsRef, inlineLoading, loadingLabel, loadingAccent, onLoadingProgress, onLoadingComplete, onLoadingFinishing, onFrameRendered, measureUnscaled, active = true }: CanvasViewportProps & { active?: boolean }) {
    const [preparedId, setPreparedId] = useState<string | null>(null);
    const sessionId = loadingScene?.id ?? "preview";
    const prepared = preparedId === sessionId;
@@ -375,7 +379,7 @@ export function CanvasViewportRenderer({ children, background = false, initialZo
       cameraReturn.current.elapsed = 0;
    }, [restoreAutomaticCamera]);
    const finishCameraReturn = useCallback(() => { if (cameraReturn.current) cameraReturn.current.returning = true; }, []);
-   useEffect(() => { if (!restoreAutomaticCamera) cameraReturn.current = null; }, [restoreAutomaticCamera]);
+   useLayoutEffect(() => { cameraReturn.current = null; }, [cameraScope, restoreAutomaticCamera]);
    useEffect(() => {
       if (!prepared) return;
       if (initialZoomPercent !== undefined && cameraRef.current) {
@@ -413,8 +417,8 @@ export function CanvasViewportRenderer({ children, background = false, initialZo
       <CanvasResolutionBoundary requestedDpr={debugDpr ?? debug?.dpr ?? (loadingScene ? optimizationPolicy(loadingScene.optimization?.mode ?? DEFAULT_OPTIMIZATION.mode).dpr : undefined)}>{dpr => <>
          <LoadingSession inline={inlineLoading} label={loadingLabel} accent={loadingAccent} onProgress={onLoadingProgress} key={sessionId} cacheInput={fullScene ? [fullScene, debug, useTerrainTextureQuality.getState().quality, useTerrainTextureTuning.getState()] : undefined} settings={fullScene?.loading} atmosphere={fullScene?.atmosphere} onComplete={handleLoadingComplete} onFinishing={onLoadingFinishing}>
          {showCounter && <FpsCounter cameraRef={cameraRef} initialZoom={INITIAL_ZOOM} metricsRef={metricsRef} onVisibilityChange={setMetricsVisible} />}
-         <R3FCanvas style={!debug?.hideLoadingInterface && loadingLabel && !prepared ? { visibility: "hidden" } : undefined} frameloop="never" onCreated={({ camera, gl }) => { cameraRef.current = camera as OrthographicCamera; canvasRef.current = gl.domElement; }} onPointerMissed={active ? onPointerMissed : undefined} orthographic shadows="percentage" dpr={dpr} gl={createRenderer} camera={INITIAL_CAMERA}>
-            <CappedFrameLoop active={active} background={background} prepared={prepared} />
+         <R3FCanvas style={!debug?.hideLoadingInterface && loadingLabel && !prepared ? { visibility: "hidden" } : undefined} frameloop="never" resize={measureUnscaled ? { offsetSize: true } : undefined} onCreated={({ camera, gl }) => { cameraRef.current = camera as OrthographicCamera; canvasRef.current = gl.domElement; }} onPointerMissed={active ? onPointerMissed : undefined} orthographic shadows="percentage" dpr={dpr} gl={createRenderer} camera={INITIAL_CAMERA}>
+            <CappedFrameLoop active={active} background={background} prepared={prepared} onFrameRendered={onFrameRendered} />
             {active && !background && <ScenarioPointerPicking scenario={loadingScene} />}
             {showCounter && metricsVisible && <ViewportMetrics onSample={captureMetrics} />}
             {active && <CanvasCaptureBridge />}

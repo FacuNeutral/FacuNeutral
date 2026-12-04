@@ -4,6 +4,8 @@
 
 import { useEffect } from "react";
 import { useThree } from "@react-three/fiber";
+import { useGlobalShortcut } from "@/components/keyboard-shortcuts/useGlobalShortcut";
+import { canvasCaptureShortcut } from "@/components/keyboard-shortcuts/portfolioShortcuts";
 import { copyCanvasSnapshot, registerCanvas } from "./canvasCapture";
 
 export default function CanvasCaptureBridge() {
@@ -11,15 +13,9 @@ export default function CanvasCaptureBridge() {
 
    useEffect(() => {
       registerCanvas(gl.domElement);
-      const onKey = (event: KeyboardEvent) => {
-         if (!(event.ctrlKey && event.altKey && event.code === "KeyC")) return;
-         event.preventDefault();
-         event.stopImmediatePropagation();
-         copyCanvasSnapshot(gl.domElement);
-      };
-      window.addEventListener("keydown", onKey, true);
-      return () => { window.removeEventListener("keydown", onKey, true); registerCanvas(null); };
+      return () => registerCanvas(null);
    }, [gl]);
+   useGlobalShortcut(canvasCaptureShortcut, () => copyCanvasSnapshot(gl.domElement));
 
    return null;
 }

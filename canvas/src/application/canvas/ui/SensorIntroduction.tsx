@@ -128,7 +128,7 @@ const SensorVisual = memo(function SensorVisual({ kind, name, revealed }: { kind
 
 type AppLinkTarget = "panel" | "device";
 
-function SensorDataLink({ sensor, target }: { sensor: string; target: AppLinkTarget }) {
+function SensorDataLink({ sensor, target, pageZoom }: { sensor: string; target: AppLinkTarget; pageZoom: number }) {
    const layer = useRef<SVGSVGElement>(null);
    const gradient = useId();
    const [route, setRoute] = useState<{ path: string; x: number; y: number } | null>(null);
@@ -145,25 +145,33 @@ function SensorDataLink({ sensor, target }: { sensor: string; target: AppLinkTar
 
       const update = () => {
          const origin = svg.getBoundingClientRect();
-         const { left, bottom, width, height } = card.getBoundingClientRect();
-         const cards = grid.getBoundingClientRect();
-         const panel = app.getBoundingClientRect();
-         const clearY = Math.min(dialogue.getBoundingClientRect().top - 16, panel.bottom - 12);
-         const startX = Math.round(left + width / 2 - origin.left);
-         const startY = Math.round(bottom - origin.top);
-         const x = Math.round(panel.left - origin.left - 2);
-         const y = Math.round(Math.min(cards.bottom + 88, clearY) - origin.top);
-         if (!width || !height || x <= startX + 8 || y <= startY + 8 || y + origin.top <= panel.top) {
+         const localRect = (element: Element) => {
+            const rect = element.getBoundingClientRect();
+            return new DOMRect((rect.left - origin.left) / pageZoom, (rect.top - origin.top) / pageZoom, rect.width / pageZoom, rect.height / pageZoom);
+         };
+         const { left, bottom, width, height } = localRect(card);
+         const cards = localRect(grid);
+         const panel = localRect(app);
+         const laneTop = Math.max(cards.bottom + 12, panel.top + 12);
+         const laneBottom = Math.min(localRect(dialogue).top - 16, panel.bottom - 12);
+         const startX = Math.round(left + width / 2);
+         const startY = Math.round(bottom);
+         const x = panel.left;
+         if (!width || !height || x <= startX + 8 || laneBottom < laneTop) {
             setRoute(null);
             return;
          }
+         // Ramp up the clearance from 12px at 2560px to 56px at 1920px.
+         const narrowerViewport = Math.min(1, Math.max(0, (2560 - window.innerWidth) / (2560 - 1920)));
+         const cardClearance = 12 + 44 * narrowerViewport;
+         const y = Math.min(laneBottom, Math.max(laneTop, cards.bottom + cardClearance, panel.top + panel.height / 2));
          // Cards above the bottom row leave through the nearest usable gutter.
          let path = `M ${startX} ${startY}`;
          let turnX = startX;
          if (bottom < cards.bottom - 48) {
-            const rightGutter = Math.round(cards.right - origin.left + 10);
+            const rightGutter = Math.round(cards.right + 10);
             turnX = rightGutter < x - 8 && left + width / 2 >= cards.left + cards.width / 2 - 1
-               ? rightGutter : Math.round(cards.left - origin.left - 10);
+               ? rightGutter : Math.round(cards.left - 10);
             path += ` V ${startY + 3} H ${turnX}`;
          }
          const radius = Math.min(8, (x - turnX) / 2, (y - startY) / 2);
@@ -179,13 +187,15 @@ function SensorDataLink({ sensor, target }: { sensor: string; target: AppLinkTar
       };
       host.addEventListener("transitionend", layoutSettled);
       host.addEventListener("animationend", layoutSettled);
+      window.addEventListener("resize", update);
       update();
       return () => {
          observer.disconnect();
          host.removeEventListener("transitionend", layoutSettled);
          host.removeEventListener("animationend", layoutSettled);
+         window.removeEventListener("resize", update);
       };
-   }, [sensor, target]);
+   }, [sensor, target, pageZoom]);
 
    return <svg ref={layer} className="sensor-data-link" data-link-sensor={sensor} aria-hidden="true">
       <defs><linearGradient id={gradient}><stop stopColor="#42e2b4" /><stop offset="1" stopColor="#cefa56" /></linearGradient></defs>
@@ -198,7 +208,7 @@ function SensorDataLink({ sensor, target }: { sensor: string; target: AppLinkTar
 }
 
 /** Lightweight sensor illustrations keep the introduction independent of the 3D renderer. */
-export default function SensorIntroduction({ linkTarget }: { linkTarget: AppLinkTarget | null }) {
+export default function SensorIntroduction({ linkTarget, pageZoom }: { linkTarget: AppLinkTarget | null; pageZoom: number }) {
    const grid = useRef<HTMLDivElement>(null);
    const pointerBounds = useRef<{ card: HTMLElement; rect: DOMRect } | null>(null);
    const pointerFrame = useRef(0);
@@ -258,7 +268,7 @@ export default function SensorIntroduction({ linkTarget }: { linkTarget: AppLink
       });
    };
    return <section className="sensor-introduction" aria-label="Sensores de la granja">
-      {revealed && linkTarget && <SensorDataLink key={revealed} sensor={revealed} target={linkTarget} />}
+      {revealed && linkTarget && <SensorDataLink key={revealed} sensor={revealed} target={linkTarget} pageZoom={pageZoom} />}
       <div ref={grid} className="sensor-grid" data-carousel={carousel} role={carousel ? "region" : undefined} aria-roledescription={carousel ? "carrusel" : undefined} aria-label={carousel ? "Sensores · desplaza para explorar" : undefined}
          onPointerDown={event => { if (carousel && event.pointerType !== "mouse") touchStart.current = { x: event.clientX, y: event.clientY }; }}
          onPointerCancel={() => { touchStart.current = null; }}

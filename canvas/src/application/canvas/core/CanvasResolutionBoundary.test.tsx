@@ -9,11 +9,11 @@ afterEach(() => {
    cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); vi.useRealTimers();
 });
 
-it.each([[1280, 0.5], [1920, 2], [3840, 2], [7680, 1.25], [960, 2]])(
+it.each([[1280, 0.5], [1920, 2], [2560, 1], [2561, 1], [3840, 2], [7680, 1.25], [960, 2]])(
    "caps layout and physical render width for width %s and DPR %s", (width, requestedDpr) => {
       const result = canvasResolution(width, requestedDpr);
-      expect(result.containerWidth).toBeLessThanOrEqual(1920);
-      expect(result.containerWidth * result.dpr).toBeLessThanOrEqual(1920);
+      expect(result.containerWidth).toBe(Math.min(width, 2560));
+      expect(result.containerWidth * result.dpr).toBeLessThanOrEqual(2560);
       expect(result.dpr).toBeLessThanOrEqual(requestedDpr);
    },
 );
@@ -36,18 +36,18 @@ it("never allocates an oversized buffer, even between DPR and size changes", () 
    limitCanvasRenderer(renderer);
    renderer.setPixelRatio(2);
    renderer.setSize(3840, 2160);
-   expect(width * dpr).toBe(1920);
+   expect(width * dpr).toBe(2560);
    renderer.setPixelRatio(2);
    renderer.setSize(960, 540);
    expect(dpr).toBe(2);
    expect(width * dpr).toBe(1920);
    renderer.setSize(7680, 4320);
    renderer.setDrawingBufferSize(3840, 2160, 4);
-   expect(width * dpr).toBe(1920);
+   expect(width * dpr).toBe(2560);
    renderer.setPixelRatio(0.5);
    renderer.setSize(1280, 720);
    expect(dpr).toBe(0.5);
-   expect(allocations.every(value => value <= 1920)).toBe(true);
+   expect(allocations.every(value => value <= 2560)).toBe(true);
 });
 
 it("recalculates on resize and browser zoom without a modal and preserves the saved quality ceiling", () => {
@@ -69,7 +69,7 @@ it("recalculates on resize and browser zoom without a modal and preserves the sa
    expect(screen.queryByRole("alertdialog")).toBeNull();
    width = 1600;
    act(() => window.dispatchEvent(new Event("resize")));
-   expect(screen.getByLabelText("Applied DPR").textContent).toBe("1.2");
+   expect(screen.getByLabelText("Applied DPR").textContent).toBe("1.6");
    expect(screen.queryByRole("alertdialog")).toBeNull();
    rerender(<CanvasResolutionBoundary requestedDpr={0.5}>{content}</CanvasResolutionBoundary>);
    expect(screen.getByLabelText("Applied DPR").textContent).toBe("0.5");

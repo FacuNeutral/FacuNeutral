@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="32" height="54" viewBox="0 0 32 54">
+   <defs>
+      <g id="cube" fill="#fff">
+         <path d="M0 -18L16 -9 0 0 -16 -9Z" fill-opacity=".042"/>
+         <path d="M-16 -9L0 0V18L-16 9Z" fill-opacity=".012"/>
+         <path d="M16 -9L0 0V18L16 9Z" fill-opacity=".027"/>
+      </g>
+   </defs>
+   <use href="#cube" x="16" y="18"/>
+   <use href="#cube" y="-9"/>
+   <use href="#cube" x="32" y="-9"/>
+   <use href="#cube" y="45"/>
+   <use href="#cube" x="32" y="45"/>
+</svg>
