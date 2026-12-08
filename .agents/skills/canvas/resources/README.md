@@ -23,7 +23,9 @@ General testing settings live in the lab/sandbox header menu "⚙ Configuración
 
 `src/pages/CanvasPage.tsx` (route `/`) uses `VITE_PRODUCTION` (case-insensitive `true`; `.env.example` defaults to `FALSE`). With `TRUE`, it opens **Simulador de entorno**: the saved farm fills the viewport without section navigation, editing, FPS, debugging or page-explorer tools. Restart Vite after changing the variable. The landing remains at `/landing`.
 
-Outside production, `ui/CanvasSectionMenu.tsx` provides colored circular section buttons: **Diseñador de entorno**, farm editor, object sandbox, Model Test Lab, debugging and **Editor de animaciones**. `localStorage` key `poultry-track:canvas-section` remembers the development section; a fresh visit opens the designer. A `labModel` query parameter opens the 3D lab; `portraitLab` opens the raster portrait editor for automated checks. The sandbox mounts with `standalone`, bypassing its legacy saved mode. `VITE_CANVAS_SANDBOX` no longer selects the root view.
+Outside production, `ui/CanvasSectionMenu.tsx` provides the designer, app preview, farm editor, object sandbox, Model Test Lab, debugging and animation editor. Press **Ctrl + Alt + A** three times in succession to enable admin mode and reveal the section toolbar and the designer's preview toggle. Repeat the shortcut three times to disable admin mode. A gap of more than one second interrupts the sequence. Admin mode starts off after each reload.
+
+The `poultry-track:canvas-section` local storage key remembers the development section. A fresh visit opens the designer. A `labModel` query parameter opens the 3D lab, while `portraitLab` opens the raster portrait editor for automated checks. The sandbox mounts with `standalone`, bypassing its legacy saved mode. `VITE_CANVAS_SANDBOX` no longer selects the root view.
 
 ## Quick Development Controls
 
@@ -53,7 +55,7 @@ Edit `data/environment-story.json` to change the designer's text and flow. It is
 
 `ui/EnvironmentWeatherCard.tsx` (styles in `ui/environment-weather-card.css`) displays the simulated hour and weather from the active control profile in the upper-right corner of the scene workspace. Its translucent black surface uses a yellow upper border and illustrations for sunny days, pink at dawn, warm peach at sunset, muted blue for cloudy or wet weather, and violet at night. SVG sun, moon and clouds move gently; stars twinkle, rain falls and a lightning bolt appears intermittently during rainy weather. Reduced-motion preferences disable these animations. The card labels the environment as simulated and does not invent temperature readings.
 
-Camera controls (fullscreen, zoom and reset) sit in the lower-right corner of the scene workspace, beside the tools panel when expanded. Minimizing that panel moves the weather card and camera controls to the screen edge and arranges the section buttons horizontally beside the camera controls. Responsive layouts place scenario navigation below the weather card and keep the dialogue above the lower controls.
+The app toolbar places the minimize button first, followed by the phone/tablet switch and the automatic guide toggle. The open book is crossed out when the guide is off. Opening and minimizing the app slides the toolbar behind the preview between its upper and lower positions. Camera controls sit near the bottom of the scene workspace. Responsive layouts place scenario navigation below the weather card and keep the dialogue above the lower controls.
 
 | Field | Purpose |
 | --- | --- |

@@ -21,7 +21,7 @@ export function isPlainKey(event: KeyboardEvent) {
    return !event.isComposing && !event.ctrlKey && !event.altKey && !event.shiftKey && !event.metaKey;
 }
 
-function matchesShortcut(event: KeyboardEvent, keys: ShortcutKeys) {
+export function matchesShortcut(event: KeyboardEvent, keys: ShortcutKeys) {
    const key = keys[keys.length - 1];
    const fallbackKey = /^Key[A-Z]$/.test(event.code) ? event.code.slice(3) : event.code;
    const eventKey = !event.key || event.key === "Unidentified" ? fallbackKey : event.key;

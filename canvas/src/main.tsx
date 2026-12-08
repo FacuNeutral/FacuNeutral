@@ -10,6 +10,7 @@ import { resolvePortfolioView } from "./application/canvas/data/portfolioProject
 import QuickRenderControls, { QuickRenderControlsTarget } from "./application/canvas/ui/QuickRenderControls";
 import "./styles/index.css";
 import { loadAppearanceSettings } from "./application/canvas/state/appearanceSettings";
+import { useAdminModeShortcut } from "./zustand/adminMode";
 
 void initializeCanvasCache();
 // eslint-disable-next-line react-refresh/only-export-components -- Entry point owns the lazy application mount.
@@ -17,6 +18,7 @@ const App = lazy(async () => { await loadAppearanceSettings(); return import("./
 
 // eslint-disable-next-line react-refresh/only-export-components -- Startup controls must mount before App imports.
 function CanvasApplication() {
+   useAdminModeShortcut();
    const { pathname, search } = useLocation();
    const [target, setTarget] = useState<HTMLDivElement | null>(null);
    const showControls = pathname === "/" &&

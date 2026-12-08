@@ -36,8 +36,9 @@ async function checkScenario({ scenario, size }) {
       const root = page.locator(".farm-dashboard");
       const guide = root.locator(".farm-tour-overlay");
       const content = root.locator("[data-tour-page]");
-      const toggle = root.locator("[data-tour-toggle]");
+      const toggle = page.getByRole("button", { name: "Guía automática" });
       await root.waitFor();
+      assert.equal(await root.locator("[data-tour-toggle]").count(), 0);
       if (size === "tablet") await page.getByRole("button", { name: "Cambiar a tablet" }).click();
       assert.ok(await root.evaluate((node, tablet) => tablet ? node.clientWidth > 650 : node.clientWidth < 430, size === "tablet"));
 

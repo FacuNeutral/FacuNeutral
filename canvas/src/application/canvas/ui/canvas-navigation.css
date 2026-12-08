@@ -634,7 +634,7 @@
       border-inline-end: 1px solid var(--navigation-border);
       scrollbar-width: thin;
    }
-   .canvas-project-nav:is(:hover, :focus-within, [data-expanded="true"]) {
+   .canvas-project-nav:is(:hover, :has(:focus-visible), [data-expanded="true"]) {
       --portfolio-current-width: 244px;
       --portfolio-label-opacity: 1;
       box-shadow: 12px 0 28px #0006;

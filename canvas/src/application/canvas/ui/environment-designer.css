@@ -631,21 +631,26 @@
 .app-preview.app-preview { height: 100%; margin-top: 0; }
 
 /* Keep the desktop toolbar and device aligned to the capped scene. */
-.story-view-tools {
+.environment-designer {
  --story-view-tools-right: max(var(--story-workspace-inset), calc(var(--story-scene-right) + var(--overlay-gap)));
- position: absolute; z-index: 35; bottom: var(--overlay-gap);
+ --story-control-bottom: var(--overlay-gap);
+}
+.story-control-rail { display: contents; }
+.story-view-tools,
+.environment-designer[data-app-minimized="true"] .story-control-rail {
+ position: absolute; z-index: 62; bottom: var(--story-control-bottom);
  right: max(var(--story-view-tools-right), var(--story-control-edge));
  display: grid; gap: 10px;
 }
+.environment-designer[data-app-minimized="true"] .story-view-tools { position: static; }
 .story-render-tools:empty { display: none; }
 .environment-designer .story-view-tools .story-camera-tools { position: relative; inset: auto; }
-.environment-designer:has(.story-app-backdrop[data-open="true"]) .story-view-tools { z-index: 62; }
 .environment-designer:has(.story-app-backdrop[data-open="true"]) .story-view-tools .story-camera-tools { visibility: hidden; }
 .environment-designer[data-desktop-device-preview="true"] {
  --app-offset: calc(var(--story-scene-right) + var(--overlay-gap));
  --story-device-bottom: calc(var(--overlay-gap) + 12px);
  --story-device-max-height: 844px;
- --story-device-height: min(var(--story-device-max-height), calc(100% - var(--overlay-gap) * 2 - 12px));
+ --story-device-height: min(var(--story-device-max-height), calc(100% - var(--overlay-gap) * 2 - 12px - var(--device-height-inset, 0px)));
 }
 .environment-designer[data-desktop-device-preview="true"][data-app-size="tablet"] {
  --story-device-max-height: 1024px;
@@ -676,7 +681,7 @@
  inset: var(--overlay-gap) calc(var(--story-scene-right) + var(--overlay-gap)) auto auto;
  height: var(--story-menu-height); transform: none;
 }
-.environment-designer[data-desktop-device-preview="true"] .story-view-tools { --story-view-tools-right: calc(var(--story-scene-right) + var(--overlay-gap)); }
+.environment-designer[data-desktop-device-preview="true"] { --story-view-tools-right: calc(var(--story-scene-right) + var(--overlay-gap)); }
 .environment-designer[data-desktop-device-preview="true"][data-app-minimized="false"] .story-view-tools {
  --story-view-tools-right: max(calc(var(--story-scene-right) + var(--overlay-gap)), calc(var(--app-offset) + var(--app-preview-width) + 12px));
  bottom: var(--story-device-bottom);
@@ -705,21 +710,25 @@
  .environment-designer[data-device-preview="true"][data-app-minimized="true"] .sensor-introduction { top: 206px; }
 }
 
-/* Keep the app and render controls together beside the preview. */
+/* Keep room for the app controls beside the device. */
 .environment-designer {
  --app-tools-gutter: 54px;
- --app-present-width: min(var(--app-preview-width), calc(100cqw - var(--overlay-gap) * 2 - var(--app-tools-gutter)));
+ --app-present-width: min(var(--app-preview-width), calc(100cqw - var(--overlay-gap) * 2 - var(--app-tools-gutter) - var(--device-width-inset, 0px)));
  --app-present-right: var(--app-offset);
  --app-tools-right: calc(var(--app-present-right) + var(--app-present-width) + 12px);
 }
 .story-side-tools {
- --story-side-tools-right: var(--app-tools-right);
- position: absolute; z-index: 63; top: var(--overlay-gap); right: var(--story-side-tools-right);
- display: grid; gap: 10px;
+ position: absolute; z-index: 63; top: var(--overlay-gap); right: var(--app-tools-right);
 }
-.environment-designer[data-app-minimized="true"] .story-side-tools { --story-side-tools-right: max(var(--app-offset), var(--overlay-gap)); }
-.story-render-tools { position: relative; right: max(0px, calc(var(--story-control-edge) - var(--story-side-tools-right))); }
-.story-render-tools .quick-render-controls[data-docked="true"] .quick-render-options { top: 0; bottom: auto; }
+.environment-designer[data-app-minimized="true"] .story-side-tools {
+ position: static;
+}
+.story-side-tools[hidden] { display: none; }
+.environment-designer:has(.device-preview[data-phase="enter"]) .story-side-tools:not([data-sliding-controls]) {
+ visibility: hidden;
+}
+.story-side-tools[data-sliding-controls] { pointer-events: none; }
+.story-render-tools .quick-render-controls[data-docked="true"] .quick-render-options { bottom: 0; top: auto; }
 .environment-designer[data-device-preview="false"][data-app-layout="overlay"] {
  --app-present-right: max(var(--overlay-gap), calc((100cqw - var(--app-present-width) - var(--app-tools-gutter)) / 2));
 }
@@ -740,8 +749,15 @@
 .environment-designer[data-device-preview="true"][data-desktop-device-preview="false"][data-app-minimized="false"] .story-view-tools {
  --story-view-tools-right: var(--app-tools-right);
 }
-.environment-designer[data-device-preview="true"][data-desktop-device-preview="true"] .story-side-tools {
+.environment-designer[data-device-preview="true"][data-desktop-device-preview="true"][data-app-minimized="false"] .story-side-tools {
  top: calc(100% - var(--story-device-bottom) - var(--story-device-height));
+}
+.environment-designer[data-device-preview="true"][data-desktop-device-preview="false"][data-app-minimized="false"] .story-side-tools {
+ top: max(var(--overlay-gap), calc(var(--device-height-inset, 0px) + var(--overlay-gap)));
+}
+.environment-designer[data-app-minimized] .story-control-rail:has([data-sliding-controls]),
+.environment-designer[data-app-minimized] [data-sliding-controls] {
+ z-index: 29;
 }
 .environment-designer .story-view-tools .story-camera-tools {
  min-height: 0;
@@ -802,7 +818,6 @@
 }
 .canvas-section-menu button:is(:hover, :focus-visible) span { display: block; }
 .canvas-section-menu button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
-.canvas-page-content:has(.environment-designer[data-device-preview="true"]) > .canvas-section-menu { display: none; }
 @container (max-width: 880px) {
  .canvas-page-content:has(> .canvas-section-menu):not(:has(.environment-designer[data-device-preview="true"])) > .canvas-workspace {
   margin-top: 46px; height: calc(100% - 46px);
@@ -850,8 +865,8 @@
 }
 @container (max-width: 315px) {
  .environment-designer[data-hud-layout="compact"] .story-hud { right: 0; }
- .environment-designer .story-view-tools {
-  bottom: calc(var(--story-dialogue-height, 130px) + var(--overlay-gap) * 2 + 60px);
+ .environment-designer {
+  --story-control-bottom: calc(var(--story-dialogue-height, 130px) + var(--overlay-gap) * 2 + 60px);
  }
 }
 @container story-viewport (max-width: 315px) {

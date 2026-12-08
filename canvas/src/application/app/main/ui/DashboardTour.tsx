@@ -1,6 +1,5 @@
 import { useId, useLayoutEffect, useRef, useState, type RefObject } from "react";
-import { createPortal } from "react-dom";
-import { Hand, PointerOff } from "lucide-react";
+import { useAutomaticGuide } from "../data/automaticGuide";
 import { dashboardTour, tourTiming, type TourEvent } from "../config/dashboardTour";
 import type { DashboardScenario } from "../config/dashboard";
 import farmerHands from "@/assets/images/chat/farmer-guide-hands.webp";
@@ -10,7 +9,6 @@ import "../styles/dashboard-tour.css";
 type Point = { x: number; y: number };
 type Pose = "point" | "press";
 type Status = "playing" | "waiting" | "disabled" | "complete" | "unavailable";
-const preferenceKey = "poultry-track:automatic-guide";
 const sensorTargets = new Map([
    ["internet", "nav-settings"],
    ["supplies", "area-supplies"],
@@ -27,7 +25,6 @@ interface Props {
    step: string;
    visible: boolean;
    scroll: RefObject<HTMLDivElement>;
-   toggleHost: HTMLDivElement | null;
    readSceneSeconds?: () => number | undefined;
    readSceneEvent?: (event: TourEvent) => boolean | undefined;
 }
@@ -55,7 +52,7 @@ function frameLoop(signal: AbortSignal, update: (now: number) => boolean) {
    });
 }
 
-export default function DashboardTour({ scenario, step, visible, scroll, toggleHost, readSceneSeconds, readSceneEvent }: Props) {
+export default function DashboardTour({ scenario, step, visible, scroll, readSceneSeconds, readSceneEvent }: Props) {
    const overlay = useRef<HTMLDivElement>(null);
    const hand = useRef<HTMLDivElement>(null);
    const outline = useRef<SVGGElement>(null);
@@ -68,10 +65,7 @@ export default function DashboardTour({ scenario, step, visible, scroll, toggleH
    const clock = useRef(readSceneSeconds);
    const events = useRef(readSceneEvent);
    const gradient = useId();
-   const [enabled, setEnabled] = useState(() => {
-      try { return localStorage.getItem(preferenceKey) !== "off"; }
-      catch { return true; }
-   });
+   const enabled = useAutomaticGuide(state => state.enabled);
    const [status, setStatus] = useState<Status>("playing");
    const plan = dashboardTour(scenario, step);
    const planned = !!plan;
@@ -559,13 +553,7 @@ export default function DashboardTour({ scenario, step, visible, scroll, toggleH
    if (!planned) return null;
    const handVariant = scenario === "system" ? "system" : "farmer";
    const hands = handVariant === "system" ? systemHands : farmerHands;
-   const label = enabled ? "Desactivar guía automática" : "Activar guía automática";
-   return <>
-      {toggleHost && createPortal(<button type="button" data-tour-toggle className="farm-tour-toggle" title={label}
-         aria-label="Guía automática" aria-pressed={enabled} onClick={() => {
-            try { localStorage.setItem(preferenceKey, enabled ? "off" : "on"); } catch { /* Preferences are optional. */ }
-            setEnabled(!enabled);
-         }}>{enabled ? <Hand size={16} /> : <PointerOff size={16} />}</button>, toggleHost)}
+   return (
       <div className="farm-tour-overlay" ref={overlay} aria-hidden="true" data-active={visible && enabled ? undefined : "false"}
          data-status={enabled ? status : "disabled"} data-tour-stage={`${scenario}/${step}`}>
          <svg className="farm-tour-ink">
@@ -576,5 +564,5 @@ export default function DashboardTour({ scenario, step, visible, scroll, toggleH
             {(["point", "press"] as const).map(pose => <span key={pose} data-pose={pose}><img src={hands} alt="" /></span>)}
          </div>
       </div>
-   </>;
+   );
 }

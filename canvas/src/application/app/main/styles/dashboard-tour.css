@@ -1,22 +1,5 @@
 .farm-dashboard { position: relative; }
 
-.farm-header-actions .farm-tour-toggle {
-   order: -1;
-   flex: none;
-   width: 33px;
-   height: 33px;
-   padding: 0;
-   border: 1px solid #ffffff36;
-   border-radius: 50%;
-   color: #fff;
-   background: #151c19aa;
-}
-.farm-tour-toggle svg { pointer-events: none; }
-.farm-header-actions .farm-tour-toggle[aria-pressed="false"] { opacity: .62; }
-@container (max-width: 360px) {
-   .farm-header-actions:has(.farm-tour-toggle) { gap: 6px; }
-}
-
 .farm-tour-overlay {
    position: absolute;
    z-index: 14;

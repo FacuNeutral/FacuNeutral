@@ -13,6 +13,7 @@ import PortfolioNavigation from "@/application/canvas/ui/PortfolioNavigation";
 import PortfolioOverview from "@/application/canvas/ui/PortfolioOverview";
 import { resolvePortfolioView } from "@/application/canvas/data/portfolioProjects";
 import { useEditorStore } from "@/zustand/editor/editor.store";
+import { useAdminMode } from "@/zustand/adminMode";
 import PersistentCanvasProvider from "@/application/canvas/core/PersistentCanvasProvider";
 import { PersistentViewportContext } from "@/application/canvas/core/persistentViewportContext";
 import { useQuickRenderSettings } from "@/application/canvas/state/quickRenderSettings";
@@ -30,6 +31,7 @@ export default function CanvasPage() {
    const destination = params.get("portfolio");
    const { project, section: projectSection, isSimulation } = resolvePortfolioView(params);
    const no3D = useQuickRenderSettings(state => state.sceneMode === "off");
+   const adminMode = useAdminMode(state => state.enabled);
    const [autoZoom, setAutoZoom] = useState(false);
    const [pageZoom, setPageZoom] = useState(1);
    useLayoutEffect(() => {
@@ -88,7 +90,7 @@ export default function CanvasPage() {
                   </PersistentCanvasProvider>}
                </CanvasDebugSettingsProvider></Suspense>
             </div>}
-            {isSimulation && !IS_PRODUCTION && <CanvasSectionMenu section={section === "editor" && !editing ? "designer" : section} onChange={changeSection} />}
+            {isSimulation && !IS_PRODUCTION && adminMode && <CanvasSectionMenu section={section === "editor" && !editing ? "designer" : section} onChange={changeSection} />}
          </div>
       </main>
    );

@@ -182,7 +182,6 @@ export default function FarmDashboard({ snapshot, telemetry, scenario, step, vis
    const id = useId();
    const content = useRef<HTMLDivElement>(null);
    const root = useRef<HTMLElement>(null);
-   const [tourToggleHost, setTourToggleHost] = useState<HTMLDivElement>(null);
    const scrollIndicator = useRef<HTMLSpanElement>(null);
    useLayoutEffect(() => {
       const scroll = content.current;
@@ -392,7 +391,7 @@ export default function FarmDashboard({ snapshot, telemetry, scenario, step, vis
          </div>
          <span className="farm-header-gradient" key={`${weatherTone}:${weatherCondition}:${headerWind}`} aria-hidden="true" />
          {headerWeather}
-         <div className="farm-header-actions" ref={setTourToggleHost}>
+         <div className="farm-header-actions">
             <button type="button" className="farm-notifications" data-tour-target="header-alerts" data-tour-click="true" data-severity={unreadAlerts.length ? urgentAlert?.severity ?? "info" : undefined} aria-label={`Notificaciones${unreadAlerts.length ? `: ${unreadAlerts.length} sin leer` : ""}`} aria-current={page === "alerts" ? "page" : undefined} onClick={() => openAlerts()}>
                <Bell size={21} aria-hidden="true" />
                {unreadAlerts.length > 0 && <>{urgentAlert && <span className="farm-profile-trail" aria-hidden="true" />}<span className="farm-notification-count" aria-hidden="true"><LiveValue value={unreadAlerts.length > 9 ? "+9" : unreadAlerts.length} /></span></>}
@@ -490,7 +489,7 @@ export default function FarmDashboard({ snapshot, telemetry, scenario, step, vis
          </div>
          <span className="farm-scroll-indicator" ref={scrollIndicator} aria-hidden="true" />
       </div>
-      <DashboardTour scenario={scenario} step={step} visible={visible} scroll={content} toggleHost={tourToggleHost}
+      <DashboardTour scenario={scenario} step={step} visible={visible} scroll={content}
          readSceneSeconds={readTourSeconds} readSceneEvent={readTourEvent} />
    </section>;
 }

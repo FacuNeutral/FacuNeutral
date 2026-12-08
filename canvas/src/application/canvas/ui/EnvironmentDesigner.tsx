@@ -1,6 +1,7 @@
 import { startTransition, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
-import { Eye, EyeOff, Camera, ChevronLeft, ChevronRight, Minus, Plus, House, Smartphone, Tablet, PanelRightOpen, Settings } from "lucide-react";
+import { Eye, EyeOff, Camera, ChevronLeft, ChevronRight, Minus, Plus, House, Smartphone, Tablet, PanelRightOpen, Settings, X } from "lucide-react";
 import { create } from "zustand";
+import { useAdminMode } from "@/zustand/adminMode";
 import { PrimaryButton } from "@/components/ui/primary-button";
 import ScenarioPortrait from "./ScenarioPortrait";
 import { resolveReducedPortrait } from "@/assets/images/chat/farmer-v1/resource";
@@ -10,6 +11,8 @@ import story from "../data/environment-story.json";
 import { lazy, memo, Suspense } from "react";
 import { useQuickRenderSettings } from "../state/quickRenderSettings";
 import DevicePreview from "./DevicePreview";
+import AutomaticGuideButton from "./AutomaticGuideButton";
+import { useSlidingAppControls } from "./useSlidingAppControls";
 import { QuickRenderControlsTarget } from "./QuickRenderControls";
 import EnvironmentWeatherCard from "./EnvironmentWeatherCard";
 import ScenarioControlTools from "./ScenarioControlTools";
@@ -353,6 +356,7 @@ export default function EnvironmentDesigner({ production = false, pageZoom, onAu
    }, [no3D]);
    const appPanelRef = useRef<HTMLElement>(null);
    const appToolsRef = useRef<HTMLDivElement>(null);
+   const controlRailRef = useRef<HTMLDivElement>(null);
    const dialogueRef = useRef<HTMLElement>(null);
    const cameraToolsRef = useRef<HTMLElement>(null);
    const [hostSize, setHostSize] = useState(() => ({ width: window.innerWidth, height: window.innerHeight }));
@@ -508,7 +512,8 @@ export default function EnvironmentDesigner({ production = false, pageZoom, onAu
    }, [automaticAdvance, scenarioId, stepId, step.nextStepId, step.autoAdvance, commitStoryPosition]);
    const [selectedAppView, setAppView] = useState<"dashboard" | "tools">();
    const [appSize, setAppSize] = useState<"mobile" | "tablet">("mobile");
-   const [appMinimizedPreference, setAppMinimized] = useState(false);
+   const [appMinimizedPreference, setAppMinimizedPreference] = useState(false);
+   const adminMode = useAdminMode(state => state.enabled);
    const appSuppressed = hostSize.width < 315;
    const appMinimized = appMinimizedPreference || appSuppressed;
    const [previewPreference, setPreviewPreference] = useState(() => {
@@ -516,6 +521,12 @@ export default function EnvironmentDesigner({ production = false, pageZoom, onAu
    });
    const [leavingPreview, setLeavingPreview] = useState(false);
    const devicePreview = production || previewPreference || leavingPreview;
+   const captureControls = useSlidingAppControls(appMinimized, devicePreview);
+   const setAppMinimized = useCallback((minimized: boolean) => {
+      if (minimized === appMinimizedPreference) return;
+      captureControls(controlRailRef.current);
+      setAppMinimizedPreference(minimized);
+   }, [appMinimizedPreference, captureControls]);
    const togglePreview = () => {
       const next = !previewPreference;
       setPreviewPreference(next);
@@ -596,7 +607,7 @@ export default function EnvironmentDesigner({ production = false, pageZoom, onAu
       const focusable = () => [
          ...Array.from(appToolsRef.current?.querySelectorAll<HTMLElement>(selector) ?? []),
          ...Array.from(panel.querySelectorAll<HTMLElement>(selector)),
-      ].filter(element => element.getClientRects().length > 0);
+      ].filter(element => element.getClientRects().length > 0 && getComputedStyle(element).visibility === "visible");
       focusable()[0]?.focus();
       const onKeyDown = (event: KeyboardEvent) => {
          if (event.defaultPrevented) return;
@@ -622,7 +633,7 @@ export default function EnvironmentDesigner({ production = false, pageZoom, onAu
             if (previousFocus?.isConnected && !previousFocus.closest("[inert]")) previousFocus.focus();
          });
       };
-   }, [overlayOpen, showResolutionPrompt]);
+   }, [overlayOpen, showResolutionPrompt, setAppMinimized]);
    const previousHudProfile = useRef(controlProfile);
    useEffect(() => {
       if (previousHudProfile.current === controlProfile) return;
@@ -683,7 +694,7 @@ export default function EnvironmentDesigner({ production = false, pageZoom, onAu
       : continuesScenario ? ui.nextLabel : destinationLabel;
    const progress = loading ? Math.max(0, Math.min(100, loadingSnapshot.progress)) : 100;
    const fallbackSky = skyGradientColors(resolveTimeOfDay(portraitSettings.hour).sky, weatherSettings(portraitSettings.weather));
-   const previewToggleLabel = previewPreference ? "Editar app" : "Preview final 3D";
+   const previewToggleLabel = previewPreference ? "Editar app" : "Preview de la app";
    const sizeLabel = appSize === "mobile" ? "Cambiar a tablet" : "Cambiar a celular";
    const visibilityLabel = appMinimized ? restoreAppLabel : minimizeAppLabel;
    const appViewLabel = showDashboard ? "Ajustes de escenario" : "Volver a la app";
@@ -694,19 +705,21 @@ export default function EnvironmentDesigner({ production = false, pageZoom, onAu
    return <div ref={hostRef} className="environment-designer" data-device-preview={devicePreview} data-desktop-device-preview={desktopDevicePreview} data-device-docked={deviceDocked} data-introduction={introduction} data-scenario={scenario.id} data-hud-layout={compactHud ? "compact" : "regular"} data-loading={loading} data-app-size={appSize} data-app-layout={appOverlay ? "overlay" : "docked"} data-app-minimized={appMinimized} style={{ "--app-preview-width": `${appWidth}px`, "--story-hud-inset": `${hudInset}px`, "--story-scene-left": `${sceneLeft}px`, "--story-scene-right": `${sceneRight}px`, "--story-canvas-gutter": `${Math.max(0, (sceneWidth - MAX_CANVAS_WIDTH) / 2)}px`, "--story-sky": `linear-gradient(in srgb, ${fallbackSky.join(", ")})` } as CSSProperties}>
       {!showResolutionPrompt && <ScenarioPointer pageZoom={pageZoom} />}
       <div className="story-content" inert={showResolutionPrompt}>
-      <div className="story-side-tools">
-         <div ref={appToolsRef} className="story-app-tools canvas-control-stack" role="group" aria-label="Controles de la app" hidden={appSuppressed}>
-            {!production && <button type="button" aria-label={previewToggleLabel} title={previewToggleLabel} aria-pressed={previewPreference} onClick={togglePreview}>{previewPreference ? <EyeOff size={18} /> : <Eye size={18} />}</button>}
+      <div className="story-control-rail" ref={controlRailRef}>
+      <div className="story-side-tools" data-app-control-group="app" hidden={appSuppressed}>
+         <div ref={appToolsRef} className="story-app-tools canvas-control-stack" role="group" aria-label="Controles de la app">
+            <button type="button" aria-label={visibilityLabel} title={visibilityLabel} aria-expanded={!appMinimized} aria-controls={devicePreview ? deviceContentId : "story-app-content"} onClick={() => setAppMinimized(!appMinimized)}>{appMinimized ? <PanelRightOpen size={18} /> : <X size={18} />}</button>
             <button type="button" aria-label={sizeLabel} title={sizeLabel} onClick={() => setAppSize(appSize === "mobile" ? "tablet" : "mobile")}>{appSize === "mobile" ? <Tablet size={18} /> : <Smartphone size={18} />}</button>
+            {showDashboard && <AutomaticGuideButton />}
+            {!production && adminMode && <button type="button" aria-label={previewToggleLabel} title={previewToggleLabel} aria-pressed={previewPreference} onClick={togglePreview}>{previewPreference ? <EyeOff size={18} /> : <Eye size={18} />}</button>}
             {!production && !devicePreview && !appMinimized && <button type="button" aria-label={appViewLabel} title={appViewLabel} aria-pressed={!showDashboard} onClick={() => {
                setAppView(showDashboard ? "tools" : "dashboard");
                if (!showDashboard && dashboardScenario && controlProfile !== dashboardScenario) useScenarioControls.getState().select(dashboardScenario);
             }}><Settings size={18} /></button>}
-            <button type="button" aria-label={visibilityLabel} title={visibilityLabel} aria-expanded={!appMinimized} aria-controls={devicePreview ? deviceContentId : "story-app-content"} onClick={() => setAppMinimized(!appMinimized)}>{appMinimized ? <PanelRightOpen size={18} /> : <Minus size={18} />}</button>
          </div>
-         {!production && <div className="story-render-tools" ref={setRenderControlsTarget} />}
       </div>
-      <div className="story-view-tools">
+      <div className="story-view-tools" data-app-control-group="view">
+      {!production && <div className="story-render-tools" ref={setRenderControlsTarget} />}
       <nav ref={cameraToolsRef} className="story-camera-tools canvas-control-stack" aria-label={ui.viewControls.label} inert={loading || overlayOpen} aria-hidden={loading || overlayOpen}>
          {loading && <MenuSkeleton layout="column" />}
          <button disabled={cameraControlsDisabled} aria-label={ui.viewControls.zoomIn} title={ui.viewControls.zoomIn} onClick={() => { if (cameraLocked) showCameraHint(); viewControls.current?.zoom(1.2); }}><Plus size={26} /></button>
@@ -714,6 +727,7 @@ export default function EnvironmentDesigner({ production = false, pageZoom, onAu
          <button disabled={cameraControlsDisabled} aria-label={ui.viewControls.reset} title={ui.viewControls.reset} onClick={() => { if (cameraLocked) showCameraHint(); viewControls.current?.reset(); }}><House size={22} /></button>
          <button className="story-camera-mode" data-hint={cameraRestoreHint} disabled={cameraControlsDisabled} aria-label={cameraAutomatic ? "Cámara automática: cambiar a manual" : "Cámara manual: volver a automática"} aria-pressed={cameraAutomatic} title={cameraAutomatic ? "Cámara automática · cambiar a manual" : "Cámara manual · volver a automática"} onClick={() => { setCameraAutomatic(value => !value); setCameraRestoreHint(false); hideCameraHint(); }}><Camera size={22} aria-hidden="true" /></button>
       </nav>
+      </div>
       </div>
       <div className="story-workspace" inert={overlayOpen} aria-busy={loading}>
       <div ref={sceneArea} className="story-scene">
@@ -772,7 +786,7 @@ export default function EnvironmentDesigner({ production = false, pageZoom, onAu
       </div>
       </div>
       <div className="story-app-backdrop" data-open={overlayOpen} aria-hidden="true" onClick={() => setAppMinimized(true)} />
-      {devicePreview && <DevicePreview render3D={canStartScene || sceneRequested} contentId={deviceContentId} size={appSize} minimized={appMinimized} onHidden={leavingPreview ? () => { setLeavingPreview(false); setAppMinimized(false); } : undefined} environment={portraitSettings} sceneKey={`${scenarioId}:${stepId}`}>
+      {devicePreview && <DevicePreview contentId={deviceContentId} size={appSize} minimized={appMinimized} onHidden={leavingPreview ? () => { setLeavingPreview(false); setAppMinimized(false); } : undefined} environment={portraitSettings} sceneKey={`${scenarioId}:${stepId}`}>
          {dashboardScenario && <FarmDashboardBridge scenario={dashboardScenario} step={stepId} previewOnly={no3D} visible={appVisible}
             cameraLighting={portraitSettings} onAdvance={step.nextStepId ? advance : undefined} />}
       </DevicePreview>}

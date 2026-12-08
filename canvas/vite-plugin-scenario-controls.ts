@@ -5,6 +5,8 @@ import { controlsDatabaseSchema } from "./src/application/canvas/data/scenarioCo
 
 /** Small, validated JSON database, separate from authored farm geometry. */
 export default function scenarioControlsPlugin(file = path.resolve(import.meta.dirname, "src/application/canvas/data/scneraies.json")): Plugin {
+   const databaseFile = path.resolve(file);
+   const temporaryFile = `${databaseFile}.tmp`;
    let queue = Promise.resolve();
    const middleware: Connect.NextHandleFunction = (req, res, next) => {
       if (req.url?.split("?")[0] !== "/api/scneraies") return next();
@@ -12,7 +14,7 @@ export default function scenarioControlsPlugin(file = path.resolve(import.meta.d
          res.setHeader("Content-Type", "application/json");
          res.setHeader("Cache-Control", "no-store");
          if (req.method === "GET") {
-            res.end(JSON.stringify(controlsDatabaseSchema.parse(JSON.parse(await readFile(file, "utf8")))));
+            res.end(JSON.stringify(controlsDatabaseSchema.parse(JSON.parse(await readFile(databaseFile, "utf8")))));
             return;
          }
          if (req.method !== "PUT") { res.statusCode = 405; res.end('{"error":"Method not allowed"}'); return; }
@@ -25,8 +27,8 @@ export default function scenarioControlsPlugin(file = path.resolve(import.meta.d
             if (body.length > 32_000) throw new Error("Controls exceed size limit");
          }
          const database = controlsDatabaseSchema.parse(JSON.parse(body));
-         await writeFile(`${file}.tmp`, JSON.stringify(database, null, 2) + "\n");
-         await rename(`${file}.tmp`, file);
+         await writeFile(temporaryFile, JSON.stringify(database, null, 2) + "\n");
+         await rename(temporaryFile, databaseFile);
          res.end('{"ok":true}');
       };
       queue = queue.then(run).catch(error => {
@@ -35,7 +37,11 @@ export default function scenarioControlsPlugin(file = path.resolve(import.meta.d
       });
    };
    return { name: "scenario-controls",
-      handleHotUpdate(ctx) { if (path.resolve(ctx.file) === file) return []; },
+      // An atomic save can appear as a deletion and creation instead of a change.
+      hotUpdate({ file }) {
+         const changedFile = path.resolve(file);
+         if (changedFile === databaseFile || changedFile === temporaryFile) return [];
+      },
       configureServer(server) { server.middlewares.use(middleware); },
       configurePreviewServer(server) { server.middlewares.use(middleware); },
    };
