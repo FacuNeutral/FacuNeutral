@@ -317,11 +317,8 @@
    gap: 7.2px;
    padding-inline: 12px;
    border-inline-start: 1px solid var(--navigation-border);
-   color: var(--navigation-muted);
    font-size: var(--search-label-size);
 }
-.canvas-search-filter-toggle:is(:hover, [aria-expanded="true"]) { background: #ffffff14; color: var(--navigation-text); }
-.canvas-search-filter-toggle[data-active="true"] { background: #b8e7d626; color: #dcfff0; }
 .canvas-search-submit {
    display: grid;
    place-items: center;
@@ -330,9 +327,13 @@
    border-inline-start: 1px solid var(--navigation-border);
    --search-submit-radius: calc(var(--keyboard-focus-border-radius) - var(--keyboard-focus-border-width));
    border-radius: 0 var(--search-submit-radius) var(--search-submit-radius) 0;
-   background: #ffffff09;
 }
-.canvas-search-submit:hover { background: #ffffff19; }
+.canvas-search-filter-toggle, .canvas-search-submit { color: var(--navigation-muted); }
+.canvas-search-filter-toggle:is(:hover, [aria-expanded="true"]), .canvas-search-submit:hover {
+   background: #ffffff14;
+   color: var(--navigation-text);
+}
+.canvas-search-filter-toggle[data-active="true"] { background: #b8e7d626; color: #dcfff0; }
 .canvas-search-tag button svg, .canvas-search-clear svg { width: 15.6px; height: 15.6px; }
 .canvas-search-filter-toggle svg { width: 19.2px; height: 19.2px; }
 .canvas-search-submit svg { width: 22.8px; height: 22.8px; }
@@ -564,22 +565,20 @@
 .canvas-project-catalog a { justify-content: start; padding-inline: 12px; }
 .canvas-portfolio-icon { flex: none; }
 
-:is(.canvas-portfolio-icon, .canvas-project-landscape, .portfolio-gallery-art) {
+.canvas-project-catalog :is(.canvas-portfolio-icon, .canvas-project-landscape), .portfolio-gallery-art {
    filter: grayscale(var(--navigation-logo-grayscale, 1));
 }
 .canvas-project-catalog a:is([aria-current="page"], :focus-visible),
 .canvas-project-group[data-current="true"] > .canvas-project-parent,
-.canvas-search-result:is([data-current="true"], :focus-visible),
-.canvas-search-tag,
 .portfolio-gallery-card:focus-visible { --navigation-logo-grayscale: 0; }
 @media (hover: hover) {
-   :is(.canvas-project-catalog a, .canvas-search-result, .portfolio-gallery-card):hover {
+   :is(.canvas-project-catalog a, .portfolio-gallery-card):hover {
       --navigation-logo-grayscale: 0;
    }
 }
 .canvas-portfolio-icon-shine { display: none; clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); }
 @media (prefers-reduced-motion: no-preference) {
-   :is(.canvas-portfolio-icon, .canvas-project-landscape, .portfolio-gallery-art) {
+   .canvas-project-catalog :is(.canvas-portfolio-icon, .canvas-project-landscape), .portfolio-gallery-art {
       transition: filter 200ms ease;
    }
    .canvas-project-catalog [aria-current="page"] .canvas-portfolio-icon-shine { display: block; }

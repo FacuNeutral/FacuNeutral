@@ -398,7 +398,7 @@ export default function PortfolioNavigation({ section, project, onSimulation }: 
                   <SlidersHorizontal size={16} aria-hidden="true" />
                   <span>Filtros</span>
                </button>
-               <button type="submit" className="canvas-search-submit" aria-label="Buscar"><Search size={19} aria-hidden="true" /></button>
+               <button type="submit" className="canvas-search-submit" aria-label="Buscar"><Search size={19} strokeWidth={1.7} aria-hidden="true" /></button>
                <svg className="keyboard-focus-trail-border" aria-hidden="true" focusable="false">
                   {searchTrail.map(({ length, opacity }) => <rect key={length} pathLength="100"
                      strokeDasharray={`0 ${100 - length} ${length} 0`} strokeOpacity={opacity} />)}
@@ -425,7 +425,7 @@ export default function PortfolioNavigation({ section, project, onSimulation }: 
                   {resultCount === 0 ? <p className="canvas-search-empty">No se encontraron resultados.</p> :
                      <ul ref={resultsList} aria-label={hasSearchCriteria ? "Resultados de búsqueda" : "Sugerencias de búsqueda"}>
                         {includesOverview && <li><Link className="canvas-search-result" to={portfolioHref(params)}
-                           data-current={!project} aria-current={!project ? "page" : undefined} onClick={event => select(event)}>
+                           aria-current={!project ? "page" : undefined} onClick={event => select(event)}>
                            <PortfolioIcon />
                            <strong>{PORTFOLIO_TITLE}</strong>
                         </Link></li>}
@@ -440,7 +440,6 @@ export default function PortfolioNavigation({ section, project, onSimulation }: 
                               <Link className="canvas-search-result" to={portfolioHref(params, owner.id)}
                                  aria-labelledby={`${resultId}-title`}
                                  aria-describedby={`${resultId}-description ${resultId}-focus`}
-                                 data-current={isActiveProject}
                                  aria-current={isActiveProject && !section ? "page" : undefined}
                                  onClick={event => select(event, owner.id)}>
                                  <ProjectIcon project={owner} />

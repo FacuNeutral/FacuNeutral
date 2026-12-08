@@ -60,7 +60,7 @@ export function useSearchKeyboard({ input, results, open, setOpen }: SearchKeybo
 
       if (event.key === "Home") links[0]?.focus();
       else if (event.key === "End" || (fromInput && event.key === "ArrowUp")) links[links.length - 1]?.focus();
-      else if (event.key === "ArrowDown") links[index + 1]?.focus();
+      else if (event.key === "ArrowDown") (links[index + 1] ?? links[0])?.focus();
       else (index === 0 ? input.current : links[index - 1])?.focus();
    }
 
