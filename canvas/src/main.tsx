@@ -21,9 +21,9 @@ function CanvasApplication() {
    useAdminModeShortcut();
    const { pathname, search } = useLocation();
    const [target, setTarget] = useState<HTMLDivElement | null>(null);
-   const showControls = pathname === "/" &&
-      import.meta.env.VITE_PRODUCTION?.toLowerCase() !== "true" &&
-      resolvePortfolioView(new URLSearchParams(search)).isSimulation;
+   const { isSimulation, project } = resolvePortfolioView(new URLSearchParams(search));
+   const showControls = pathname === "/" && isSimulation && !project?.sample &&
+      import.meta.env.VITE_PRODUCTION?.toLowerCase() !== "true";
    return <QuickRenderControlsTarget.Provider value={setTarget}>
       <Suspense fallback={<main data-canvas-startup className="grid h-dvh place-items-center bg-canvas text-slate-300"><p role="status">Iniciando interfaz…</p></main>}><App /></Suspense>
       {showControls && <QuickRenderControls target={target} />}

@@ -3,15 +3,15 @@
 //* @utility Root canvas sections; VITE_PRODUCTION opens the presentation-only environment simulator.
 
 import { lazy, Suspense, useEffect, useLayoutEffect, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useLocation, useSearchParams } from "react-router-dom";
 import { debugRepository } from "@/application/canvas/development/debug/debugRepository";
 import CanvasDebugSettingsProvider from "@/application/canvas/development/debug/CanvasDebugSettingsProvider";
 import EnvironmentDesigner from "@/application/canvas/ui/EnvironmentDesigner";
 import AppPreview from "@/application/canvas/ui/AppPreview";
 import CanvasSectionMenu, { type CanvasSection } from "@/application/canvas/ui/CanvasSectionMenu";
 import PortfolioNavigation from "@/application/canvas/ui/PortfolioNavigation";
-import PortfolioOverview from "@/application/canvas/ui/PortfolioOverview";
-import { resolvePortfolioView } from "@/application/canvas/data/portfolioProjects";
+import PortfolioOverview, { PortfolioSampleDemo } from "@/application/canvas/ui/PortfolioOverview";
+import { resolvePortfolioView, type PortfolioOverviewSectionId, type PortfolioProject, type PortfolioSection, type PortfolioSectionId } from "@/application/canvas/data/portfolioProjects";
 import { useEditorStore } from "@/zustand/editor/editor.store";
 import { useAdminMode } from "@/zustand/adminMode";
 import PersistentCanvasProvider from "@/application/canvas/core/PersistentCanvasProvider";
@@ -28,8 +28,32 @@ const IS_PRODUCTION = import.meta.env.VITE_PRODUCTION?.toLowerCase() === "true";
 const PortraitAnimationLab = lazy(() => import("@/application/canvas/development/PortraitAnimationLab"));
 export default function CanvasPage() {
    const [params] = useSearchParams();
-   const destination = params.get("portfolio");
-   const { project, section: projectSection, isSimulation } = resolvePortfolioView(params);
+   const { hash } = useLocation();
+   const { project, section, isSimulation } = resolvePortfolioView(params, hash);
+   const [activeSectionId, setActiveSectionId] = useState<PortfolioSectionId>();
+   const [overviewSection, setOverviewSection] = useState<PortfolioOverviewSectionId>("portada");
+
+   if (isSimulation && project) {
+      if (!project.sample) return <CanvasSimulation project={project} demoSection={section} params={params} />;
+      return <main data-portfolio-demo className="canvas-page relative h-dvh w-full overflow-hidden bg-canvas">
+         <PortfolioNavigation project={project} section={section} sidebarOnly />
+         <div className="canvas-page-content">
+            <PortfolioSampleDemo key={project.id} project={project} />
+         </div>
+      </main>;
+   }
+
+   const activeSection = project?.sections.find(entry => entry.id === activeSectionId);
+   return <main data-canvas-page data-portfolio-editorial className="canvas-page relative h-dvh w-full overflow-hidden bg-canvas">
+      <PortfolioNavigation section={activeSection} project={project} overviewSection={overviewSection} />
+      <div className="canvas-page-content">
+         <PortfolioOverview target={section?.id} project={project} params={params}
+            onSectionChange={setActiveSectionId} onOverviewSectionChange={setOverviewSection} />
+      </div>
+   </main>;
+}
+
+function CanvasSimulation({ project, demoSection, params }: { project: PortfolioProject; demoSection?: PortfolioSection; params: URLSearchParams }) {
    const no3D = useQuickRenderSettings(state => state.sceneMode === "off");
    const adminMode = useAdminMode(state => state.enabled);
    const [autoZoom, setAutoZoom] = useState(false);
@@ -47,7 +71,7 @@ export default function CanvasPage() {
       if (new URLSearchParams(window.location.search).has("labModel")) return "lab";
       const requested = new URLSearchParams(window.location.search).get("canvasSection");
       if (["designer", "editor", "sandbox", "lab", "debug", "portraits", "app"].includes(requested)) return requested as CanvasSection;
-      if (!isSimulation || params.has("portfolio")) return "designer";
+      if (params.has("portfolio")) return "designer";
       try {
          const saved = localStorage.getItem("poultry-track:canvas-section");
          if (saved === "editor" || saved === "sandbox" || saved === "lab" || saved === "debug" || saved === "portraits" || saved === "app") return saved;
@@ -70,14 +94,12 @@ export default function CanvasPage() {
       useEditorStore.getState().set({ editing: next === "editor" });
       setSection(next);
    };
-   const openSimulation = () => void changeSection("designer");
    const designerZoom = { pageZoom, onAutoZoom: () => setAutoZoom(true) };
    return (
-      <main data-canvas-page data-canvas-section={section} className="canvas-page relative h-dvh w-full overflow-hidden bg-canvas" style={pageZoom > 1 ? { zoom: pageZoom, height: `${100 / pageZoom}dvh` } : undefined} aria-label={IS_PRODUCTION && isSimulation ? "Simulador de entorno" : undefined}>
-         <PortfolioNavigation section={projectSection} project={project} onSimulation={openSimulation} />
+      <main data-canvas-page data-canvas-section={section} data-portfolio-demo className="canvas-page relative h-dvh w-full overflow-hidden bg-canvas" style={pageZoom > 1 ? { zoom: pageZoom, height: `${100 / pageZoom}dvh` } : undefined} aria-label="Simulador de entorno">
+         <PortfolioNavigation project={project} section={demoSection} sidebarOnly />
          <div className="canvas-page-content">
-            {!isSimulation && <PortfolioOverview key={destination} section={projectSection} project={project} params={params} onSimulation={openSimulation} />}
-            {isSimulation && <div className="canvas-workspace">
+            <div className="canvas-workspace">
                {section === "app" && <AppPreview />}
                <Suspense fallback={<p role="status">Cargando vista…</p>}><CanvasDebugSettingsProvider>
                   {IS_PRODUCTION ? <EnvironmentDesigner production {...designerZoom} /> : <PersistentCanvasProvider renderEnabled={section !== "app"}>
@@ -89,8 +111,8 @@ export default function CanvasPage() {
                      {section === "lab" && (no3D ? <div className="canvas-ui-only">3D desactivado · Actívalo desde Escena para probar modelos.</div> : <PersistentViewportContext.Provider value={null}><ModelTestLab sectionNavigation={false} onSandbox={() => setSection("sandbox")} onEditor={() => setSection("editor")} /></PersistentViewportContext.Provider>)}
                   </PersistentCanvasProvider>}
                </CanvasDebugSettingsProvider></Suspense>
-            </div>}
-            {isSimulation && !IS_PRODUCTION && adminMode && <CanvasSectionMenu section={section === "editor" && !editing ? "designer" : section} onChange={changeSection} />}
+            </div>
+            {!IS_PRODUCTION && adminMode && <CanvasSectionMenu section={section === "editor" && !editing ? "designer" : section} onChange={changeSection} />}
          </div>
       </main>
    );
