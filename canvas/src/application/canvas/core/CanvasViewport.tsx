@@ -14,7 +14,7 @@ import { Canvas as R3FCanvas, useFrame, useThree } from "@react-three/fiber";
 import { OrbitControls, useProgress } from "@react-three/drei";
 import CanvasCaptureBridge from "./CanvasCaptureBridge";
 import { useFarmCameraCapture } from "./canvasCapture";
-import FpsCounter, { FpsShortcut } from "./FpsCounter";
+import FpsCounter from "./FpsCounter";
 import { useFpsVisibility } from "../state/fpsVisibility";
 import ViewportMetrics, { type ViewportSample } from "./ViewportMetrics";
 import { LoadingSession } from "./loadingSession";
@@ -368,7 +368,6 @@ export function CanvasViewportRenderer({ children, background = false, initialZo
    const cameraRef = useRef<OrthographicCamera | null>(null);
    const canvasRef = useRef<HTMLCanvasElement | null>(null);
    const metricsRef = useRef<ViewportSample | null>(null);
-   const metricsVisible = useFpsVisibility(state => state.visible);
    const captureMetrics = useCallback((metrics: ViewportSample) => { metricsRef.current = metrics; }, []);
    const orbitRef = useRef<OrbitControlsImpl | null>(null);
    const cameraReturn = useRef<CameraReturn | null>(null);
@@ -413,12 +412,10 @@ export function CanvasViewportRenderer({ children, background = false, initialZo
    const debug = useCanvasDebug();
    const fullScene = loadingScene;
    const paused = background && prepared;
-   const diagnosticsEnabled = import.meta.env.VITE_PRODUCTION?.toLowerCase() !== "true" && active && showDiagnostics && debugDpr === undefined;
-   const showCounter = diagnosticsEnabled && metricsVisible && prepared && !paused;
+   const showCounter = useFpsVisibility(active && showDiagnostics && debugDpr === undefined && prepared && !paused);
    return (
       <CanvasResolutionBoundary requestedDpr={debugDpr ?? debug?.dpr ?? (loadingScene ? optimizationPolicy(loadingScene.optimization?.mode ?? DEFAULT_OPTIMIZATION.mode).dpr : undefined)}>{dpr => <>
          <LoadingSession inline={inlineLoading} label={loadingLabel} accent={loadingAccent} onProgress={onLoadingProgress} key={sessionId} cacheInput={fullScene ? [fullScene, debug, useTerrainTextureQuality.getState().quality, useTerrainTextureTuning.getState()] : undefined} settings={fullScene?.loading} atmosphere={fullScene?.atmosphere} onComplete={handleLoadingComplete} onFinishing={onLoadingFinishing}>
-         {diagnosticsEnabled && <FpsShortcut />}
          {showCounter && <FpsCounter cameraRef={cameraRef} initialZoom={INITIAL_ZOOM} metricsRef={metricsRef} />}
          <R3FCanvas style={!debug?.hideLoadingInterface && loadingLabel && !prepared ? { visibility: "hidden" } : undefined} frameloop="never" resize={measureUnscaled ? { offsetSize: true } : undefined} onCreated={({ camera, gl }) => { cameraRef.current = camera as OrthographicCamera; canvasRef.current = gl.domElement; }} onPointerMissed={active ? onPointerMissed : undefined} orthographic shadows="percentage" dpr={dpr} gl={createRenderer} camera={INITIAL_CAMERA}>
             <CappedFrameLoop active={active} background={background} prepared={prepared} onFrameRendered={onFrameRendered} />

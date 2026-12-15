@@ -1,12 +1,6 @@
-import { create } from "zustand";
-import { persist } from "zustand/middleware";
+import { useAdminMode } from "@/zustand/adminMode";
 
-export const useFpsVisibility = create<{ visible: boolean; toggle: () => void }>()(
-   persist(
-      set => ({
-         visible: false,
-         toggle: () => set(state => ({ visible: !state.visible })),
-      }),
-      { name: "poultry-track:canvas-fps", partialize: state => ({ visible: state.visible }) },
-   ),
-);
+export function useFpsVisibility(viewportReady: boolean) {
+   const adminMode = useAdminMode(state => state.enabled);
+   return adminMode && viewportReady && import.meta.env.VITE_PRODUCTION?.toLowerCase() !== "true";
+}

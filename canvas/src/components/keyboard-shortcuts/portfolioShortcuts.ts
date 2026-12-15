@@ -6,7 +6,6 @@ const globalShortcut = (id: string, keys: ShortcutKeys, description: string, all
 export const focusSearchShortcut = globalShortcut("focus-search", ["Control", "B"], "Enfocar el buscador");
 export const toggleHelpShortcut = globalShortcut("toggle-help", ["Control", "Alt", "H"], "Abrir o cerrar los atajos", true);
 export const canvasCaptureShortcut = globalShortcut("canvas-capture", ["Control", "Alt", "C"], "Copiar una captura del canvas al portapapeles");
-export const canvasMetricsShortcut = globalShortcut("canvas-metrics", ["Control", "Alt", "R"], "Mostrar u ocultar las métricas del canvas");
 
 const searchEntries: readonly ShortcutHelpEntry[] = [
    { id: "browse-results", alternatives: [["ArrowDown"], ["ArrowUp"]], description: "Recorrer proyectos y subsecciones" },
@@ -20,5 +19,5 @@ const searchEntries: readonly ShortcutHelpEntry[] = [
 export const portfolioShortcutGroups = [
    { title: "Sitio", entries: [focusSearchShortcut, toggleHelpShortcut] },
    { title: "Buscador", entries: searchEntries },
-   { title: "Canvas 3D", entries: [canvasCaptureShortcut, canvasMetricsShortcut], description: "Disponibles cuando el canvas o su panel de métricas están activos." },
+   { title: "Canvas 3D", entries: [canvasCaptureShortcut], description: "Disponible cuando el canvas está activo." },
 ];

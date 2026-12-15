@@ -27,7 +27,7 @@ export default function ReadingHistory({ reading, minute, hours = dashboard.init
    const data = readingHistory(reading, minute, hours, baseline).map((point, index) => ({ ...point, comparison: comparisonData[index]?.value }));
    const discrete = metric === "birds" || metric === "online";
    return <div className="farm-history" ref={container}>
-      <div className="farm-history-heading"><strong>{reading.silo?.name ?? reading.label}</strong><span>{hours === 168 ? "Últimos 7 días" : `Últimas ${hours} h`} · {reading.unit}</span></div>
+      <div className="farm-history-heading"><strong>{reading.silo?.name ?? reading.label}</strong><span>{hours >= 168 ? `Últimos ${hours / 24} días` : `Últimas ${hours} h`} · {reading.unit}</span></div>
       {comparison && <div className="farm-history-legend"><span>{reading.label} ({reading.unit})</span><span>{comparison.label} ({comparison.unit})</span></div>}
       <ResponsiveContainer width="100%" height={180}>
          <ComposedChart data={data} margin={{ top: 12, right: comparison ? 0 : 16, bottom: 4, left: 0 }}>

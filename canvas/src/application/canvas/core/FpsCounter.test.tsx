@@ -2,10 +2,11 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { useFpsVisibility } from "../state/fpsVisibility";
-import FpsCounter, { FpsShortcut } from "./FpsCounter";
+import { useAdminMode, useAdminModeShortcut } from "@/zustand/adminMode";
+import FpsCounter from "./FpsCounter";
 
 vi.mock("../development/debug/useHardwareTelemetry", () => ({ default: () => ({ gpus: [{ index: 0, name: "Test GPU", utilizationPercent: 31 }] }) }));
-afterEach(() => { cleanup(); vi.useRealTimers(); });
+afterEach(() => { cleanup(); useAdminMode.setState({ enabled: false }); vi.useRealTimers(); });
 
 it("shows whole-device GPU percent and only page memory in decimal MB", () => {
    vi.useFakeTimers();
@@ -18,28 +19,25 @@ it("shows whole-device GPU percent and only page memory in decimal MB", () => {
 });
 
 function TestViewport({ ready }: { ready: boolean }) {
-   const visible = useFpsVisibility(state => state.visible);
-   return <>
-      <FpsShortcut />
-      {ready && visible && <FpsCounter cameraRef={{ current: null }} initialZoom={80} metricsRef={{ current: null }} />}
-   </>;
+   useAdminModeShortcut();
+   return useFpsVisibility(ready) ? <FpsCounter cameraRef={{ current: null }} initialZoom={80} metricsRef={{ current: null }} /> : null;
 }
 
-it("starts hidden and restores each Ctrl+Alt+R choice after a reload", async () => {
-   const shortcut = { ctrlKey: true, altKey: true, code: "KeyR", key: "r" };
+it("shows the ready viewport HUD only in admin mode and ignores Ctrl+Alt+R", () => {
+   const press = (key: string) => fireEvent.keyDown(window, { ctrlKey: true, altKey: true, key });
+   const toggleAdmin = () => { for (let i = 0; i < 3; i++) press("a"); };
    const { rerender } = render(<TestViewport ready />);
+   press("r");
    expect(screen.queryByText(/ FPS$/)).toBeNull();
+   toggleAdmin();
+   expect(screen.getByText(/ FPS$/)).toBeTruthy();
+   press("r");
+   expect(screen.getByText(/^Ram:/).textContent).toContain("N/D");
    rerender(<TestViewport ready={false} />);
-   fireEvent.keyDown(window, shortcut);
-   fireEvent.keyDown(window, { ...shortcut, repeat: true });
+   expect(screen.queryByText(/ FPS$/)).toBeNull();
    rerender(<TestViewport ready />);
    expect(screen.getByText(/ FPS$/)).toBeTruthy();
-   expect(screen.getByText(/^Ram:/).textContent).toContain("N/D");
-   vi.resetModules();
-   expect((await import("../state/fpsVisibility")).useFpsVisibility.getState().visible).toBe(true);
-   fireEvent.keyDown(window, shortcut);
+   toggleAdmin();
    expect(screen.queryByText(/ FPS$/)).toBeNull();
    expect(screen.queryByText(/^Gpu:/)).toBeNull();
-   vi.resetModules();
-   expect((await import("../state/fpsVisibility")).useFpsVisibility.getState().visible).toBe(false);
 });

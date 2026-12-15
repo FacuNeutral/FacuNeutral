@@ -1,3 +1,4 @@
+import { useRecordAction } from "@/application/app/main/data/useActionHistory";
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Video, Camera, Circle, Crosshair, MoveUp, MoveDown, MoveLeft, MoveRight, Plus, Minus, ScanEye } from "lucide-react";
 import { useShallow } from "zustand/react/shallow";
@@ -65,7 +66,16 @@ function CameraMonitor({ devices, selected, previewOnly, visible, thermal, light
    const camera = cameras.find(device => device.id === choice) ?? firstOnline ?? cameras[0];
    const sceneId = camera?.sceneId;
    const view = useFarmCameraCapture(state => (sceneId ? state.views[sceneId] : undefined) ?? defaultCameraView);
-   const adjust = useFarmCameraCapture(state => state.adjust);
+   const record = useRecordAction();
+   const updateView = useFarmCameraCapture(state => state.adjust);
+   function recordCamera(device: FarmDevice, infrared = mode !== "off") {
+      record("camera", `Uso de cámara «${device.name}»`, !infrared ? "Se utilizó la vista óptica." : "Se utilizó la vista infrarroja.", { group: `${feedId}:${device.id}`, area: device.area });
+   }
+   function adjust(patch: Partial<typeof view>) {
+      if (!camera || !Object.entries(patch).some(([key, value]) => view[key as keyof typeof view] !== value)) return;
+      updateView(camera.sceneId, patch);
+      recordCamera(camera);
+   }
    const aimLabel = aimAtFarmer ? "Apuntar al granjero" : "Apuntar al ave detectada";
    if (!camera) return <p className="farm-empty">La escena no tiene cámaras instaladas.</p>;
    const status = mode === "scanning" ? "Escaneo en curso" : mode === "result" ? "Vista infrarroja" : "Vista óptica";
@@ -76,7 +86,7 @@ function CameraMonitor({ devices, selected, previewOnly, visible, thermal, light
             const tourTarget = [device === firstOnline ? "camera-first" : "", device === lastOnline ? "camera-last" : ""].filter(Boolean).join(" ") || undefined;
             return <button key={device.id} type="button" aria-pressed={camera.id === device.id}
                data-tour-target={tourTarget} data-tour-click={tourTarget ? "true" : undefined}
-               aria-controls={feedId} onClick={() => setChoice(device.id)}>
+               aria-controls={feedId} onClick={() => { if (camera.id !== device.id) recordCamera(device); setChoice(device.id); }}>
                {thumbnail ? <CameraThumbnail name={thumbnail} /> : <Video size={20} aria-hidden="true" />}
                <span className="farm-camera-name">{device.name}</span>
             </button>;
@@ -105,20 +115,20 @@ function CameraMonitor({ devices, selected, previewOnly, visible, thermal, light
       <div className="farm-camera-caption"><span>{camera.name}</span><span role="status">{camera.offline ? "Sin conexión" : status}</span></div>
       {!camera.offline && <>
       <div className="farm-camera-controls" role="group" aria-label="Controles de cámara">
-         <button type="button" data-tour-target="camera-auto" data-tour-click="true" aria-label="Movimiento automático" aria-pressed={view.automatic} title="Movimiento automático" onClick={() => adjust(camera.sceneId, { automatic: !view.automatic })}><ScanEye size={16} /></button>
-         {([{ label: "Izquierda", icon: MoveLeft, patch: { pan: view.pan + .12 } }, { label: "Arriba", icon: MoveUp, patch: { tilt: Math.min(.8, view.tilt + .1) } }, { label: "Abajo", icon: MoveDown, patch: { tilt: Math.max(-.8, view.tilt - .1) } }, { label: "Derecha", icon: MoveRight, patch: { pan: view.pan - .12 } }] as const).map(({ label, icon: Icon, patch }) => <button key={label} type="button" aria-label={label} title={label} disabled={view.automatic} onClick={() => adjust(camera.sceneId, patch)}><Icon size={16} /></button>)}
-         <button type="button" data-tour-target="camera-aim" data-tour-click="true" aria-label={aimLabel} title={aimLabel} disabled={view.automatic} onClick={() => adjust(camera.sceneId, { aim: view.aim + 1, aimAtFarmer, pan: 0, tilt: 0 })}><Crosshair size={16} /></button>
-         <button type="button" data-tour-target="camera-zoom-in" data-tour-click="true" aria-label="Acercar" title="Acercar" disabled={view.automatic} onClick={() => adjust(camera.sceneId, { zoom: Math.min(4, view.zoom + .5) })}><Plus size={16} /></button>
-         <button type="button" aria-label="Alejar" title="Alejar" disabled={view.automatic} onClick={() => adjust(camera.sceneId, { zoom: Math.max(1, view.zoom - .5) })}><Minus size={16} /></button>
+         <button type="button" data-tour-target="camera-auto" data-tour-click="true" aria-label="Movimiento automático" aria-pressed={view.automatic} title="Movimiento automático" onClick={() => adjust({ automatic: !view.automatic })}><ScanEye size={16} /></button>
+         {([{ label: "Izquierda", icon: MoveLeft, patch: { pan: view.pan + .12 } }, { label: "Arriba", icon: MoveUp, patch: { tilt: Math.min(.8, view.tilt + .1) } }, { label: "Abajo", icon: MoveDown, patch: { tilt: Math.max(-.8, view.tilt - .1) } }, { label: "Derecha", icon: MoveRight, patch: { pan: view.pan - .12 } }] as const).map(({ label, icon: Icon, patch }) => <button key={label} type="button" aria-label={label} title={label} disabled={view.automatic} onClick={() => adjust(patch)}><Icon size={16} /></button>)}
+         <button type="button" data-tour-target="camera-aim" data-tour-click="true" aria-label={aimLabel} title={aimLabel} disabled={view.automatic} onClick={() => adjust({ aim: view.aim + 1, aimAtFarmer, pan: 0, tilt: 0 })}><Crosshair size={16} /></button>
+         <button type="button" data-tour-target="camera-zoom-in" data-tour-click="true" aria-label="Acercar" title="Acercar" disabled={view.automatic} onClick={() => adjust({ zoom: Math.min(4, view.zoom + .5) })}><Plus size={16} /></button>
+         <button type="button" aria-label="Alejar" title="Alejar" disabled={view.automatic} onClick={() => adjust({ zoom: Math.max(1, view.zoom - .5) })}><Minus size={16} /></button>
          <button type="button" aria-label="Sacar fotografía" title="Sacar fotografía"><Camera size={16} /></button>
          <button type="button" aria-label="Grabar" title="Grabar"><Circle size={14} /></button>
       </div>
       <label className="farm-setting farm-control-switch">
          <span>Modo infrarrojo</span>
-         <input data-tour-target="camera-infrared" data-tour-click="true" type="checkbox" role="switch" checked={mode !== "off"} disabled={!onScan} onChange={event => setInfrared(event.currentTarget.checked)} />
+         <input data-tour-target="camera-infrared" data-tour-click="true" type="checkbox" role="switch" checked={mode !== "off"} disabled={!onScan} onChange={event => { setInfrared(event.currentTarget.checked); recordCamera(camera, event.currentTarget.checked); }} />
          <span className="farm-switch-track" aria-hidden="true" />
       </label>
-      <button type="button" className="farm-button farm-button-primary" data-tour-target="camera-scan" data-tour-click="true" disabled={!onScan || mode === "scanning"} onClick={onScan}>Escanear entidades</button>
+      <button type="button" className="farm-button farm-button-primary" data-tour-target="camera-scan" data-tour-click="true" disabled={!onScan || mode === "scanning"} onClick={() => { if (onScan) { onScan(); record("scan", "Uso del escáner", `Se inició un escaneo infrarrojo desde ${camera.name}.`, { area: camera.area }); } }}>Escanear entidades</button>
       </>}
    </section>;
 }
@@ -203,7 +213,7 @@ export default function FarmDashboardBridge({ scenario, step, deviceFrame = fals
          if (kind === "camera") {
             const area = insideCorral(object.position[0], object.position[2], corrals) ? "Corral" : "Exterior";
             const label = area === "Corral" ? dashboard.corrals[0].name : area;
-            return [{ id: farmDeviceId(object.id), sceneId: object.id, kind, name: `${label} ${String(++cameraCounts[area]).padStart(2, "0")}` }];
+            return [{ id: farmDeviceId(object.id), sceneId: object.id, kind, area: label, name: `${label} ${String(++cameraCounts[area]).padStart(2, "0")}` }];
          }
          return [{ id: farmDeviceId(object.id), sceneId: object.id, kind, name: dashboard.devices.types[kind].name }];
       });

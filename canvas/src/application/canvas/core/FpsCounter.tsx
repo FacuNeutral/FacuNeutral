@@ -1,11 +1,8 @@
 //* @type Component
 //* @context Canvas
-//* @utility FPS, device GPU utilization, page heap memory and zoom. Ctrl + Alt + R toggles visibility.
+//* @utility Admin HUD for FPS, device GPU utilization, page heap memory and zoom.
 
 import { useEffect, useState, type RefObject } from "react";
-import { useFpsVisibility } from "../state/fpsVisibility";
-import { useGlobalShortcut } from "@/components/keyboard-shortcuts/useGlobalShortcut";
-import { canvasMetricsShortcut } from "@/components/keyboard-shortcuts/portfolioShortcuts";
 import type { OrthographicCamera } from "three";
 import type { ViewportSample } from "./ViewportMetrics";
 import useHardwareTelemetry from "../development/debug/useHardwareTelemetry";
@@ -19,11 +16,6 @@ interface FpsCounterProps {
 
 const measured = (value: number | null | undefined, unit: string, decimals = 1) =>
    typeof value === "number" && Number.isFinite(value) && value >= 0 ? `${value.toFixed(decimals)} ${unit}` : "N/D";
-
-export function FpsShortcut() {
-   useGlobalShortcut(canvasMetricsShortcut, useFpsVisibility(state => state.toggle));
-   return null;
-}
 
 export default function FpsCounter({ cameraRef, initialZoom, metricsRef }: FpsCounterProps) {
    const [metrics, setMetrics] = useState<ViewportSample | null>(null);

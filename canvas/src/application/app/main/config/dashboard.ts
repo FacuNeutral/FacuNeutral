@@ -11,7 +11,7 @@ const nonnegative = z.number().nonnegative();
 const condition = z.enum(["clear", "overcast", "drizzle", "rainy", "hail", "hailstorm"]);
 const intensity = z.union([z.literal(0), z.literal(1), z.literal(2), z.literal(3)]);
 const wind = z.enum(["off", "windy", "gale"]);
-const report = z.object({ metric: metricId, week: z.array(z.number()).min(2) });
+const report = z.object({ metric: metricId, week: z.array(z.number()).min(2), month: z.array(z.number()).length(6) });
 const stageFocus = z.object({ page: z.enum(["overview", "monitor", "devices", "alerts"]), label: z.string() });
 const corral = z.object({ id: z.string().min(1), name: z.string().min(1), image: z.string().min(1) });
 
@@ -19,7 +19,7 @@ const dashboardSchema = z.object({
    schemaVersion: z.literal(1),
    initial: z.object({
       scenario: scenarioId, theme, locale: z.string(),
-      clockMinute: z.number().int().min(0).max(1439), historyHours: z.number().positive(), reportPeriod: z.enum(["day", "week"]),
+      clockMinute: z.number().int().min(0).max(1439), historyHours: z.number().positive(), reportPeriod: z.enum(["day", "week", "month"]),
    }),
    farm: z.object({ name: z.string(), site: z.string(), flockSize: z.number().int().positive() }),
    corrals: z.tuple([corral.extend({ id: z.literal("main"), cameraThumbnail: z.string().min(1) })]).rest(corral),

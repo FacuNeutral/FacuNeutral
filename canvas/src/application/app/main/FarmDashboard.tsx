@@ -1,3 +1,5 @@
+import { ActionContext, useActionHistory } from "./data/useActionHistory";
+import DashboardActions from "./ui/DashboardActions";
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { positionPointerGlow } from "@/components/ui/pointer-glow";
 import { Bell, ChartNoAxesCombined, ChevronRight, Moon, RadioTower, ScanLine, Settings, SlidersHorizontal, Sun } from "lucide-react";
@@ -240,12 +242,28 @@ export default function FarmDashboard({ snapshot, telemetry, scenario, step, vis
    const [enabled, setEnabled] = useState(savedNotificationSettings);
    const [alertCategory, setAlertCategory] = useState<AlertCategory>("all");
    const [alertFilter, setAlertFilter] = useState<AlertFilter>("all");
-   const [observed, setObserved] = useState<FarmAlert[]>(() => dashboard.alerts.history.map(alert => ({ ...alert, title: alertTitle(alert.title, alert.scenario), active: false })));
+   const [observed, setObserved] = useState<FarmAlert[]>(() => dashboard.alerts.history.map((alert, index) => {
+      // Spread the sample history over previous days without changing its configured times.
+      const date = new Date(sampleStart);
+      date.setDate(date.getDate() - (1 + index * 2));
+      date.setHours(0, alert.minute, 0, 0);
+      return { ...alert, title: alertTitle(alert.title, alert.scenario), active: false, recordedAt: date.getTime() };
+   }));
    const previousConditions = useRef<string[]>([]);
    const previousScenario = useRef(scenario);
    const eventSequence = useRef(0);
    const [monitorSelection, setMonitor] = useState<{ selection: DashboardScenario; cameraId?: string }>();
-   const [reportMetric, setReportMetric] = useState(dashboard.reports[0].metric);
+   const { actions, record } = useActionHistory(snapshot.sampleMinute);
+   const actionsHeading = useRef<HTMLHeadingElement>(null);
+   const [activityTarget, setActivityTarget] = useState<{ alertId: string } | { actionId?: number }>();
+   useLayoutEffect(() => {
+      if (page !== "alerts" || !activityTarget || !content.current) return;
+      const target = content.current.querySelector<HTMLElement>('.farm-activity-item[data-selected="true"]')
+         ?? ("alertId" in activityTarget ? null : actionsHeading.current);
+      if (!target) return;
+      target.focus({ preventScroll: true });
+      content.current.scrollTop += target.getBoundingClientRect().top - content.current.getBoundingClientRect().top - 16;
+   }, [page, activityTarget]);
    const thresholds = useFarmControls(state => state.thresholds);
    const siloNames = useFarmControls(state => state.siloNames);
    const siloImportance = useFarmControls(state => state.siloImportance);
@@ -293,7 +311,6 @@ export default function FarmDashboard({ snapshot, telemetry, scenario, step, vis
    alerts.sort((a, b) => (b.recordedAt ?? 0) - (a.recordedAt ?? 0));
    const unreadAlerts = alerts.filter(alert => !alert.seen && !alert.resolved && enabled[alert.scenario]);
    const latestAlert = unreadAlerts[0];
-   const recentAlerts = alerts.filter(alert => !alert.resolved).slice(0, 4);
    const urgentAlert = unreadAlerts.find(alert => alert.severity === "critical") ?? unreadAlerts.find(alert => alert.severity === "warning");
    const pendingProblems = unreadAlerts.filter(alert => alert.severity === "warning" || alert.severity === "critical");
    const weatherTone = weatherCondition !== "clear" ? "rain" : weatherHour < 5 || weatherHour >= 20 ? "night" : weatherHour < 9 ? "dawn" : weatherHour >= 16.5 ? "sunset" : "day";
@@ -348,10 +365,11 @@ export default function FarmDashboard({ snapshot, telemetry, scenario, step, vis
       openMonitor(selection);
    }
 
-   function openAlerts(category: AlertCategory = "all", focusContent = true) {
+   function openAlerts(category: AlertCategory = "all", target?: typeof activityTarget) {
+      setActivityTarget(target);
       setAlertCategory(category);
       setAlertFilter("all");
-      navigate("alerts", focusContent);
+      navigate("alerts");
    }
 
    function openStageFocus() {
@@ -361,21 +379,17 @@ export default function FarmDashboard({ snapshot, telemetry, scenario, step, vis
       else navigate(stageFocus.page);
    }
 
-   function openReports() {
-      const metric = snapshot.readings.find(reading => dashboard.reports.some(report => report.metric === reading.id));
-      setReportMetric(metric?.id ?? dashboard.reports[0].metric);
-      navigate("reports");
-   }
-
    function toggleTheme() {
       const next = theme === "dark" ? "light" : "dark";
       setTheme(next);
+      record("theme", next === "dark" ? "Tema oscuro" : "Tema claro", "Se cambió la apariencia de la aplicación.");
       savePreference(themeKey, next);
    }
 
    function changeNotification(category: DashboardScenario, notify: boolean) {
       const next = { ...enabled, [category]: notify };
       setEnabled(next);
+      record("alerts", `${notify ? "Avisos activados" : "Avisos desactivados"} · ${dashboard.alerts.categories[category].label}`, "Se actualizaron las preferencias de notificaciones.");
       savePreference(settingsKey, JSON.stringify(next));
    }
 
@@ -404,7 +418,7 @@ export default function FarmDashboard({ snapshot, telemetry, scenario, step, vis
          </div>
       </header>
       {page === "overview" && latestAlert && !latestAlert.seen && <div className="farm-alert-bar" data-severity={latestAlert.severity}>
-         <button type="button" className="farm-alert-summary" onClick={() => openAlerts(latestAlert.scenario)}><Bell size={15} aria-hidden="true" /><span role="status">{latestAlert.title}</span></button>
+         <button type="button" className="farm-alert-summary" onClick={() => openAlerts(latestAlert.scenario, { alertId: latestAlert.id })}><Bell size={15} aria-hidden="true" /><span role="status">{latestAlert.title}</span></button>
          <button type="button" className="farm-alert-hide" onClick={() => markSeen(latestAlert.id)}>Cerrar</button>
       </div>}
       <div className="farm-layout">
@@ -427,22 +441,28 @@ export default function FarmDashboard({ snapshot, telemetry, scenario, step, vis
             <ScanLine size={15} aria-hidden="true" /><span>En esta etapa</span><strong><LiveValue value={stageFocus.label} /></strong><ChevronRight size={15} aria-hidden="true" />
          </button>}
          <div className="farm-scroll" ref={content} tabIndex={0} role="region" aria-label="Contenido de la aplicación">
+            <ActionContext.Provider value={record}>
             <div className="farm-content" data-tour-page={page} data-tour-area={page === "overview" ? selected : undefined}>
                {page === "overview" && <>
                   <DashboardAreas selected={selected} onSelect={selection => { selectMonitor(selection); }} />
-                  {selected === "system" ? <DashboardOverview active={scenario} snapshots={snapshots} recent={recentAlerts} forecast={forecast}
-                     onOpenMonitor={reviewPanel} onOpenAlert={alert => { markSeen(alert.id); openAlerts(alert.scenario); }} onOpenReports={openReports} />
+                  {selected === "system" ? <DashboardOverview active={scenario} snapshots={snapshots} recent={actions.slice(0, 4)} forecast={forecast}
+                     onOpenMonitor={reviewPanel} onOpenActions={actionId => openAlerts("all", { actionId })} />
                      : selected === "entities" ? renderCamera(monitorSelection?.cameraId)
                      : <SensorMonitor active={scenario} snapshots={snapshots} selected={selected} cameraLighting={cameraLighting}
                         illustration={illustration} weather={weather} action={action} />}
                </>}
                {page === "monitor" && <DashboardControl devices={devices} supplies={snapshots.supplies.readings} ventilationStatus={telemetry.ventilation}
-                  onScan={startCameraScan && (() => { openMonitor("entities"); startCameraScan(); })} />}
+                  onScan={startCameraScan && (() => { openMonitor("entities"); startCameraScan(); record("scan", "Uso del escáner", "Se inició un escaneo infrarrojo desde Control."); })} />}
                {page === "devices" && <DashboardDevices clockMinute={snapshot.sampleMinute} devices={devices} sampleStart={sampleStart} onOpenMonitor={openMonitor} windowsOpenByDefault={windowsOpenByDefault}
                   ventilating={telemetry.ventilation?.mode === "manual" || telemetry.ventilation?.mode === "automatic"} />}
                {page === "alerts" && <DashboardAlerts alerts={alerts} category={alertCategory} filter={alertFilter} visible={visible}
+                  selectedId={activityTarget && "alertId" in activityTarget ? activityTarget.alertId : undefined}
                   onCategory={setAlertCategory} onFilter={setAlertFilter} onSeen={markSeenFromPanel} onOpenMonitor={openMonitor} />}
-               {page === "reports" && <DashboardReports key={reportMetric} active={scenario} snapshots={snapshots} initialMetric={reportMetric} />}
+               {page === "alerts" && <section className="farm-actions">
+                  <header className="farm-page-heading"><h2 ref={actionsHeading} tabIndex={-1}>Acciones</h2></header>
+                  <DashboardActions actions={actions} selectedId={activityTarget && "actionId" in activityTarget ? activityTarget.actionId : undefined} />
+               </section>}
+               {page === "reports" && <DashboardReports active={scenario} snapshots={snapshots} />}
                {page === "settings" && <DashboardSettings enabled={enabled} onChange={changeNotification} />}
                {page === "profile" && <section className="farm-profile">
                   <div className="farm-profile-cover" aria-hidden="true" />
@@ -456,6 +476,7 @@ export default function FarmDashboard({ snapshot, telemetry, scenario, step, vis
                   </div>
                   <form className="farm-profile-form" data-tour-target="profile-details" onSubmit={event => {
                      event.preventDefault();
+                     if (JSON.stringify(profile) !== JSON.stringify(profileDraft)) record("profile", "Perfil actualizado", "Se guardaron los datos de la operadora.");
                      setProfile(profileDraft);
                      savePreference("poultry-track:operator-profile", JSON.stringify(profileDraft));
                      setProfileSaved(true);
@@ -491,6 +512,7 @@ export default function FarmDashboard({ snapshot, telemetry, scenario, step, vis
                   </section>
                </section>}
             </div>
+            </ActionContext.Provider>
          </div>
          <span className="farm-scroll-indicator" ref={scrollIndicator} aria-hidden="true" />
       </div>

@@ -1,7 +1,9 @@
+import type { FarmAction } from "../data/useActionHistory";
+import DashboardActions from "./DashboardActions";
 import type { CSSProperties } from "react";
-import { ArrowUpRight, Bell, ChevronRight, CloudSun, Container, Fence, Thermometer, TriangleAlert } from "lucide-react";
+import { ArrowUpRight, CloudSun, Container, Fence, Thermometer } from "lucide-react";
 import { dashboard, type DashboardScenario } from "../config/dashboard";
-import { airReadingLevel, airState, airStateLabels, formatReading, formatSampleTime, reserveState, type FarmAlert, type ForecastPeriod, type farmSnapshots } from "../data/dashboardSnapshot";
+import { airReadingLevel, airState, airStateLabels, formatReading, formatSampleTime, reserveState, type ForecastPeriod, type farmSnapshots } from "../data/dashboardSnapshot";
 import { WeatherIllustration } from "@/application/canvas/ui/EnvironmentWeatherCard";
 import AirMeter from "./AirMeter";
 import CorralIllustration from "./CorralIllustration";
@@ -14,20 +16,18 @@ const cardIconSize = 15.2;
 interface DashboardOverviewProps {
    active: DashboardScenario;
    snapshots: ReturnType<typeof farmSnapshots>;
-   recent: FarmAlert[];
+   recent: FarmAction[];
    onOpenMonitor: (scenario: DashboardScenario) => void;
-   onOpenAlert: (alert: FarmAlert) => void;
-   onOpenReports: () => void;
+   onOpenActions: (id?: number) => void;
    forecast?: ForecastPeriod[];
 }
 
-export default function DashboardOverview({ active, snapshots, recent, onOpenMonitor, onOpenAlert, onOpenReports, forecast }: DashboardOverviewProps) {
+export default function DashboardOverview({ active, snapshots, recent, onOpenMonitor, onOpenActions, forecast }: DashboardOverviewProps) {
    const air = snapshots["air-quality"];
    const ammonia = air.readings.find(item => item.id === "ammonia")!;
    const temperature = air.readings.find(item => item.id === "indoorTemperature")!;
    const outdoorTemperature = snapshots.storm.readings.find(item => item.id === "temperature")!;
    const clockMinute = snapshots[active].sampleMinute;
-   const currentTime = formatSampleTime(clockMinute);
    const periods = forecast ?? dashboard.simulation.forecast.map(item => ({
       minute: clockMinute + Math.round(item.afterHours * 60), condition: item.condition, rainChance: item.rainChance,
       temperature: outdoorTemperature.value + item.temperatureOffset,
@@ -115,13 +115,10 @@ export default function DashboardOverview({ active, snapshots, recent, onOpenMon
             })}</span>
          </button>
       </div>
-      <div className="farm-overview-footnote"><time dateTime={currentTime}>{currentTime}</time><button type="button" onClick={onOpenReports}>Ver tendencias <ArrowUpRight size={12} aria-hidden="true" /></button></div>
-         <div className="farm-stack farm-overview-links" role="group" aria-label="Alertas rápidas">
-            {recent.map(alert => <button type="button" className="farm-link-card" key={alert.id} data-severity={alert.severity} onClick={() => onOpenAlert(alert)}>
-               <span className="farm-icon-tile">{alert.severity === "info" ? <Bell size={17} aria-hidden="true" /> : <TriangleAlert size={17} aria-hidden="true" />}</span>
-               <span><strong>{alert.title}</strong><small><LiveValue value={alert.active ? "Condición activa" : "Actividad reciente"} /> · {formatSampleTime(alert.minute)}</small></span>
-               <ChevronRight size={16} aria-hidden="true" />
-            </button>)}
-         </div>
+      <div className="farm-overview-footnote">
+         <h3>Últimas acciones</h3>
+         <button type="button" onClick={() => onOpenActions()}>Ver todas <ArrowUpRight size={12} aria-hidden="true" /></button>
+      </div>
+      <DashboardActions actions={recent} onSelect={onOpenActions} />
    </>;
 }

@@ -1,3 +1,4 @@
+import { useRecordAction } from "../data/useActionHistory";
 import { useId, useState } from "react";
 import { BellRing, Container, Fan, RadioTower, Video } from "lucide-react";
 import { dashboard, type DeviceKind } from "../config/dashboard";
@@ -19,6 +20,11 @@ export default function DashboardControl({ devices, supplies, ventilationStatus,
    devices: FarmDevice[]; supplies: DashboardReading[]; ventilationStatus?: DashboardTelemetry["ventilation"]; onScan?: () => void;
 }) {
    const { thresholds, ventilation, saveThresholds, setVentilation, cameraMode, motionSchedule, saveMotionSchedule } = useFarmControls();
+   const record = useRecordAction();
+   function changeVentilation(mode: boolean | "automatic") {
+      setVentilation(mode);
+      record("ventilation", mode === "automatic" ? "Ventilación automática" : mode ? "Ventilación encendida" : "Ventilación apagada", mode === "automatic" ? "El encendido depende del nivel de amoníaco." : "Se cambió el estado manualmente desde Control.");
+   }
    const automatic = ventilation === "automatic";
    const ventilating = ventilationStatus?.mode === "manual" || ventilationStatus?.mode === "automatic";
    const [message, setMessage] = useState("");
@@ -31,6 +37,7 @@ export default function DashboardControl({ devices, supplies, ventilationStatus,
          event.preventDefault();
          const form = new FormData(event.currentTarget);
          const saved = saveMotionSchedule({ enabled: form.has("motion"), from: String(form.get("from")), to: String(form.get("to")) });
+         if (saved && JSON.stringify(motionSchedule) !== JSON.stringify(useFarmControls.getState().motionSchedule)) record("camera", "Horario de detección actualizado", form.has("motion") ? `Avisos de movimiento de ${form.get("from")} a ${form.get("to")}.` : "Se desactivó la detección de movimiento.");
          setMotionMessage(saved ? "Horario guardado." : "No se pudo guardar el horario.");
       }}>
          <div className="farm-control-heading"><span className="farm-icon-tile"><Video size={20} aria-hidden="true" /></span><h3>Cámaras</h3></div>
@@ -53,10 +60,10 @@ export default function DashboardControl({ devices, supplies, ventilationStatus,
       </form>
       <section className="farm-control-panel" data-tour-target="control-ventilation" aria-labelledby="farm-ventilation-title">
          <div className="farm-control-heading"><span className="farm-icon-tile"><Fan size={20} aria-hidden="true" /></span><div><h3 id="farm-ventilation-title">Ventilación</h3><p><LiveValue value={automatic ? "Modo automático" : ventilation === null ? "Siguiendo el escenario" : "Control manual"} /> · <LiveValue value={ventilating ? "Encendida" : "Apagada"} /></p></div></div>
-         <label className="farm-setting farm-control-switch"><span>Encender ventilación</span><input data-tour-target="ventilation-switch" data-tour-click="true" type="checkbox" role="switch" checked={ventilating} onChange={event => setVentilation(event.currentTarget.checked)} /><span className="farm-switch-track" aria-hidden="true" /></label>
+         <label className="farm-setting farm-control-switch"><span>Encender ventilación</span><input data-tour-target="ventilation-switch" data-tour-click="true" type="checkbox" role="switch" checked={ventilating} onChange={event => changeVentilation(event.currentTarget.checked)} /><span className="farm-switch-track" aria-hidden="true" /></label>
          <label className="farm-setting farm-control-switch">
             <span>Modo automático</span>
-            <input data-tour-target="ventilation-auto" data-tour-click="true" type="checkbox" role="switch" checked={automatic} onChange={event => setVentilation(event.currentTarget.checked ? "automatic" : false)} />
+            <input data-tour-target="ventilation-auto" data-tour-click="true" type="checkbox" role="switch" checked={automatic} onChange={event => changeVentilation(event.currentTarget.checked ? "automatic" : false)} />
             <span className="farm-switch-track" aria-hidden="true" />
          </label>
          <p className="farm-caption">En modo automático, la ventilación se enciende a partir de {ventilationStatus?.threshold ?? dashboard.simulation.air.threshold} ppm de amoníaco.</p>
@@ -65,6 +72,7 @@ export default function DashboardControl({ devices, supplies, ventilationStatus,
          event.preventDefault();
          const form = new FormData(event.currentTarget);
          const saved = saveThresholds({ water: Number(form.get("water")), corn: Number(form.get("corn")), ammonia: Number(form.get("ammonia")) });
+         if (saved && JSON.stringify(thresholds) !== JSON.stringify(useFarmControls.getState().thresholds)) record("alerts", "Umbrales actualizados", `Agua ${form.get("water")} %, maíz ${form.get("corn")} % y amoníaco ${form.get("ammonia")} ppm.`);
          setMessage(saved ? "Umbrales guardados. Los avisos ya usan estos valores." : "No se pudieron guardar los umbrales en este dispositivo.");
       }}>
          <div className="farm-control-heading"><span className="farm-icon-tile"><BellRing size={19} aria-hidden="true" /></span><div><h3>Cuándo avisarte</h3><p>Personalizá el punto de aviso.</p></div></div>
@@ -81,6 +89,7 @@ export default function DashboardControl({ devices, supplies, ventilationStatus,
 }
 
 function DeviceNamesForm({ devices }: { devices: FarmDevice[] }) {
+   const record = useRecordAction();
    const saveDeviceName = useFarmControls(state => state.saveDeviceName);
    const pickerId = useId();
    const detailsId = useId();
@@ -99,6 +108,7 @@ function DeviceNamesForm({ devices }: { devices: FarmDevice[] }) {
          return;
       }
       const saved = saveDeviceName(device, name);
+      if (saved && device.name !== name.trim()) record("device", "Dispositivo renombrado", `${device.name} pasó a llamarse ${name.trim()}.`, { area: device.area });
       if (saved) setDraft(undefined);
       setMessage(saved ? "Nombre guardado." : "No se pudo guardar el nombre.");
    }}>
@@ -131,6 +141,7 @@ function DeviceNamesForm({ devices }: { devices: FarmDevice[] }) {
 }
 
 function SiloNamesForm({ supplies }: { supplies: DashboardReading[] }) {
+   const record = useRecordAction();
    const saveSiloNames = useFarmControls(state => state.saveSiloNames);
    const setSiloImportance = useFarmControls(state => state.setSiloImportance);
    const [draft, setDraft] = useState<Record<string, string>>({});
@@ -143,6 +154,7 @@ function SiloNamesForm({ supplies }: { supplies: DashboardReading[] }) {
          return;
       }
       const saved = saveSiloNames(Object.fromEntries(Object.entries(names).map(([id, name]) => [id, String(name)])));
+      if (saved && supplies.some(({ silo }) => silo && draft[silo.id]?.trim() && draft[silo.id].trim() !== silo.name)) record("silo", "Nombres de silos actualizados", Object.values(names).join(" · "));
       if (saved) setDraft({});
       setMessage(saved ? "Nombres guardados." : "No se pudieron guardar los nombres en este dispositivo.");
    }}>
@@ -162,6 +174,7 @@ function SiloNamesForm({ supplies }: { supplies: DashboardReading[] }) {
             <input type="checkbox" role="switch" checked={silo.important}
                aria-label={`Silo importante · ${silo.name} · ${silo.id}`} onChange={event => {
                   const saved = setSiloImportance(silo.id, event.currentTarget.checked);
+                  if (saved) record("silo", "Prioridad de silo actualizada", `${silo.name} ${event.currentTarget.checked ? "se marcó como importante" : "dejó de ser importante"}.`);
                   setMessage(saved ? "Importancia guardada." : "No se pudo guardar la importancia en este dispositivo.");
                }} />
             <span className="farm-switch-track" aria-hidden="true" />

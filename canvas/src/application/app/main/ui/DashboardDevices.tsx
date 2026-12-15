@@ -1,3 +1,4 @@
+import { useRecordAction } from "../data/useActionHistory";
 import { useEffect, useRef, useState } from "react";
 import { ChevronRight, CloudSun, Droplet, Fan, PanelsTopLeft, Search, Signal, Thermometer, Video, Wheat } from "lucide-react";
 import { dashboard, type DashboardScenario } from "../config/dashboard";
@@ -47,6 +48,7 @@ interface DashboardDevicesProps {
 export default function DashboardDevices({ clockMinute, devices, sampleStart, ventilating, windowsOpenByDefault, onOpenMonitor }: DashboardDevicesProps) {
    const [query, setQuery] = useState("");
    const [signalSample, setSignalSample] = useState(() => Math.floor((Date.now() - sampleStart) / signalRefreshMs));
+   const record = useRecordAction();
    const setVentilation = useFarmControls(state => state.setVentilation);
    const windowPositions = useFarmControls(state => state.windowPositions);
    const setWindowOpen = useFarmControls(state => state.setWindowOpen);
@@ -109,7 +111,16 @@ export default function DashboardDevices({ clockMinute, devices, sampleStart, ve
                return isControl ? <label key={id} className="farm-link-card farm-setting farm-device">
                   {details}
                   <input type="checkbox" role="switch" aria-label={kind === "ventilation" ? "Encender ventilación" : `Abrir ${name.toLocaleLowerCase(dashboard.initial.locale)}`} checked={checked}
-                     onChange={event => kind === "ventilation" ? setVentilation(event.currentTarget.checked) : setWindowOpen(sceneId, event.currentTarget.checked)} />
+                     onChange={event => {
+                        const open = event.currentTarget.checked;
+                        if (kind === "ventilation") {
+                           setVentilation(open);
+                           record("ventilation", open ? "Ventilación encendida" : "Ventilación apagada", "Control manual desde Dispositivos.");
+                        } else {
+                           setWindowOpen(sceneId, open);
+                           record("window", `${name} ${open ? "abierta" : "cerrada"}`, "Se cambió la posición desde Dispositivos.");
+                        }
+                     }} />
                   <span className="farm-switch-track" aria-hidden="true" />
                </label> : <button type="button" key={id} className="farm-link-card farm-device" data-offline={offline} onClick={() => onOpenMonitor(type.scenario, kind === "camera" ? id : undefined)}>
                   {details}

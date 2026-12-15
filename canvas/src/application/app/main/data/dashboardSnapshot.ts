@@ -14,7 +14,7 @@ export function alertTitle(title: string, scenario: DashboardScenario) {
 const airAlertTitle = "Aire en malas condiciones";
 const indoorHeat = { warning: 28, critical: 30 };
 
-export interface FarmDevice { id: string; sceneId: string; kind: DeviceKind; name: string; offline?: boolean }
+export interface FarmDevice { id: string; sceneId: string; kind: DeviceKind; name: string; area?: string; offline?: boolean }
 
 export function farmDeviceId(sceneId: string) {
    let hash = 2166136261;

@@ -74,7 +74,7 @@ export function stageControls(base: ControlProfile, stage?: Stage, elapsed = 0):
    return result;
 }
 
-const secondsPerStoryMinute = 6;
+const secondsPerStoryMinute = 60;
 export const elapsedStoryMinutes = (elapsed: number) => Math.floor(elapsed / secondsPerStoryMinute);
 
 export function stageStartMinutes(base: ControlProfile, stages: Stage[], fallbackHour: number) {

@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "initial": { "scenario": "system", "theme": "dark", "locale": "es-AR", "clockMinute": 614, "historyHours": 24, "reportPeriod": "day" },
+  "initial": { "scenario": "system", "theme": "dark", "locale": "es-AR", "clockMinute": 614, "historyHours": 24, "reportPeriod": "week" },
   "farm": { "name": "Poultry Track", "site": "Galpón 01", "flockSize": 4 },
   "corrals": [
     { "id": "main", "name": "Corral A", "cameraThumbnail": "corral-01", "image": "corral-a-painted.webp" },
     { "id": "north", "name": "Corral B", "image": "corral-b.webp" },
     { "id": "ducks-and-rheas", "name": "Corral C", "image": "corral-ducks-and-rheas.webp" }
   ],
-  "operator": { "name": "Marina López", "initials": "ML", "role": "Operadora de granja" },
+  "operator": { "name": "Merlina López", "initials": "ML", "role": "Operadora de granja" },
   "appearance": {
     "dark": { "surface": "#141415", "raised": "#1d1d20", "line": "#343437", "text": "#f1f1f2", "muted": "#aeafb5", "accent": "#38b090", "warning": "#f0cc91" },
     "light": { "surface": "#f6faf8", "raised": "#eaf2ef", "line": "#c9d9d2", "text": "#1c2924", "muted": "#4b6157", "accent": "#38b090", "warning": "#885512" },
@@ -113,15 +113,20 @@
     ]
   },
   "reports": [
-    { "metric": "temperature", "week": [18, 21, 19, 22, 21, 20, 22] },
-    { "metric": "humidity", "week": [62, 66, 71, 67, 64, 72, 66] },
-    { "metric": "ammonia", "week": [11, 14, 12, 16, 14, 16, 19] },
-    { "metric": "water", "week": [95, 82, 68, 56, 90, 80, 72] },
-    { "metric": "corn", "week": [88, 77, 69, 61, 90, 73, 64] },
-    { "metric": "birds", "week": [4, 4, 4, 4, 4, 4, 4] },
-    { "metric": "waterUse", "week": [0.8, 1, 0.9, 1.1, 0.8, 0.9, 1] },
-    { "metric": "feedUse", "week": [0.4, 0.4, 0.5, 0.4, 0.5, 0.4, 0.4] },
-    { "metric": "eggs", "week": [3, 4, 3, 4, 4, 3, 3] }
+    { "metric": "indoorTemperature", "week": [23, 24, 25, 24, 23, 25, 26], "month": [24, 25, 27, 24, 23, 25] },
+    { "metric": "indoorHumidity", "week": [55, 58, 61, 59, 57, 60, 62], "month": [56, 63, 67, 58, 60, 61] },
+    { "metric": "ammonia", "week": [11, 14, 12, 16, 14, 16, 19], "month": [14, 17, 21, 16, 13, 12] },
+    { "metric": "oxygen", "week": [20.9, 20.8, 20.9, 20.8, 20.9, 20.8, 20.7], "month": [20.9, 20.7, 20.6, 20.8, 20.9, 20.9] },
+    { "metric": "carbonDioxide", "week": [0.051, 0.062, 0.075, 0.069, 0.054, 0.078, 0.086], "month": [0.062, 0.081, 0.106, 0.081, 0.056, 0.075] },
+    { "metric": "carbonMonoxide", "week": [1, 1, 2, 1, 2, 1, 2], "month": [1, 2, 2, 1, 1, 2] },
+    { "metric": "particles", "week": [28, 32, 36, 31, 30, 37, 41], "month": [31, 37, 49, 36, 28, 36] },
+    { "metric": "water", "week": [95, 82, 68, 56, 90, 80, 72], "month": [83, 62, 90, 71, 56, 68] },
+    { "metric": "corn", "week": [88, 77, 69, 61, 90, 73, 64], "month": [91, 64, 82, 61, 89, 69] },
+    { "metric": "birds", "week": [4, 4, 4, 4, 4, 4, 4], "month": [4, 4, 4, 3, 4, 4] },
+    { "metric": "temperature", "week": [18, 21, 19, 22, 21, 20, 22], "month": [19, 21, 25, 21, 17, 19] },
+    { "metric": "humidity", "week": [62, 66, 71, 67, 64, 72, 66], "month": [61, 68, 72, 69, 60, 71] },
+    { "metric": "wind", "week": [8, 11, 12, 7, 15, 10, 13], "month": [12, 16, 22, 14, 7, 12] },
+    { "metric": "rain", "week": [0, 0, 2, 0, 0, 1, 0], "month": [0, 2, 0, 4, 0, 2] }
   ],
   "simulation": {
     "overviewAirBands": {
