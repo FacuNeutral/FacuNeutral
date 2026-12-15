@@ -49,6 +49,7 @@ export default function DashboardDevices({ clockMinute, devices, sampleStart, ve
    const [query, setQuery] = useState("");
    const [signalSample, setSignalSample] = useState(() => Math.floor((Date.now() - sampleStart) / signalRefreshMs));
    const record = useRecordAction();
+   const manualVentilation = useFarmControls(state => state.ventilation?.manual ?? false);
    const setVentilation = useFarmControls(state => state.setVentilation);
    const windowPositions = useFarmControls(state => state.windowPositions);
    const setWindowOpen = useFarmControls(state => state.setWindowOpen);
@@ -91,7 +92,7 @@ export default function DashboardDevices({ clockMinute, devices, sampleStart, ve
                const Icon = deviceIcons[kind];
                const signalOffset = Math.floor(sampleRandom(id, sampleStart, signalSample) * 7);
                const isControl = kind === "ventilation" || kind === "window";
-               const checked = kind === "ventilation" ? ventilating : windowPositions[sceneId] ?? windowsOpenByDefault;
+               const checked = kind === "ventilation" ? manualVentilation : windowPositions[sceneId] ?? windowsOpenByDefault;
                const details = <>
                   <span className="farm-icon-tile"><Icon size={17} aria-hidden="true" /></span>
                   <span>
@@ -105,17 +106,17 @@ export default function DashboardDevices({ clockMinute, devices, sampleStart, ve
                         </>}
                      </span>
                      <small>Última lectura · {offline ? "—" : <LastDeviceReading delayMs={type.delayMs} clockMinute={clockMinute} />}</small>
-                     {isControl && <small>{kind === "ventilation" ? (checked ? "Encendida" : "Apagada") : (checked ? "Abierta" : "Cerrada")}</small>}
+                     {isControl && <small>{kind === "ventilation" ? (ventilating ? "Encendida" : "Apagada") : (checked ? "Abierta" : "Cerrada")}</small>}
                   </span>
                </>;
                return isControl ? <label key={id} className="farm-link-card farm-setting farm-device">
                   {details}
-                  <input type="checkbox" role="switch" aria-label={kind === "ventilation" ? "Encender ventilación" : `Abrir ${name.toLocaleLowerCase(dashboard.initial.locale)}`} checked={checked}
+                  <input type="checkbox" role="switch" aria-label={kind === "ventilation" ? "Encender ventilación manualmente" : `Abrir ${name.toLocaleLowerCase(dashboard.initial.locale)}`} checked={checked}
                      onChange={event => {
                         const open = event.currentTarget.checked;
                         if (kind === "ventilation") {
-                           setVentilation(open);
-                           record("ventilation", open ? "Ventilación encendida" : "Ventilación apagada", "Control manual desde Dispositivos.");
+                           setVentilation("manual", open);
+                           record("ventilation", open ? "Ventilación manual activada" : "Ventilación manual desactivada", "Control manual desde Dispositivos.");
                         } else {
                            setWindowOpen(sceneId, open);
                            record("window", `${name} ${open ? "abierta" : "cerrada"}`, "Se cambió la posición desde Dispositivos.");

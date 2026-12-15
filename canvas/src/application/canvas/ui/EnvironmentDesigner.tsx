@@ -484,6 +484,9 @@ export default function EnvironmentDesigner({ production = false, pageZoom, onAu
       }, ACTOR_DISSOLVE_MS);
    };
    const commitStoryPosition = useCallback((nextScenarioId: string, id: string) => {
+      if (nextScenarioId === "air-quality" && id === "detect") {
+         useFarmControls.setState({ ventilation: { manual: false, automatic: false }, coolingSeconds: 0 });
+      }
       if (nextScenarioId === scenarioId && id === stepId) return;
       window.clearTimeout(cameraRestoreTimer.current);
       setCameraRestoreHint(false);

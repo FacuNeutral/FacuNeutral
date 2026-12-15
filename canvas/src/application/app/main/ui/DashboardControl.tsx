@@ -21,11 +21,13 @@ export default function DashboardControl({ devices, supplies, ventilationStatus,
 }) {
    const { thresholds, ventilation, saveThresholds, setVentilation, cameraMode, motionSchedule, saveMotionSchedule } = useFarmControls();
    const record = useRecordAction();
-   function changeVentilation(mode: boolean | "automatic") {
-      setVentilation(mode);
-      record("ventilation", mode === "automatic" ? "Ventilación automática" : mode ? "Ventilación encendida" : "Ventilación apagada", mode === "automatic" ? "El encendido depende del nivel de amoníaco." : "Se cambió el estado manualmente desde Control.");
+   function changeVentilation(source: "manual" | "automatic", enabled: boolean) {
+      setVentilation(source, enabled);
+      const label = source === "manual" ? "Ventilación manual" : "Ventilación automática";
+      record("ventilation", label + (enabled ? " activada" : " desactivada"), "Se cambió la configuración desde Control.");
    }
-   const automatic = ventilation === "automatic";
+   const automatic = ventilation?.automatic ?? false;
+   const manual = ventilation?.manual ?? false;
    const ventilating = ventilationStatus?.mode === "manual" || ventilationStatus?.mode === "automatic";
    const [message, setMessage] = useState("");
    const [motionMessage, setMotionMessage] = useState("");
@@ -59,14 +61,14 @@ export default function DashboardControl({ devices, supplies, ventilationStatus,
          <p className="farm-control-feedback" role="status">{motionMessage}</p>
       </form>
       <section className="farm-control-panel" data-tour-target="control-ventilation" aria-labelledby="farm-ventilation-title">
-         <div className="farm-control-heading"><span className="farm-icon-tile"><Fan size={20} aria-hidden="true" /></span><div><h3 id="farm-ventilation-title">Ventilación</h3><p><LiveValue value={automatic ? "Modo automático" : ventilation === null ? "Siguiendo el escenario" : "Control manual"} /> · <LiveValue value={ventilating ? "Encendida" : "Apagada"} /></p></div></div>
-         <label className="farm-setting farm-control-switch"><span>Encender ventilación</span><input data-tour-target="ventilation-switch" data-tour-click="true" type="checkbox" role="switch" checked={ventilating} onChange={event => changeVentilation(event.currentTarget.checked)} /><span className="farm-switch-track" aria-hidden="true" /></label>
+         <div className="farm-control-heading"><span className="farm-icon-tile"><Fan size={20} aria-hidden="true" /></span><div><h3 id="farm-ventilation-title">Ventilación</h3><p><LiveValue value={automatic && manual ? "Manual y automático" : automatic ? "Modo automático" : ventilation === null ? "Siguiendo el escenario" : "Control manual"} /> · <LiveValue value={ventilating ? "Encendida" : "Apagada"} /></p></div></div>
+         <label className="farm-setting farm-control-switch"><span>Encender ventilación manualmente</span><input data-tour-target="ventilation-switch" data-tour-click="true" type="checkbox" role="switch" checked={manual} onChange={event => changeVentilation("manual", event.currentTarget.checked)} /><span className="farm-switch-track" aria-hidden="true" /></label>
          <label className="farm-setting farm-control-switch">
             <span>Modo automático</span>
-            <input data-tour-target="ventilation-auto" data-tour-click="true" type="checkbox" role="switch" checked={automatic} onChange={event => changeVentilation(event.currentTarget.checked ? "automatic" : false)} />
+            <input data-tour-target="ventilation-auto" data-tour-click="true" type="checkbox" role="switch" checked={automatic} onChange={event => changeVentilation("automatic", event.currentTarget.checked)} />
             <span className="farm-switch-track" aria-hidden="true" />
          </label>
-         <p className="farm-caption">En modo automático, la ventilación se enciende a partir de {ventilationStatus?.threshold ?? dashboard.simulation.air.threshold} ppm de amoníaco.</p>
+         <p className="farm-caption">En modo automático, la ventilación se enciende a partir de {ventilationStatus?.threshold ?? dashboard.simulation.air.threshold} ppm de amoníaco. El encendido manual la mantiene activa incluso por debajo de ese nivel.</p>
       </section>
       <form className="farm-control-panel" data-tour-target="control-thresholds" onChange={() => setMessage("")} onSubmit={event => {
          event.preventDefault();

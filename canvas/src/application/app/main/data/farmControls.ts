@@ -69,7 +69,13 @@ export function motionScheduleIncludes(schedule: MotionSchedule, now: Date) {
 
 let scanTimer: ReturnType<typeof setTimeout> | undefined;
 
-type VentilationOverride = boolean | "automatic" | null;
+type VentilationOverride = { manual: boolean; automatic: boolean } | null;
+
+export function ventilationMode(control: NonNullable<VentilationOverride>, automaticRunning: boolean) {
+   if (control.manual) return "manual";
+   if (!control.automatic) return "off";
+   return automaticRunning ? "automatic" : "idle";
+}
 
 export function ventilationReadings(airQualityScenario: boolean, rule?: { ammoniaPpm: number; activationPpm: number }, coolingSeconds = 0) {
    const { air, reference } = dashboard.simulation;
@@ -99,7 +105,7 @@ interface FarmControls {
    ventilation: VentilationOverride;
    coolingSeconds: number;
    saveThresholds: (thresholds: AlertThresholds) => boolean;
-   setVentilation: (mode: VentilationOverride) => void;
+   setVentilation: (source: "manual" | "automatic", enabled: boolean) => void;
    windowPositions: Partial<Record<string, boolean>>;
    setWindowOpen: (id: string, open: boolean) => void;
    cameraMode: "off" | "scanning" | "result" | null;
@@ -150,7 +156,9 @@ export const useFarmControls = create<FarmControls>((set, get) => ({
       set({ thresholds: result.data });
       return true;
    },
-   setVentilation: ventilation => set({ ventilation }),
+   setVentilation: (source, enabled) => set(state => ({
+      ventilation: { manual: false, automatic: false, ...state.ventilation, [source]: enabled },
+   })),
    windowPositions: {},
    setWindowOpen: (id, open) => set(state => ({ windowPositions: { ...state.windowPositions, [id]: open } })),
    cameraMode: null,

@@ -9,7 +9,6 @@ import type { SceneObject } from "../data/scenarioSchema";
 import { WINDOW_MOTOR_CABLE } from "../objects/primary/enclosure/enclosureModel";
 import AccessPoint from "../objects/primary/sensor/AccessPoint";
 import { SUPPLY_TANK_X } from "../objects/primary/supply-system/SupplySystem.types";
-import { createDashboardTexture } from "../shared/dashboardTexture";
 import type { CorralLayout, CorralWiringLayout } from "./assemblies/corralLayout";
 import { objectSlot } from "./config/editorPlacement";
 import { sandboxDimensions, sandboxScale } from "./config/sandboxSizing";
@@ -23,7 +22,6 @@ const API: Point = [.54, 2.28, -1.32];
 const MONITOR: Point = [-.45, 1.52, -1.412];
 const SERVER: Point = [MONITOR[0], API[1], MONITOR[2]];
 const MONITOR_INPUT: Point = [MONITOR[0], 1.81, MONITOR[2]];
-const PHONE: Point = [-1.48, 1.10, -1.206];
 const LOCAL = "#21e6d1";
 const UPLINK = "#f5d074";
 const SIGNAL_PHASES = [0, .5];
@@ -244,16 +242,6 @@ function Signal({ points, color = LOCAL, delay = 0 }: { points: Point[]; color?:
 }
 
 
-function AppScreen({ position, width, height, tilt = 0 }: { position: Point; width: number; height: number; tilt?: number }) {
-   const compact = width < height;
-   const texture = useMemo(() => createDashboardTexture(compact), [compact]);
-   useEffect(() => () => texture.dispose(), [texture]);
-   return <mesh position={position} rotation={[tilt, 0, 0]}>
-      <planeGeometry args={[width, height]} />
-      <meshBasicMaterial map={texture} toneMapped={false} />
-   </mesh>;
-}
-
 function DeskNetwork({ house }: { house: SceneObject }) {
    const slot = objectSlot(house);
    return <group position={deskPoint(house, [0, 0, 0])} rotation={[0, MathUtils.degToRad(house.rotation), 0]} scale={sandboxScale(slot)}>
@@ -264,8 +252,6 @@ function DeskNetwork({ house }: { house: SceneObject }) {
       <NetworkLabel position={[1.18, 1.33, -.88]} icon={Router} large>Conexión a internet</NetworkLabel>
       <NetworkLabel position={API}><img className="system-network-logo" src={blynkLogoUrl} alt="Blynk API" width={76} height={32} /></NetworkLabel>
       <NetworkLabel position={SERVER} icon={Server} large>Servidor</NetworkLabel>
-      <AppScreen position={MONITOR} width={.84} height={.53} />
-      <AppScreen position={PHONE} width={.125} height={.237} tilt={-.25} />
    </group>;
 }
 

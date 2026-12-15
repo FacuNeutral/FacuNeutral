@@ -834,6 +834,14 @@
 .environment-designer[data-hud-layout="regular"]:has(.story-weather) .story-top {
  left: var(--overlay-gap); right: calc(225px + var(--overlay-gap)); width: auto; transform: none;
 }
+.environment-designer[data-app-minimized="true"][data-hud-layout="regular"]:has(.story-weather) .story-top {
+ /* Share the dialogue center until the weather card needs the space. */
+ --available-width: calc(100% + var(--story-hud-inset));
+ --weather-space: calc(225px + var(--overlay-gap));
+ left: clamp(var(--overlay-gap), (var(--available-width) - 680px) / 2, var(--available-width) - var(--weather-space) - 680px);
+ right: calc(var(--weather-space) - var(--story-hud-inset));
+ max-width: 680px;
+}
 .environment-designer[data-hud-layout="regular"]:has(.story-weather) .story-scenarios { max-width: 680px; margin-inline: auto; }
 .story-scenarios {
  position: relative; display: flex; height: var(--story-menu-height); overflow: hidden;
@@ -864,13 +872,16 @@
  .story-scenarios .story-scenario-art { width: 18px; height: 18px; }
 }
 @container (max-width: 315px) {
- .environment-designer[data-hud-layout="compact"] .story-hud { right: 0; }
+ .environment-designer[data-hud-layout="compact"] .story-hud { --story-hud-inset: 0px; right: 0; }
  .environment-designer {
   --story-control-bottom: calc(var(--story-dialogue-height, 130px) + var(--overlay-gap) * 2 + 60px);
  }
 }
 @container story-viewport (max-width: 315px) {
  .environment-designer .story-top { left: 50%; }
+ .environment-designer[data-app-minimized="true"] .story-workspace :is(.story-top, .story-narrator) {
+  left: calc((100% + var(--story-hud-inset)) / 2);
+ }
  .story-scenarios { height: 43px; border-radius: 14px; }
  .story-scenario-label { display: none; }
  .story-stage-count { display: none; }

@@ -14,7 +14,7 @@ import { useStageRuntime } from "./state/useStageRuntime";
 import { applyStageEntities } from "./scene/simulation/stageRuntime";
 import { DEFAULT_LOADING, SCENE_LOADING_LABEL } from "./core/loadingPolicy";
 import type { ConnectivityView } from "./scene/SystemConnectivity";
-import { useFarmControls, ventilationReadings } from "@/application/app/main/data/farmControls";
+import { useFarmControls, ventilationMode, ventilationReadings } from "@/application/app/main/data/farmControls";
 
 const ScenarioEditor = lazy(() => import("./ui/ScenarioEditor"));
 
@@ -22,12 +22,14 @@ export default function Canvas({ presentation = false, background = false, showD
    const editing = useEditorStore(s => s.editing);
    const source = useEditorStore(s => s.db.scenarios.find(p => p.id === "main-3")!);
    const database = useScenarioControls(s => s.database);
-   const ventilationOverride = useFarmControls(state => state.ventilation);
    const cameraMode = useFarmControls(state => state.cameraMode);
    const runtime = useStageRuntime(database.profiles[controlProfile], controlProfile);
-   const fanRunning = useFarmControls(state => ventilationOverride === "automatic"
-      ? ventilationReadings((storyId ?? controlProfile) === "air-quality", runtime.stage?.ventilation, state.coolingSeconds).automaticRunning
-      : ventilationOverride);
+   const fanRunning = useFarmControls(state => {
+      if (!state.ventilation) return null;
+      const { automaticRunning } = ventilationReadings((storyId ?? controlProfile) === "air-quality", runtime.stage?.ventilation, state.coolingSeconds);
+      const mode = ventilationMode(state.ventilation, automaticRunning);
+      return mode === "manual" || mode === "automatic";
+   });
    const entityCarried = useStages(s => controlProfile === "entities" && s.active.scenario === "entities" && s.entityCarried);
    const profile = { ...runtime.profile, infrared: entityCarried ? "off" as const : cameraMode ?? runtime.profile.infrared };
    const entityStageKey = runtime.stage?.scene

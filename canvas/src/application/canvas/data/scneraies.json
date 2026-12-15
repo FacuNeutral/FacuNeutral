@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "selected": "storm",
+  "selected": "air-quality",
   "profiles": {
     "general": {
       "hour": 6.75,

@@ -2,6 +2,8 @@
 //* @context Canvas
 //* @utility Typed props for the Farmer entity.
 
+import type { TabletScreen } from "../../../shared/dashboardTexture";
+
 export type FarmerVec3 = [x: number, y: number, z: number];
 
 export type FarmerAnimation = "idle" | "walk" | "relax" | "herding" | "wave" | "carry" | "carry-walk" | "hold-chicken" | "hold-chicken-walk" | "pour-corn" | "press-water" | "tablet" | "tablet-standing" | "tablet-walk" | "computer";
@@ -24,6 +26,7 @@ export interface FarmerProps {
    scale?: number;
    /** Environmental tint for the light emitted by the tablet. */
    tabletLightColor?: string;
+   tabletScreenId?: TabletScreen;
    /** Keep the story's point-light shader layout stable between poses. */
    keepTabletLightMounted?: boolean;
    /** Animation clip to loop. */

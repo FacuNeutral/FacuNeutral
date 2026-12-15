@@ -7,7 +7,7 @@ import FarmDashboard from "@/application/app/main/FarmDashboard";
 import CameraThumbnail, { useCameraThumbnailLighting, type CameraLighting } from "@/application/app/main/ui/CameraThumbnail";
 import { dashboard, type DashboardScenario, type DeviceKind } from "@/application/app/main/config/dashboard";
 import { airScenarioClimate, dashboardSnapshot, farmDeviceId, formatSampleTime, type DashboardTelemetry, type FarmDevice, type ForecastPeriod } from "@/application/app/main/data/dashboardSnapshot";
-import { useFarmControls, ventilationReadings } from "@/application/app/main/data/farmControls";
+import { useFarmControls, ventilationMode, ventilationReadings } from "@/application/app/main/data/farmControls";
 import { useSensorSample } from "@/application/app/main/data/sensorSampling";
 import { defaultCameraView, useFarmCameraCapture } from "../core/canvasCapture";
 import type { ControlProfile } from "../data/scenarioControls";
@@ -174,8 +174,7 @@ interface BridgeProps {
 export default function FarmDashboardBridge({ scenario, step, deviceFrame = false, previewOnly = false, useStoryTimeline = false, visible, cameraLighting, onAdvance }: BridgeProps) {
    const sample = useSensorSample();
    const ventilationOverride = useFarmControls(state => state.ventilation);
-   const manualVentilation = ventilationOverride === true;
-   const cooling = scenario === "air-quality" && step === "respond" && (manualVentilation || ventilationOverride === "automatic");
+   const cooling = scenario === "air-quality" && step === "respond" && Boolean(ventilationOverride?.manual || ventilationOverride?.automatic);
    const coolingSeconds = useFarmControls(state => cooling ? state.coolingSeconds : 0);
    useEffect(() => {
       if (!cooling) return;
@@ -275,7 +274,7 @@ export default function FarmDashboardBridge({ scenario, step, deviceFrame = fals
       ventilation: ventilationOverride !== null ? {
          ammonia,
          threshold,
-         mode: ventilationOverride === "automatic" ? (automaticRunning ? "automatic" : "idle") : manualVentilation ? "manual" : "off",
+         mode: ventilationMode(ventilationOverride, automaticRunning),
       } : rule ? {
          ammonia: rule.ammoniaPpm, threshold: rule.activationPpm,
          mode: elapsed < rule.automaticAfterSeconds ? "manual"

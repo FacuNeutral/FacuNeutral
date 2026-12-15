@@ -182,6 +182,12 @@ export function Simulation({ objects, enabled, children }: { objects: SceneObjec
 export function SimulatedFarmer({ object: o, tabletLightColor }: { object: SceneObject; tabletLightColor?: string }) {
    const simulation = useContext(SimulationContext);
    const playbackRate = useStages(state => simulation ? stagePlaybackRate(state.active.scenario) : 1);
+   const tabletScreenId = useStages(({ active }) => {
+      if (!simulation) return "system";
+      if (active.scenario === "entities" && active.stage === "understand") return "entities";
+      if (active.stage === "detect" && (active.scenario === "storm" || active.scenario === "supplies" || active.scenario === "air-quality")) return active.scenario;
+      return "system";
+   });
    const root = useRef<Group>(null);
    const fallback = resolvedAnimation(o) as FarmerAnimation;
    const scale = sandboxScale({ ...o, animation: "idle" });
@@ -210,7 +216,7 @@ export function SimulatedFarmer({ object: o, tabletLightColor }: { object: Scene
    }, -.5);
    const followsRoutine = (simulation?.routine.supplies?.farmer ?? simulation?.routine.farmer)?.id === o.id;
    return <group ref={root} userData={{ sceneObjectId: o.id, centerHeight }} position={o.position} rotation={[0, o.rotation * Math.PI / 180, 0]} scale={scale}>
-      <Farmer id={o.id} scale={1} surface={o.surface} tabletLightColor={tabletLightColor} keepTabletLightMounted animation={followsRoutine ? pose.animation : fallback} poseCycle={pose.cycle}
+      <Farmer id={o.id} scale={1} surface={o.surface} tabletScreenId={tabletScreenId} tabletLightColor={tabletLightColor} keepTabletLightMounted animation={followsRoutine ? pose.animation : fallback} poseCycle={pose.cycle}
          walkRate={(simulation?.routine.supplies ? SUPPLY_WALK_RATE : 1) * playbackRate}
          herdingWalkRate={simulation?.routine.storm ? playbackRate : undefined}
          interactionTime={() => {

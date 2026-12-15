@@ -1,4 +1,5 @@
-import { BoxGeometry, BufferGeometry, CanvasTexture, Color, CylinderGeometry, Euler, Float32BufferAttribute, Matrix4, MeshStandardMaterial, Quaternion, SphereGeometry, SRGBColorSpace, Vector3 } from "three";
+import { BoxGeometry, BufferGeometry, CanvasTexture, Color, CylinderGeometry, Euler, Float32BufferAttribute, Matrix4, MeshStandardMaterial, PlaneGeometry, Quaternion, SphereGeometry, SRGBColorSpace, Vector3 } from "three";
+import { dashboardTexture } from "../../../shared/dashboardTexture";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { CROP_GEOMETRIES } from "../../environmental/crops/cropGeometry";
@@ -58,7 +59,8 @@ export function getHouseInteriorModel(): InteriorBatch[] {
       leaf: new MeshStandardMaterial({ roughness: 0.62, vertexColors: true }),
       outdoorLeaf: new MeshStandardMaterial({ roughness: 0.62, vertexColors: true }),
       grass: new MeshStandardMaterial({ roughness: 0.82, vertexColors: true }),
-      screen: new MeshStandardMaterial({ color: "#111922", roughness: 0.24, metalness: 0.3 }),
+      screen: new MeshStandardMaterial({ color: "black", emissive: "white", emissiveMap: dashboardTexture("system"), toneMapped: false }),
+      phone: new MeshStandardMaterial({ color: "black", emissive: "white", emissiveMap: dashboardTexture("phone"), toneMapped: false }),
       window: new MeshStandardMaterial({ color: "#dce9e8", transparent: true, opacity: 0.12, depthWrite: false, roughness: 0.12, metalness: 0.05 }),
    };
    type Mat = keyof typeof materials;
@@ -148,7 +150,7 @@ export function getHouseInteriorModel(): InteriorBatch[] {
    cylinder(0.02, 0.02, 0.025, [0.93, 0.81, -1.18], "#a27732", "metal", [Math.PI / 2, 0, 0]);
    const monitorX = -0.45;
    box([0.91, 0.61, 0.07], [monitorX, 1.52, -1.46], "#313735", "metal");
-   box([0.84, 0.53, 0.008], [monitorX, 1.52, -1.418], "#ffffff", "screen");
+   add(new PlaneGeometry(.84, .53), [monitorX, 1.52, -1.412], "#ffffff", "screen");
    box([0.085, 0.17, 0.07], [monitorX, 1.15, -1.46], "#2c302c", "metal");
    box([0.36, 0.035, 0.24], [monitorX, 1.045, -1.43], "#2c302c", "metal");
    box([0.67, 0.026, 0.23], [monitorX, 1.045, -1.14], "#30332e", "metal");
@@ -167,6 +169,7 @@ export function getHouseInteriorModel(): InteriorBatch[] {
    cylinder(0.07, 0.05, 0.14, [-1.03, 1.10, -1.22], "#3f4239", "metal");
    for (let i = 0; i < 4; i++) cylinder(0.006, 0.006, 0.19, [-1.07 + i * 0.022, 1.24, -1.22], "#c5bda3", "metal", [0, 0, (i - 2) * 0.13]);
    box([0.15, 0.29, 0.025], [-1.48, 1.10, -1.22], "#242d2c", "metal", [-0.25, 0, 0]);
+   add(new PlaneGeometry(.125, .237), [-1.48, 1.104, -1.205], "#ffffff", "phone", [-.25, 0, 0]);
    box([0.21, 0.025, 0.15], [-1.48, 0.97, -1.22], "#3c4039", "metal");
    plant(-1.75, 0.95, -1.34, 0.10);
    box([1.07, 0.08, 0.28], [0.84, 2.34, -1.63], "#e4a653");

@@ -11,7 +11,7 @@ import { farmerModelUrl } from "../../../assets/manifest";
 import { buildFarmerClips, getHerdingPose } from "./Farmer.clips";
 import { findFarmerBone, TABLET_PALM_OFFSET, TABLET_ROTATION } from "./Farmer.supplyClips";
 import { HERDING_WALK_RATE, SACK_FADE_SECONDS, type FarmerProps } from "./Farmer.types";
-import { createDashboardTexture } from "../../../shared/dashboardTexture";
+import { dashboardTexture } from "../../../shared/dashboardTexture";
 import { useSurface } from "../../../shared/surface";
 import { useFarmerBlink } from "./useFarmerBlink";
 import Chicken from "../chicken/Chicken";
@@ -23,7 +23,7 @@ const MODEL_HEIGHT = 2.3;
 const MODEL_YAW = 0;
 const TABLET_BRIGHTNESS = 1.4;
 
-export default function Farmer({ id = "farmer", position = [0, 0, 0], rotationY = 0, scale = ENTITY_GROWTH * 0.85, animation = "idle", poseCycle = 0, herdingSeconds = 1, walkRate = 1, herdingWalkRate = HERDING_WALK_RATE, interactionTime, surface, tabletLightColor = "#e6f2ff", keepTabletLightMounted = false, onSelect }: FarmerProps) {
+export default function Farmer({ id = "farmer", position = [0, 0, 0], rotationY = 0, scale = ENTITY_GROWTH * 0.85, animation = "idle", poseCycle = 0, herdingSeconds = 1, walkRate = 1, herdingWalkRate = HERDING_WALK_RATE, interactionTime, surface, tabletScreenId = "system", tabletLightColor = "#e6f2ff", keepTabletLightMounted = false, onSelect }: FarmerProps) {
    const { scene, animations } = useGLTF(farmerModelUrl);
    const model = useMemo(() => {
       const root = clone(scene);
@@ -43,13 +43,8 @@ export default function Farmer({ id = "farmer", position = [0, 0, 0], rotationY 
    const tablet = useRef<Group>(null);
    const lightScene = useThree(state => state.scene);
    const lightOffset = useMemo(() => new Vector3(0, .06, 0), []);
-   const dashboard = useMemo(() => {
-      const texture = createDashboardTexture(false);
-      texture.center.set(.5, .5);
-      texture.rotation = Math.PI / 2;
-      return texture;
-   }, []);
-   useEffect(() => () => dashboard.dispose(), [dashboard]);
+   const reading = animation === "tablet" || animation === "tablet-standing" || animation === "tablet-walk";
+   const dashboard = reading ? dashboardTexture(tabletScreenId) : undefined;
    const tabletScreen = useRef<MeshStandardMaterial>(null);
    const tabletLight = useRef<PointLight>(null);
    const [initialTabletLightColor] = useState(tabletLightColor);
@@ -215,13 +210,14 @@ export default function Farmer({ id = "farmer", position = [0, 0, 0], rotationY 
       }}>
          <group ref={group} rotation={[0, MODEL_YAW, 0]} scale={MODEL_HEIGHT}>
             <primitive object={model} />
-            {(animation === "tablet" || animation === "tablet-standing" || animation === "tablet-walk") && <group ref={tablet} name="tablet" rotation={TABLET_ROTATION}>
+            {dashboard && <group ref={tablet} name="tablet" rotation={TABLET_ROTATION}>
                <mesh castShadow>
                   <boxGeometry args={[.155, .019, .225]} />
                   <meshStandardMaterial color="#313735" roughness={.55} metalness={.25} />
                </mesh>
-               <mesh position={[0, .01, 0]}>
-                  <boxGeometry args={[.137, .004, .207]} />
+               {/* Align the top of the screenshot with the raised edge without rotating the shared texture. */}
+               <mesh position={[0, .012, 0]} rotation={[-Math.PI / 2, 0, -Math.PI / 2]}>
+                  <planeGeometry args={[.207, .137]} />
                   <meshStandardMaterial ref={tabletScreen} color="#ffffff" map={dashboard} emissive="#a5fff0" emissiveMap={dashboard} emissiveIntensity={TABLET_BRIGHTNESS * .26} roughness={.8} onBeforeCompile={configureTabletScreen} />
                </mesh>
                {!keepTabletLightMounted && <pointLight ref={tabletLight} position={lightOffset} color={initialTabletLightColor} intensity={TABLET_BRIGHTNESS * .0625} distance={1.05} />}

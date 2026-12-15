@@ -1,3 +1,13 @@
+// Poultry Track dashboard screenshots (project assets). Desktop 960×606, phone 360×684, tablet 840×556.
+export const dashboardScreens = {
+   system: new URL("./textures/dashboard-system.webp", import.meta.url).href,
+   phone: new URL("./textures/dashboard-phone.webp", import.meta.url).href,
+   storm: new URL("./textures/dashboard-storm.webp", import.meta.url).href,
+   supplies: new URL("./textures/dashboard-supplies.webp", import.meta.url).href,
+   entities: new URL("./textures/dashboard-entities.webp", import.meta.url).href,
+   "air-quality": new URL("./textures/dashboard-air-quality.webp", import.meta.url).href,
+};
+
 // Source: user-provided terrain material sheets, nuevos estilo de terreno/texturas terreno.
 // 1254 Ã— 1254 px. Project reference assets; no third-party license asserted.
 export const meadowTextures = {
