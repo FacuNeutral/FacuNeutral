@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { ChartNoAxesCombined, Fence, LayoutGrid, Radio, TriangleAlert, Video } from "lucide-react";
+import { ChartNoAxesCombined, CloudHail, CloudRain, Fence, LayoutGrid, Radio, TriangleAlert, Video } from "lucide-react";
 import { dashboard, type DashboardScenario } from "../config/dashboard";
 import { airDetailMeter, airReferences } from "../data/airReferences";
 import { airReadingLevel, airState, dashboardScenarios, formatSampleTime, type DashboardReading, type DashboardSnapshot, type farmSnapshots } from "../data/dashboardSnapshot";
@@ -44,6 +44,26 @@ function weatherValueTone(reading: DashboardReading) {
 export type ScenarioAction = { label: string; onClick: () => void };
 
 const readingKey = (reading: DashboardReading) => reading.silo?.id ?? reading.id;
+const precipitationTypes = [
+   { id: "rain", label: "Lluvia (Local)", icon: CloudRain },
+   { id: "hail", label: "Granizo (Local)", icon: CloudHail },
+] as const;
+const precipitationLevels = ["Sin detección", "Leve", "Moderada", "Fuerte"] as const;
+
+function Precipitation({ readings }: { readings: DashboardSnapshot["precipitation"] }) {
+   return <section className="farm-precipitation" data-tour-target="weather-precipitation" aria-label="Intensidad de precipitación">
+      {precipitationTypes.map(({ id, label, icon: Icon }) => {
+         const level = readings[id];
+         return <div key={id} className="farm-precipitation-reading" data-precipitation={id} data-intensity={level}>
+            <span><Icon size={17} aria-hidden="true" />{label}</span>
+            <strong>{precipitationLevels[level]}</strong>
+            <span className="farm-precipitation-meter" aria-hidden="true">
+               {[1, 2, 3].map(segment => <span key={segment} data-lit={segment <= level} />)}
+            </span>
+         </div>;
+      })}
+   </section>;
+}
 
 interface SensorMonitorProps {
    active: DashboardScenario;
@@ -124,17 +144,20 @@ function SensorDetail({ area, snapshot, illustration, weather, action, titleId, 
    const selectMetric = (id: string) => setMetric(previous => previous === id ? undefined : id);
    const Wrapper = titleId ? "div" : "section";
    return <Wrapper className={titleId ? undefined : "farm-monitor-detail"} aria-labelledby={titleId ? undefined : `${id}-title`}>
-      <div className="farm-hero" data-tour-target="sensor-hero" data-weather={!!weather}>
-         <div className="farm-hero-copy">
-            <h3 className={isWeather ? "sr-only" : undefined} id={titleId ?? `${id}-title`}>{snapshot.title}</h3>
-            {!isWeather && <p>{subtitle ?? snapshot.zone}</p>}
-            {!cards && <div className="farm-primary" data-primary-reading data-weather-value={isWeather ? weatherValueTone(primary) : undefined}><LiveValue value={primary.value} /> <small><LiveReadingUnit reading={primary} /></small></div>}
-            {!isSupplies && <span className="farm-status" role="status"><LiveValue value={snapshot.status} /></span>}
+      <div data-tour-target={isWeather ? "weather-summary" : undefined}>
+         <div className="farm-hero" data-tour-target="sensor-hero" data-weather={!!weather}>
+            <div className="farm-hero-copy">
+               <h3 className={isWeather ? "sr-only" : undefined} id={titleId ?? `${id}-title`}>{snapshot.title}</h3>
+               {!isWeather && <p>{subtitle ?? snapshot.zone}</p>}
+               {!cards && <div className="farm-primary" data-primary-reading data-weather-value={isWeather ? weatherValueTone(primary) : undefined}><LiveValue value={primary.value} /> <small><LiveReadingUnit reading={primary} /></small></div>}
+               {!isSupplies && <span className="farm-status" role="status"><LiveValue value={snapshot.status} /></span>}
+            </div>
+            {isSupplies ? <SuppliesIllustration />
+               : area === "air-quality" ? <CorralIllustration /> : weather || illustration || <div className="farm-sensor-art"><Icon size={44} aria-hidden="true" /></div>}
          </div>
-         {isSupplies ? <SuppliesIllustration />
-            : area === "air-quality" ? <CorralIllustration /> : weather || illustration || <div className="farm-sensor-art"><Icon size={44} aria-hidden="true" /></div>}
+         {!isSupplies && snapshot.alert && <div className="farm-alert"><TriangleAlert size={15} aria-hidden="true" /><LiveValue value={snapshot.alert} /></div>}
+         {isWeather && <Precipitation readings={snapshot.precipitation} />}
       </div>
-      {!isSupplies && snapshot.alert && <div className="farm-alert"><TriangleAlert size={15} aria-hidden="true" /><LiveValue value={snapshot.alert} /></div>}
       <div className={cards ? "farm-metric-grid" : "farm-readings"} data-tour-target="sensor-readings" data-weather-readings={isWeather || undefined} aria-label="Lecturas de sensores">
          {snapshot.readings.map(item => {
             if (cards) return <MetricVisual key={readingKey(item)} reading={item} gauge={area === "supplies"}

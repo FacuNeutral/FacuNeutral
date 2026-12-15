@@ -45,15 +45,14 @@
          "start": "area-storm",
          "steps": {
             "detect": [
-               { "kind": "circle", "target": "forecast-second", "via": ["nav-overview"] }
+               { "kind": "circle", "target": "forecast-periods", "via": ["nav-overview"] }
             ],
             "understand": [
                { "kind": "click", "target": "area-storm", "via": ["nav-overview"] },
-               { "kind": "circle", "target": "sensor-hero", "via": ["area-storm"], "at": 7 }
+               { "kind": "circle", "target": "weather-summary", "via": ["area-storm"], "at": 7 }
             ],
             "respond": [
-               { "kind": "click", "target": "sensor-history", "via": ["area-storm"] },
-               { "kind": "circle", "target": "sensor-history-chart", "via": ["area-storm", "sensor-history"] }
+               { "kind": "circle", "target": "weather-precipitation", "via": ["area-storm"] }
             ]
          }
       },
@@ -65,10 +64,10 @@
             ],
             "respond": [
                { "kind": "click", "target": "nav-monitor" },
-               { "kind": "circle", "target": "control-ventilation", "via": ["nav-monitor"], "holdMs": 800 },
-               { "kind": "set", "target": "ventilation-switch", "checked": true, "holdMs": 0 },
-               { "kind": "circle", "target": "sensor-air-affected", "via": ["area-air-quality"], "moveMs": 250 },
-               { "kind": "circle", "target": "sensor-airflow", "via": ["area-air-quality"], "holdMs": 800 }
+               { "kind": "circle", "target": "control-ventilation", "via": ["nav-monitor"], "moveMs": 300, "circleMs": 700, "holdMs": 200 },
+               { "kind": "set", "target": "ventilation-switch", "checked": true, "moveMs": 300, "holdMs": 450 },
+               { "kind": "set", "target": "ventilation-auto", "checked": true, "moveMs": 300, "holdMs": 600 },
+               { "kind": "circle", "target": "sensor-air-affected", "via": ["area-air-quality"], "moveMs": 250, "holdMs": 800 }
             ]
          }
       },
@@ -92,7 +91,11 @@
                { "kind": "set", "target": "camera-infrared", "via": ["area-entities"], "checked": false, "when": "entity-carried", "at": 9, "holdMs": 0 },
                { "kind": "click", "target": "camera-first", "when": "entity-at-door", "at": 13, "holdMs": 0 },
                { "kind": "set", "target": "camera-auto", "checked": false, "holdMs": 0 },
-               { "kind": "click", "target": "camera-zoom-in", "holdMs": 0 },
+               { "kind": "click", "target": "camera-aim", "when": "rescue-complete", "at": 16, "holdMs": 350 },
+               { "kind": "click", "target": "camera-zoom-in", "moveMs": 300, "holdMs": 150 },
+               { "kind": "click", "target": "camera-zoom-in", "moveMs": 0, "holdMs": 150 },
+               { "kind": "click", "target": "camera-zoom-in", "moveMs": 0, "holdMs": 150 },
+               { "kind": "click", "target": "camera-zoom-in", "moveMs": 0, "holdMs": 350 },
                { "kind": "circle", "target": "camera-feed", "moveMs": 250, "holdMs": 0 }
             ]
          }

@@ -75,10 +75,10 @@ export const useStages = create<StageState>((set, get) => ({
 }));
 
 /** Only the mounted simulation advances time, so loading and hidden scenes stay paused. */
-export function advanceStage(delta: number) {
+export function advanceStage(delta: number, allowWithoutScene = false) {
    const state = useStages.getState();
    const stage = state.database.scenarios[state.active.scenario].find(s => s.id === state.active.stage);
-   if (!state.playing || !stage?.scene) return;
+   if (!state.playing || !stage || (!stage.scene && !allowWithoutScene)) return;
    const elapsed = state.elapsed + delta;
    if (stage.duration === 0) useStages.setState({ elapsed });
    else if (elapsed >= stage.duration && stage.loop) useStages.setState({ elapsed: elapsed % stage.duration, cycle: state.cycle + 1 });

@@ -73,3 +73,27 @@ export function stageControls(base: ControlProfile, stage?: Stage, elapsed = 0):
    }
    return result;
 }
+
+const secondsPerStoryMinute = 6;
+export const elapsedStoryMinutes = (elapsed: number) => Math.floor(elapsed / secondsPerStoryMinute);
+
+export function stageStartMinutes(base: ControlProfile, stages: Stage[], fallbackHour: number) {
+   const starts: number[] = [];
+   let previousHour: number | undefined;
+   for (const stage of stages) {
+      const hour = stageControls(base, stage).hour ?? fallbackHour;
+      const minute = Math.round(hour * 60);
+      const previousStart: number | undefined = starts[starts.length - 1];
+      starts.push(previousStart === undefined ? minute : hour === previousHour ? previousStart + 5
+         : minute + Math.max(0, Math.ceil((previousStart + 1 - minute) / 1440)) * 1440);
+      previousHour = hour;
+   }
+   return starts;
+}
+
+export function stageClockMinute(starts: number[], index: number, elapsedMinutes: number, fallbackHour: number) {
+   const start = starts[index] ?? Math.round(fallbackHour * 60);
+   // The next weather stage begins when the story advances.
+   const end = starts[index + 1];
+   return Math.min(start + elapsedMinutes, end === undefined ? Infinity : end - 1);
+}

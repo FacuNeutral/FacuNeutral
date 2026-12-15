@@ -1,9 +1,10 @@
 import { useId } from "react";
-import { useTransitionHour } from "@/components/useTransitionHour";
 import { useEditorStore } from "@/zustand/editor/editor.store";
 import { WEATHER_SETTINGS, type WeatherMode } from "../environment/weather/weatherMode";
 import { useScenarioControls } from "../state/scenarioControlsStore";
 import { useStageRuntime } from "../state/useStageRuntime";
+import { useStages } from "../state/stagesStore";
+import { elapsedStoryMinutes, stageClockMinute, stageStartMinutes } from "../data/stageSchema";
 import type { ControlId } from "../data/scenarioControls";
 import "./environment-weather-card.css";
 
@@ -11,8 +12,12 @@ import "./environment-weather-card.css";
 export default function EnvironmentWeatherCard({ loading, controlProfile = "general" }: { loading: boolean; controlProfile?: ControlId }) {
    const scene = useEditorStore(state => state.db.scenarios.find(entry => entry.id === "main-3"));
    const base = useScenarioControls(state => state.database.profiles[controlProfile]);
-   const { profile } = useStageRuntime(base, controlProfile);
-   const hour = useTransitionHour(profile.hour ?? scene?.hour ?? 12, profile.hourTransitionSeconds);
+   const { profile, stage } = useStageRuntime(base, controlProfile);
+   const stages = useStages(state => state.database.scenarios[controlProfile]);
+   const elapsed = useStages(state => state.active.scenario === controlProfile ? elapsedStoryMinutes(state.elapsed) : 0);
+   const fallbackHour = scene?.hour ?? 12;
+   const minute = stageClockMinute(stageStartMinutes(base, stages, fallbackHour), stage ? stages.indexOf(stage) : -1, elapsed, profile.hour ?? fallbackHour);
+   const hour = (minute % 1440) / 60;
    return <WeatherCardVisual hour={hour} weather={profile.weather} loading={loading} />;
 }
 
@@ -29,7 +34,7 @@ export function WeatherCardVisual({ hour, weather, loading = false, variant = "h
    humidity?: number;
    wind?: number;
 }) {
-   const minutes = Math.floor(hour * 60);
+   const minutes = Math.round(hour * 60) % 1440;
    const time = `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
    const cloudy = weather !== "clear";
    const phase = weatherPhase(hour);

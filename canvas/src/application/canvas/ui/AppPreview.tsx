@@ -18,7 +18,7 @@ export default function AppPreview() {
 
    return <div className="app-preview" data-size={size}>
       <DevicePreview environment={environment} size={size} minimized={minimized} controls={{ onSizeChange: setSize, onMinimize: setMinimized }} sceneKey={`${scenario}:${step}`}>
-         <FarmDashboardBridge scenario={scenario} step={step} previewOnly visible={!minimized} onAdvance={next ? () => setStep(next) : undefined} />
+         <FarmDashboardBridge deviceFrame scenario={scenario} step={step} previewOnly visible={!minimized} onAdvance={next ? () => setStep(next) : undefined} />
       </DevicePreview>
    </div>;
 }

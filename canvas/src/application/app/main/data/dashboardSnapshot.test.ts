@@ -7,10 +7,17 @@ const normal: DashboardTelemetry = {
    supply: { corn: 100, water: 100 },
 };
 
-it("cools the air scenario without changing other scenarios or adding heat notifications", () => {
+it("uses current weather for the sensor warning regardless of the story step", () => {
+   expect(dashboardSnapshot("storm", "respond", normal).alert).toBeUndefined();
+   expect(dashboardSnapshot("storm", "respond", { ...normal, weather: "overcast", wind: "gale" }).alert).toBe("Ráfagas fuertes");
+   expect(dashboardSnapshot("storm", "detect", { ...normal, weather: "drizzle" }).alert).toBe("Llovizna en curso");
+   expect(dashboardSnapshot("storm", "detect", { ...normal, weather: "hailstorm" }).alert).toBe("Tormenta fuerte con granizo en curso");
+});
+
+it("cools the corral and reduces pollutants during ventilation", () => {
    const detect = airScenarioClimate("detect", 100);
-   expect(detect).toEqual({ temperature: 25.2, humidity: 48, feelsLike: 25.2, indoorTemperature: 30, indoorHumidity: 75, indoorFeelsLike: 35 });
-   expect(airScenarioClimate("respond", dashboard.simulation.air.coolingSeconds / 2)).toMatchObject({ temperature: 26.5, humidity: 48, indoorTemperature: 28.8, indoorHumidity: 62.5, indoorFeelsLike: 30.5 });
+   expect(detect).toEqual({ temperature: 25.2, humidity: 48, feelsLike: 25.2, indoorTemperature: 30, indoorHumidity: 75, indoorFeelsLike: 35, particles: 68, carbonMonoxide: 2 });
+   expect(airScenarioClimate("respond", dashboard.simulation.air.coolingSeconds / 2)).toMatchObject({ temperature: 26.5, humidity: 48, indoorTemperature: 28.8, indoorHumidity: 62.5, indoorFeelsLike: 30.5, particles: 49.5, carbonMonoxide: 1.5 });
    expect(airScenarioClimate("respond", 100)).toEqual(dashboard.simulation.air.climate.respond);
    const telemetry = { ...normal, airClimate: detect };
    const snapshot = dashboardSnapshot("air-quality", "detect", telemetry);
@@ -20,6 +27,10 @@ it("cools the air scenario without changing other scenarios or adding heat notif
    expect(dashboardSnapshot("storm", "detect", telemetry).readings.find(reading => reading.id === "temperature")?.value).toBe(25.2);
    expect(dashboardSnapshot("storm", "detect", normal).readings.find(reading => reading.id === "temperature")?.value).toBe(dashboard.simulation.weather.clear.temperature);
    const cooled = dashboardSnapshot("air-quality", "respond", { ...normal, airClimate: airScenarioClimate("respond", 100) });
+   expect(cooled.readings).toEqual(expect.arrayContaining([
+      expect.objectContaining({ id: "particles", value: 31 }),
+      expect.objectContaining({ id: "carbonMonoxide", value: 1 }),
+   ]));
    expect(airState(airReadingLevel(cooled.readings.find(reading => reading.id === "indoorTemperature")!).level)).toBe("normal");
 });
 
@@ -50,7 +61,7 @@ describe("canvas notifications", () => {
       const thresholds = { water: 40, corn: 20, ammonia: 25 };
       const telemetry = { ...normal, supply: { water: 35, corn: 25 } };
       const snapshot = dashboardSnapshot("supplies", "detect", telemetry, thresholds);
-      expect(snapshot.alert).toBe("Faltan suministros");
+      expect(snapshot.alert).toBe("Faltan suministros - Jardín");
       expect(snapshot.readings.find(item => item.id === "water")?.threshold).toBe(40);
       expect(farmAlerts("supplies", snapshot, telemetry, "detect", thresholds)[0].severity).toBe("warning");
       expect(recoveredAlertScenarios("supplies", telemetry, thresholds)).toEqual([]);
@@ -92,28 +103,33 @@ describe("canvas notifications", () => {
    });
 
    it("warns about the forecast and escalates actual hail, including outside the weather scenario", () => {
-      expect(events("storm")[0]).toMatchObject({ severity: "warning", id: "weather:forecast" });
+      expect(events("storm")[0]).toMatchObject({ severity: "warning", id: "weather:forecast", title: "Tormenta prevista en la próxima hora" });
       expect(events("system", { weather: "hailstorm" })).toContainEqual(expect.objectContaining({ scenario: "storm", severity: "critical" }));
       expect(events("system").some(event => event.scenario === "storm")).toBe(false);
    });
 
    it("distinguishes low, exhausted and recovered supplies without generating supply alerts in other scenarios", () => {
       expect(events("supplies", { supply: { corn: 100, water: dashboard.simulation.supplyWarningPercent / 2 } })[0].severity).toBe("warning");
-      expect(events("supplies", { supply: { corn: 0, water: 100 } })[0].severity).toBe("critical");
+      expect(events("supplies", { supply: { corn: 0, water: 100 } })[0]).toMatchObject({ severity: "critical", title: "Suministros agotados - Jardín" });
       expect(events("supplies")[0]).toMatchObject({ severity: "info", id: "supplies:ready" });
       expect(events("system", { supply: { corn: 0, water: 0 } }).some(event => event.scenario === "supplies")).toBe(false);
    });
 
-   it("reports mild actions and escalates an exposed bird during hail", () => {
-      expect(events("entities", { rescued: false, thermal: "scanning" })[0].severity).toBe("info");
-      expect(events("entities", { rescued: false, weather: "hail" })).toContainEqual(expect.objectContaining({ id: "entities:outside", severity: "critical" }));
-      expect(events("entities")[0]).toMatchObject({ id: "entities:rescued", severity: "info" });
+   it("only reports transport and hail during the bird rescue sequence", () => {
+      expect(events("entities", { rescued: false })).toEqual([]);
+      expect(dashboardSnapshot("entities", "detect", { ...normal, rescued: false }).alert).toBeUndefined();
+      expect(events("entities", { rescued: false, thermal: "scanning" })).toEqual([]);
+      expect(events("entities", { rescued: false, carried: true })[0]).toMatchObject({ id: "entities:carried" });
+      expect(events("entities", { rescued: false, weather: "hail" }).map(event => event.id)).toEqual(["weather:hail"]);
+      expect(events("entities", { rescued: true })).toEqual([]);
    });
 
    it("classifies dangerous ammonia separately from the ventilation action", () => {
-      expect(events("air-quality", { ventilation: { ammonia: 45, threshold: 20, mode: "automatic" } })).toEqual(expect.arrayContaining([
-         expect.objectContaining({ id: "air:high", severity: "critical" }),
-         expect.objectContaining({ id: "air:automatic", severity: "info" }),
+      expect(events("air-quality", { airClimate: airScenarioClimate("respond", 1000) }).some(event => event.id === "air:temperature")).toBe(false);
+      expect(events("air-quality", { airClimate: airScenarioClimate("detect"), ventilation: { ammonia: 45, threshold: 20, mode: "automatic" } })).toEqual(expect.arrayContaining([
+         expect.objectContaining({ id: "air:high", title: "Aire en malas condiciones - Corral A", severity: "critical" }),
+         expect.objectContaining({ id: "air:temperature", title: "Temperatura elevada - Corral A", severity: "critical" }),
+         expect.objectContaining({ id: "air:automatic", title: "Ventilación activada - Corral A", severity: "info" }),
       ]));
    });
 });

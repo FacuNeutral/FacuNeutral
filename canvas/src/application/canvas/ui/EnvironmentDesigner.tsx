@@ -17,11 +17,12 @@ import { QuickRenderControlsTarget } from "./QuickRenderControls";
 import EnvironmentWeatherCard from "./EnvironmentWeatherCard";
 import ScenarioControlTools from "./ScenarioControlTools";
 import FarmDashboardBridge from "./FarmDashboardBridge";
+import { useFarmControls } from "@/application/app/main/data/farmControls";
 import { scenarioId as dashboardScenarioId } from "@/application/app/main/config/dashboard";
 import SensorIntroduction, { IntroductionLoadingStatus } from "./SensorIntroduction";
 import IntroductionBackdrop from "./IntroductionBackdrop";
 import { useScenarioControls } from "../state/scenarioControlsStore";
-import { ACTOR_DISSOLVE_MS, startActorDissolve, useStages } from "../state/stagesStore";
+import { ACTOR_DISSOLVE_MS, advanceStage, startActorDissolve, useStages } from "../state/stagesStore";
 import { useStageRuntime } from "../state/useStageRuntime";
 import { CONTROL_IDS, type ControlId } from "../data/scenarioControls";
 import { useDebugRenderStore } from "../development/debug/debugRenderStore";
@@ -397,6 +398,8 @@ export default function EnvironmentDesigner({ production = false, pageZoom, onAu
    }, []);
    const [stepId, setCurrentStepId] = useState(scenario.initialStepId);
    const step = scenario.steps.find(entry => entry.id === stepId)!;
+   const scanCompleted = useFarmControls(state => state.scanCompleted);
+   const pendingDialogue = !scanCompleted && "scanPendingDialogue" in step ? step.scanPendingDialogue : undefined;
    const automaticAdvance = !no3D && controlProfile === scenarioId && "autoAdvance" in step && (step.autoAdvance === "farmerEnteredCorral" || step.autoAdvance === "entityFound" || step.autoAdvance === "entityRescueComplete");
    const stageDatabase = useStages(state => state.database);
    const reviewed = useStorySession(state => state.reviewed);
@@ -499,6 +502,16 @@ export default function EnvironmentDesigner({ production = false, pageZoom, onAu
    useLayoutEffect(() => {
       if (controlProfile === scenarioId) useStages.getState().activate(scenarioId as ControlId, stepId);
    }, [scenarioId, stepId, controlProfile]);
+   useEffect(() => {
+      if ((!no3D && !introduction) || controlProfile !== scenarioId || loading) return;
+      let previous = performance.now();
+      const timer = window.setInterval(() => {
+         const now = performance.now();
+         advanceStage((now - previous) / 1000, true);
+         previous = now;
+      }, 200);
+      return () => window.clearInterval(timer);
+   }, [no3D, introduction, controlProfile, scenarioId, stepId, loading]);
    useEffect(() => {
       const next = step.nextStepId;
       if (!automaticAdvance || !next) return;
@@ -771,7 +784,7 @@ export default function EnvironmentDesigner({ production = false, pageZoom, onAu
          {narratorPortrait}
          <div className="story-narration" aria-live="polite" aria-atomic="true">
             <div className="story-speaker"><span>{speaker}</span><span className="story-dialogue-stage">{stages[stageIndex].label}</span></div>
-            <div key={`${scenarioId}-${stepId}`} className="story-dialogue"><DialogueText paragraphs={step.dialogue} /></div>
+            <div key={`${scenarioId}-${stepId}${pendingDialogue ? "-pending" : ""}`} className="story-dialogue"><DialogueText paragraphs={pendingDialogue ?? step.dialogue} /></div>
          </div>
          <div className="story-actions"><div><PrimaryButton variant="subtle" size="icon" aria-label={ui.backLabel} title={ui.backLabel} disabled={loading || stepIndex === 0} onClick={() => setStepId(scenario.steps[stepIndex - 1].id)}><ChevronLeft /></PrimaryButton><PrimaryButton className="story-next" disabled={loading || reviewRemaining > 0} onClick={advance} aria-label={loading ? `Cargando: ${Math.round(displayedProgress)}%` : nextLabel} title={loading ? loadingSnapshot.error ?? loadingSnapshot.label : nextLabel}>
             <span className="story-next-label">
@@ -787,7 +800,7 @@ export default function EnvironmentDesigner({ production = false, pageZoom, onAu
       </div>
       <div className="story-app-backdrop" data-open={overlayOpen} aria-hidden="true" onClick={() => setAppMinimized(true)} />
       {devicePreview && <DevicePreview contentId={deviceContentId} size={appSize} minimized={appMinimized} onHidden={leavingPreview ? () => { setLeavingPreview(false); setAppMinimized(false); } : undefined} environment={portraitSettings} sceneKey={`${scenarioId}:${stepId}`}>
-         {dashboardScenario && <FarmDashboardBridge scenario={dashboardScenario} step={stepId} previewOnly={no3D} visible={appVisible}
+         {dashboardScenario && <FarmDashboardBridge deviceFrame scenario={dashboardScenario} step={stepId} previewOnly={no3D} useStoryTimeline visible={appVisible}
             cameraLighting={portraitSettings} onAdvance={step.nextStepId ? advance : undefined} />}
       </DevicePreview>}
       {!devicePreview && <aside ref={appPanelRef} className="story-app-panel story-glass" role={appOverlay ? "dialog" : "complementary"} aria-modal={overlayOpen || undefined} aria-label={showDashboard ? ui.appPreview.title : "Herramientas de escenarios"} aria-hidden={appMinimized} inert={appMinimized}>
@@ -796,7 +809,7 @@ export default function EnvironmentDesigner({ production = false, pageZoom, onAu
          </header>
          <div id="story-app-content" className="story-app-content" aria-hidden={appMinimized} inert={appMinimized}>
             <div className="story-dashboard-mount" hidden={!showDashboard} data-drawer-hidden={appMinimized}>
-               {dashboardScenario && <FarmDashboardBridge scenario={dashboardScenario} step={stepId} previewOnly={no3D} visible={appVisible}
+               {dashboardScenario && <FarmDashboardBridge scenario={dashboardScenario} step={stepId} previewOnly={no3D} useStoryTimeline visible={appVisible}
                   cameraLighting={portraitSettings} onAdvance={step.nextStepId ? advance : undefined} />}
             </div>
             {!showDashboard && <ScenarioControlTools portraitDatabase={portraitDatabase} />}

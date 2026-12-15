@@ -101,7 +101,7 @@
           "stageId": "introduction",
           "speakerId": "farmer",
           "dialogue": [
-            "Bienvenido. Descubre cómo funciona la granja conectada."
+            "¡Bienvenido! Veamos algunos de los problemas más comunes que resuelve la app. Empecemos por conocer los sensores IoT."
           ],
           "nextStepId": "running"
         },
@@ -110,7 +110,7 @@
           "stageId": "running",
           "speakerId": "farmer",
           "dialogue": [
-            "Los sensores envían datos al router mediante el punto de acceso."
+            "Los sensores IoT envían datos continuamente por wifi a un servidor en internet."
           ],
           "nextStepId": "connected-apps"
         },
@@ -119,7 +119,7 @@
           "stageId": "connected-apps",
           "speakerId": "farmer",
           "dialogue": [
-            "La API procesa las lecturas y las muestra en el móvil y la computadora."
+            "El servidor procesa las lecturas y las muestra en tu dispositivo."
           ],
           "nextStepId": null
         }
@@ -238,7 +238,7 @@
           "stageId": "sensors",
           "speakerId": "farmer",
           "dialogue": [
-            "La app me notifica niveles elevados de amoníaco y partículas en el aire. Suelen provenir de las deyecciones, la cama de las aves y el polvo. Además, el corral está caluroso y sofocante para los animales: hay 30 °C, 75 % de humedad y una sensación térmica de 35 °C."
+            "La app me avisó que el aire del corral está viciado y hay que renovarlo."
           ],
           "nextStepId": "respond"
         },
@@ -272,7 +272,7 @@
           "stageId": "sensors",
           "speakerId": "farmer",
           "dialogue": [
-            "Es hora de llevar a dormir a las aves, pero creo que me falta una. Voy a usar el escáner infrarrojo desde la app."
+            "Es hora de llevar a dormir a las aves, pero creo que me falta una. Desde la app, voy a activar el escáner infrarrojo de las cámaras exteriores para buscarla."
           ],
           "nextStepId": "understand"
         },
@@ -280,8 +280,11 @@
           "id": "understand",
           "stageId": "analyze",
           "speakerId": "farmer",
+          "scanPendingDialogue": [
+            "Veamos si podemos encontrarla con las cámaras exteriores…"
+          ],
           "dialogue": [
-            "Reviso en la app los indicadores de las cámaras para encontrar a la gallina que falta."
+            "¡Ahí está! Encontré a la gallina que me faltaba."
           ],
           "nextStepId": "respond"
         },

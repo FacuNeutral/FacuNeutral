@@ -64,12 +64,12 @@ function brushedAluminumMap() {
 }
 
 const aluminum = new MeshPhysicalMaterial({
-   color: "#dce2e8", metalness: 0.9, roughness: 0.36, map: brushedAluminumMap(),
-   envMap: SUPPLY_TEXTURED_METAL_MATERIAL.envMap, envMapIntensity: 0.95, side: DoubleSide,
+   color: "#b7c0c0", metalness: 0.9, roughness: 0.36, map: brushedAluminumMap(),
+   envMap: SUPPLY_TEXTURED_METAL_MATERIAL.envMap, envMapIntensity: 0.45, side: DoubleSide,
 });
 aluminum.userData.textureGroup = "supply-metal";
 const trim = aluminum.clone();
-trim.color.set("#b8c2ca");
+trim.color.multiplyScalar(0.87);
 trim.roughness = 0.31;
 
 export default function SiloReservoir() {

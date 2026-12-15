@@ -53,8 +53,8 @@
    box-shadow: 0 30px 65px #0008, 0 0 0 1px #080e0a, inset 0 0 0 2px #e6e9dc75;
 }
 .device-rim { position: absolute; inset: 0; padding: 8px; border-radius: inherit; pointer-events: none; background: linear-gradient(115deg, #e0e4dc, #454b47 12%, #aab1a7 33%, #313b37 65%, #b9bfb3); mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0); mask-composite: exclude; }
-.device-front::before, .device-front::after { content: ""; position: absolute; top: 24%; width: 3px; height: 50px; background: linear-gradient(#89968d, #e0e4da, #57635b); border-radius: 3px; }
-.device-front::before { left: -3px; box-shadow: 0 64px #667369; }
+.device-front::before, .device-front::after { content: ""; position: absolute; top: 24%; width: 3px; height: 50px; background: linear-gradient(#30333a, #5a5e67, #25282e); border-radius: 3px; }
+.device-front::before { left: -3px; height: 114px; background-size: 100% 50px; background-repeat: space; }
 .device-front::after { right: -3px; height: 72px; }
 .device-screen { position: relative; display: flex; flex-direction: column; height: 100%; min-height: 0; border-radius: 36px; overflow: hidden; border: 2px solid #050908; background: #101c225c; backdrop-filter: blur(28px) saturate(1.2); }
 .device-status { position: relative; flex: 0 0 48px; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 24px; background: #080d10f5; font-size: 13px; font-weight: 650; }
@@ -62,8 +62,8 @@
 .device-connectivity { display: flex; align-items: center; gap: 5px; }
 .device-island { position: absolute; left: 50%; top: 9px; transform: translateX(-50%); width: 96px; height: 27px; border: 1px solid #ffffff24; border-radius: 22px; background: #030607; box-shadow: inset 0 1px 2px #000; }
 .device-island i { position: absolute; right: 9px; top: 9px; width: 8px; height: 8px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #26465b, #050b11 65%); }
-.device-app-content { flex: 1; min-height: 0; overflow: hidden; }
-.device-app-content > .farm-dashboard { height: 100%; background: #111b22a8; }
+.device-app-content { display: flex; flex-direction: column; flex: 1; min-height: 0; overflow: hidden; }
+.device-app-content > .farm-dashboard { flex: 1; min-height: 0; background: #111b22a8; }
 .device-app-content .farm-dashboard[data-theme="dark"] { --farm-surface: #141e25a6 !important; --farm-raised: #263039a1 !important; }
 .device-app-content .farm-dashboard[data-theme="light"] { --farm-surface: #edf4eece !important; --farm-raised: #f8fff8b3 !important; background: #edf4eece; }
 .device-app-content .farm-nav { padding-bottom: 28px; }
@@ -103,5 +103,4 @@
 /* Black titanium finish and a native, unfiltered application surface. */
 .device-rim { background: linear-gradient(115deg, #555962, #181a1f 12%, #474a52 33%, #111318 65%, #4b4f57); }
 .device-front { box-shadow: 0 30px 65px #0008, 0 0 0 1px #080a0e, inset 0 0 0 2px #70747b75; }
-.device-front::before, .device-front::after { background: linear-gradient(#30333a, #5a5e67, #25282e); }
 .device-screen { background: #111b22; backdrop-filter: none; }

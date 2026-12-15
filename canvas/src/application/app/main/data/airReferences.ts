@@ -55,13 +55,6 @@ export const airReferences: Partial<Record<MetricId, AirReference>> = {
       acute: "Sin un umbral único para una medición de partículas sin clasificar.",
       sources: [["Aviagen", poultryGuide], ["EFSA", dustReview]],
    },
-   airSpeed: {
-      low: "Cerca de 0 m/s. La velocidad local por sí sola no indica cuánto aire se renueva.",
-      normal: "En pollitos, menos de 0,15 m/s a su altura durante la crianza inicial.",
-      prolonged: "Las corrientes pueden enfriar a los pollitos. Para aves mayores, la velocidad adecuada depende de la edad y la temperatura.",
-      acute: "Sin un umbral único de velocidad. Importan la temperatura y el tiempo de exposición.",
-      sources: [["Aviagen", poultryGuide]],
-   },
 };
 
 export function airDetailMeter(reading: DashboardReading) {
@@ -75,9 +68,6 @@ export function airDetailMeter(reading: DashboardReading) {
       const level = reversed ? 33 + (target - value) * 34 / (target - concern)
          : value < target ? value * 33 / target : 33 + (value - target) * 34 / (concern - target);
       return { level, tone: "risk" } as const;
-   }
-   if (reading.id === "airSpeed") {
-      return { level: reading.value * 33 / 0.15, tone: "context" } as const;
    }
    const high = Math.max(...reading.baseline, 1);
    return { level: reading.value * 67 / high, tone: "context" } as const;

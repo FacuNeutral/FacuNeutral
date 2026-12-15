@@ -331,7 +331,7 @@ export function tuneTerrainMaterial<T extends Material>(material: T, group: Text
          shader.uniforms.metalTextureStrength = metalUniforms.textureStrength;
          shader.uniforms.metalReflection = metalUniforms.reflection;
          shader.fragmentShader = "uniform float metalFinish;\nuniform float metalRoughness;\nuniform float metalTextureStrength;\nuniform float metalReflection;\n" + shader.fragmentShader
-            .replace("#include <map_fragment>", "#include <map_fragment>\ndiffuseColor.rgb = mix(vec3(0.72, 0.76, 0.82), diffuseColor.rgb, metalTextureStrength);")
+            .replace("#include <map_fragment>", "#include <map_fragment>\ndiffuseColor.rgb = mix(diffuse * vec3(0.72, 0.76, 0.82), diffuseColor.rgb, metalTextureStrength);")
             .replace("#include <metalnessmap_fragment>", "#include <metalnessmap_fragment>\nmetalnessFactor = metalFinish;")
             .replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\nroughnessFactor = metalRoughness;")
             .replace("#include <lights_fragment_maps>", "#include <lights_fragment_maps>\nradiance *= metalReflection;\niblIrradiance *= metalReflection;\n#ifdef USE_CLEARCOAT\nclearcoatRadiance *= metalReflection;\n#endif");

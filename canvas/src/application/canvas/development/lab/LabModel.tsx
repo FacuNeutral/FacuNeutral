@@ -2,7 +2,7 @@ import { PhoneStudio } from "../../ui/PhoneRenderer";
 import PhoneModel from "../../objects/primary/phone/PhoneModel";
 import { useCanvasDebug, debugObjectEnabled } from "../debug/debugOptions";
 import { EditorModels } from "../../scene/EditorScene";
-import { corralGroundScene, corralLayouts } from "../../scene/assemblies/corralLayout";
+import { corralWiringLayout, corralGroundScene, corralLayouts } from "../../scene/assemblies/corralLayout";
 import type { Scenario } from "../../data/scenarioSchema";
 import type { SceneObject } from "../../data/scenarioSchema";
 import LoadingPoints from "../../core/LoadingPoints";
@@ -46,6 +46,7 @@ import { TreeInstances } from "../../objects/environmental/tree/Tree";
 import { FlowersInstances } from "../../objects/environmental/flowers/Flowers";
 import { HouseInstances } from "../../objects/primary/house/House";
 import AccessPoint from "../../objects/primary/sensor/AccessPoint";
+import { CorralWiring } from "../../scene/SystemConnectivity";
 import type { HouseVariant } from "../../objects/primary/house/houseModel";
 import { NestingBoxInstances } from "../../objects/primary/nesting-box/NestingBox";
 import type { NestingBoxVariant } from "../../objects/primary/nesting-box/nestingBoxModel";
@@ -142,6 +143,18 @@ function CorralGroundLab() {
    </>;
 }
 
+const wiredFacade: SceneObject[] = [-3, 0, 3].map(x => ({
+   id: `lab-wired-bay-${x}`, object: "enclosure", variant: x === 0 ? "wall-fan" : "wall-window",
+   position: [x, 0, 0], rotation: 0, size: 1, free: true,
+}));
+const wiredCorral = {
+   id: "lab-wired-corral", x: 0, z: 3, width: 9, depth: 6, eave: 2.65,
+   members: wiredFacade.map(object => object.id), windows: [wiredFacade[0].id, wiredFacade[2].id],
+   windowSides: [[wiredFacade[0].id, -1], [wiredFacade[2].id, -1]] as [string, number][],
+   control: [0, .6, 6] as [number, number, number],
+};
+const labWiring = corralWiringLayout(wiredCorral, wiredFacade)!;
+
 const LabModel = forwardRef<Group, { slot: SandboxSlot; terrain?: LabModelDefinition["terrain"]; raining?: boolean }>(function LabModel({ slot, terrain, raining = false }, ref) {
    const debug = useCanvasDebug();
    const scale = sandboxScale(slot);
@@ -160,6 +173,11 @@ const LabModel = forwardRef<Group, { slot: SandboxSlot; terrain?: LabModelDefini
          {terrain === "sky-moon" && <group position={[0, 1.7, 0]}><CelestialBody kind="moon" /></group>}
          {terrain === "corral-ground" && <CorralGroundLab />}
          {terrain === "access-point" && <AccessPoint />}
+         {terrain === "corral-wiring" && <>
+            <EditorModels objects={wiredFacade} corralMembers={new Set(wiredCorral.members)} corralWindows={labWiring.windows}
+               poweredWindows={labWiring.windows} raining={String(animation) === "corral-close"} />
+            <CorralWiring layout={labWiring} corral={wiredCorral} objects={wiredFacade} />
+         </>}
          {(terrain === "corral-roof" || terrain === "corral-inside" || terrain === "corral-rain") && <ObjectAppearance group="enclosure">
             <CorralShelter layout={{ id: "lab-corral", x: 0, z: 0, width: 9, depth: 6, eave: 2.65, members: [], control: [0, .6, 0] }} previewInside={terrain !== "corral-roof"} />
             <EnclosureInstances variant="wall-fan" sheltered placements={[{ id: "lab-corral-fan", position: [0, 0, -3] }]} />

@@ -34,7 +34,6 @@
     "oxygen": { "label": "Oxígeno · O₂", "unit": "% vol", "baseline": [20.9, 20.9, 20.8, 20.8, 20.7] },
     "carbonDioxide": { "label": "Dióxido de carbono · CO₂", "unit": "% vol", "baseline": [0.056, 0.069, 0.081, 0.098, 0.114] },
     "carbonMonoxide": { "label": "Monóxido de carbono · CO", "unit": "ppm", "baseline": [1, 1, 2, 2, 2] },
-    "airSpeed": { "label": "Velocidad del aire", "unit": "m/s", "baseline": [0.32, 0.26, 0.22, 0.2, 0.18] },
     "birds": { "label": "Aves en el corral", "unit": "aves", "baseline": [4, 4, 4, 4, 4] },
     "waterUse": { "label": "Consumo de agua", "unit": "L", "baseline": [0.9, 0.7, 1.1, 0.8, 1] },
     "feedUse": { "label": "Consumo de alimento", "unit": "kg", "baseline": [0.4, 0.4, 0.5, 0.4, 0.5] },
@@ -44,7 +43,7 @@
     "system": { "title": "Red de monitoreo", "zone": "Punto de acceso · Granja", "metrics": ["online", "signal", "latency"] },
     "supplies": { "title": "Suministros", "zone": "Silos · Granja", "metrics": ["water", "corn"] },
     "storm": { "title": "Clima exterior", "zone": "Estación de la granja", "metrics": ["temperature", "humidity", "feelsLike", "wind", "gusts", "rain"] },
-    "air-quality": { "title": "Calidad del aire", "zone": "Sensor ambiental · Galpón 01", "metrics": ["indoorTemperature", "indoorHumidity", "indoorFeelsLike", "ammonia", "oxygen", "carbonDioxide", "carbonMonoxide", "particles", "airSpeed"] },
+    "air-quality": { "title": "Calidad del aire", "zone": "Sensor ambiental · Galpón 01", "metrics": ["indoorTemperature", "indoorHumidity", "indoorFeelsLike", "ammonia", "oxygen", "carbonDioxide", "carbonMonoxide", "particles"] },
     "entities": { "title": "Cámara del corral", "zone": "Cámara 01 · Galpón 01", "metrics": ["birds"] }
   },
   "stageFocus": {
@@ -63,7 +62,7 @@
       "respond": { "page": "monitor", "label": "Seguimiento de la tormenta" }
     },
     "air-quality": {
-      "detect": { "page": "alerts", "label": "Aviso de amoníaco elevado" },
+      "detect": { "page": "alerts", "label": "Avisos de calidad del aire y temperatura" },
       "respond": { "page": "monitor", "label": "Estado de la ventilación" }
     },
     "entities": {
@@ -79,13 +78,15 @@
     { "scenario": "entities", "metric": "birds", "label": "Aves en corral" }
   ],
   "devices": {
-    "refreshMs": 2400,
+    "signalRefreshMs": 20000,
     "types": {
-      "weather": { "name": "Estación meteorológica", "group": "Clima exterior", "scenario": "storm", "metric": "temperature", "signal": -59 },
-      "air": { "name": "Sensor ambiental", "group": "Calidad del aire", "scenario": "air-quality", "metric": "ammonia", "signal": -56 },
-      "camera": { "name": "Cámara", "group": "Cámaras infrarrojas", "scenario": "entities", "metric": "birds", "signal": -53 },
-      "water": { "name": "Nivel de agua", "group": "Suministros", "scenario": "supplies", "metric": "water", "signal": -60 },
-      "corn": { "name": "Nivel de alimento", "group": "Suministros", "scenario": "supplies", "metric": "corn", "signal": -62 }
+      "weather": { "name": "Estación meteorológica", "group": "Clima exterior", "scenario": "storm", "connection": "Wi-Fi", "signal": -59, "delayMs": 3000 },
+      "air": { "name": "Sensor ambiental", "group": "Calidad del aire", "scenario": "air-quality", "connection": "Wi-Fi", "signal": -56, "delayMs": 1000 },
+      "camera": { "name": "Cámara", "group": "Cámaras infrarrojas", "scenario": "entities", "connection": "Wi-Fi", "signal": -53, "delayMs": 21 },
+      "water": { "name": "Nivel de agua", "group": "Suministros", "scenario": "supplies", "connection": "Wi-Fi", "signal": -60, "delayMs": 500 },
+      "corn": { "name": "Nivel de alimento", "group": "Suministros", "scenario": "supplies", "connection": "Wi-Fi", "signal": -62, "delayMs": 500 },
+      "ventilation": { "name": "Ventilación", "group": "Controles", "scenario": "air-quality", "connection": "Ethernet", "delayMs": 21 },
+      "window": { "name": "Ventana", "group": "Controles", "scenario": "air-quality", "connection": "Ethernet", "delayMs": 21 }
     }
   },
   "alerts": {
@@ -136,23 +137,22 @@
     ],
     "network": { "online": 24, "signal": -58, "latency": 24 },
     "air": {
-      "ammonia": 35, "threshold": 25, "particles": 68, "oxygen": 20.7, "carbonDioxide": 0.12, "carbonMonoxide": 2,
-      "airSpeed": { "off": 0.18, "idle": 0.24, "manual": 0.86, "automatic": 1.12 },
+      "ammonia": 35, "threshold": 25, "oxygen": 20.7, "carbonDioxide": 0.12,
       "coolingSeconds": 10,
       "climate": {
-        "detect": { "temperature": 25.2, "humidity": 48, "feelsLike": 25.2, "indoorTemperature": 30, "indoorHumidity": 75, "indoorFeelsLike": 35 },
-        "respond": { "temperature": 26.5, "humidity": 48, "feelsLike": 26.5, "indoorTemperature": 27.6, "indoorHumidity": 50, "indoorFeelsLike": 26 },
-        "reference": { "temperature": 22.4, "humidity": 64, "feelsLike": 22.4, "indoorTemperature": 27.6, "indoorHumidity": 50, "indoorFeelsLike": 26 }
+        "detect": { "temperature": 25.2, "humidity": 48, "feelsLike": 25.2, "indoorTemperature": 30, "indoorHumidity": 75, "indoorFeelsLike": 35, "particles": 68, "carbonMonoxide": 2 },
+        "respond": { "temperature": 26.5, "humidity": 48, "feelsLike": 26.5, "indoorTemperature": 27.6, "indoorHumidity": 50, "indoorFeelsLike": 26, "particles": 31, "carbonMonoxide": 1 },
+        "reference": { "temperature": 22.4, "humidity": 64, "feelsLike": 22.4, "particles": 68, "carbonMonoxide": 2, "indoorTemperature": 27.6, "indoorHumidity": 50, "indoorFeelsLike": 26 }
       }
     },
     "supplyWarningPercent": 15,
     "weather": {
-      "clear": { "label": "Cielo despejado", "temperature": 22.4, "rain": 0, "humidity": 64 },
-      "overcast": { "label": "Cielo cubierto", "temperature": 20, "rain": 0, "humidity": 72 },
-      "drizzle": { "label": "Llovizna", "temperature": 19, "rain": 0.8, "humidity": 86 },
-      "rainy": { "label": "Lluvia", "temperature": 18, "rain": 3.2, "humidity": 94 },
-      "hail": { "label": "Granizo", "temperature": 17, "rain": 1.8, "humidity": 89 },
-      "hailstorm": { "label": "Lluvia y granizo", "temperature": 17, "rain": 5.2, "humidity": 96 }
+      "clear": { "label": "Cielo despejado", "temperature": 22.4, "rain": 0, "humidity": 64, "rainChance": 5, "rainIntensity": 0, "hailIntensity": 0 },
+      "overcast": { "label": "Cielo cubierto", "temperature": 20, "rain": 0, "humidity": 72, "rainChance": 30, "rainIntensity": 0, "hailIntensity": 0 },
+      "drizzle": { "label": "Llovizna", "temperature": 19, "rain": 0.8, "humidity": 86, "rainChance": 75, "rainIntensity": 1, "hailIntensity": 0 },
+      "rainy": { "label": "Lluvia", "temperature": 18, "rain": 3.2, "humidity": 94, "rainChance": 85, "rainIntensity": 2, "hailIntensity": 0 },
+      "hail": { "label": "Granizo", "temperature": 17, "rain": 1.8, "humidity": 89, "rainChance": 30, "rainIntensity": 0, "hailIntensity": 2 },
+      "hailstorm": { "label": "Lluvia y granizo", "temperature": 17, "rain": 5.2, "humidity": 96, "rainChance": 95, "rainIntensity": 3, "hailIntensity": 3 }
     },
     "wind": { "off": [4, 8], "windy": [24, 36], "gale": [42, 56] },
     "reference": { "weather": "clear", "wind": "off", "water": 72, "corn": 64, "ammonia": 16 },

@@ -3,6 +3,7 @@
 //* @utility FPS, device GPU utilization, page heap memory and zoom. Ctrl + Alt + R toggles visibility.
 
 import { useEffect, useState, type RefObject } from "react";
+import { useFpsVisibility } from "../state/fpsVisibility";
 import { useGlobalShortcut } from "@/components/keyboard-shortcuts/useGlobalShortcut";
 import { canvasMetricsShortcut } from "@/components/keyboard-shortcuts/portfolioShortcuts";
 import type { OrthographicCamera } from "three";
@@ -14,23 +15,17 @@ interface FpsCounterProps {
    cameraRef: RefObject<OrthographicCamera | null>;
    initialZoom: number;
    metricsRef: RefObject<ViewportSample | null>;
-   onVisibilityChange: (visible: boolean) => void;
 }
 
 const measured = (value: number | null | undefined, unit: string, decimals = 1) =>
    typeof value === "number" && Number.isFinite(value) && value >= 0 ? `${value.toFixed(decimals)} ${unit}` : "N/D";
 
-export default function FpsCounter({ cameraRef, initialZoom, metricsRef, onVisibilityChange }: FpsCounterProps) {
-   const [visible, setVisible] = useState(true);
-
-   useEffect(() => { onVisibilityChange(visible); }, [visible, onVisibilityChange]);
-
-   useGlobalShortcut(canvasMetricsShortcut, () => setVisible(value => !value));
-
-   return visible ? <CounterReadings cameraRef={cameraRef} initialZoom={initialZoom} metricsRef={metricsRef} /> : null;
+export function FpsShortcut() {
+   useGlobalShortcut(canvasMetricsShortcut, useFpsVisibility(state => state.toggle));
+   return null;
 }
 
-function CounterReadings({ cameraRef, initialZoom, metricsRef }: Omit<FpsCounterProps, "onVisibilityChange">) {
+export default function FpsCounter({ cameraRef, initialZoom, metricsRef }: FpsCounterProps) {
    const [metrics, setMetrics] = useState<ViewportSample | null>(null);
    const [zoom, setZoom] = useState(100);
    const hardware = useHardwareTelemetry();

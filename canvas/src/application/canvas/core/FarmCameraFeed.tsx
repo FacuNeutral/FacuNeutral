@@ -130,9 +130,14 @@ function CameraCapture({ request, settings, subjects, corrals }: FarmCameraFeedP
          if (previousView.current.automatic) manualRotation.current.copy(view.camera.quaternion);
          if (controls.aim !== previousView.current.aim) {
             let subject: Object3D | undefined;
-            scene.traverse(object => { if (object.userData.infraredReveal && subjects.has(object.userData.sceneObjectId)) subject = object; });
+            scene.traverse(object => {
+               const { sceneObjectId, infraredReveal, centerHeight } = object.userData;
+               if (controls.aimAtFarmer
+                  ? centerHeight !== undefined && subjects.get(sceneObjectId) === "humano"
+                  : infraredReveal && subjects.has(sceneObjectId)) subject = object;
+            });
             if (subject) {
-               subject.getWorldPosition(targetPosition.current).y += .3;
+               subject.getWorldPosition(targetPosition.current).y += subject.userData.centerHeight ?? .3;
                view.camera.lookAt(targetPosition.current);
                manualRotation.current.copy(view.camera.quaternion);
             }

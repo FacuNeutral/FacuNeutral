@@ -4,7 +4,7 @@
 
 import { create } from "zustand";
 
-export interface CameraView { automatic: boolean; pan: number; tilt: number; zoom: number; aim: number }
+export interface CameraView { automatic: boolean; pan: number; tilt: number; zoom: number; aim: number; aimAtFarmer?: boolean }
 export const defaultCameraView: CameraView = { automatic: true, pan: 0, tilt: 0, zoom: 1, aim: 0 };
 export const useFarmCameraCapture = create<{
    request: { id: string; canvas: HTMLCanvasElement } | null;

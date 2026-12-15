@@ -80,12 +80,13 @@ import SensorInstances from "../objects/primary/sensor/Sensor";
 import { EnvironmentalPropInstances } from "../objects/environmental/props/EnvironmentalProp";
 import { ENVIRONMENTAL_PROP_TYPES, type EnvironmentalPropType } from "../data/scenarioSchema";
 import CorralShelter from "./assemblies/CorralShelter";
-import { type CorralSection, corralGroundScene, corralLayouts } from "./assemblies/corralLayout";
+import { type CorralSection, corralGroundScene, corralLayouts, corralWiringLayout } from "./assemblies/corralLayout";
 import { Simulation, SimulatedBird, SimulatedFarmer, StormCamera, SuppliesCamera, EntitiesCamera } from "./simulation/Simulation";
+import { useFarmControls } from "@/application/app/main/data/farmControls";
 import { useSimulationGatePose, useSimulationSupplyLevel, useSimulationWaterValve } from "./simulation/simulationContext";
 import { isBird } from "./simulation/stageRuntime";
 
-import SystemConnectivity, { ConnectivityCamera, type ConnectivityView } from "./SystemConnectivity";
+import SystemConnectivity, { ConnectivityCamera, CorralWiring, type ConnectivityView } from "./SystemConnectivity";
 import { AirQualityCamera, AirQualityHeat } from "./AirQualityPresentation";
 import { CorralHeatContext } from "../state/terrainTextureTuning";
 import { useStages } from "../state/stagesStore";
@@ -117,8 +118,10 @@ function StoryModelPreload({ url }: { url: string }) {
    return null;
 }
 
-export const EditorModels = memo(function EditorModels({ objects, simulation = false, sheltering, lanternIntensity = 1, corralMembers, corralRooms, corralWindows, corralWindowSides, corralSections, raining, revealHouse, tabletLightColor }: { tabletLightColor?: string; revealHouse?: string; objects: SceneObject[]; simulation?: boolean; sheltering?: boolean; lanternIntensity?: number; corralMembers?: ReadonlySet<string>; corralRooms?: ReadonlyMap<string, string>; corralWindows?: ReadonlySet<string>; corralWindowSides?: ReadonlyMap<string, number>; corralSections?: ReadonlyMap<string, CorralSection[]>; raining?: boolean }) {
+export const EditorModels = memo(function EditorModels({ objects, simulation = false, sheltering, lanternIntensity = 1, corralMembers, corralRooms, corralWindows, corralWindowSides, poweredWindows, corralSections, raining, revealHouse, tabletLightColor }: { tabletLightColor?: string; revealHouse?: string; objects: SceneObject[]; simulation?: boolean; sheltering?: boolean; lanternIntensity?: number; corralMembers?: ReadonlySet<string>; corralRooms?: ReadonlyMap<string, string>; corralWindows?: ReadonlySet<string>; corralWindowSides?: ReadonlyMap<string, number>; poweredWindows?: ReadonlySet<string>; corralSections?: ReadonlyMap<string, CorralSection[]>; raining?: boolean }) {
    const gatePose = useSimulationGatePose();
+   const windowPositions = useFarmControls(state => simulation ? state.windowPositions : undefined);
+   const setWindowOpen = useFarmControls(state => state.setWindowOpen);
    const supplyLevel = useSimulationSupplyLevel();
    const waterValve = useSimulationWaterValve();
    const lamps = objectLanternPlacements(objects);
@@ -161,8 +164,8 @@ export const EditorModels = memo(function EditorModels({ objects, simulation = f
          )
       ))}
       {types.has("enclosure") && SANDBOX_VARIANTS.enclosure!.filter(({ id }) => objects.some(object => object.object === "enclosure" && object.variant === id)).flatMap(({ id }) => [false, true].map(sheltered => <group key={`${id}-${sheltered}`}>
-         <ObjectAppearance group="enclosure"><EnclosureInstances gatePose={simulation ? gatePose : undefined} variant={id as EnclosureVariant} sheltered={sheltered} corralRooms={corralRooms} corralWindows={corralWindows} corralWindowSides={corralWindowSides} raining={raining} placements={placements("enclosure", id, false).filter(p => !!corralMembers?.has(p.id) === sheltered)} /></ObjectAppearance>
-         <ObjectAppearance group="enclosure"><EnclosureInstances gatePose={simulation ? gatePose : undefined} variant={id as EnclosureVariant} sheltered={sheltered} corralRooms={corralRooms} corralWindows={corralWindows} corralWindowSides={corralWindowSides} raining={raining} open placements={placements("enclosure", id, true).filter(p => !!corralMembers?.has(p.id) === sheltered)} /></ObjectAppearance>
+         <ObjectAppearance group="enclosure"><EnclosureInstances gatePose={simulation ? gatePose : undefined} variant={id as EnclosureVariant} sheltered={sheltered} corralRooms={corralRooms} corralWindows={corralWindows} corralWindowSides={corralWindowSides} poweredWindows={poweredWindows} windowPositions={windowPositions} onWindowChange={simulation ? setWindowOpen : undefined} raining={raining} placements={placements("enclosure", id, false).filter(p => !!corralMembers?.has(p.id) === sheltered)} /></ObjectAppearance>
+         <ObjectAppearance group="enclosure"><EnclosureInstances gatePose={simulation ? gatePose : undefined} variant={id as EnclosureVariant} sheltered={sheltered} corralRooms={corralRooms} corralWindows={corralWindows} corralWindowSides={corralWindowSides} poweredWindows={poweredWindows} windowPositions={windowPositions} onWindowChange={simulation ? setWindowOpen : undefined} raining={raining} open placements={placements("enclosure", id, true).filter(p => !!corralMembers?.has(p.id) === sheltered)} /></ObjectAppearance>
       </group>))}
       {simulation && objects.filter(isBird).map(o => <SceneAssetBoundary key={o.id}><ObjectAppearance group={o.object} dissolveActor><SimulatedBird object={o} /></ObjectAppearance></SceneAssetBoundary>)}
       {simulation && objects.filter(o => o.object === "farmer").map(o => <SceneAssetBoundary key={o.id}><ObjectAppearance group="farmer" dissolveActor><SimulatedFarmer object={o} tabletLightColor={tabletLightColor} /></ObjectAppearance></SceneAssetBoundary>)}
@@ -424,6 +427,9 @@ export default function EditorScene({ scene: authoredScene, interactive = false,
    // eslint-disable-next-line react-hooks/exhaustive-deps
    const optimizedObjects = useMemo(() => partitionOptimizedObjects(groundedObjects, optimization), [groundedObjects, optimization.reduced, optimization.functional, optimization.renderedScene, optimization.showOutlines, optimization.keep.minX, optimization.keep.maxX, optimization.keep.minZ, optimization.keep.maxZ]);
    const corrals = useMemo(() => corralLayouts(geometryScene, geometryScene.objects.map(groundObject)), [geometryScene, groundObject]);
+   const wiredCorral = corrals[0];
+   const wiring = useMemo(() => wiredCorral && corralWiringLayout(wiredCorral, geometryScene.objects), [wiredCorral, geometryScene.objects]);
+   const poweredWindows = wiring?.windows;
    const corralSections = useMemo(() => new Map(corrals.flatMap(c => c.sections ?? [])), [corrals]);
    const corralMembers = useMemo(() => new Set(corrals.flatMap(corral => corral.members)), [corrals]);
    const corralRooms = useMemo(() => new Map(corrals.flatMap(corral => corral.members.map(id => [id, corral.id] as const))), [corrals]);
@@ -594,7 +600,7 @@ export default function EditorScene({ scene: authoredScene, interactive = false,
          <BaseBg scene={terrainScene} offset={scene.baseBgOffset} thickness={scene.baseBgThickness} />
    </> }];
    for (const batch of batches) parts.push({ id: batch.id, stage: batch.stage, preview: previews.get(batch.id)!, node:
-      <EditorModels tabletLightColor={batch.objects.some(object => object.object === "farmer") ? tabletLightColor : undefined} revealHouse={connectivityView ? networkHouse?.id : undefined} objects={batch.objects} simulation={simulation && !interactive} corralSections={corralSections} corralMembers={corralMembers} corralRooms={corralRooms} corralWindows={corralWindows} corralWindowSides={corralWindowSides} raining={sky.rain} lanternIntensity={scene.lighting?.lanternIntensity} sheltering={atmosphere.weather === "hail" || atmosphere.weather === "hailstorm"} /> });
+      <EditorModels tabletLightColor={batch.objects.some(object => object.object === "farmer") ? tabletLightColor : undefined} revealHouse={connectivityView ? networkHouse?.id : undefined} objects={batch.objects} simulation={simulation && !interactive} corralSections={corralSections} corralMembers={corralMembers} corralRooms={corralRooms} corralWindows={corralWindows} corralWindowSides={corralWindowSides} poweredWindows={poweredWindows} raining={sky.rain} lanternIntensity={scene.lighting?.lanternIntensity} sheltering={atmosphere.weather === "hail" || atmosphere.weather === "hailstorm"} /> });
    if (!debug?.hiddenLayers.includes("structures") && !debug?.hiddenGroups.includes("enclosure")) {
       parts.push({ id: "corral-roofs", stage: "structures", preview: terrainPreview, node: <ObjectAppearance group="enclosure">
          {corrals.filter(corral => corral.members.some(id => mountedIds.has(id))).map(layout => <CorralShelter key={`${airQualityShot ? "air" : "default"}:${layout.id}`} layout={layout} previewInside={airQualityShot && layout.id === networkCorral?.id ? airQualityShot === "corral" || airCorralOpen : connectivityView === "farm" && layout.id === networkCorral?.id ? true : undefined} />)}
@@ -636,7 +642,9 @@ export default function EditorScene({ scene: authoredScene, interactive = false,
             </mesh>;
          })}
          <SceneCamera scene={scene} objects={groundedObjects} />
-         {connectivityView && <SystemConnectivity view={connectivityView} objects={groundedObjects} corral={networkCorral} house={networkHouse} />}
+         {wiring && optimizedObjects.solid.some(object => wiring.windows.has(object.id) || object.id === wiring.fan?.id)
+            && <CorralWiring layout={wiring} corral={wiredCorral} objects={optimizedObjects.solid} />}
+         {connectivityView && <SystemConnectivity view={connectivityView} objects={groundedObjects} accessPoint={wiring?.accessPoint} house={networkHouse} />}
       </Bounds>
       {simulation && loading?.ready !== false && <ScenePreparationBoundary onError={reportStoryPreparationError}>
          {[farmerModelUrl, henModelUrl, roosterModelUrl, duckModelUrl].map(url => <SceneAssetBoundary key={url}><StoryModelPreload url={url} /></SceneAssetBoundary>)}

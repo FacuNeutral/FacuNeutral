@@ -2,14 +2,15 @@ import { Html } from "@react-three/drei";
 import { useFrame, useThree } from "@react-three/fiber";
 import { Camera, Droplet, Radio, Router, Server, Thermometer, Wheat, Wind, type LucideIcon } from "lucide-react";
 import { useEffect, useMemo, useRef, type ReactNode } from "react";
-import { MathUtils, OrthographicCamera, Vector3, type Group } from "three";
+import { CurvePath, LineCurve3, MathUtils, OrthographicCamera, QuadraticBezierCurve3, Vector3, type Group } from "three";
 import type { OrbitControls } from "three-stdlib";
 import { blynkLogoUrl } from "../assets/manifest";
 import type { SceneObject } from "../data/scenarioSchema";
+import { WINDOW_MOTOR_CABLE } from "../objects/primary/enclosure/enclosureModel";
 import AccessPoint from "../objects/primary/sensor/AccessPoint";
 import { SUPPLY_TANK_X } from "../objects/primary/supply-system/SupplySystem.types";
 import { createDashboardTexture } from "../shared/dashboardTexture";
-import type { CorralLayout } from "./assemblies/corralLayout";
+import type { CorralLayout, CorralWiringLayout } from "./assemblies/corralLayout";
 import { objectSlot } from "./config/editorPlacement";
 import { sandboxDimensions, sandboxScale } from "./config/sandboxSizing";
 import "./system-connectivity.css";
@@ -27,6 +28,72 @@ const LOCAL = "#21e6d1";
 const UPLINK = "#f5d074";
 const SIGNAL_PHASES = [0, .5];
 const viewportOrigin = () => [0, 0];
+const FAN_CABLE = [.56, 1.91, .13] as const;
+
+function cablePath(points: Vector3[]) {
+   const path = new CurvePath<Vector3>();
+   let cursor = points[0];
+   for (let index = 1; index < points.length - 1; index++) {
+      const corner = points[index];
+      const next = points[index + 1];
+      const radius = Math.min(.09, corner.distanceTo(cursor) / 2, corner.distanceTo(next) / 2);
+      const entry = corner.clone().lerp(cursor, radius / corner.distanceTo(cursor));
+      const exit = corner.clone().lerp(next, radius / corner.distanceTo(next));
+      path.add(new LineCurve3(cursor, entry));
+      path.add(new QuadraticBezierCurve3(entry, corner, exit));
+      cursor = exit;
+   }
+   path.add(new LineCurve3(cursor, points[points.length - 1]));
+   return path;
+}
+
+export function CorralWiring({ layout, corral, objects }: { layout: CorralWiringLayout; corral: CorralLayout; objects: SceneObject[] }) {
+   const { accessPoint, rotation, windows, fan } = layout;
+   const { cables, fanSocket } = useMemo(() => {
+      const origin = new Vector3(...accessPoint);
+      const sections = new Map(corral.sections);
+      const sides = new Map(corral.windowSides);
+      const sockets = objects.flatMap(object => {
+         const isFan = object.id === fan?.id;
+         if (!isFan && !windows.has(object.id)) return [];
+         const section = sections.get(object.id)?.[0];
+         const position = new Vector3(...object.position);
+         if (section) position.setComponent(section.axis, section.coordinate);
+         const slot = objectSlot(object);
+         position.y += sandboxDimensions(slot).groundOffset * object.size;
+         const [x, y, z] = isFan ? FAN_CABLE : WINDOW_MOTOR_CABLE;
+         const angle = MathUtils.degToRad(object.rotation);
+         const side = sides.get(object.id) ?? (Math.cos(angle - rotation) < 0 ? 1 : -1);
+         const point = new Vector3(x, y, -side * z).multiplyScalar(sandboxScale(slot))
+            .applyAxisAngle(UP, angle).add(position).sub(origin).applyAxisAngle(UP, -rotation);
+         return [{ id: object.id, point, isFan }];
+      }).sort((a, b) => Math.abs(a.point.x) - Math.abs(b.point.x));
+      return {
+         fanSocket: sockets.find(socket => socket.isFan)?.point.toArray(),
+         cables: sockets.map(({ id, point }, index) => {
+            const port = (index - 1) * .12;
+            const height = corral.eave - origin.y - .28 + index * .075;
+            const depth = -.095;
+            const points = [
+               point, new Vector3(point.x, height, depth), new Vector3(port, height, depth),
+               new Vector3(port, .37, depth), new Vector3(port, .28, .045),
+            ].filter((vertex, i, vertices) => i === 0 || vertex.distanceToSquared(vertices[i - 1]) > .000001);
+            return { id, path: cablePath(points) };
+         }),
+      };
+   }, [accessPoint, rotation, windows, fan, corral, objects]);
+   return <group name="corral-wired-controls" position={accessPoint} rotation={[0, rotation, 0]}>
+      <AccessPoint />
+      {fanSocket && <mesh position={fanSocket} castShadow>
+         <boxGeometry args={[.11, .12, .11]} />
+         <meshStandardMaterial color="#242729" roughness={.75} />
+      </mesh>}
+      {cables.map(({ id, path }) => <mesh key={id} name="black-device-cable">
+         <tubeGeometry args={[path, 64, .024, 6, false]} />
+         <meshStandardMaterial color="#101112" roughness={.78} />
+      </mesh>)}
+   </group>;
+}
 
 export function deskPoint(house: SceneObject, point: Point) {
    const slot = objectSlot(house);
@@ -202,14 +269,12 @@ function DeskNetwork({ house }: { house: SceneObject }) {
    </group>;
 }
 
-export default function SystemConnectivity({ view, objects, corral, house }: { view: ConnectivityView; objects: SceneObject[]; corral?: CorralLayout; house?: SceneObject }) {
+export default function SystemConnectivity({ view, objects, accessPoint, house }: { view: ConnectivityView; objects: SceneObject[]; accessPoint?: Point; house?: SceneObject }) {
    if (view === "desk") return house ? <DeskNetwork house={house} /> : null;
-   if (!corral) return null;
-   const accessPoint: Point = [corral.x - corral.width / 2 + .23, corral.eave - 1.34, corral.z - corral.depth * .12];
+   if (!accessPoint) return null;
    const relay: Point = [accessPoint[0], accessPoint[1] + .28, accessPoint[2]];
    const router = house && deskPoint(house, ROUTER).toArray();
    return <>
-      <group position={accessPoint} rotation={[0, Math.PI / 2, 0]}><AccessPoint /></group>
       <NetworkLabel position={[relay[0], relay[1] + .45, relay[2]]} icon={Radio}>Punto de acceso</NetworkLabel>
       {router && <>
          <Signal points={[relay, router]} color={UPLINK} delay={.4} />

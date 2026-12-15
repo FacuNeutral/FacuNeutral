@@ -2,7 +2,25 @@ import { dashboard, type DashboardScenario, type DeviceKind, type MetricId, type
 import { defaultAlertThresholds, type AlertThresholds } from "./farmControls";
 import { sampleSensor, type SensorSample } from "./sensorSampling";
 
-export interface FarmDevice { id: string; kind: DeviceKind; name: string }
+const alertZones: Partial<Record<DashboardScenario, string>> = {
+   supplies: "Jardín", "air-quality": dashboard.corrals[0].name, entities: dashboard.corrals[0].name,
+};
+
+export function alertTitle(title: string, scenario: DashboardScenario) {
+   const zone = alertZones[scenario];
+   return zone ? title + " - " + zone : title;
+}
+
+const airAlertTitle = "Aire en malas condiciones";
+const indoorHeat = { warning: 28, critical: 30 };
+
+export interface FarmDevice { id: string; sceneId: string; kind: DeviceKind; name: string; offline?: boolean }
+
+export function farmDeviceId(sceneId: string) {
+   let hash = 2166136261;
+   for (const char of sceneId) hash = Math.imul(hash ^ char.codePointAt(0)!, 16777619);
+   return (hash >>> 0).toString(16).padStart(8, "0");
+}
 
 interface SupplySilo {
    id: string;
@@ -16,6 +34,7 @@ interface SupplySilo {
 
 export interface DashboardTelemetry {
    sample?: SensorSample;
+   clockMinute?: number;
    airClimate?: ReturnType<typeof airScenarioClimate>;
    weather: WeatherCondition;
    wind: WindCondition;
@@ -38,6 +57,8 @@ export function airScenarioClimate(step: string, elapsed = 0) {
    const interpolate = (from: number, to: number) => Math.round((from + (to - from) * progress) * 10) / 10;
    return {
       ...respond,
+      particles: interpolate(detect.particles, respond.particles),
+      carbonMonoxide: interpolate(detect.carbonMonoxide, respond.carbonMonoxide),
       indoorTemperature: interpolate(detect.indoorTemperature, respond.indoorTemperature),
       indoorHumidity: interpolate(detect.indoorHumidity, respond.indoorHumidity),
       indoorFeelsLike: interpolate(detect.indoorFeelsLike, respond.indoorFeelsLike),
@@ -63,6 +84,7 @@ const numberFormat = new Intl.NumberFormat(initial.locale, { maximumFractionDigi
 const timeFormat = new Intl.DateTimeFormat(initial.locale, { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: "UTC" });
 export const formatReading = (value: number) => numberFormat.format(value);
 export const formatSampleTime = (minute: number) => timeFormat.format(minute * 60_000);
+export type ForecastPeriod = { minute: number; condition: WeatherCondition; temperature: number; rainChance: number };
 export function formatHistoryTime(minute: number) {
    const days = Math.floor(minute / 1440);
    const time = formatSampleTime(minute);
@@ -71,6 +93,14 @@ export function formatHistoryTime(minute: number) {
 
 export function dashboardSnapshot(scenario: DashboardScenario, step: string, telemetry: DashboardTelemetry, thresholds: AlertThresholds = defaultAlertThresholds) {
    const weather = simulation.weather[telemetry.weather];
+   const weatherAlert = {
+      clear: undefined,
+      overcast: undefined,
+      drizzle: "Llovizna en curso",
+      rainy: "Lluvia en curso",
+      hail: "Caída de granizo",
+      hailstorm: "Tormenta fuerte con granizo en curso",
+   }[telemetry.weather] ?? (telemetry.wind === "gale" ? "Ráfagas fuertes" : undefined);
    const [wind, gusts] = simulation.wind[telemetry.wind];
    const ammonia = telemetry.ventilation?.ammonia ?? simulation.air.ammonia;
    const threshold = telemetry.ventilation?.threshold ?? simulation.air.threshold;
@@ -78,9 +108,8 @@ export function dashboardSnapshot(scenario: DashboardScenario, step: string, tel
       ...simulation.air.climate.reference,
       ...simulation.network, ...simulation.production, ...telemetry.supply, wind, gusts, ammonia,
       online: telemetry.deviceCount ?? simulation.network.online,
-      temperature: weather.temperature, humidity: weather.humidity, feelsLike: weather.temperature, rain: weather.rain, particles: simulation.air.particles,
-      oxygen: simulation.air.oxygen, carbonDioxide: simulation.air.carbonDioxide, carbonMonoxide: simulation.air.carbonMonoxide,
-      airSpeed: simulation.air.airSpeed[telemetry.ventilation?.mode ?? "off"],
+      temperature: weather.temperature, humidity: weather.humidity, feelsLike: weather.temperature, rain: weather.rain,
+      oxygen: simulation.air.oxygen, carbonDioxide: simulation.air.carbonDioxide,
       birds: telemetry.rescued ? farm.flockSize : farm.flockSize - 1,
       ...telemetry.airClimate,
    };
@@ -98,12 +127,12 @@ export function dashboardSnapshot(scenario: DashboardScenario, step: string, tel
       supplies: {
          status: refilling ? "Reposición en curso" : lowSupplies ? "Reservas bajas" : "Niveles recuperados",
          detail: "Niveles de los silos de agua y alimento.",
-         alert: lowSupplies ? "Faltan suministros" : undefined,
+         alert: lowSupplies ? alertTitle("Faltan suministros", scenario) : undefined,
       },
       storm: {
          status: weather.label,
          detail: step === "respond" ? "Protocolo de refugio activo" : "Pronóstico · Tormenta probable en la próxima hora",
-         alert: step === "respond" ? "Tormenta en curso" : "Aviso de tormenta",
+         alert: weatherAlert,
       },
       "air-quality": {
          status: {
@@ -113,14 +142,14 @@ export function dashboardSnapshot(scenario: DashboardScenario, step: string, tel
             off: "Ventilación apagada",
          }[telemetry.ventilation?.mode ?? "off"],
          detail: `Encendido automático de ventilación · ${formatReading(threshold)} ppm`,
-         alert: ammonia >= thresholds.ammonia ? "Amoníaco elevado" : undefined,
+         alert: ammonia >= thresholds.ammonia ? alertTitle(airAlertTitle, scenario) : undefined,
       },
       entities: {
          status: telemetry.rescued ? "Todas las aves en el corral" : telemetry.carried ? "Traslado al corral"
             : telemetry.thermal === "scanning" ? "Escaneo infrarrojo en curso"
             : telemetry.thermal === "result" ? "Ave localizada fuera del refugio" : "Cámara disponible",
          detail: "Control de presencia en el refugio.",
-         alert: telemetry.rescued ? undefined : "Un ave fuera del refugio",
+         alert: undefined,
       },
    };
    const setup = dashboard.scenarios[scenario];
@@ -135,7 +164,10 @@ export function dashboardSnapshot(scenario: DashboardScenario, step: string, tel
       silo: { id: silo.id, name: silo.name, capacity: silo.capacity, important: silo.important ?? false },
       value: sampleSensor(silo.kind, silo.value, telemetry.sample, silo.id), baseline: silo.baseline, threshold: thresholds[silo.kind],
    })) : readings;
-   return { ...setup, ...summaries[scenario], readings: supplyReadings, sampleMinute: initial.clockMinute };
+   return {
+      ...setup, ...summaries[scenario], readings: supplyReadings, sampleMinute: telemetry.clockMinute ?? initial.clockMinute,
+      precipitation: { rain: weather.rainIntensity, hail: weather.hailIntensity },
+   };
 }
 
 interface SensorReading {
@@ -173,7 +205,7 @@ export function airReadingLevel(reading: DashboardReading): { level: number; ban
    const { value, id } = reading;
    switch (id) {
       case "indoorTemperature":
-         return { level: airRisk(value, 28, 30), banded: true };
+         return { level: airRisk(value, indoorHeat.warning, indoorHeat.critical), banded: true };
       case "indoorHumidity":
       case "humidity":
          return { level: airRisk(value, 60, 80), banded: true };
@@ -220,9 +252,16 @@ export function farmSnapshots(active: DashboardScenario, snapshot: DashboardSnap
       })),
    }])) as typeof referenceSnapshots : referenceSnapshots;
    const snapshots = { ...sampledReferences, ...(weather ? { storm: weather } : {}), [active]: snapshot };
+   const outdoor = snapshots.storm.readings.find(reading => reading.id === "temperature")?.value;
+   for (const area of dashboardScenarios) {
+      snapshots[area] = { ...snapshots[area], sampleMinute: snapshot.sampleMinute };
+   }
    for (const area of ["supplies", "air-quality"] as const) {
       snapshots[area] = { ...snapshots[area], readings: snapshots[area].readings.map(reading => ({
-         ...reading, threshold: reading.id === "water" || reading.id === "corn" ? thresholds[reading.id]
+         ...reading,
+         value: active !== "air-quality" && outdoor !== undefined && (reading.id === "indoorTemperature" || reading.id === "indoorFeelsLike")
+            ? sampleSensor(reading.id, Number((outdoor + 2).toFixed(1)), sample) : reading.value,
+         threshold: reading.id === "water" || reading.id === "corn" ? thresholds[reading.id]
             : reading.id === "ammonia" ? thresholds.ammonia : reading.threshold,
       })) };
    }
@@ -245,7 +284,7 @@ export function recoveredAlertScenarios(scenario: DashboardScenario, telemetry: 
 export function farmAlerts(scenario: DashboardScenario, snapshot: DashboardSnapshot, telemetry: DashboardTelemetry, step: string, thresholds: AlertThresholds = defaultAlertThresholds): FarmAlert[] {
    const events: FarmAlert[] = [];
    const add = (id: string, title: string, severity: FarmAlert["severity"], category: DashboardScenario = scenario, detail = dashboard.alerts.current[category]) => {
-      events.push({ id, title, detail, scenario: category, severity, minute: snapshot.sampleMinute, seen: false, active: true });
+      events.push({ id, title: alertTitle(title, category), detail, scenario: category, severity, minute: snapshot.sampleMinute, seen: false, active: true });
    };
    const storm = telemetry.weather === "hail" || telemetry.weather === "hailstorm";
    if (storm) add("weather:hail", "Tormenta con granizo en curso", "critical", "storm");
@@ -259,16 +298,18 @@ export function farmAlerts(scenario: DashboardScenario, snapshot: DashboardSnaps
       else if (silos.some(silo => belowReserve(silo, thresholds))) add("supplies:low", "Reservas de suministros bajas", "warning");
       else add("supplies:ready", "Suministros recuperados", "info");
    }
+   const temperature = telemetry.airClimate?.indoorTemperature ?? snapshot.readings.find(reading => reading.id === "indoorTemperature")?.value;
+   if (scenario === "air-quality" && temperature !== undefined && temperature >= indoorHeat.warning) {
+      add("air:temperature", "Temperatura elevada", temperature >= indoorHeat.critical ? "critical" : "warning",
+         "air-quality", "Revisá la temperatura interior y la ventilación del corral.");
+   }
    const ventilation = telemetry.ventilation;
    if (ventilation) {
-      if (ventilation.ammonia >= thresholds.ammonia) add("air:high", "Amoníaco elevado", ventilation.ammonia >= thresholds.ammonia * 1.5 ? "critical" : "warning", "air-quality");
+      if (ventilation.ammonia >= thresholds.ammonia) add("air:high", airAlertTitle, ventilation.ammonia >= thresholds.ammonia * 1.5 ? "critical" : "warning", "air-quality");
       if (ventilation.mode === "manual" || ventilation.mode === "automatic") add(`air:${ventilation.mode}`, "Ventilación activada", "info", "air-quality");
    }
-   if (scenario === "entities") {
-      if (telemetry.rescued) add("entities:rescued", "Todas las aves están en el corral", "info");
-      else if (telemetry.carried) add("entities:carried", "Ave en traslado al refugio", "info");
-      else if (telemetry.thermal === "scanning") add("entities:scan", "Escaneo de aves iniciado", "info");
-      else add("entities:outside", "Un ave fuera del refugio", storm ? "critical" : "warning");
+   if (scenario === "entities" && telemetry.carried && !telemetry.rescued) {
+      add("entities:carried", "Ave en traslado al refugio", "info");
    }
    if (scenario === "system") add(`system:${step === "connected-apps" ? "connected" : "online"}`, step === "connected-apps" ? "Lecturas disponibles en la app" : "Red de sensores operativa", "info");
    return events;

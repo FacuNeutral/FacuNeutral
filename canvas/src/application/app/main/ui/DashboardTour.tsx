@@ -262,10 +262,10 @@ export default function DashboardTour({ scenario, step, visible, scroll, readSce
          ring.style.opacity = "0";
       }
 
-      function showRing(target: HTMLElement) {
+      function showRing(target: HTMLElement, circleMs: number = tourTiming.circleMs) {
          const id = Symbol();
          activeRing = id;
-         const duration = reduced ? 0 : tourTiming.circleMs;
+         const duration = reduced ? 0 : circleMs;
          drawRing(target, duration ? 0 : 1, true);
          const start = performance.now();
          const expiresAt = start + duration + tourTiming.circleLingerMs;
@@ -410,7 +410,7 @@ export default function DashboardTour({ scenario, step, visible, scroll, readSce
             const destination = () => cue.kind === "circle" ? circleGeometry(target)(0) : center(target);
             if (!await travel(destination, cue.moveMs ?? tourTiming.moveMs, `${scenario}:${step}:${index}`)) continue;
             if (cue.kind === "circle") {
-               const duration = showRing(target);
+               const duration = showRing(target, cue.circleMs);
                if (!await animate(duration + (cue.holdMs ?? tourTiming.holdMs), () => {})) continue;
                session.index++;
             } else if (cue.kind === "type") {

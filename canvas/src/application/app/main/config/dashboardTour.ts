@@ -4,7 +4,7 @@ import source from "./dashboard-tour.json";
 
 const targetId = z.string().regex(/^[a-z][a-z0-9-]*$/);
 const milliseconds = z.number().int().nonnegative();
-const event = z.enum(["entity-carried", "entity-at-door", "scan-complete"]);
+const event = z.enum(["entity-carried", "entity-at-door", "rescue-complete", "scan-complete"]);
 export type TourEvent = z.infer<typeof event>;
 const cue = z.object({
    kind: z.enum(["click", "press", "circle", "type", "set"]),
@@ -14,6 +14,7 @@ const cue = z.object({
    when: event.optional(),
    holdMs: milliseconds.optional(),
    moveMs: milliseconds.optional(),
+   circleMs: milliseconds.optional(),
    text: z.string().optional(),
    checked: z.boolean().optional(),
 });

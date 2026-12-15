@@ -209,7 +209,7 @@ export function SimulatedFarmer({ object: o, tabletLightColor }: { object: Scene
       }
    }, -.5);
    const followsRoutine = (simulation?.routine.supplies?.farmer ?? simulation?.routine.farmer)?.id === o.id;
-   return <group ref={root} userData={{ sceneObjectId: o.id }} position={o.position} rotation={[0, o.rotation * Math.PI / 180, 0]} scale={scale}>
+   return <group ref={root} userData={{ sceneObjectId: o.id, centerHeight }} position={o.position} rotation={[0, o.rotation * Math.PI / 180, 0]} scale={scale}>
       <Farmer id={o.id} scale={1} surface={o.surface} tabletLightColor={tabletLightColor} keepTabletLightMounted animation={followsRoutine ? pose.animation : fallback} poseCycle={pose.cycle}
          walkRate={(simulation?.routine.supplies ? SUPPLY_WALK_RATE : 1) * playbackRate}
          herdingWalkRate={simulation?.routine.storm ? playbackRate : undefined}

@@ -2,13 +2,14 @@ import { z } from "zod";
 import defaults from "./dashboard.json";
 
 export const scenarioId = z.enum(["system", "supplies", "storm", "air-quality", "entities"]);
-const metricId = z.enum(["online", "signal", "latency", "water", "corn", "temperature", "humidity", "feelsLike", "indoorTemperature", "indoorHumidity", "indoorFeelsLike", "wind", "gusts", "rain", "ammonia", "particles", "oxygen", "carbonDioxide", "carbonMonoxide", "airSpeed", "birds", "waterUse", "feedUse", "eggs"]);
-const deviceKind = z.enum(["weather", "air", "camera", "water", "corn"]);
+const metricId = z.enum(["online", "signal", "latency", "water", "corn", "temperature", "humidity", "feelsLike", "indoorTemperature", "indoorHumidity", "indoorFeelsLike", "wind", "gusts", "rain", "ammonia", "particles", "oxygen", "carbonDioxide", "carbonMonoxide", "birds", "waterUse", "feedUse", "eggs"]);
+const deviceKind = z.enum(["weather", "air", "camera", "water", "corn", "ventilation", "window"]);
 const theme = z.enum(["dark", "light"]);
 const color = z.string().regex(/^#[\da-f]{6}$/i);
 const palette = z.object({ surface: color, raised: color, line: color, text: color, muted: color, accent: color, warning: color });
 const nonnegative = z.number().nonnegative();
 const condition = z.enum(["clear", "overcast", "drizzle", "rainy", "hail", "hailstorm"]);
+const intensity = z.union([z.literal(0), z.literal(1), z.literal(2), z.literal(3)]);
 const wind = z.enum(["off", "windy", "gale"]);
 const report = z.object({ metric: metricId, week: z.array(z.number()).min(2) });
 const stageFocus = z.object({ page: z.enum(["overview", "monitor", "devices", "alerts"]), label: z.string() });
@@ -29,8 +30,11 @@ const dashboardSchema = z.object({
    stageFocus: z.record(scenarioId, z.record(z.string(), stageFocus)),
    overview: z.array(z.object({ scenario: scenarioId, metric: metricId, label: z.string() })).min(1),
    devices: z.object({
-      refreshMs: z.number().int().positive(),
-      types: z.record(deviceKind, z.object({ name: z.string(), group: z.string(), scenario: scenarioId, metric: metricId, signal: z.number().int() })),
+      signalRefreshMs: z.number().int().positive(),
+      types: z.record(deviceKind, z.object({
+         name: z.string(), group: z.string(), scenario: scenarioId,
+         connection: z.enum(["Wi-Fi", "Ethernet"]), signal: z.number().int().optional(), delayMs: z.number().int().positive(),
+      })),
    }),
    alerts: z.object({
       categories: z.record(scenarioId, z.object({ label: z.string(), enabled: z.boolean() })),
@@ -55,14 +59,17 @@ const dashboardSchema = z.object({
          coolingSeconds: z.number().positive(),
          climate: z.record(z.enum(["detect", "respond", "reference"]), z.object({
             indoorTemperature: z.number(), indoorHumidity: z.number().min(0).max(100), indoorFeelsLike: z.number(),
+            particles: nonnegative, carbonMonoxide: nonnegative,
             temperature: z.number(), humidity: z.number().min(0).max(100), feelsLike: z.number(),
          })),
-         ammonia: nonnegative, threshold: z.number().positive(), particles: nonnegative,
-         oxygen: nonnegative, carbonDioxide: nonnegative, carbonMonoxide: nonnegative,
-         airSpeed: z.record(z.enum(["off", "manual", "automatic", "idle"]), nonnegative),
+         ammonia: nonnegative, threshold: z.number().positive(),
+         oxygen: nonnegative, carbonDioxide: nonnegative,
       }),
       supplyWarningPercent: z.number().min(0).max(100),
-      weather: z.record(condition, z.object({ label: z.string(), temperature: z.number(), rain: nonnegative, humidity: z.number().min(0).max(100) })),
+      weather: z.record(condition, z.object({
+         label: z.string(), temperature: z.number(), rain: nonnegative, humidity: z.number().min(0).max(100),
+         rainChance: z.number().min(0).max(100), rainIntensity: intensity, hailIntensity: intensity,
+      })),
       wind: z.record(wind, z.tuple([nonnegative, nonnegative])),
       reference: z.object({
          weather: condition, wind, water: z.number().min(0).max(100), corn: z.number().min(0).max(100), ammonia: nonnegative,

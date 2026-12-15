@@ -36,7 +36,7 @@ const LAB_OBJECTS: { object: SandboxObject; label: string }[] = [
    { object: "long-leaf", label: "Planta hoja larga" },
 ];
 
-export interface LabModel { id: string; label: string; object: SandboxObject; variant?: string; terrain?: "phone" | "phone-tablet" | "sky-sun" | "sky-moon" | "loading" | "hologram" | "hologram-departure" | "grass" | "tiles" | "modular" | "straw-tiles" | "straw-modular" | "undulating" | "pen-litter" | "rain-puddles" | "landscape" | "optimization" | "house-inside" | "sensor-wall" | "camera-scan" | "access-point" | "corral-roof" | "corral-inside" | "corral-rain" | "corral-ground" }
+export interface LabModel { id: string; label: string; object: SandboxObject; variant?: string; terrain?: "phone" | "phone-tablet" | "sky-sun" | "sky-moon" | "loading" | "hologram" | "hologram-departure" | "grass" | "tiles" | "modular" | "straw-tiles" | "straw-modular" | "undulating" | "pen-litter" | "rain-puddles" | "landscape" | "optimization" | "house-inside" | "sensor-wall" | "camera-scan" | "access-point" | "corral-roof" | "corral-inside" | "corral-rain" | "corral-ground" | "corral-wiring" }
 
 export const LAB_MODELS: LabModel[] = LAB_OBJECTS.flatMap(({ object, label }): LabModel[] => {
    const variants = SANDBOX_VARIANTS[object];
@@ -48,6 +48,7 @@ LAB_MODELS.push(
    { id: "device:phone", label: "Preview · teléfono metálico", object: "none", terrain: "phone" },
    { id: "device:tablet", label: "Preview · tablet metálica", object: "none", terrain: "phone-tablet" },
    { id: "network:access-point", label: "Red · punto de acceso", object: "none", terrain: "access-point" },
+   { id: "corral:wiring", label: "Corral · actuadores y cableado", object: "none", terrain: "corral-wiring" },
    { id: "sky:sun", label: "Cielo · sol", object: "none", terrain: "sky-sun" },
    { id: "sky:moon", label: "Cielo · luna", object: "none", terrain: "sky-moon" },
    { id: "sensor-camera:scan", label: "Cámara IoT · cono láser corto", object: "sensor-camera", terrain: "camera-scan" },

@@ -47,7 +47,7 @@
         "duration": 0,
         "loop": false,
         "overrides": {
-          "hour": 10.75,
+          "hour": 10.916666666666666,
           "weather": "overcast",
           "windMode": "gale",
           "celestialBodies": false,
@@ -76,7 +76,7 @@
         "duration": 0,
         "loop": false,
         "overrides": {
-          "hour": 10.75,
+          "hour": 11.166666666666666,
           "weather": "hailstorm",
           "windMode": "gale",
           "celestialBodies": false,

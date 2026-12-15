@@ -16,14 +16,9 @@ function smoothStep(value: number) {
    return p * p * (3 - 2 * p);
 }
 
-function StatusBar() {
-   const [now, setNow] = useState(() => new Date());
-   useEffect(() => {
-      const timer = window.setInterval(() => setNow(new Date()), 15000);
-      return () => window.clearInterval(timer);
-   }, []);
+export function DeviceStatusBar({ time }: { time: string }) {
    return <div className="device-status" aria-label="Barra de estado simulada">
-      <time>{now.toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit", hour12: false })}</time>
+      <time dateTime={time}>{time}</time>
       <span className="device-island" aria-hidden="true"><i /></span>
       <span className="device-connectivity" aria-hidden="true"><Signal size={15} fill="currentColor" /><Wifi size={16} /><span className="device-battery">98%</span></span>
    </div>;
@@ -197,7 +192,6 @@ export default function DevicePreview({ children, size, minimized, controls, sce
             <div ref={front} className="device-front" id={id}>
                <span className="device-rim" aria-hidden="true" />
                <div className="device-screen">
-                  <StatusBar />
                   <div ref={content} className="device-app-content" data-app-mount>{shown.sceneKey === sceneKey ? children : shown.children}</div>
                   <div className="device-reflection" data-active={environment.screenReflection > 0} aria-hidden="true" />
                   <div ref={blackout} className="device-blackout" aria-hidden="true" />

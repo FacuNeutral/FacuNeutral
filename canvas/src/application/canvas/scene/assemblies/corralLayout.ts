@@ -1,3 +1,4 @@
+import { MathUtils, Vector3 } from "three";
 import type { Scenario, SceneObject } from "../../data/scenarioSchema";
 import { defaultLitterZones } from "../terrain/penLitter";
 import { tileHeight } from "../terrain/terrainHeight";
@@ -112,6 +113,41 @@ export function corralLayouts(scene: Scenario, objects: SceneObject[]): CorralLa
 }
 
 function boolAxis(degrees: number) { return Math.abs(Math.cos(degrees * Math.PI / 180)) > .99; }
+
+export function corralWiringLayout(corral: CorralLayout, objects: SceneObject[]) {
+   const windows = new Set(corral.windows);
+   const bays = objects.filter(object => windows.has(object.id));
+   const fan = objects.find(object => object.variant === "wall-fan" && corral.members.includes(object.id));
+   const facing = (object: SceneObject) => {
+      const angle = MathUtils.degToRad(object.rotation);
+      const normal = new Vector3(Math.sin(angle), 0, Math.cos(angle));
+      const towardCenter = new Vector3(corral.x - object.position[0], 0, corral.z - object.position[2]);
+      return normal.dot(towardCenter) < 0 ? normal.negate() : normal;
+   };
+   // The fan marks the fixed facade. The entrance facade is the cutaway.
+   const gate = objects.find(object => corral.members.includes(object.id) && (object.variant === "gate" || object.variant === "double-gate"));
+   const gateNormal = gate && facing(gate);
+   const fanNormal = fan && facing(fan);
+   const wall = bays.find(bay => fanNormal && facing(bay).dot(fanNormal) > .99)
+      ?? bays.find(bay => gateNormal && facing(bay).dot(gateNormal) < -.99)
+      ?? bays[0] ?? fan;
+   if (!wall) return undefined;
+   const normal = facing(wall);
+   const rotation = Math.atan2(normal.x, normal.z);
+   const tangent = new Vector3(normal.z, 0, -normal.x);
+   const span = Math.abs(tangent.x) > .99 ? corral.width : corral.depth;
+   const middle = new Vector3(corral.x, corral.eave - 1.34, corral.z);
+   const wallPosition = new Vector3(...wall.position);
+   middle.addScaledVector(normal, wallPosition.sub(middle).dot(normal) + .20);
+   const accessPoint = middle.addScaledVector(tangent, span * .12).toArray();
+   return {
+      accessPoint, rotation,
+      windows: new Set(bays.filter(bay => facing(bay).dot(normal) > .99).map(bay => bay.id)),
+      fan: fanNormal && fanNormal.dot(normal) > .99 ? fan : undefined,
+   };
+}
+
+export type CorralWiringLayout = NonNullable<ReturnType<typeof corralWiringLayout>>;
 
 /** Level the structural floor for placement and procedural litter without rewriting authored terrain. */
 export function corralGroundScene(scene: Scenario, layouts: CorralLayout[]): Scenario {

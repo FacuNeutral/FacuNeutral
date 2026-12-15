@@ -1,9 +1,8 @@
 import type { CSSProperties } from "react";
 import { ArrowUpRight, Bell, ChevronRight, CloudSun, Container, Fence, Thermometer, TriangleAlert } from "lucide-react";
 import { dashboard, type DashboardScenario } from "../config/dashboard";
-import { airReadingLevel, airState, airStateLabels, formatReading, formatSampleTime, reserveState, type FarmAlert, type farmSnapshots } from "../data/dashboardSnapshot";
+import { airReadingLevel, airState, airStateLabels, formatReading, formatSampleTime, reserveState, type FarmAlert, type ForecastPeriod, type farmSnapshots } from "../data/dashboardSnapshot";
 import { WeatherIllustration } from "@/application/canvas/ui/EnvironmentWeatherCard";
-import { WEATHER_SETTINGS } from "@/application/canvas/environment/weather/weatherMode";
 import AirMeter from "./AirMeter";
 import CorralIllustration from "./CorralIllustration";
 import { metricIcons } from "./dashboardIcons";
@@ -19,14 +18,20 @@ interface DashboardOverviewProps {
    onOpenMonitor: (scenario: DashboardScenario) => void;
    onOpenAlert: (alert: FarmAlert) => void;
    onOpenReports: () => void;
-   hour: number;
+   forecast?: ForecastPeriod[];
 }
 
-export default function DashboardOverview({ active, snapshots, recent, onOpenMonitor, onOpenAlert, onOpenReports, hour }: DashboardOverviewProps) {
+export default function DashboardOverview({ active, snapshots, recent, onOpenMonitor, onOpenAlert, onOpenReports, forecast }: DashboardOverviewProps) {
    const air = snapshots["air-quality"];
    const ammonia = air.readings.find(item => item.id === "ammonia")!;
    const temperature = air.readings.find(item => item.id === "indoorTemperature")!;
    const outdoorTemperature = snapshots.storm.readings.find(item => item.id === "temperature")!;
+   const clockMinute = snapshots[active].sampleMinute;
+   const currentTime = formatSampleTime(clockMinute);
+   const periods = forecast ?? dashboard.simulation.forecast.map(item => ({
+      minute: clockMinute + Math.round(item.afterHours * 60), condition: item.condition, rainChance: item.rainChance,
+      temperature: outdoorTemperature.value + item.temperatureOffset,
+   }));
    const oxygen = air.readings.find(item => item.id === "oxygen")!;
    const carbonDioxide = air.readings.find(item => item.id === "carbonDioxide")!;
    const measurements = [
@@ -70,7 +75,7 @@ export default function DashboardOverview({ active, snapshots, recent, onOpenMon
          <button type="button" className="farm-operation-card farm-reserves-overview" data-tour-target="overview-reserves" data-tour-click="true" onClick={() => onOpenMonitor("supplies")}>
             <ArrowUpRight className="farm-operation-arrow" size={15} aria-hidden="true" />
             <span className="farm-operation-top"><span className="farm-operation-title"><Container size={cardIconSize} aria-hidden="true" />Reservas</span><small className="farm-operation-context">Silos con menos recursos</small></span>
-            <span className="farm-reserve-grid" data-tour-target="overview-low-reserves">
+            <span className="farm-reserve-grid">
                {reserves.map(reading => {
                   const level = Math.max(0, Math.min(100, reading.value));
                   const kind = reading.id === "water" ? "water" : "corn";
@@ -78,13 +83,15 @@ export default function DashboardOverview({ active, snapshots, recent, onOpenMon
                   return <span key={reading.id} className="farm-reserve" data-kind={kind} data-reserve-state={reserveState(reading.value)}
                      style={{ "--reserve-level": `${level}%`, "--reserve-fill-offset": `${51 * (1 - level / 100)}px` } as CSSProperties}>
                      <SiloIllustration kind={kind} />
-                     <span className="farm-reserve-title">
-                        <ReserveIcon size={14} aria-hidden="true" />
-                        <span className="sr-only">{reading.label}: </span>
-                        <small>{reading.silo?.name ?? reading.label}</small>
+                     <span className="farm-reserve-readout" data-tour-target="overview-low-reserves">
+                        <span className="farm-reserve-title">
+                           <ReserveIcon size={14} aria-hidden="true" />
+                           <span className="sr-only">{reading.label}: </span>
+                           <small>{reading.silo?.name ?? reading.label}</small>
+                        </span>
+                        <span className="farm-reserve-value"><LiveValue value={reading.value} /><small>%</small></span>
+                        <span className="farm-reserve-track" aria-hidden="true"><span /></span>
                      </span>
-                     <span className="farm-reserve-value"><LiveValue value={reading.value} /><small>%</small></span>
-                     <span className="farm-reserve-track" aria-hidden="true"><span /></span>
                   </span>;
                })}
             </span>
@@ -92,19 +99,23 @@ export default function DashboardOverview({ active, snapshots, recent, onOpenMon
          <button type="button" className="farm-operation-card farm-forecast" data-tour-target="overview-forecast" data-tour-click="true" onClick={() => onOpenMonitor("storm")}>
             <ArrowUpRight className="farm-operation-arrow" size={15} aria-hidden="true" />
             <span className="farm-operation-top"><span className="farm-operation-title"><CloudSun size={cardIconSize} aria-hidden="true" />Próximas horas</span><small className="farm-operation-context">Temperatura y probabilidad de lluvia</small></span>
-            <span className="farm-forecast-hours">{dashboard.simulation.forecast.map((item, index) => {
-               const forecastHour = (hour + item.afterHours) % 24;
-               const displayHour = Math.floor(forecastHour);
-               const forecastTemperature = outdoorTemperature.value + item.temperatureOffset;
-               return <span className="farm-forecast-hour" key={item.afterHours} data-tour-target={index === 1 ? "forecast-second" : undefined}>
-                  <span><LiveValue value={`${displayHour} h`} /></span><WeatherIllustration hour={forecastHour} weather={item.condition} />
-                  <strong><LiveValue value={forecastTemperature} />°</strong><small>{item.rainChance}% lluvia</small>
-                  <span className="sr-only">{WEATHER_SETTINGS[item.condition].label}</span>
+            <span className="farm-forecast-hours" data-tour-target="forecast-periods">{periods.map((item, index) => {
+               const time = formatSampleTime(item.minute);
+               const { label, hailIntensity } = dashboard.simulation.weather[item.condition];
+               return <span className="farm-forecast-hour" key={index} data-hail={hailIntensity > 0}>
+                  <time dateTime={time}>{time}</time><WeatherIllustration hour={(item.minute % 1440) / 60} weather={item.condition} />
+                  <strong><LiveValue value={item.temperature} />°</strong>
+                  <span className="farm-forecast-outlook"><span>
+                     {item.condition === "hailstorm" ? "Fuertes tormentas" : item.condition === "overcast" ? "Nublado" : label}
+                  </span></span>
+                  <small style={{ color: `color-mix(in srgb, currentColor, #369aff ${item.rainChance}%)` }}>
+                     {item.rainChance}% lluvia
+                  </small>
                </span>;
             })}</span>
          </button>
       </div>
-      <div className="farm-overview-footnote"><time><LiveValue value={formatSampleTime(snapshots[active].sampleMinute)} /></time><button type="button" onClick={onOpenReports}>Ver tendencias <ArrowUpRight size={12} aria-hidden="true" /></button></div>
+      <div className="farm-overview-footnote"><time dateTime={currentTime}>{currentTime}</time><button type="button" onClick={onOpenReports}>Ver tendencias <ArrowUpRight size={12} aria-hidden="true" /></button></div>
          <div className="farm-stack farm-overview-links" role="group" aria-label="Alertas rápidas">
             {recent.map(alert => <button type="button" className="farm-link-card" key={alert.id} data-severity={alert.severity} onClick={() => onOpenAlert(alert)}>
                <span className="farm-icon-tile">{alert.severity === "info" ? <Bell size={17} aria-hidden="true" /> : <TriangleAlert size={17} aria-hidden="true" />}</span>

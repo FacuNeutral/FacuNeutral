@@ -2,6 +2,7 @@ import { BoxGeometry, BufferGeometry, Color, ExtrudeGeometry, Float32BufferAttri
 import { assembleEnvironmentModel, createEnvironmentModel, paintFacets, type EnvironmentModel } from "../../shared/environmentModel";
 
 export type Point = [number, number, number];
+export const STEEL_GRAY = "#a7b1b1";
 
 /** Keep semantic component ranges even though rendering uses one merged, instanced mesh. */
 export class PrimaryBuilder {

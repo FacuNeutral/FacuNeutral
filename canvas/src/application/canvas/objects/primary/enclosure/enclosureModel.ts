@@ -370,6 +370,7 @@ export function shelteredEnclosureModel(variant: EnclosureVariant) {
 }
 
 const sash = new PrimaryBuilder();
+export const WINDOW_MOTOR_CABLE = [.90, 2.54, .19] as const;
 for (const x of [-.525, .525]) sash.box(`sash-stile-${x}`, [.045, 1.40, .055], [x, .70, 0], edge);
 for (const y of [.025, 1.375]) sash.box(`sash-rail-${y}`, [1.05, .05, .055], [0, y, 0], edge);
 sash.box("metal-window-handle", [.022, .14, .035], [.45, .70, .04], "#494b49");

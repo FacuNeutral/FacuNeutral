@@ -55,12 +55,28 @@ describe("continuous simulated sensor sampling", () => {
       for (let second = 0; second < 120; second++) {
          const sample = { second, seed: 789 };
          for (const id of ["birds", "online", "eggs"] as const) expect(sampleSensor(id, 4, sample)).toBe(4);
-         for (const id of ["rain", "water", "corn", "airSpeed"] as const) expect(sampleSensor(id, 0, sample)).toBe(0);
+         for (const id of ["rain", "water", "corn"] as const) expect(sampleSensor(id, 0, sample)).toBe(0);
          expect(sampleSensor("water", 100, sample)).toBeLessThanOrEqual(100);
          expect(sampleSensor("water", 100, sample)).toBeGreaterThanOrEqual(99.8);
          expect(sampleSensor("humidity", 100, sample)).toBeLessThanOrEqual(100);
          expect(sampleSensor("ammonia", .01, sample)).toBeGreaterThanOrEqual(0);
          expect(sampleSensor("temperature", -5, sample)).toBeLessThan(0);
+      }
+   });
+
+   it.each(["system", "supplies", "storm", "entities"] as const)("tracks outdoor temperature inside during %s", active => {
+      for (const weather of ["clear", "hailstorm"] as const) {
+         const telemetry: DashboardTelemetry = {
+            weather, wind: "off", thermal: "off", carried: false, rescued: true,
+            supply: { water: 72, corn: 64 }, sample: { second: 10, seed: 321 },
+         };
+         const station = dashboardSnapshot("storm", "", telemetry);
+         const snapshots = farmSnapshots(active, dashboardSnapshot(active, "", telemetry), station, undefined, telemetry.sample);
+         const outdoor = station.readings.find(reading => reading.id === "temperature")!.value;
+         for (const id of ["indoorTemperature", "indoorFeelsLike"]) {
+            const indoor = snapshots["air-quality"].readings.find(reading => reading.id === id)!.value;
+            expect(Math.abs(indoor - outdoor - 2)).toBeLessThanOrEqual(.51);
+         }
       }
    });
 
@@ -79,6 +95,7 @@ describe("continuous simulated sensor sampling", () => {
          const snapshots = farmSnapshots("air-quality", air, weather, undefined, telemetry.sample);
          temperatures.add(air.readings.find(reading => reading.id === "indoorTemperature")!.value);
          expect(snapshots.storm.readings).toEqual(weather.readings);
+         expect(snapshots["air-quality"].readings).toEqual(air.readings);
          expect(snapshots.supplies.readings.find(reading => reading.silo?.id === "yard-water")!.value)
             .toBe(dashboardSnapshot("supplies", "", telemetry).readings[0].value);
          alerts.add(JSON.stringify(farmAlerts("air-quality", air, telemetry, "respond")));

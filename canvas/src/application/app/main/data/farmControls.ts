@@ -1,7 +1,7 @@
 import { create } from "zustand";
 import { z } from "zod";
 import { dashboard } from "../config/dashboard";
-import type { FarmAlert } from "./dashboardSnapshot";
+import type { FarmAlert, FarmDevice } from "./dashboardSnapshot";
 
 export const alertThresholdsSchema = z.object({
    water: z.number().int().min(1).max(100),
@@ -17,14 +17,17 @@ export const defaultAlertThresholds: AlertThresholds = {
 const storageKey = "poultry-track:alert-thresholds";
 const motionStorageKey = "poultry-track:outdoor-motion";
 const siloNamesStorageKey = "poultry-track:silo-names";
+const deviceNamesStorageKey = "poultry-track:device-names";
 const siloImportanceStorageKey = "poultry-track:silo-importance";
 const siloImportanceSchema = z.record(z.string(), z.boolean());
-export const siloNameMaxLength = 80;
-const siloNamesSchema = z.record(z.string(), z.string().trim().min(1).max(siloNameMaxLength));
+export const equipmentNameMaxLength = 80;
+const equipmentNameSchema = z.string().trim().min(1).max(equipmentNameMaxLength);
+const siloNamesSchema = z.record(z.string(), equipmentNameSchema);
+const deviceNamesSchema = z.record(z.string().regex(/^[0-9a-f]{8}$/), equipmentNameSchema);
 
-function savedSiloNames() {
+function savedEquipmentNames(key: string, schema: typeof siloNamesSchema) {
    try {
-      const saved = siloNamesSchema.safeParse(JSON.parse(localStorage.getItem(siloNamesStorageKey) ?? "null"));
+      const saved = schema.safeParse(JSON.parse(localStorage.getItem(key) ?? "null"));
       if (saved.success) return saved.data;
    } catch { /* Use configured names when browser storage is unavailable. */ }
    return {};
@@ -65,6 +68,18 @@ export function motionScheduleIncludes(schedule: MotionSchedule, now: Date) {
 }
 
 let scanTimer: ReturnType<typeof setTimeout> | undefined;
+
+type VentilationOverride = boolean | "automatic" | null;
+
+export function ventilationReadings(airQualityScenario: boolean, rule?: { ammoniaPpm: number; activationPpm: number }, coolingSeconds = 0) {
+   const { air, reference } = dashboard.simulation;
+   const initial = rule?.ammoniaPpm ?? (airQualityScenario ? air.ammonia : reference.ammonia);
+   const progress = airQualityScenario ? Math.min(1, coolingSeconds / air.coolingSeconds) : 0;
+   const ammonia = initial + (reference.ammonia - initial) * progress;
+   const threshold = rule?.activationPpm ?? air.threshold;
+   return { ammonia, threshold, automaticRunning: ammonia >= threshold };
+}
+
 function savedThresholds() {
    try {
       const saved = alertThresholdsSchema.safeParse(JSON.parse(localStorage.getItem(storageKey) ?? "null"));
@@ -77,11 +92,16 @@ interface FarmControls {
    thresholds: AlertThresholds;
    siloNames: Record<string, string>;
    saveSiloNames: (names: Record<string, string>) => boolean;
+   deviceNames: Record<string, string>;
+   saveDeviceName: (device: Pick<FarmDevice, "id" | "offline">, name: string) => boolean;
    siloImportance: Record<string, boolean>;
    setSiloImportance: (id: string, important: boolean) => boolean;
-   ventilation: boolean | null;
+   ventilation: VentilationOverride;
+   coolingSeconds: number;
    saveThresholds: (thresholds: AlertThresholds) => boolean;
-   setVentilation: (enabled: boolean | null) => void;
+   setVentilation: (mode: VentilationOverride) => void;
+   windowPositions: Partial<Record<string, boolean>>;
+   setWindowOpen: (id: string, open: boolean) => void;
    cameraMode: "off" | "scanning" | "result" | null;
    scanCompleted: boolean;
    setInfrared: (enabled: boolean) => void;
@@ -92,10 +112,11 @@ interface FarmControls {
    recordOutdoorMotion: (now: Date) => void;
 }
 
-/** Notification preferences persist; manual equipment overrides last only for this session. */
+/** Preferences and equipment names persist; manual equipment overrides last only for this session. */
 export const useFarmControls = create<FarmControls>((set, get) => ({
-   thresholds: savedThresholds(), ventilation: null,
-   siloNames: savedSiloNames(),
+   thresholds: savedThresholds(), ventilation: null, coolingSeconds: 0,
+   siloNames: savedEquipmentNames(siloNamesStorageKey, siloNamesSchema),
+   deviceNames: savedEquipmentNames(deviceNamesStorageKey, deviceNamesSchema),
    siloImportance: savedSiloImportance(),
    setSiloImportance: (id, important) => {
       const next = { ...get().siloImportance, [id]: important };
@@ -112,6 +133,15 @@ export const useFarmControls = create<FarmControls>((set, get) => ({
       set({ siloNames: result.data });
       return true;
    },
+   saveDeviceName: (device, name) => {
+      if (device.offline) return false;
+      const result = deviceNamesSchema.safeParse({ ...get().deviceNames, [device.id]: name });
+      if (!result.success) return false;
+      try { localStorage.setItem(deviceNamesStorageKey, JSON.stringify(result.data)); }
+      catch { return false; }
+      set({ deviceNames: result.data });
+      return true;
+   },
    saveThresholds: input => {
       const result = alertThresholdsSchema.safeParse(input);
       if (!result.success) return false;
@@ -121,6 +151,8 @@ export const useFarmControls = create<FarmControls>((set, get) => ({
       return true;
    },
    setVentilation: ventilation => set({ ventilation }),
+   windowPositions: {},
+   setWindowOpen: (id, open) => set(state => ({ windowPositions: { ...state.windowPositions, [id]: open } })),
    cameraMode: null,
    scanCompleted: false,
    setInfrared: enabled => {
