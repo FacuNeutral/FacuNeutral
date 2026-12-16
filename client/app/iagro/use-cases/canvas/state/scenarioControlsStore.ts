@@ -1,3 +1,4 @@
+import { staticCanvas } from "../../staticCanvas";
 import { create } from "zustand";
 import defaults from "../data/scneraies.json";
 import { controlsDatabaseSchema, type ControlId, type ControlProfile, type ControlsDatabase } from "../data/scenarioControls";
@@ -18,15 +19,17 @@ let revision = 0;
 export const useScenarioControls = create<ControlsState>((set, get) => ({
    database: controlsDatabaseSchema.parse(defaults), loaded: false, status: "loading",
    load: () => loading ??= (async () => {
+      if (staticCanvas) {
+         set({ loaded: true, status: "readonly" });
+         return;
+      }
       try {
          const response = await fetch("/api/scneraies");
          if (!response.ok) throw new Error("Cannot load controls");
          const database = controlsDatabaseSchema.parse(await response.json());
          set({ database, loaded: true, status: "saved" });
       } catch {
-         // Static production uses the version bundled at build time.
-         const production = import.meta.env.VITE_PRODUCTION?.toLowerCase() === "true";
-         set({ loaded: production, status: production ? "readonly" : "error" });
+         set({ loaded: false, status: "error" });
          loading = undefined;
       }
    })(),
@@ -44,6 +47,7 @@ export const useScenarioControls = create<ControlsState>((set, get) => ({
       void get().save();
    },
    save: () => {
+      if (staticCanvas) return Promise.resolve();
       if (saving) return saving;
       saving = (async () => {
          set({ status: "saving" });

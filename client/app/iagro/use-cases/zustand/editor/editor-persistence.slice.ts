@@ -1,3 +1,4 @@
+import { staticCanvas } from "@/iagro/use-cases/staticCanvas";
 import { HISTORY_LIMIT } from "./editor-document.slice";
 import { EditorSnapshot } from "./editor.prototype";
 import { scenarioRepository } from "./editor.repository";
@@ -16,9 +17,9 @@ export const createEditorPersistenceSlice: EditorSlice<EditorPersistenceSlice> =
       finally { set({ busy: false }); }
    };
    return {
-      status: "Cargando proyecto…", ready: false, busy: false, savedRevision: 0, backups: [],
+      status: staticCanvas ? "Vista del JSON incluido" : "Cargando proyecto…", ready: false, busy: false, savedRevision: 0, backups: [],
       load: async () => {
-         if (get().ready) return;
+         if (staticCanvas || get().ready) return;
          try { set({ db: await scenarioRepository.load(), ready: true, past: [], future: [], status: "Guardado en el proyecto" }); }
          catch { set({ status: "Vista del JSON incluido. Para editar, inicia el servidor local.", ready: false }); }
       },

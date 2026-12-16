@@ -1,14 +1,14 @@
+import { staticCanvas } from "../../staticCanvas";
 import { create } from "zustand";
 
 export type SceneLoadMode = "full" | "functional" | "off";
 export type EffectsMode = "full" | "performance";
 const STORAGE_KEY = "poultry-track:quick-render";
-const production = import.meta.env?.VITE_PRODUCTION?.toLowerCase() === "true";
 
 function initialSettings(): { sceneMode: SceneLoadMode; effectsMode: EffectsMode; sceneOverride: boolean } {
    let sceneMode: SceneLoadMode = "full", effectsMode: EffectsMode = "full";
    let sceneOverride = false;
-   if (production || typeof window === "undefined") return { sceneMode, effectsMode, sceneOverride };
+   if (staticCanvas || typeof window === "undefined") return { sceneMode, effectsMode, sceneOverride };
    try {
       const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "{}");
       if (["full", "functional", "off"].includes(saved.sceneMode)) sceneMode = saved.sceneMode;
@@ -50,7 +50,7 @@ export const useQuickRenderSettings = create<{
 }));
 
 useQuickRenderSettings.subscribe(({ sceneMode, effectsMode, sceneOverride }) => {
-   if (production) return;
+   if (staticCanvas) return;
    try { localStorage.setItem(STORAGE_KEY, JSON.stringify({ sceneMode, effectsMode, sceneOverride })); }
    catch { /* The current session still works without persistence. */ }
 });
@@ -63,7 +63,7 @@ export interface QuickRenderControlApi {
 declare global { interface Window { __canvasControls?: QuickRenderControlApi } }
 
 /** Available to browser automation as soon as the bootstrap controls are imported. */
-if (!production && typeof window !== "undefined") {
+if (!staticCanvas && typeof window !== "undefined") {
    const getState = () => {
       const { sceneMode, effectsMode, sceneOverride } = useQuickRenderSettings.getState();
       return { sceneMode, effectsMode, sceneOverride };

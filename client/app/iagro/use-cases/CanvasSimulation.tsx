@@ -1,3 +1,4 @@
+import { staticCanvas } from "@/iagro/use-cases/staticCanvas";
 import { lazy, Suspense, useEffect, useLayoutEffect, useState, type ReactNode } from "react";
 import { debugRepository } from "./canvas/development/debug/debugRepository";
 import CanvasDebugSettingsProvider from "./canvas/development/debug/CanvasDebugSettingsProvider";
@@ -14,7 +15,6 @@ const CanvasSandBox = lazy(() => import("./canvas/development/CanvasSandBox"));
 const CanvasDebugMode = lazy(() => import("./canvas/development/debug/CanvasDebugMode"));
 const ModelTestLab = lazy(() => import("./canvas/development/ModelTestLab"));
 const ScenarioEditor = lazy(() => import("./canvas/ui/ScenarioEditor"));
-const IS_PRODUCTION = import.meta.env.VITE_PRODUCTION?.toLowerCase() === "true";
 const PortraitAnimationLab = lazy(() => import("./canvas/development/PortraitAnimationLab"));
 
 export default function CanvasSimulation({ children, params }: { children?: ReactNode; params: URLSearchParams }) {
@@ -30,7 +30,7 @@ export default function CanvasSimulation({ children, params }: { children?: Reac
       return () => window.removeEventListener("resize", update);
    }, [autoZoom]);
    const [section, setSection] = useState<CanvasSection>(() => {
-      if (IS_PRODUCTION) return "designer";
+      if (staticCanvas) return "designer";
       if (new URLSearchParams(window.location.search).has("portraitLab")) return "portraits";
       if (new URLSearchParams(window.location.search).has("labModel")) return "lab";
       const requested = new URLSearchParams(window.location.search).get("canvasSection");
@@ -44,9 +44,9 @@ export default function CanvasSimulation({ children, params }: { children?: Reac
    });
    const scene = useEditorStore(s => s.db.scenarios.find(entry => entry.id === "main-3")!);
    const editing = useEditorStore(s => s.editing);
-   useEffect(() => { if (!IS_PRODUCTION) void useEditorStore.getState().load(); }, []);
+   useEffect(() => { if (!staticCanvas) void useEditorStore.getState().load(); }, []);
    useEffect(() => {
-      if (IS_PRODUCTION) return;
+      if (staticCanvas) return;
       useEditorStore.getState().set({ editing: section === "editor" });
       try { localStorage.setItem("poultry-track:canvas-section", section); } catch { /* Storage may be unavailable. */ }
    }, [section]);
@@ -66,7 +66,7 @@ export default function CanvasSimulation({ children, params }: { children?: Reac
             <div className="canvas-workspace">
                {section === "app" && <AppPreview />}
                <Suspense fallback={<p role="status">Cargando vista…</p>}><CanvasDebugSettingsProvider>
-                  {IS_PRODUCTION ? <EnvironmentDesigner production {...designerZoom} /> : <PersistentCanvasProvider renderEnabled={section !== "app"}>
+                  {staticCanvas ? <EnvironmentDesigner production {...designerZoom} /> : <PersistentCanvasProvider renderEnabled={section !== "app"}>
                      {section === "designer" && <EnvironmentDesigner {...designerZoom} />}
                      {section === "editor" && (editing ? (no3D ? <div className="canvas-ui-only">3D desactivado · Actívalo desde Escena para editar el terreno.</div> : <ScenarioEditor />) : <EnvironmentDesigner {...designerZoom} />)}
                      {section === "sandbox" && (no3D ? <div className="canvas-ui-only">3D desactivado · Actívalo desde Escena para probar objetos.</div> : <PersistentViewportContext.Provider value={null}><CanvasSandBox standalone /></PersistentViewportContext.Provider>)}
@@ -76,7 +76,7 @@ export default function CanvasSimulation({ children, params }: { children?: Reac
                   </PersistentCanvasProvider>}
                </CanvasDebugSettingsProvider></Suspense>
             </div>
-            {!IS_PRODUCTION && adminMode && <CanvasSectionMenu section={section === "editor" && !editing ? "designer" : section} onChange={changeSection} />}
+            {!staticCanvas && adminMode && <CanvasSectionMenu section={section === "editor" && !editing ? "designer" : section} onChange={changeSection} />}
          </div>
       </main>
    );

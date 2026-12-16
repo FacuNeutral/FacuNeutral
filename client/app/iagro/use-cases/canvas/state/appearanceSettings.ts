@@ -1,3 +1,4 @@
+import { staticCanvas } from "../../staticCanvas";
 import { z } from "zod";
 import defaults from "../data/appearance-settings.json";
 
@@ -14,6 +15,7 @@ let settings = appearanceSchema.parse(defaults);
 let pending = Promise.resolve();
 export function getAppearanceSettings() { return settings; }
 export async function loadAppearanceSettings() {
+   if (staticCanvas) return;
    try {
       const response = await fetch("/api/canvas-appearance", { cache: "no-store" });
       if (!response.ok) throw new Error("Appearance settings unavailable");
@@ -22,6 +24,7 @@ export async function loadAppearanceSettings() {
 }
 export function updateAppearanceSettings(patch: Partial<AppearanceSettings>) {
    settings = appearanceSchema.parse({ ...settings, ...patch });
+   if (staticCanvas) return;
    const snapshot = settings;
    pending = pending.catch(() => {}).then(async () => {
       const response = await fetch("/api/canvas-appearance", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(snapshot) });

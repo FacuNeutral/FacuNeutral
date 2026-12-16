@@ -1,3 +1,4 @@
+import { staticCanvas } from "@/iagro/use-cases/staticCanvas";
 import { lazy, Suspense, useState, type ReactNode } from "react";
 import { initializeCanvasCache } from "./canvas/core/persistentSceneCache";
 import { loadAppearanceSettings } from "./canvas/state/appearanceSettings";
@@ -15,6 +16,6 @@ export default function Demo({ children, params }: { children?: ReactNode; param
       <Suspense fallback={<p role="status">Iniciando interfaz…</p>}>
          <Simulation params={params}>{children}</Simulation>
       </Suspense>
-      {import.meta.env.VITE_PRODUCTION?.toLowerCase() !== "true" && <QuickRenderControls target={target} />}
+      {!staticCanvas && <QuickRenderControls target={target} />}
    </QuickRenderControlsTarget.Provider>;
 }

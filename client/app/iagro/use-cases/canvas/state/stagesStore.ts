@@ -1,3 +1,4 @@
+import { staticCanvas } from "../../staticCanvas";
 import { create } from "zustand";
 import stageDefaults from "../data/stages.json";
 import profileDefaults from "../data/entity-profiles.json";
@@ -30,14 +31,17 @@ export const useStages = create<StageState>((set, get) => ({
    farmerEnteredCorral: false, entityFound: false, entityRescueComplete: false, entityCarried: false, entityAtDoor: false,
    supplyLevels: null,
    load: () => loading ??= (async () => {
+      if (staticCanvas) {
+         set({ loaded: true, status: "readonly" });
+         return;
+      }
       try {
          const responses = await Promise.all([fetch("/api/stages"), fetch("/api/entity-profiles")]);
          if (responses.some(r => !r.ok)) throw new Error("Cannot load stage databases");
          const [stages, profiles] = await Promise.all(responses.map(r => r.json()));
          set({ database: stagesSchema.parse(stages), profiles: entityProfilesSchema.parse(profiles), loaded: true, status: "saved" });
       } catch {
-         const production = import.meta.env.VITE_PRODUCTION?.toLowerCase() === "true";
-         set({ loaded: production, status: production ? "readonly" : "error" }); loading = undefined;
+         set({ loaded: false, status: "error" }); loading = undefined;
       }
    })(),
    activate: (scenario, id) => {
@@ -56,6 +60,7 @@ export const useStages = create<StageState>((set, get) => ({
       set({ profiles: entityProfilesSchema.parse(profiles) }); revision++; void get().save();
    },
    save: () => {
+      if (staticCanvas) return Promise.resolve();
       if (saving) return saving;
       saving = (async () => {
          set({ status: "saving" });
