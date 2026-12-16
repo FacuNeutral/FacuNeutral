@@ -1,0 +1,13 @@
+{
+   "source": "D:/Programacion_Extra/tools/models/tree/tree.glb",
+   "license": "User-provided asset; no third-party license asserted.",
+   "originalBounds": {
+      "min": [-0.4481320679, -0.1094289124, -0.4098205566],
+      "max": [0.2569888609, 0.8765635490, 0.4135890647]
+   },
+   "runtimeHeight": 3.8,
+   "animations": ["Gentle Breeze", "Strong Gusts"],
+   "animationDurationSeconds": 10,
+   "variant": "apple",
+   "normalization": "Centered horizontally and grounded at runtime; skeleton and authored clips preserved."
+}

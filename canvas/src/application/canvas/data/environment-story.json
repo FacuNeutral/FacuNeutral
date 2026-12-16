@@ -1,0 +1,307 @@
+{
+  "schemaVersion": 1,
+  "initialScenarioId": "system",
+  "narrator": {
+    "id": "farmer",
+    "name": "Tu guía de la granja",
+    "portraitAlt": "Granjera que guía la presentación"
+  },
+  "ui": {
+    "developerCredit": {
+      "name": "Facundo Alvarez",
+      "linkedinUrl": "https://www.linkedin.com/in/facundo-alvarez-full-stack/",
+      "githubUrl": "https://github.com/FacuNeutral",
+      "email": "facu995electro@hotmail.com",
+      "whatsappUrl": "https://wa.me/5491100000000"
+    },
+    "scenariosLabel": "Escenarios de demostración",
+    "stagesLabel": "Etapas del escenario",
+    "scenarioLabel": "Escenario",
+    "ofLabel": "de",
+    "dialogueLabel": "Guía del escenario",
+    "backLabel": "Atrás",
+    "nextLabel": "Siguiente",
+    "restartLabel": "Reiniciar",
+    "continueHint": "Al terminar, continúa el siguiente escenario.",
+    "restartHint": "Puedes volver a recorrer los escenarios.",
+    "viewControls": {
+      "label": "Controles de vista 3D",
+      "fullscreen": "Pantalla completa",
+      "exitFullscreen": "Salir de pantalla completa",
+      "zoomIn": "Acercar",
+      "zoomOut": "Alejar",
+      "reset": "Restaurar vista",
+      "fullscreenError": "No se pudo activar la pantalla completa."
+    },
+    "appPreview": {
+      "title": "Aplicación de la granja",
+      "eyebrow": "ESPACIO DE APLICACIÓN",
+      "description": "Aquí se mostrará la aplicación real de monitoreo, junto al recorrido de la granja.",
+      "placeholder": "Vista reservada para la aplicación",
+      "badge": "Próximamente",
+      "mobile": "Mobile",
+      "tablet": "Tablet",
+      "minimize": "Minimizar herramientas",
+      "restore": "Mostrar herramientas",
+      "sizesLabel": "Tamaño del panel de herramientas",
+      "disclaimer": "Espacio visual · sin conexión por ahora"
+    }
+  },
+  "stages": [
+    {
+      "id": "sensors",
+      "label": "Sensores"
+    },
+    {
+      "id": "analyze",
+      "label": "Analizar"
+    },
+    {
+      "id": "act",
+      "label": "Actuar"
+    },
+    {
+      "id": "verify",
+      "label": "Verificar"
+    },
+    {
+      "id": "summary",
+      "label": "Resumen"
+    },
+    {
+      "id": "introduction",
+      "label": "Introducción"
+    },
+    {
+      "id": "running",
+      "label": "En funcionamiento"
+    },
+    {
+      "id": "connected-apps",
+      "label": "Del corral a la app"
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "system",
+      "name": "Funcionamiento del Sistema",
+      "shortName": "Sistema",
+      "icon": "system",
+      "color": "#3de0c5",
+      "subtitle": "Una granja conectada",
+      "sensor": {
+        "name": "Red de monitoreo",
+        "reading": "24 sensores · en línea"
+      },
+      "initialStepId": "introduction",
+      "nextScenarioId": "supplies",
+      "steps": [
+        {
+          "id": "introduction",
+          "stageId": "introduction",
+          "speakerId": "farmer",
+          "dialogue": [
+            "¡Bienvenido! Veamos algunos de los problemas más comunes que resuelve la app. Empecemos por conocer los sensores IoT."
+          ],
+          "nextStepId": "running"
+        },
+        {
+          "id": "running",
+          "stageId": "running",
+          "speakerId": "farmer",
+          "dialogue": [
+            "Los sensores IoT envían datos continuamente por wifi a un servidor en internet."
+          ],
+          "nextStepId": "connected-apps"
+        },
+        {
+          "id": "connected-apps",
+          "stageId": "connected-apps",
+          "speakerId": "farmer",
+          "dialogue": [
+            "El servidor procesa las lecturas y las muestra en tu dispositivo."
+          ],
+          "nextStepId": null
+        }
+      ],
+      "menuLines": [
+        "Funcionamiento",
+        "del Sistema"
+      ]
+    },
+    {
+      "id": "supplies",
+      "name": "Falta de suministros",
+      "shortName": "Suministros",
+      "icon": "supplies",
+      "color": "#ffc34d",
+      "subtitle": "Todo lo que necesitan",
+      "sensor": {
+        "name": "Sensor de suministros",
+        "reading": "Maíz y agua agotados"
+      },
+      "initialStepId": "detect",
+      "nextScenarioId": "storm",
+      "steps": [
+        {
+          "id": "detect",
+          "stageId": "sensors",
+          "speakerId": "farmer",
+          "dialogue": [
+            "La app avisó: falta maíz y agua. Voy al corral a reponerlos."
+          ],
+          "nextStepId": "respond"
+        },
+        {
+          "id": "respond",
+          "stageId": "act",
+          "speakerId": "farmer",
+          "dialogue": [
+            "Cargo el maíz y abro el agua. La app actualiza los niveles al instante."
+          ],
+          "nextStepId": null
+        }
+      ],
+      "menuLines": [
+        "Falta de",
+        "suministros"
+      ]
+    },
+    {
+      "id": "storm",
+      "name": "Predicción de Clima",
+      "shortName": "Clima",
+      "icon": "storm",
+      "color": "#8bcaff",
+      "subtitle": "Anticiparse al clima",
+      "sensor": {
+        "name": "Sensor de clima exterior",
+        "reading": "Viento · 42 km/h"
+      },
+      "initialStepId": "detect",
+      "nextScenarioId": "air-quality",
+      "steps": [
+        {
+          "id": "detect",
+          "stageId": "sensors",
+          "speakerId": "farmer",
+          "dialogue": [
+            "La app advierte una alta probabilidad de tormentas fuertes."
+          ],
+          "nextStepId": "understand"
+        },
+        {
+          "id": "understand",
+          "stageId": "analyze",
+          "speakerId": "farmer",
+          "dialogue": [
+            "Llevo las aves al corral y cierro el portón antes de la tormenta."
+          ],
+          "autoAdvance": "farmerEnteredCorral",
+          "nextStepId": "respond"
+        },
+        {
+          "id": "respond",
+          "stageId": "act",
+          "speakerId": "farmer",
+          "dialogue": [
+            "Llueve y cae granizo. Las aves se refugian en el corral."
+          ],
+          "nextStepId": null
+        }
+      ],
+      "menuLines": [
+        "Predicción",
+        "de Clima"
+      ]
+    },
+    {
+      "id": "air-quality",
+      "name": "Calidad del aire",
+      "shortName": "Aire",
+      "menuLines": [
+        "Calidad",
+        "del aire"
+      ],
+      "icon": "air",
+      "color": "#a7e8e4",
+      "subtitle": "Un ambiente saludable para las aves",
+      "sensor": {
+        "name": "Sensor de calidad del aire",
+        "reading": "Simulación · aire cargado, calor y humedad elevados"
+      },
+      "initialStepId": "detect",
+      "nextScenarioId": "entities",
+      "steps": [
+        {
+          "id": "detect",
+          "stageId": "sensors",
+          "speakerId": "farmer",
+          "dialogue": [
+            "La app me avisó que el aire del corral está viciado y hay que renovarlo."
+          ],
+          "nextStepId": "respond"
+        },
+        {
+          "id": "respond",
+          "stageId": "act",
+          "speakerId": "farmer",
+          "dialogue": [
+            "Voy a encender la ventilación y programarla para que se active cuando el amoníaco alcance niveles peligrosos. Al renovar el aire también refresca el corral: la temperatura baja a 27,6 °C, la humedad al 50 % y la sensación térmica a 26 °C."
+          ],
+          "nextStepId": null
+        }
+      ]
+    },
+    {
+      "id": "entities",
+      "name": "Detección de entidades",
+      "shortName": "Entidades",
+      "icon": "camera",
+      "color": "#42e6bf",
+      "subtitle": "Saber qué ocurre en la granja",
+      "sensor": {
+        "name": "Cámaras del gallinero",
+        "reading": "Detección · gallina fuera del refugio"
+      },
+      "initialStepId": "detect",
+      "nextScenarioId": null,
+      "steps": [
+        {
+          "id": "detect",
+          "stageId": "sensors",
+          "speakerId": "farmer",
+          "dialogue": [
+            "Es hora de llevar a dormir a las aves, pero creo que me falta una. Desde la app, voy a activar el escáner infrarrojo de las cámaras exteriores para buscarla."
+          ],
+          "nextStepId": "understand"
+        },
+        {
+          "id": "understand",
+          "stageId": "analyze",
+          "speakerId": "farmer",
+          "scanPendingDialogue": [
+            "Veamos si podemos encontrarla con las cámaras exteriores…"
+          ],
+          "dialogue": [
+            "¡Ahí está! Encontré a la gallina que me faltaba."
+          ],
+          "nextStepId": "respond"
+        },
+        {
+          "id": "respond",
+          "stageId": "act",
+          "speakerId": "farmer",
+          "dialogue": [
+            "Encontré a la gallina. La llevaré al gallinero junto con las otras tres."
+          ],
+          "nextStepId": null
+        }
+      ],
+      "menuLines": [
+        "Detección",
+        "de entidades"
+      ]
+    }
+  ]
+}

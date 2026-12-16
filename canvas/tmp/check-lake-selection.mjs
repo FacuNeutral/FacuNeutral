@@ -1,0 +1,73 @@
+import { chromium } from '@playwright/test';
+import assert from 'node:assert/strict';
+const browser = await chromium.launch({ headless: true });
+try {
+  const page = await browser.newPage({ viewport: { width: 1600, height: 1050 } });
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await page.route('**/api/scenarios', async route => {
+    if (route.request().method() === 'PUT') await route.fulfill({ json: { ok: true } });
+    else await route.continue();
+  });
+  await page.goto('http://127.0.0.1:8080');
+  await page.getByRole('button', { name: 'Editar escenario', exact: true }).click();
+  await page.getByRole('combobox', { name: 'Escenario', exact: true }).selectOption('testing');
+  await page.getByRole('button', { name: 'Terreno', exact: true }).click();
+  await page.waitForTimeout(1200);
+  const getState = () => page.evaluate(async () => {
+    const urls = performance.getEntriesByType('resource').map(e => e.name);
+    const { useEditorStore } = await import(urls.filter(u => u.includes('/src/zustand/editor/editor.store.ts')).at(-1));
+    const s = useEditorStore.getState();
+    return { selection: s.selectedTerrain, revision: s.revision, cells: s.db.scenarios.find(scene => scene.id === s.scenarioId).terrainCells };
+  });
+  const clickTile = async (x, z, shift = false) => {
+    const position = await page.evaluate(async ({ x, z }) => {
+      const urls = performance.getEntriesByType('resource').map(e => e.name);
+      const fiber = await import(urls.find(u => u.includes('/@react-three_fiber.js')));
+      const canvas = document.querySelector('.editor-viewport canvas');
+      const root = fiber._roots.get(canvas).store.getState();
+      const { useEditorStore } = await import(urls.filter(u => u.includes('/src/zustand/editor/editor.store.ts')).at(-1));
+      const s = useEditorStore.getState(), cell = s.db.scenarios.find(scene => scene.id === s.scenarioId).terrainCells?.[`${x},${z}`];
+      const height = Math.max(cell?.height ?? 0, cell?.waterLevel ?? cell?.height ?? 0);
+      const p = root.camera.position.clone().set(x * 1.5, height, z * 1.5).project(root.camera);
+      const rect = canvas.getBoundingClientRect();
+      return { x: rect.left + (p.x + 1) * rect.width / 2, y: rect.top + (1 - p.y) * rect.height / 2 };
+    }, { x, z });
+    if (shift) await page.keyboard.down('Shift');
+    await page.mouse.click(position.x, position.y);
+    if (shift) await page.keyboard.up('Shift');
+    await page.waitForTimeout(200);
+  };
+  await page.getByRole('button', { name: 'Seleccionar', exact: true }).click();
+  const before = await getState();
+  await clickTile(0, 0);
+  await clickTile(1, 0, true);
+  const selected = await getState();
+  assert.deepEqual(selected.selection.sort(), ['0,0', '1,0']);
+  assert.equal(selected.revision, before.revision);
+  await page.screenshot({ path: 'artifacts/terrain-purple-selection.png' });
+  await page.getByRole('button', { name: 'Elevar', exact: true }).click();
+  await page.getByRole('button', { name: 'Aplicar a selección', exact: true }).click();
+  const raised = await getState();
+  assert.equal(raised.cells['0,0'].height, 0.5);
+  assert.equal(raised.cells['1,0'].height, 0.5);
+  await page.getByRole('button', { name: 'Deshacer', exact: true }).click();
+  await page.getByRole('button', { name: 'Insertar minilago aleatorio', exact: true }).click();
+  await clickTile(0, 0);
+  const lake = await getState();
+  assert.ok(lake.cells['0,0'].waterLevel !== undefined);
+  const clear = page.getByRole('button', { name: 'Limpiar selección', exact: true });
+  if (await clear.isEnabled()) await clear.click();
+  await page.mouse.move(1550, 150);
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: 'artifacts/terrain-random-minilake.png' });
+  await page.getByRole('combobox', { name: 'Tile modular', exact: true }).selectOption('water-slope');
+  await clickTile(-1, 0);
+  assert.equal((await getState()).cells['-1,0'].profile, 'slope');
+  await page.getByRole('combobox', { name: 'Escenario', exact: true }).selectOption('main-3');
+  await page.getByRole('button', { name: 'Objetos', exact: true }).click();
+  await page.waitForTimeout(700);
+  await page.screenshot({ path: 'artifacts/river-natural-shore.png' });
+  assert.deepEqual(errors, []);
+  console.log(JSON.stringify({ selection: selected.selection, lakeCells: Object.keys(lake.cells).length, errors }));
+} finally { await browser.close(); }

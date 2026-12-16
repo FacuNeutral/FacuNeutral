@@ -1,0 +1,6 @@
+output
+debug.log
+dev.log
+# Local AI runtime state
+.atl/
+deprecated

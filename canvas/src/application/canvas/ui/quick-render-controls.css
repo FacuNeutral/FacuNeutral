@@ -1,0 +1,50 @@
+.canvas-control-stack {
+   display: flex;
+   flex-direction: column;
+   align-items: stretch;
+   padding: 0;
+   gap: 0;
+   border: 1px solid #abb8be36;
+   border-radius: 13px;
+   background: var(--ui-card-bg, #1c2023f2);
+   color: #d7e1ef;
+   backdrop-filter: blur(var(--ui-card-blur, 12px));
+   box-shadow: 0 8px 20px #0004;
+}
+.canvas-control-stack > button, .canvas-control-stack .quick-render-trigger {
+   display: grid;
+   place-items: center;
+   width: var(--canvas-control-size, 39px);
+   height: var(--canvas-control-size, 39px);
+   padding: 0;
+   border: 0;
+   border-radius: 0;
+   background: transparent;
+   color: inherit;
+   cursor: pointer;
+}
+.canvas-control-stack > button:first-child, .canvas-control-stack > :first-child > .quick-render-trigger { border-radius: 12px 12px 0 0; }
+.canvas-control-stack > button:last-child, .canvas-control-stack > :last-child > .quick-render-trigger { border-end-start-radius: 12px; border-end-end-radius: 12px; }
+.canvas-control-stack > button + button, .canvas-control-stack > .quick-render-group + .quick-render-group { border-block-start: 1px solid #ffffff20; }
+.canvas-control-stack > button:enabled:hover, .canvas-control-stack > button:is([aria-pressed="true"], [aria-current]), .canvas-control-stack .quick-render-trigger:is(:hover, [aria-expanded="true"], [data-reduced="true"]) {
+   background: #ffffff12;
+   color: #7ef0da;
+}
+.canvas-control-stack > button:disabled { opacity: .5; cursor: default; }
+.quick-render-controls { position: fixed; z-index: 10000; left: max(12px, env(safe-area-inset-left)); bottom: max(12px, env(safe-area-inset-bottom)); }
+.quick-render-controls[data-docked="true"] { position: relative; inset: auto; z-index: 1; }
+.quick-render-trigger svg { width: 18px; height: 18px; }
+.quick-render-options { position: absolute; bottom: calc(100% + 10px); left: 0; width: min(280px, calc(100dvw - 40px)); max-height: calc(100dvh - 100px); overflow-y: auto; padding: 8px; border: 1px solid #ffffff26; border-radius: 16px; background: #1d232cf5; color: #edf3f6; box-shadow: 0 12px 32px #0006; backdrop-filter: blur(16px); }
+.quick-render-controls[data-docked="true"] .quick-render-options { bottom: 0; left: auto; right: calc(100% + 10px); width: min(280px, calc(100dvw - 80px)); }
+.quick-render-heading { display: flex; align-items: center; gap: 7px; padding: 7px 10px 10px; color: #a8b6c3; font-size: 11px; letter-spacing: .06em; text-transform: uppercase; }
+.quick-render-options button { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 55px; padding: 9px 10px; border: 1px solid transparent; border-radius: 13px; background: transparent; color: inherit; text-align: left; cursor: pointer; }
+.quick-render-options button:hover, .quick-render-options button[aria-pressed="true"] { background: #83dccc12; border-color: #83dccc45; }
+.quick-render-options button > span { flex: 1; }
+.quick-render-options strong, .quick-render-options small { display: block; }
+.quick-render-options strong { font-size: 13px; font-weight: 600; }
+.quick-render-options small { margin-top: 3px; color: #acb6c4; font-size: 11px; }
+.quick-render-controls button:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+.canvas-ui-only { display: grid; place-content: center; width: 100%; height: 100%; color: #8998a6; background: #202a30; text-align: center; font-size: 13px; }
+@media (max-width: 600px) {
+ .quick-render-controls { --canvas-control-size: 36px; left: max(8px, env(safe-area-inset-left)); bottom: max(8px, env(safe-area-inset-bottom)); }
+}

@@ -1,0 +1,46 @@
+{
+  "source": "canvas/src/assets/images/chat/farmer-v1/sheets/holding-hen-v2.png",
+  "width": 1254,
+  "height": 1254,
+  "cellSize": 627,
+  "columns": 2,
+  "rows": 2,
+  "rowOffsets": [
+    0,
+    0
+  ],
+  "frames": [
+    {
+      "name": "holding-hen-v2-01",
+      "left": 111,
+      "top": 11,
+      "right": 583,
+      "bottom": 623,
+      "touchesEdge": false
+    },
+    {
+      "name": "holding-hen-v2-02",
+      "left": 111,
+      "top": 11,
+      "right": 583,
+      "bottom": 623,
+      "touchesEdge": false
+    },
+    {
+      "name": "holding-hen-v2-03",
+      "left": 111,
+      "top": 11,
+      "right": 583,
+      "bottom": 623,
+      "touchesEdge": false
+    },
+    {
+      "name": "holding-hen-v2-04",
+      "left": 111,
+      "top": 11,
+      "right": 583,
+      "bottom": 623,
+      "touchesEdge": false
+    }
+  ]
+}

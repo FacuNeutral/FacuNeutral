@@ -1,0 +1,586 @@
+{
+  "version": 1,
+  "scenarios": [
+    {
+      "id": "main-1",
+      "name": "Main 1 · Original",
+      "hour": 12,
+      "ground": "context",
+      "tiles": 27,
+      "objects": [
+        {
+          "id": "main-wall--11.25--6.75",
+          "object": "enclosure",
+          "variant": "wall",
+          "position": [
+            -11.25,
+            -0.05,
+            -6.75
+          ],
+          "rotation": 0,
+          "size": 1,
+          "free": false,
+          "open": false
+        },
+        {
+          "id": "main-wall--8.25--6.75",
+          "object": "enclosure",
+          "variant": "wall",
+          "position": [
+            -8.25,
+            -0.05,
+            -6.75
+          ],
+          "rotation": 0,
+          "size": 1,
+          "free": false,
+          "open": false
+        },
+        {
+          "id": "main-wall-window--5.25--6.75",
+          "object": "enclosure",
+          "variant": "wall-window",
+          "position": [
+            -5.25,
+            -0.05,
+            -6.75
+          ],
+          "rotation": 0,
+          "size": 1,
+          "free": false,
+          "open": false
+        },
+        {
+          "id": "main-wall--2.25--6.75",
+          "object": "enclosure",
+          "variant": "wall",
+          "position": [
+            -2.25,
+            -0.05,
+            -6.75
+          ],
+          "rotation": 0,
+          "size": 1,
+          "free": false,
+          "open": false
+        },
+        {
+          "id": "main-wall--12.75--5.25",
+          "object": "enclosure",
+          "variant": "wall",
+          "position": [
+            -12.75,
+            -0.05,
+            -5.25
+          ],
+          "rotation": 90,
+          "size": 1,
+          "free": false,
+          "open": false
+        },
+        {
+          "id": "main-wall--12.75--2.25",
+          "object": "enclosure",
+          "variant": "wall",
+          "position": [
+            -12.75,
+            -0.05,
+            -2.25
+          ],
+          "rotation": 90,
+          "size": 1,
+          "free": false,
+          "open": false
+        },
+        {
+          "id": "main-wall-window--12.75-0.75",
+          "object": "enclosure",
+          "variant": "wall-window",
+          "position": [
+            -12.75,
+            -0.05,
+            0.75
+          ],
+          "rotation": 90,
+          "size": 1,
+          "free": false,
+          "open": false
+        },
+        {
+          "id": "main-wall--12.75-3.75",
+          "object": "enclosure",
+          "variant": "wall",
+          "position": [
+            -12.75,
+            -0.05,
+            3.75
+          ],
+          "rotation": 90,
+          "size": 1,
+          "free": false,
+          "open": false
+        },
+        {
+          "id": "main-wall--12.75-6.75",
+          "object": "enclosure",
+          "variant": "wall",
+          "position": [
+            -12.75,
+            -0.05,
+            6.75
+          ],
+          "rotation": 90,
+          "size": 1,
+          "free": false,
+          "open": false
+        },
+        {
+          "id": "main-fence--11.25-8.25",
+          "object": "enclosure",
+          "variant": "fence",
+          "position": [
+            -11.25,
+            0,
+            8.25
+          ],
+          "rotation": 0,
+          "size": 1,
+          "free": false,
+          "open": false
+        },
+        {
+          "id": "main-fence--8.25-8.25",
+          "object": "enclosure",
+          "variant": "fence",
+          "position": [
+            -8.25,
+            0,
+            8.25
+          ],
+          "rotation": 0,
+          "size": 1,
+          "free": false,
+          "open": false
+        },
+        {
+          "id": "main-fence--5.25-8.25",
+          "object": "enclosure",
+          "variant": "fence",
+          "position": [
+            -5.25,
+            0,
+            8.25
+          ],
+          "rotation": 0,
+          "size": 1,
+          "free": false,
+          "open": false
+        },
+        {
+          "id": "main-fence--2.25-8.25",
+          "object": "enclosure",
+          "variant": "fence",
+          "position": [
+            -2.25,
+            0,
+            8.25
+          ],
+          "rotation": 0,
+          "size": 1,
+          "free": false,
+          "open": false
+        },
+        {
+          "id": "main-fence-0.75-8.25",
+          "object": "enclosure",
+          "variant": "fence",
+          "position": [
+            0.75,
+            0,
+            8.25
+          ],
+          "rotation": 0,
+          "size": 1,
+          "free": false,
+          "open": false
+        },
+        {
+          "id": "main-fence-3.75-8.25",
+          "object": "enclosure",
+          "variant": "fence",
+          "position": [
+            3.75,
+            0,
+            8.25
+          ],
+          "rotation": 0,
+          "size": 1,
+          "free": false,
+          "open": false
+        },
+        {
+          "id": "main-fence-6.75-8.25",
+          "object": "enclosure",
+          "variant": "fence",
+          "position": [
+            6.75,
+            0,
+            8.25
+          ],
+          "rotation": 0,
+          "size": 1,
+          "free": false,
+          "open": false
+        },
+        {
+          "id": "main-fence-9.75-8.25",
+          "object": "enclosure",
+          "variant": "fence",
+          "position": [
+            9.75,
+            0,
+            8.25
+          ],
+          "rotation": 0,
+          "size": 1,
+          "free": false,
+          "open": false
+        },
+        {
+          "id": "main-fence-12.75-8.25",
+          "object": "enclosure",
+          "variant": "fence",
+          "position": [
+            12.75,
+            0,
+            8.25
+          ],
+          "rotation": 0,
+          "size": 1,
+          "free": false,
+          "open": false
+        },
+        {
+          "id": "main-fence-15.75-8.25",
+          "object": "enclosure",
+          "variant": "fence",
+          "position": [
+            15.75,
+            0,
+            8.25
+          ],
+          "rotation": 0,
+          "size": 1,
+          "free": false,
+          "open": false
+        },
+        {
+          "id": "main-fence-0.75--6.75",
+          "object": "enclosure",
+          "variant": "fence",
+          "position": [
+            0.75,
+            0,
+            -6.75
+          ],
+          "rotation": 0,
+          "size": 1,
+          "free": false,
+          "open": false
+        },
+        {
+          "id": "main-fence-3.75--6.75",
+          "object": "enclosure",
+          "variant": "fence",
+          "position": [
+            3.75,
+            0,
+            -6.75
+          ],
+          "rotation": 0,
+          "size": 1,
+          "free": false,
+          "open": false
+        },
+        {
+          "id": "main-fence-6.75--6.75",
+          "object": "enclosure",
+          "variant": "fence",
+          "position": [
+            6.75,
+            0,
+            -6.75
+          ],
+          "rotation": 0,
+          "size": 1,
+          "free": false,
+          "open": false
+        },
+        {
+          "id": "main-fence-9.75--6.75",
+          "object": "enclosure",
+          "variant": "fence",
+          "position": [
+            9.75,
+            0,
+            -6.75
+          ],
+          "rotation": 0,
+          "size": 1,
+          "free": false,
+          "open": false
+        },
+        {
+          "id": "main-fence-12.75--6.75",
+          "object": "enclosure",
+          "variant": "fence",
+          "position": [
+            15.75,
+            0,
+            -6.75
+          ],
+          "rotation": 0,
+          "size": 1,
+          "free": false,
+          "open": false
+        },
+        {
+          "id": "main-fence-17.25--5.25",
+          "object": "enclosure",
+          "variant": "fence",
+          "position": [
+            17.25,
+            0,
+            -5.25
+          ],
+          "rotation": 90,
+          "size": 1,
+          "free": false,
+          "open": false
+        },
+        {
+          "id": "main-fence--0.75--5.25",
+          "object": "enclosure",
+          "variant": "fence",
+          "position": [
+            -0.75,
+            0,
+            -5.25
+          ],
+          "rotation": 90,
+          "size": 1,
+          "free": false,
+          "open": false
+        },
+        {
+          "id": "main-fence-17.25--2.25",
+          "object": "enclosure",
+          "variant": "fence",
+          "position": [
+            17.25,
+            0,
+            -2.25
+          ],
+          "rotation": 90,
+          "size": 1,
+          "free": false,
+          "open": false
+        },
+        {
+          "id": "main-fence--0.75--2.25",
+          "object": "enclosure",
+          "variant": "fence",
+          "position": [
+            -0.75,
+            0,
+            -2.25
+          ],
+          "rotation": 90,
+          "size": 1,
+          "free": false,
+          "open": false
+        },
+        {
+          "id": "main-fence-17.25-0.75",
+          "object": "enclosure",
+          "variant": "fence",
+          "position": [
+            17.25,
+            0,
+            0.75
+          ],
+          "rotation": 90,
+          "size": 1,
+          "free": false,
+          "open": false
+        },
+        {
+          "id": "main-double-gate--0.75-0.75",
+          "object": "enclosure",
+          "variant": "double-gate",
+          "position": [
+            -0.75,
+            0,
+            0.75
+          ],
+          "rotation": 90,
+          "size": 1,
+          "free": false,
+          "open": true
+        },
+        {
+          "id": "main-fence-17.25-3.75",
+          "object": "enclosure",
+          "variant": "fence",
+          "position": [
+            17.25,
+            0,
+            3.75
+          ],
+          "rotation": 90,
+          "size": 1,
+          "free": false,
+          "open": false
+        },
+        {
+          "id": "main-fence-17.25-6.75",
+          "object": "enclosure",
+          "variant": "fence",
+          "position": [
+            17.25,
+            0,
+            6.75
+          ],
+          "rotation": 90,
+          "size": 1,
+          "free": false,
+          "open": false
+        },
+        {
+          "id": "main-fence--0.75-6.75",
+          "object": "enclosure",
+          "variant": "fence",
+          "position": [
+            -0.75,
+            0,
+            6.75
+          ],
+          "rotation": 90,
+          "size": 1,
+          "free": false,
+          "open": false
+        },
+        {
+          "id": "main-house-0",
+          "object": "house",
+          "variant": "white-slate",
+          "position": [
+            -10.5,
+            0,
+            -10.5
+          ],
+          "rotation": 0,
+          "size": 0.8,
+          "free": false
+        },
+        {
+          "id": "main-house-1",
+          "object": "house",
+          "variant": "white-slate",
+          "position": [
+            1.5,
+            0,
+            -10.5
+          ],
+          "rotation": 0,
+          "size": 0.8,
+          "free": false
+        },
+        {
+          "id": "main-house-2",
+          "object": "house",
+          "variant": "white-slate",
+          "position": [
+            15,
+            0,
+            -10.5
+          ],
+          "rotation": 0,
+          "size": 0.8,
+          "free": false
+        },
+        {
+          "id": "63ca624e-98da-4d5f-947c-d5e4f27775d9",
+          "object": "tree",
+          "variant": "apple",
+          "position": [
+            9,
+            0,
+            0.75
+          ],
+          "rotation": 180,
+          "size": 1,
+          "free": false
+        },
+        {
+          "id": "0427b31b-e783-4d86-acd5-4ec4f5385b6f",
+          "object": "enclosure",
+          "variant": "fence",
+          "position": [
+            -0.75,
+            0,
+            3.75
+          ],
+          "rotation": 90,
+          "size": 1,
+          "free": false
+        },
+        {
+          "id": "0a6bb0d0-ea9e-4c3b-a286-2e5e6e349627",
+          "object": "enclosure",
+          "variant": "gate",
+          "position": [
+            12.75,
+            0,
+            -6.75
+          ],
+          "rotation": 0,
+          "size": 1,
+          "free": false
+        }
+      ]
+    },
+    {
+      "id": "main-2",
+      "name": "Main 2",
+      "hour": 12,
+      "ground": "grass",
+      "tiles": 27,
+      "objects": []
+    },
+    {
+      "id": "main-3",
+      "name": "Main 3",
+      "hour": 12,
+      "ground": "grass",
+      "tiles": 27,
+      "objects": []
+    },
+    {
+      "id": "main-4",
+      "name": "Main 4",
+      "hour": 12,
+      "ground": "grass",
+      "tiles": 27,
+      "objects": []
+    },
+    {
+      "id": "testing",
+      "name": "Testing",
+      "hour": 12,
+      "ground": "grass",
+      "tiles": 27,
+      "objects": []
+    }
+  ]
+}

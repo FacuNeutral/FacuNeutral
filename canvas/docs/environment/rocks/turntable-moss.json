@@ -1,0 +1,98 @@
+{
+  "angles": [
+    {
+      "azimuth": 0.0,
+      "path": "canvas\\docs\\environment\\rocks\\rock-moss-0.png",
+      "isReference": true,
+      "segmented": true,
+      "holed": false,
+      "interiorHolePixelCount": 5,
+      "interiorHoleFraction": 2.4122542515981185e-05,
+      "largestHolePixelCount": 2,
+      "largestHoleBBox": {
+        "x": 290,
+        "y": 252,
+        "width": 2,
+        "height": 1
+      },
+      "areaFraction": 0.27417328042328043,
+      "ratio": 1.0,
+      "degenerate": false
+    },
+    {
+      "azimuth": 90.0,
+      "path": "canvas\\docs\\environment\\rocks\\rock-moss-90.png",
+      "isReference": false,
+      "segmented": true,
+      "holed": false,
+      "interiorHolePixelCount": 10,
+      "interiorHoleFraction": 5.999772008663671e-05,
+      "largestHolePixelCount": 3,
+      "largestHoleBBox": {
+        "x": 189,
+        "y": 622,
+        "width": 1,
+        "height": 3
+      },
+      "areaFraction": 0.22046693121693123,
+      "ratio": 0.8041153057532264,
+      "degenerate": false
+    },
+    {
+      "azimuth": 180.0,
+      "path": "canvas\\docs\\environment\\rocks\\rock-moss-180.png",
+      "isReference": false,
+      "segmented": true,
+      "holed": false,
+      "interiorHolePixelCount": 18,
+      "interiorHoleFraction": 8.975810191533817e-05,
+      "largestHolePixelCount": 2,
+      "largestHoleBBox": {
+        "x": 581,
+        "y": 365,
+        "width": 1,
+        "height": 2
+      },
+      "areaFraction": 0.2652632275132275,
+      "ratio": 0.96750211072247,
+      "degenerate": false
+    },
+    {
+      "azimuth": 270.0,
+      "path": "canvas\\docs\\environment\\rocks\\rock-moss-270.png",
+      "isReference": false,
+      "segmented": true,
+      "holed": false,
+      "interiorHolePixelCount": 37,
+      "interiorHoleFraction": 0.00022838237381873845,
+      "largestHolePixelCount": 4,
+      "largestHoleBBox": {
+        "x": 645,
+        "y": 546,
+        "width": 1,
+        "height": 4
+      },
+      "areaFraction": 0.21429761904761904,
+      "ratio": 0.7816137980943191,
+      "degenerate": false
+    }
+  ],
+  "referenceAzimuth": 0.0,
+  "requiredAzimuths": [
+    0.0,
+    90.0,
+    180.0,
+    270.0
+  ],
+  "azimuthTolerance": 5.0,
+  "missingAzimuths": [],
+  "covered": true,
+  "collapseRatio": 0.15,
+  "degenerate": false,
+  "allowHoles": false,
+  "holed": false,
+  "unsegmentedAzimuths": [],
+  "segmentationReliable": true,
+  "passed": true,
+  "note": "deterministic; zero token; mandatory azimuth coverage catches off-axis-only defects, interior-hole flood fill catches silhouette-enclosed background that an area-only check misses"
+}

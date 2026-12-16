@@ -1,0 +1,46 @@
+{
+  "source": "canvas/src/assets/images/chat/computer-farmer/sheets/using-mouse-v2.png",
+  "width": 1254,
+  "height": 1254,
+  "cellSize": 627,
+  "columns": 2,
+  "rows": 2,
+  "rowOffsets": [
+    0,
+    0
+  ],
+  "frames": [
+    {
+      "name": "using-mouse-v2-01",
+      "left": 83,
+      "top": 4,
+      "right": 552,
+      "bottom": 624,
+      "touchesEdge": false
+    },
+    {
+      "name": "using-mouse-v2-02",
+      "left": 94,
+      "top": 4,
+      "right": 552,
+      "bottom": 623,
+      "touchesEdge": false
+    },
+    {
+      "name": "using-mouse-v2-03",
+      "left": 100,
+      "top": 6,
+      "right": 553,
+      "bottom": 623,
+      "touchesEdge": false
+    },
+    {
+      "name": "using-mouse-v2-04",
+      "left": 94,
+      "top": 6,
+      "right": 552,
+      "bottom": 623,
+      "touchesEdge": false
+    }
+  ]
+}

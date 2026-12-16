@@ -1,0 +1,46 @@
+{
+  "source": "canvas/src/assets/images/chat/tablet-farmer/sheets/reading-tablet-v4.png",
+  "width": 1254,
+  "height": 1254,
+  "cellSize": 627,
+  "columns": 2,
+  "rows": 2,
+  "rowOffsets": [
+    0,
+    0
+  ],
+  "frames": [
+    {
+      "name": "reading-tablet-v4-01",
+      "left": 88,
+      "top": 7,
+      "right": 568,
+      "bottom": 598,
+      "touchesEdge": false
+    },
+    {
+      "name": "reading-tablet-v4-02",
+      "left": 88,
+      "top": 7,
+      "right": 568,
+      "bottom": 598,
+      "touchesEdge": false
+    },
+    {
+      "name": "reading-tablet-v4-03",
+      "left": 88,
+      "top": 7,
+      "right": 568,
+      "bottom": 598,
+      "touchesEdge": false
+    },
+    {
+      "name": "reading-tablet-v4-04",
+      "left": 88,
+      "top": 7,
+      "right": 568,
+      "bottom": 598,
+      "touchesEdge": false
+    }
+  ]
+}

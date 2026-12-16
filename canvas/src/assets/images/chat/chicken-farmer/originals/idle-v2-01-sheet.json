@@ -1,0 +1,46 @@
+{
+  "source": "canvas/src/assets/images/chat/chicken-farmer/sheets/idle-v2.png",
+  "width": 1254,
+  "height": 1254,
+  "cellSize": 627,
+  "columns": 2,
+  "rows": 2,
+  "rowOffsets": [
+    0,
+    0
+  ],
+  "frames": [
+    {
+      "name": "idle-v2-01",
+      "left": 95,
+      "top": 10,
+      "right": 583,
+      "bottom": 622,
+      "touchesEdge": false
+    },
+    {
+      "name": "idle-v2-02",
+      "left": 86,
+      "top": 11,
+      "right": 573,
+      "bottom": 622,
+      "touchesEdge": false
+    },
+    {
+      "name": "idle-v2-03",
+      "left": 90,
+      "top": 9,
+      "right": 588,
+      "bottom": 619,
+      "touchesEdge": false
+    },
+    {
+      "name": "idle-v2-04",
+      "left": 84,
+      "top": 11,
+      "right": 580,
+      "bottom": 620,
+      "touchesEdge": false
+    }
+  ]
+}

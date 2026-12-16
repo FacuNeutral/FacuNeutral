@@ -1,0 +1,290 @@
+{
+  "version": 1,
+  "profiles": {
+    "bird": {
+      "name": "Ave natural",
+      "mode": "bird",
+      "speed": 0.55,
+      "radius": 0.25,
+      "separation": 1.5,
+      "idleSeconds": [
+        1.5,
+        4.5
+      ],
+      "walkSeconds": [
+        2,
+        6
+      ],
+      "peckCount": [
+        1,
+        3
+      ],
+      "rareInterval": 20,
+      "rareChance": 0.15,
+      "socialInterval": 40,
+      "animation": "idle"
+    },
+    "farmer": {
+      "name": "Granjera en reposo",
+      "mode": "stationary",
+      "speed": 0,
+      "radius": 0.25,
+      "separation": 1.5,
+      "idleSeconds": [
+        1.5,
+        4.5
+      ],
+      "walkSeconds": [
+        2,
+        6
+      ],
+      "peckCount": [
+        1,
+        3
+      ],
+      "rareInterval": 20,
+      "rareChance": 0.15,
+      "socialInterval": 40,
+      "animation": "idle"
+    },
+    "fan": {
+      "name": "Ventilador suave",
+      "mode": "equipment",
+      "speed": 0,
+      "radius": 0.25,
+      "separation": 1.5,
+      "idleSeconds": [
+        1.5,
+        4.5
+      ],
+      "walkSeconds": [
+        2,
+        6
+      ],
+      "peckCount": [
+        1,
+        3
+      ],
+      "rareInterval": 20,
+      "rareChance": 0.15,
+      "socialInterval": 40,
+      "animation": "low"
+    },
+    "equipment": {
+      "name": "Equipo en reposo",
+      "mode": "stationary",
+      "speed": 0,
+      "radius": 0.25,
+      "separation": 1.5,
+      "idleSeconds": [
+        1.5,
+        4.5
+      ],
+      "walkSeconds": [
+        2,
+        6
+      ],
+      "peckCount": [
+        1,
+        3
+      ],
+      "rareInterval": 20,
+      "rareChance": 0.15,
+      "socialInterval": 40,
+      "animation": "idle"
+    },
+    "cover": {
+      "name": "Cubierta enrollada",
+      "mode": "equipment",
+      "speed": 0,
+      "radius": 0.25,
+      "separation": 1.5,
+      "idleSeconds": [
+        1.5,
+        4.5
+      ],
+      "walkSeconds": [
+        2,
+        6
+      ],
+      "peckCount": [
+        1,
+        3
+      ],
+      "rareInterval": 20,
+      "rareChance": 0.15,
+      "socialInterval": 40,
+      "animation": "rolled"
+    },
+    "bird-sleep": {
+      "name": "Dormir · cama libre cercana",
+      "mode": "sleep",
+      "speed": 0.65,
+      "radius": 0.25,
+      "separation": 1.5,
+      "idleSeconds": [
+        1.5,
+        4.5
+      ],
+      "walkSeconds": [
+        2,
+        6
+      ],
+      "peckCount": [
+        1,
+        3
+      ],
+      "rareInterval": 20,
+      "rareChance": 0.15,
+      "socialInterval": 40,
+      "animation": "sleep"
+    },
+    "air-rest": {
+      "name": "Ave descansando",
+      "mode": "stationary",
+      "speed": 0,
+      "radius": 0.25,
+      "separation": 1.5,
+      "idleSeconds": [
+        1.5,
+        4.5
+      ],
+      "walkSeconds": [
+        2,
+        6
+      ],
+      "peckCount": [
+        1,
+        3
+      ],
+      "rareInterval": 20,
+      "rareChance": 0.15,
+      "socialInterval": 40,
+      "animation": "sleep"
+    },
+    "air-roam": {
+      "name": "Ave activa en el corral",
+      "mode": "bird",
+      "speed": 0.55,
+      "radius": 0.25,
+      "separation": 1.5,
+      "idleSeconds": [
+        0.5,
+        1.5
+      ],
+      "walkSeconds": [
+        3,
+        6
+      ],
+      "peckCount": [
+        1,
+        3
+      ],
+      "rareInterval": 20,
+      "rareChance": 0,
+      "socialInterval": 40,
+      "animation": "idle"
+    },
+    "air-fan-off": {
+      "name": "Ventilación apagada",
+      "mode": "equipment",
+      "speed": 0,
+      "radius": 0.25,
+      "separation": 1.5,
+      "idleSeconds": [
+        1.5,
+        4.5
+      ],
+      "walkSeconds": [
+        2,
+        6
+      ],
+      "peckCount": [
+        1,
+        3
+      ],
+      "rareInterval": 20,
+      "rareChance": 0.15,
+      "socialInterval": 40,
+      "animation": "off"
+    },
+    "air-fan-auto": {
+      "name": "Ventilación automática",
+      "mode": "equipment",
+      "speed": 0,
+      "radius": 0.25,
+      "separation": 1.5,
+      "idleSeconds": [
+        1.5,
+        4.5
+      ],
+      "walkSeconds": [
+        2,
+        6
+      ],
+      "peckCount": [
+        1,
+        3
+      ],
+      "rareInterval": 20,
+      "rareChance": 0.15,
+      "socialInterval": 40,
+      "animation": "high"
+    },
+    "air-computer": {
+      "name": "Granjera frente al computador",
+      "mode": "stationary",
+      "speed": 0,
+      "radius": 0.25,
+      "separation": 1.5,
+      "idleSeconds": [
+        1.5,
+        4.5
+      ],
+      "walkSeconds": [
+        2,
+        6
+      ],
+      "peckCount": [
+        1,
+        3
+      ],
+      "rareInterval": 20,
+      "rareChance": 0.15,
+      "socialInterval": 40,
+      "animation": "computer"
+    },
+    "air-tablet": {
+      "name": "Granjera leyendo la app",
+      "mode": "stationary",
+      "speed": 0,
+      "radius": 0.25,
+      "separation": 1.5,
+      "idleSeconds": [
+        1.5,
+        4.5
+      ],
+      "walkSeconds": [
+        2,
+        6
+      ],
+      "peckCount": [
+        1,
+        3
+      ],
+      "rareInterval": 20,
+      "rareChance": 0.15,
+      "socialInterval": 40,
+      "animation": "tablet-standing"
+    }
+  },
+  "assignments": {
+    "chicken": "bird",
+    "duck": "bird",
+    "farmer": "farmer",
+    "fan": "fan",
+    "enclosure:wall-fan": "fan",
+    "supply-system": "equipment",
+    "crop-cover": "cover"
+  }
+}

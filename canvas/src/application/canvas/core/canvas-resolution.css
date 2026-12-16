@@ -1,0 +1,6 @@
+.canvas-resolution-host { width: 100%; height: 100%; min-width: 0; overflow: hidden; }
+.canvas-resolution-container { position: relative; width: 100%; height: 100%; margin-inline: auto; }
+.canvas-resolution-alert { max-width: min(420px, calc(100vw - 32px)); margin: auto; border: 1px solid #566477; border-radius: 16px; padding: 28px; background: #17212e; color: #f1f5fa; text-align: center; font: 16px/1.5 system-ui, sans-serif; box-shadow: 0 20px 80px #0008; }
+.canvas-resolution-alert::backdrop { background: #000b; }
+.canvas-resolution-alert h2 { margin: 0 0 10px; font-size: 20px; font-weight: 650; }
+.canvas-resolution-alert p { margin: 0; color: #c3cbd6; }

@@ -1,0 +1,4 @@
+interface:
+  display_name: "Painted PJ"
+  short_description: "Painted 3D portraits for circular dialogue avatars"
+  default_prompt: "Use $painted-pj to create a transparent character bust in the reference pose and painted 3D style, with a rounded lower silhouette for a circular dialogue avatar."

@@ -1,0 +1,505 @@
+{
+  "version": 1,
+  "scenarios": {
+    "general": [
+      {
+        "id": "default",
+        "name": "Por defecto",
+        "scene": true,
+        "duration": 0,
+        "loop": false,
+        "overrides": {},
+        "events": []
+      }
+    ],
+    "storm": [
+      {
+        "id": "detect",
+        "name": "Sensores",
+        "scene": true,
+        "duration": 0,
+        "loop": false,
+        "overrides": {
+          "hour": 10.75,
+          "weather": "clear",
+          "windMode": "off",
+          "fog": 0,
+          "portraitCharacter": "tablet-farmer",
+          "portraitEvent": "wind-soft",
+          "portraitTint": "auto"
+        },
+        "events": [
+          {
+            "kind": "environment",
+            "at": 6,
+            "values": {
+              "weather": "overcast",
+              "fog": 0.45
+            }
+          }
+        ],
+        "stormRoutine": "scout"
+      },
+      {
+        "id": "understand",
+        "name": "Resguardar las aves",
+        "scene": true,
+        "duration": 0,
+        "loop": false,
+        "overrides": {
+          "hour": 10.916666666666666,
+          "weather": "overcast",
+          "windMode": "gale",
+          "celestialBodies": false,
+          "fog": 0.45,
+          "portraitCharacter": "storm-farmer",
+          "portraitAnimation": "cycle",
+          "portraitEvent": "wind",
+          "portraitTint": "auto"
+        },
+        "events": [
+          {
+            "kind": "environment",
+            "at": 7,
+            "values": {
+              "weather": "drizzle",
+              "fog": 0.5
+            }
+          }
+        ],
+        "stormRoutine": "herd"
+      },
+      {
+        "id": "respond",
+        "name": "Tormenta con granizo",
+        "scene": true,
+        "duration": 0,
+        "loop": false,
+        "overrides": {
+          "hour": 11.166666666666666,
+          "weather": "hailstorm",
+          "windMode": "gale",
+          "celestialBodies": false,
+          "fog": 0.75,
+          "portraitCharacter": "farmer",
+          "portraitAnimation": "none",
+          "portraitEvent": "feathers",
+          "portraitTint": "auto"
+        },
+        "events": [],
+        "stormRoutine": "shelter"
+      }
+    ],
+    "entities": [
+      {
+        "id": "detect",
+        "name": "Sensores",
+        "scene": true,
+        "duration": 0,
+        "loop": false,
+        "overrides": {
+          "infrared": "off",
+          "hour": 21,
+          "portraitCharacter": "farmer",
+          "portraitAnimation": "cycle",
+          "portraitEvent": "wind-soft"
+        },
+        "events": [],
+        "entityRoutine": "search"
+      },
+      {
+        "id": "understand",
+        "name": "Analizar",
+        "scene": true,
+        "duration": 0,
+        "loop": false,
+        "overrides": {
+          "hour": 21,
+          "infrared": "scanning",
+          "scanDuration": 6,
+          "portraitCharacter": "farmer",
+          "portraitAnimation": "cycle",
+          "portraitEvent": "wind-soft"
+        },
+        "events": [
+          {
+            "kind": "environment",
+            "at": 6,
+            "values": {
+              "infrared": "result"
+            }
+          }
+        ],
+        "entityRoutine": "scan"
+      },
+      {
+        "id": "respond",
+        "name": "Actuar",
+        "scene": true,
+        "duration": 0,
+        "loop": false,
+        "overrides": {
+          "hour": 21,
+          "infrared": "result",
+          "portraitCharacter": "farmer",
+          "portraitAnimation": "cycle",
+          "portraitEvent": "wind-soft"
+        },
+        "events": [],
+        "entityRoutine": "rescue"
+      },
+      {
+        "id": "verify",
+        "name": "Verificar",
+        "scene": true,
+        "duration": 0,
+        "loop": false,
+        "overrides": {
+          "hour": 21,
+          "infrared": "off"
+        },
+        "events": [],
+        "entityRoutine": "sleep"
+      },
+      {
+        "id": "recap",
+        "name": "Resumen",
+        "scene": true,
+        "duration": 0,
+        "loop": false,
+        "overrides": {
+          "hour": 21,
+          "infrared": "off"
+        },
+        "events": [],
+        "entityRoutine": "sleep"
+      }
+    ],
+    "supplies": [
+      {
+        "id": "detect",
+        "name": "Sensores",
+        "scene": true,
+        "duration": 0,
+        "loop": false,
+        "overrides": {
+          "portraitCharacter": "tablet-farmer",
+          "portraitAnimation": "cycle",
+          "portraitEvent": "none"
+        },
+        "events": [],
+        "supplyRoutine": "empty"
+      },
+      {
+        "id": "respond",
+        "name": "Actuar",
+        "scene": true,
+        "duration": 0,
+        "loop": false,
+        "overrides": {
+          "portraitCharacter": "corn-farmer",
+          "portraitAnimation": "cycle",
+          "portraitEvent": "straw"
+        },
+        "events": [],
+        "supplyRoutine": "refill"
+      }
+    ],
+    "system": [
+      {
+        "id": "introduction",
+        "name": "Introducción",
+        "scene": false,
+        "duration": 0,
+        "loop": false,
+        "overrides": {},
+        "events": []
+      },
+      {
+        "id": "running",
+        "name": "En funcionamiento",
+        "scene": true,
+        "duration": 0,
+        "loop": false,
+        "overrides": {},
+        "events": [],
+        "farmerRoutine": {
+          "kind": "open-corral",
+          "herdingSeconds": 1,
+          "speed": 1.25
+        },
+        "birdRoutine": {
+          "kind": "wake-and-disperse",
+          "sleepSeconds": 3,
+          "departureSpacing": 0.8,
+          "gardenPoints": {
+            "63ca624e-98da-4d5f-947c-d5e4f27775d9": [
+              -4.5,
+              -3
+            ],
+            "579d75ac-fe6b-4e12-8800-5fe539c461e4": [
+              -1.5,
+              0.5
+            ],
+            "6f0d5f6b-4823-4263-8582-aeef77af8e97": [
+              3,
+              -2
+            ],
+            "cc800f2d-d42a-46d5-ac48-dd6e38e61e5b": [
+              -5,
+              2.8
+            ],
+            "5075bffd-fb38-479e-a2fd-e68ab16dec37": [
+              6,
+              2.5
+            ],
+            "9a233c92-c996-40eb-b379-8a05fe90bbfa": [
+              0,
+              -3.5
+            ],
+            "running-hen-white-2": [
+              -3,
+              3.5
+            ],
+            "running-hen-brown-2": [
+              2,
+              3.5
+            ],
+            "running-duck-2": [
+              6,
+              -3.5
+            ]
+          }
+        }
+      },
+      {
+        "id": "connected-apps",
+        "name": "Del corral a la app",
+        "scene": true,
+        "duration": 0,
+        "loop": false,
+        "overrides": {},
+        "events": []
+      }
+    ],
+    "air-quality": [
+      {
+        "id": "detect",
+        "name": "Alerta de calidad del aire",
+        "scene": true,
+        "duration": 0,
+        "loop": false,
+        "birdIds": [
+          "63ca624e-98da-4d5f-947c-d5e4f27775d9",
+          "579d75ac-fe6b-4e12-8800-5fe539c461e4",
+          "6f0d5f6b-4823-4263-8582-aeef77af8e97",
+          "cc800f2d-d42a-46d5-ac48-dd6e38e61e5b",
+          "5075bffd-fb38-479e-a2fd-e68ab16dec37",
+          "9a233c92-c996-40eb-b379-8a05fe90bbfa"
+        ],
+        "overrides": {
+          "portraitCharacter": "tablet-farmer",
+          "portraitAnimation": "cycle",
+          "portraitEvent": "none"
+        },
+        "events": [
+          {
+            "kind": "entity",
+            "at": 0,
+            "target": "63ca624e-98da-4d5f-947c-d5e4f27775d9",
+            "profile": "air-roam",
+            "position": [
+              -10.5,
+              0,
+              -2.5
+            ]
+          },
+          {
+            "kind": "entity",
+            "at": 0,
+            "target": "579d75ac-fe6b-4e12-8800-5fe539c461e4",
+            "profile": "air-roam",
+            "position": [
+              -10.3,
+              0,
+              0.1
+            ]
+          },
+          {
+            "kind": "entity",
+            "at": 0,
+            "target": "6f0d5f6b-4823-4263-8582-aeef77af8e97",
+            "profile": "air-rest",
+            "position": [
+              -12.29,
+              0.12,
+              0.12
+            ]
+          },
+          {
+            "kind": "entity",
+            "at": 0,
+            "target": "cc800f2d-d42a-46d5-ac48-dd6e38e61e5b",
+            "profile": "air-rest",
+            "position": [
+              -13.47,
+              0.12,
+              -0.98
+            ]
+          },
+          {
+            "kind": "entity",
+            "at": 0,
+            "target": "5075bffd-fb38-479e-a2fd-e68ab16dec37",
+            "profile": "air-roam",
+            "position": [
+              -10.4,
+              0,
+              3.5
+            ]
+          },
+          {
+            "kind": "entity",
+            "at": 0,
+            "target": "9a233c92-c996-40eb-b379-8a05fe90bbfa",
+            "profile": "air-rest",
+            "position": [
+              -12.3,
+              0.12,
+              1.23
+            ]
+          },
+          {
+            "kind": "entity",
+            "at": 0,
+            "target": "farmer",
+            "profile": "air-tablet",
+            "position": [
+              0.75,
+              0,
+              0.75
+            ]
+          },
+          {
+            "kind": "entity",
+            "at": 0,
+            "target": "main-wall-window--12.75-0.75",
+            "profile": "air-fan-off"
+          }
+        ],
+        "airQualityShot": "garden-to-corral"
+      },
+      {
+        "id": "respond",
+        "name": "Ventilación automática",
+        "scene": true,
+        "duration": 0,
+        "loop": false,
+        "birdIds": [
+          "63ca624e-98da-4d5f-947c-d5e4f27775d9",
+          "579d75ac-fe6b-4e12-8800-5fe539c461e4",
+          "6f0d5f6b-4823-4263-8582-aeef77af8e97",
+          "cc800f2d-d42a-46d5-ac48-dd6e38e61e5b",
+          "5075bffd-fb38-479e-a2fd-e68ab16dec37",
+          "9a233c92-c996-40eb-b379-8a05fe90bbfa"
+        ],
+        "overrides": {
+          "portraitCharacter": "farmer",
+          "portraitAnimation": "cycle",
+          "portraitEvent": "wind-soft"
+        },
+        "events": [
+          {
+            "kind": "entity",
+            "at": 0,
+            "target": "63ca624e-98da-4d5f-947c-d5e4f27775d9",
+            "profile": "air-roam",
+            "position": [
+              -10.5,
+              0,
+              -2.5
+            ]
+          },
+          {
+            "kind": "entity",
+            "at": 0,
+            "target": "579d75ac-fe6b-4e12-8800-5fe539c461e4",
+            "profile": "air-roam",
+            "position": [
+              -10.3,
+              0,
+              0.1
+            ]
+          },
+          {
+            "kind": "entity",
+            "at": 0,
+            "target": "6f0d5f6b-4823-4263-8582-aeef77af8e97",
+            "profile": "air-rest",
+            "position": [
+              -12.29,
+              0.12,
+              0.12
+            ]
+          },
+          {
+            "kind": "entity",
+            "at": 0,
+            "target": "cc800f2d-d42a-46d5-ac48-dd6e38e61e5b",
+            "profile": "air-rest",
+            "position": [
+              -13.47,
+              0.12,
+              -0.98
+            ]
+          },
+          {
+            "kind": "entity",
+            "at": 0,
+            "target": "5075bffd-fb38-479e-a2fd-e68ab16dec37",
+            "profile": "air-roam",
+            "position": [
+              -10.4,
+              0,
+              3.5
+            ]
+          },
+          {
+            "kind": "entity",
+            "at": 0,
+            "target": "9a233c92-c996-40eb-b379-8a05fe90bbfa",
+            "profile": "air-rest",
+            "position": [
+              -12.3,
+              0.12,
+              1.23
+            ]
+          },
+          {
+            "kind": "entity",
+            "at": 0,
+            "target": "farmer",
+            "profile": "farmer",
+            "position": [
+              0.75,
+              0,
+              0.75
+            ]
+          },
+          {
+            "kind": "entity",
+            "at": 0,
+            "target": "main-wall-window--12.75-0.75",
+            "profile": "air-fan-auto"
+          }
+        ],
+        "ventilation": {
+          "ammoniaPpm": 35,
+          "activationPpm": 25,
+          "automaticAfterSeconds": 3
+        },
+        "airQualityShot": "corral"
+      }
+    ]
+  }
+}

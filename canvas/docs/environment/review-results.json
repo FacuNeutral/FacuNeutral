@@ -1,0 +1,61 @@
+{
+  "errors": [],
+  "expected": [
+    "Roca",
+    "\u00c1rbol",
+    "Planta de hojas redondeadas",
+    "Planta de hojas largas",
+    "Flores"
+  ],
+  "measured": [
+    {
+      "name": "rock-instances",
+      "count": 1,
+      "triangles": 64
+    },
+    {
+      "name": "tree-apple-instances",
+      "count": 1,
+      "triangles": 1760
+    },
+    {
+      "name": "flowers-instances",
+      "count": 1,
+      "triangles": 650
+    },
+    {
+      "name": "round-leaf-plants",
+      "count": 1,
+      "triangles": 754
+    },
+    {
+      "name": "long-leaf-plants",
+      "count": 1,
+      "triangles": 456
+    }
+  ],
+  "scenarios": [
+    5,
+    3,
+    2,
+    5
+  ],
+  "variants": {
+    "rock": [
+      "plain",
+      "moss"
+    ],
+    "tree": [
+      "apple",
+      "peach"
+    ],
+    "chicken": [
+      "brown",
+      "white",
+      "rooster"
+    ],
+    "independentSlots": true,
+    "crowReset": true
+  },
+  "finalGeometryEvidence": "rebuild/render-results.json"
+}
