@@ -35,4 +35,4 @@ Report the illustration and where it renders. Note whether mobile rendering and 
 ## References
 
 - [Corral illustration rendered in the dashboard](references/corral.svg)
-- [Corral SVG and airflow paths](../../../canvas/src/application/app/main/ui/CorralIllustration.tsx)
+- [Corral SVG and airflow paths](../../../portfolio/app/poultry-track/use-cases/dashboard/ui/CorralIllustration.tsx)

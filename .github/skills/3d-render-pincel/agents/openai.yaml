@@ -1,4 +1,0 @@
-interface:
-  display_name: "3D render pincel"
-  short_description: "Sculptural 3D illustrations with visible brushwork"
-  default_prompt: "Use $3d-render-pincel to illustrate my subject with sculptural 3D volume, visible hand-painted brushwork, and an isometric view."

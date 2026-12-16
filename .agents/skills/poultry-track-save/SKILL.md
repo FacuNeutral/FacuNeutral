@@ -38,4 +38,4 @@ Report the branch, short hash, subject, and body per commit, check results, and 
 ## References
 
 - [Project instructions](../../../AGENTS.md)
-- [Canvas scripts](../../../canvas/package.json)
+- [Canvas scripts](../../../portfolio/package.json)

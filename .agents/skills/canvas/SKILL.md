@@ -1,29 +1,29 @@
 ---
 name: canvas
-description: "Always read the 3D canvas README before editing the canvas. Covers scenes, assets, rendering and the app tour. Use for Three.js, React Three Fiber, Canvas, CanvasSandBox, CanvasViewport, pieces, entities, lighting, weather, src/application/canvas/**, or dashboard changes that could affect the tour. Also use for project Gaussian noise dissolves, including ruido gaussiano or ruido de gassio."
+description: "Always read the 3D canvas README before editing the canvas. Covers scenes, assets, rendering and the app tour. Use for Three.js, React Three Fiber, Canvas, CanvasSandBox, CanvasViewport, pieces, entities, lighting, weather, app/poultry-track/use-cases/canvas/**, or dashboard changes that could affect the tour. Also use for project Gaussian noise dissolves, including ruido gaussiano or ruido de gassio."
 ---
 
 # Canvas
 
-The 3D canvas README lives inside this skill, at [resources/README.md](resources/README.md) (not in `canvas/src/application/canvas/`), and is the source of truth for the canvas. This skill requires reading it before touching the canvas and keeping it up to date when the user asks for something that changes it.
+The 3D canvas README lives inside this skill, at [resources/README.md](resources/README.md) (not in `portfolio/app/poultry-track/use-cases/canvas/`), and is the source of truth for the canvas. This skill requires reading it before touching the canvas and keeping it up to date when the user asks for something that changes it.
 
 ## When to Use
 
-- Creating or editing files in `canvas/src/application/canvas/**` (scenes, `core`, `scene`, `objects`, `environment`, `ui`, `state`, `data`, `shared`, `assets`, `development`).
+- Creating or editing files in `portfolio/app/poultry-track/use-cases/canvas/**` (scenes, `core`, `scene`, `objects`, `environment`, `ui`, `state`, `data`, `shared`, `assets`, `development`).
 - Creating or modifying 3D pieces, assemblies, entities, lighting, weather, assets or previews.
-- Editing `src/pages/CanvasPage.tsx` or the `VITE_CANVAS_SANDBOX` variable.
+- Editing `app/poultry-track/use-cases/CanvasSimulation.tsx` or the `VITE_CANVAS_SANDBOX` variable.
 - Reviewing or deciding the canvas structure, piece contract or build order.
 - Changing the dashboard layout, navigation, controls or story stages covered by the app tour.
 
 ## Reference Images
 
-- The source images used to create the renders are stored in `canvas/assets/reference-render/objetcs/templetes/`, relative to the repository root. Preserve the existing folder spelling.
+- The source images used to create the renders are stored in `portfolio/assets/reference-render/objetcs/templetes/`, relative to the repository root. Preserve the existing folder spelling.
 - Before requesting a local reference file, inspect this directory and open the relevant images to check whether the user's reference is already available. Do not substitute a different image without confirming the match.
 - Reference images guide modeling and visual comparison; they are not runtime 3D assets.
 
 ## Performance Optimization
 
-When the user requests canvas performance analysis or optimization, read [resources/performance-testing.md](resources/performance-testing.md). Use `canvas/scripts/canvas-performance.mjs` to collect the debugging panel's raw telemetry before and after changes, under matching conditions. Report measured changes and unavailable metrics; do not infer improvements from screenshots or object counts alone. Performance capture does not replace the Model Test Lab when a model is changed.
+When the user requests canvas performance analysis or optimization, read [resources/performance-testing.md](resources/performance-testing.md). Use `portfolio/scripts/canvas-performance.mjs` to collect the debugging panel's raw telemetry before and after changes, under matching conditions. Report measured changes and unavailable metrics; do not infer improvements from screenshots or object counts alone. Performance capture does not replace the Model Test Lab when a model is changed.
 
 For recurring GPU utilization spikes after entering debugging, read [resources/gpu-utilization-cycles.md](resources/gpu-utilization-cycles.md) for the observed case, power-state hypothesis and follow-up checks.
 
@@ -31,7 +31,7 @@ For recurring GPU utilization spikes after entering debugging, read [resources/g
 
 When the user mentions "ruido gaussiano", "ruido de gassio", "Gaussian noise", or a noise fade/dissolve, use the project's granular alpha-mask dissolution. This phrase refers to the established transition rather than Gaussian blur or decorative grain.
 
-- References: `canvas/src/application/canvas/ui/ScenarioPortrait.tsx`, `IntroductionBackdrop.tsx`, and `IntroductionLoadingStatus` in `SensorIntroduction.tsx`.
+- References: `portfolio/app/poultry-track/use-cases/canvas/ui/ScenarioPortrait.tsx`, `IntroductionBackdrop.tsx`, and `IntroductionLoadingStatus` in `SensorIntroduction.tsx`.
 - For small UI elements, reuse the portrait SVG chain: seeded `feTurbulence` (`fractalNoise`, frequency `.85`, one octave, seed `17`), noise red channel mapped to alpha, `feComponentTransfer` with alpha slope `22`, then `feComposite` with `SourceGraphic` and operator `in`. Animate the alpha intercept from `1` to `-22` to dissolve; reverse it to reveal. Use unique filter IDs.
 - For large surfaces, follow the backdrop's precomputed noise texture to avoid evaluating full-surface turbulence every frame.
 - Keep outgoing content mounted until dissolution completes, cancel animation frames on cleanup, and respect reduced motion. Loading bars first reach 100%, then dissolve; retain actual loading/error semantics.
@@ -66,7 +66,7 @@ When changing visual effects (including infrared scanning/result, lighting, weat
 - Do not ask when the change is already described in the README or does not affect it (for example, an internal bugfix or tweaking a value).
 - Keep the README consistent with the code: do not document pieces or folders that do not exist as if they were already implemented.
 - If the user edits the README directly, respect its content and do not revert it.
-- Do not recreate a README inside `canvas/src/application/canvas/`: the only copy lives in `resources/`.
+- Do not recreate a README inside `portfolio/app/poultry-track/use-cases/canvas/`: the only copy lives in `resources/`.
 
 ## Checklist
 
@@ -77,6 +77,6 @@ When changing visual effects (including infrared scanning/result, lighting, weat
 
 ## App Tour Verification
 
-After changing the dashboard layout, navigation, controls or story stages, verify the app tour with `renderMode=off` at phone and tablet sizes. Keep stable, unique `data-tour-target` IDs for cues in `canvas/src/application/app/main/config/dashboard-tour.json`. Update the JSON and its targets together when a destination changes. Compare the cue order and destinations across layouts. Check that stage transitions preserve the hand and app scroll, and that a new scenario or a stage change after manual navigation starts at Mi Granja. Check that pointer, keyboard and wheel input hold the hand in place and that the next cue restores its authored route and scroll after the operator stops. Verify the header toggle across stage changes and reloads. When changing cue timing, confirm elapsed-time gates against the corresponding events in the live canvas.
+After changing the dashboard layout, navigation, controls or story stages, verify the app tour with `renderMode=off` at phone and tablet sizes. Keep stable, unique `data-tour-target` IDs for cues in `portfolio/app/poultry-track/use-cases/dashboard/config/dashboard-tour.json`. Update the JSON and its targets together when a destination changes. Compare the cue order and destinations across layouts. Check that stage transitions preserve the hand and app scroll, and that a new scenario or a stage change after manual navigation starts at Mi Granja. Check that pointer, keyboard and wheel input hold the hand in place and that the next cue restores its authored route and scroll after the operator stops. Verify the header toggle across stage changes and reloads. When changing cue timing, confirm elapsed-time gates against the corresponding events in the live canvas.
 
-From `canvas/`, run `node scripts/dashboard-tour-check.mjs http://127.0.0.1:8081` against the development server for the responsive navigation and input checks. Review the hand motion and target alignment at normal playback speed.
+From `portfolio/`, run `node scripts/dashboard-tour-check.mjs http://127.0.0.1:8081` against the development server for the responsive navigation and input checks. Review the hand motion and target alignment at normal playback speed.
