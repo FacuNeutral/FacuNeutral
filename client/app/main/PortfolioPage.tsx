@@ -1,8 +1,8 @@
-import { lazy, Suspense, useEffect, useState } from "react";
+import { lazy, Suspense, useState } from "react";
 import { Navigate, useLocation, useSearchParams } from "react-router-dom";
 import PortfolioNavigation from "@/main/components/PortfolioNavigation";
 import PortfolioOverview, { PortfolioSampleDemo } from "@/main/components/PortfolioOverview";
-import { projectLogo, resolvePortfolioView, type PortfolioOverviewSectionId, type PortfolioSectionId } from "@/main/data/portfolioProjects";
+import { resolvePortfolioView, type PortfolioOverviewSectionId, type PortfolioSectionId } from "@/main/data/portfolioProjects";
 
 const Demo = lazy(() => import("@/iagro/use-cases/Demo"));
 
@@ -12,14 +12,6 @@ export default function PortfolioPage() {
    const { project, section, isSimulation } = resolvePortfolioView(params, hash);
    const [activeSectionId, setActiveSectionId] = useState<PortfolioSectionId>();
    const [overviewSection, setOverviewSection] = useState<PortfolioOverviewSectionId>("portada");
-
-   useEffect(() => {
-      const icon = document.querySelector<HTMLLinkElement>('link[rel="icon"]');
-      if (!icon || !project) return;
-      const original = icon.href;
-      icon.href = projectLogo(project);
-      return () => { icon.href = original; };
-   }, [project]);
 
    const destination = params.get("portfolio");
    if (project?.slug && destination?.split("/")[0] === project.id) {
