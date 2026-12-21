@@ -36,7 +36,7 @@ const LAB_OBJECTS: { object: SandboxObject; label: string }[] = [
    { object: "long-leaf", label: "Planta hoja larga" },
 ];
 
-export interface LabModel { id: string; label: string; object: SandboxObject; variant?: string; terrain?: "phone" | "phone-tablet" | "sky-sun" | "sky-moon" | "loading" | "hologram" | "hologram-departure" | "grass" | "tiles" | "modular" | "straw-tiles" | "straw-modular" | "undulating" | "pen-litter" | "rain-puddles" | "landscape" | "optimization" | "house-inside" | "sensor-wall" | "camera-scan" | "access-point" | "corral-roof" | "corral-inside" | "corral-rain" | "corral-ground" | "corral-wiring" }
+export interface LabModel { id: string; label: string; object: SandboxObject; variant?: string; terrain?: "diamond" | "brain" | "portrait" | "phone" | "phone-tablet" | "sky-sun" | "sky-moon" | "loading" | "hologram" | "hologram-departure" | "grass" | "tiles" | "modular" | "straw-tiles" | "straw-modular" | "undulating" | "pen-litter" | "rain-puddles" | "landscape" | "optimization" | "house-inside" | "sensor-wall" | "camera-scan" | "access-point" | "corral-roof" | "corral-inside" | "corral-rain" | "corral-ground" | "corral-wiring" }
 
 export const LAB_MODELS: LabModel[] = LAB_OBJECTS.flatMap(({ object, label }): LabModel[] => {
    const variants = SANDBOX_VARIANTS[object];
@@ -45,6 +45,9 @@ export const LAB_MODELS: LabModel[] = LAB_OBJECTS.flatMap(({ object, label }): L
 });
 
 LAB_MODELS.push(
+   { id: "portfolio:diamond", label: "Logo del portafolio", object: "none", terrain: "diamond" },
+   { id: "portfolio:brain", label: "Cerebro binario", object: "none", terrain: "brain" },
+   { id: "portfolio:portrait", label: "Retrato del portafolio", object: "none", terrain: "portrait" },
    { id: "device:phone", label: "Preview · teléfono metálico", object: "none", terrain: "phone" },
    { id: "device:tablet", label: "Preview · tablet metálica", object: "none", terrain: "phone-tablet" },
    { id: "network:access-point", label: "Red · punto de acceso", object: "none", terrain: "access-point" },

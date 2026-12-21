@@ -12,7 +12,17 @@ const adminShortcut = {
 const MAX_PRESS_GAP_MS = 1000;
 const adminToast = { id: "developer-mode", position: "top-center" } as const;
 
-export const useAdminMode = create<{ enabled: boolean }>(() => ({ enabled: false }));
+const adminKey = "portfolio:admin-mode:v1";
+
+function readAdminMode() {
+   try {
+      return localStorage.getItem(adminKey) === "true";
+   } catch {
+      return false;
+   }
+}
+
+export const useAdminMode = create<{ enabled: boolean }>(() => ({ enabled: readAdminMode() }));
 
 export function useAdminModeShortcut() {
    const sequence = useRef({ presses: 0, lastPress: -Infinity });
@@ -37,6 +47,12 @@ export function useAdminModeShortcut() {
       if (presses !== 3) return;
       const enabled = !useAdminMode.getState().enabled;
       useAdminMode.setState({ enabled });
+      try {
+         if (enabled) localStorage.setItem(adminKey, "true");
+         else localStorage.removeItem(adminKey);
+      } catch {
+         // The shortcut still works when browser storage is unavailable.
+      }
       if (enabled) {
          toast.error("Developer mode activated", {
             ...adminToast,

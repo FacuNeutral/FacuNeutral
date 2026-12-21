@@ -146,6 +146,16 @@ export default function ModelTestLab({ onSandbox, onEditor, sectionNavigation = 
             // Refit after asynchronous geometry has become available.
             setRevision(value => value + 1);
             await sleep(2600);
+            // The portrait loads its surface outside Drei. Wait for the UV material
+            // and the refitted camera to reach the canvas even on slow GPUs.
+            if (model.terrain === "portrait") {
+               const frame = () => new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
+               while (step.viewMode === "uv" && !target.current?.getObjectByProperty("type", "LineSegments")) {
+                  if (Date.now() > deadline + 60_000) throw new Error("Portrait UV overlay did not load");
+                  await frame();
+               }
+               for (let i = 0; i < 4; i++) await frame();
+            }
             await saveLabSnapshot(model.id, { id: step.id, group: step.group, subgroup: step.subgroup, label: step.label, status: "pending", dataUrl: canvas.toDataURL("image/png") });
             status.done = index + 1;
             setResultsKey((value) => value + 1);

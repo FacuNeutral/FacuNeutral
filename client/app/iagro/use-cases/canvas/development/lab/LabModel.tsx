@@ -1,3 +1,6 @@
+import { colors as diamondColors, diamondGeometry } from "@/main/background/diamond";
+import BrainLabMesh from "./BrainLabMesh";
+import PortraitLabMesh from "./PortraitLabMesh";
 import { PhoneStudio } from "../../ui/PhoneRenderer";
 import PhoneModel from "../../objects/primary/phone/PhoneModel";
 import { useCanvasDebug, debugObjectEnabled } from "../debug/debugOptions";
@@ -156,6 +159,7 @@ const wiredCorral = {
 const labWiring = corralWiringLayout(wiredCorral, wiredFacade)!;
 
 const LabModel = forwardRef<Group, { slot: SandboxSlot; terrain?: LabModelDefinition["terrain"]; raining?: boolean }>(function LabModel({ slot, terrain, raining = false }, ref) {
+   const diamond = useMemo(() => terrain === "diamond" ? diamondGeometry() : undefined, [terrain]);
    const debug = useCanvasDebug();
    const scale = sandboxScale(slot);
    const y = useMemo(() => {
@@ -168,6 +172,12 @@ const LabModel = forwardRef<Group, { slot: SandboxSlot; terrain?: LabModelDefini
 
    return (
       <group ref={ref}>
+         {diamond && <mesh geometry={diamond} position={[0, 1.6, 0]} scale={1.6}>
+            {diamondColors.map((color, i) => <meshStandardMaterial key={i} attach={`material-${i}`} color={color}
+               flatShading roughness={.38} emissive={color} emissiveIntensity={.25} />)}
+         </mesh>}
+         {terrain === "brain" && <BrainLabMesh />}
+         {terrain === "portrait" && <PortraitLabMesh />}
          {(terrain === "phone" || terrain === "phone-tablet") && <><PhoneStudio /><group position={[0, 2.05, 0]} scale={.5}><PhoneModel width={terrain === "phone-tablet" ? 7.68 : 3.9} height={8.2} /></group></>}
          {terrain === "sky-sun" && <group position={[0, 1.7, 0]}><CelestialBody kind="sun" /></group>}
          {terrain === "sky-moon" && <group position={[0, 1.7, 0]}><CelestialBody kind="moon" /></group>}
