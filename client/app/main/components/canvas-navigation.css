@@ -393,6 +393,13 @@
 .canvas-project-sections a, .canvas-project-catalog a { display: flex; }
 .canvas-project-catalog a { justify-content: start; padding-inline: 12px; }
 .canvas-portfolio-icon { flex: none; }
+.canvas-project-parent .canvas-portfolio-icon > path { transition: fill-opacity .16s; }
+.canvas-project-parent .canvas-portfolio-icon[data-away] > path { fill-opacity: .24; }
+.canvas-project-parent .canvas-portfolio-icon[data-away] > path:first-of-type {
+   stroke: rgb(var(--portfolio-diamond-green));
+   stroke-width: 1.5;
+}
+.canvas-project-parent .canvas-portfolio-icon[data-away] .canvas-portfolio-icon-shine { visibility: hidden; }
 
 .canvas-project-catalog :is(.canvas-portfolio-icon, .canvas-project-landscape) {
    filter: grayscale(var(--navigation-logo-grayscale, 1));

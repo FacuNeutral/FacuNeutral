@@ -9,30 +9,13 @@ type Lens = Preferences["lens"];
 export function LensControls({ options, change }: { options: Lens; change: (value: Lens) => void }) {
    const sliders = [
       ["radiusPx", "Radio 3D", 19, 252, "px"],
-      ["reachPercent", "Alcance de atracción", 10, 120, "%"],
       ["feather", "Suavizado", 0, 60, "%"],
-      ["density", "Cantidad", 0, 100, "%"],
-      ["attraction", "Atracción", 0, 100, "%"],
       ["wave", "Vibración al hacer clic", 0, 100, "%"],
    ] as const;
    return <details className="bg-lens-controls">
       <summary>Mouse · Lupa 3D</summary>
       <label><input type="checkbox" checked={options.enabled}
          onChange={e => change({ ...options, enabled: e.target.checked })} /> Activar lupa</label>
-      <label><input type="checkbox" checked={options.floatingParticles}
-         onChange={e => change({ ...options, floatingParticles: e.target.checked })} /> Partículas flotantes</label>
-      <label>Partículas atraídas
-         <select value={options.pattern} onChange={e => change({ ...options, pattern: e.target.value as Lens["pattern"] })}>
-            <option value="model">Igual al modelo</option>
-            <option value="binary">0 y 1</option>
-            <option value="dots">Puntos</option>
-         </select>
-      </label>
-      <label><input type="checkbox" checked={options.palette}
-         onChange={e => change({ ...options, palette: e.target.checked })} /> Verdes del sitio</label>
-      {!options.palette && <label className="bg-dot-color">Color de partículas
-         <input type="color" value={options.color} onChange={e => change({ ...options, color: e.target.value })} />
-      </label>}
       {sliders.map(([key, label, min, max, unit]) => <label key={key}>{label} <output>{options[key]}{unit}</output>
          <input type="range" min={min} max={max} value={options[key]}
             onChange={e => change({ ...options, [key]: +e.target.value })} />
@@ -44,17 +27,12 @@ type Props = { lastMouse: RefObject<PointerEvent | null>; options: Lens; src: st
 
 export function PortraitLens({ lastMouse, options, src, settings, yaw, pitch }: Props) {
    const model = useRef<HTMLCanvasElement>(null);
-   const rim = useRef<HTMLCanvasElement>(null);
    const border = useRef<SVGSVGElement>(null);
-   const cursor = useRef<HTMLCanvasElement>(null);
    const refresh = useRef<(() => void) | null>(null);
    const silhouette = useRef<number[]>([]);
-   const forehead = useRef([.49, .14]);
-   const clock = useRef(0);
    const [draw, setDraw] = useState<(value: Settings) => void>();
    const [failed, setFailed] = useState(false);
    const { binary, original, tint, size, density, animateBits } = settings;
-   const bits = options.pattern === "model" ? binary : options.pattern === "binary";
 
    useEffect(() => {
       const controller = new AbortController();
@@ -75,23 +53,10 @@ export function PortraitLens({ lastMouse, options, src, settings, yaw, pitch }: 
       draw?.({ binary, original, tint, size, density, animateBits, yaw, pitch });
    }, [draw, binary, original, tint, size, density, animateBits, yaw, pitch]);
 
-   // A small alpha map keeps attraction aligned with the current pose.
+   // A small alpha map keeps the lens aligned with the current pose.
    useEffect(() => {
       const image = new Image();
       image.onload = () => {
-         // Cache a narrow halo around the actual alpha contour for this pose.
-         const light = rim.current!;
-         light.width = 648;
-         light.height = 864;
-         const glow = light.getContext("2d")!;
-         glow.shadowColor = "#ffffff";
-         glow.shadowBlur = 18;
-         glow.drawImage(image, 0, 0, light.width, light.height);
-         glow.shadowBlur = 5;
-         glow.drawImage(image, 0, 0, light.width, light.height);
-         glow.shadowBlur = 0;
-         glow.globalCompositeOperation = "destination-out";
-         glow.drawImage(image, 0, 0, light.width, light.height);
          const sample = document.createElement("canvas");
          sample.width = 48;
          sample.height = 64;
@@ -99,23 +64,12 @@ export function PortraitLens({ lastMouse, options, src, settings, yaw, pitch }: 
          ctx.drawImage(image, 0, 0, 48, 64);
          const pixels = ctx.getImageData(0, 0, 48, 64).data;
          const points: number[] = [];
-         let headX = 0, headY = 0, weight = 0;
          for (let i = 0; i < 48 * 64; i++) {
             const k = i * 4;
             if (pixels[k + 3] < 128) continue;
             const x = (i % 48 + .5) / 48, y = (Math.floor(i / 48) + .5) / 64;
-            const r = pixels[k], g = pixels[k + 1], b = pixels[k + 2];
-            const skin = r > 145 && r > g * 1.15 && g > b;
             points.push(x, y);
-            // Estimate the brow from the upper face, including profile poses.
-            if (skin && y > .065 && y < .2) {
-               const w = Math.exp(-((y - .14) ** 2) * 800);
-               headX += x * w;
-               headY += y * w;
-               weight += w;
-            }
          }
-         forehead.current = weight ? [headX / weight, headY / weight] : [.5, .14];
          silhouette.current = points;
          refresh.current?.();
       };
@@ -127,40 +81,20 @@ export function PortraitLens({ lastMouse, options, src, settings, yaw, pitch }: 
       const target = model.current!;
       const portrait = target.parentElement!;
       const stage = portrait.closest(".bg-stage")!;
+      const header = document.querySelector(".portfolio-section-nav");
       const outline = border.current!;
-      const overlay = cursor.current!;
-      const ctx = overlay.getContext("2d")!;
       const reduced = matchMedia("(prefers-reduced-motion: reduce)");
-      const { radiusPx: radius, reachPercent, attraction, feather, color, wave } = options;
-      const style = getComputedStyle(stage);
-      const mint = style.getPropertyValue("--mint").trim();
-      const alternate = style.getPropertyValue("--mint-accent").trim();
-      const greens = Array.from({ length: 21 }, (_, i) =>
-         `color-mix(in srgb, ${mint} ${100 - i * 5}%, ${alternate})`);
-      const count = Math.round(options.density * .72);
-      let lastTime = performance.now();
-      let inside = false;
-      let rotation: Animation | undefined;
-      const aspect = .78;
-      const width = radius * aspect;
-      const side = radius * 2;
-      const inset = side * (1 - feather / 200) - 6;
-      portrait.style.setProperty("--lens-size", `${2 * width}px ${side}px`);
+      const { radiusPx, feather, wave } = options;
+      const alternate = getComputedStyle(stage).getPropertyValue("--mint-accent").trim();
+      let inside = false, overControl = false;
+      let angle = 0;
+      const baseRadius = radiusPx * .6;
+      const aspect = 1;
+      const normalScale = .6;
+      let scale = normalScale, lastScaleTime = 0;
       portrait.style.setProperty("--lens-angle", Math.atan(1 / aspect) + "rad");
       portrait.style.setProperty("--lens-soft", feather / 4 + "%");
-      outline.style.setProperty("--border-offset", `${-inset / 2}px ${-inset * aspect / 2}px`);
-      outline.style.width = inset * aspect + "px";
-      outline.style.height = inset + "px";
-      function resize() {
-         const ratio = Math.min(1.5, devicePixelRatio);
-         overlay.width = Math.round(innerWidth * ratio);
-         overlay.height = Math.round(innerHeight * ratio);
-         overlay.style.width = innerWidth + "px";
-         overlay.style.height = innerHeight + "px";
-         ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
-      }
-      resize();
-      window.addEventListener("resize", resize);
+      outline.style.setProperty("--mint-accent", alternate);
       let x = 0, y = 0, frame = 0, held = false, visible = false;
       let pressedAt = -Infinity, releasedAt = -Infinity;
 
@@ -178,19 +112,28 @@ export function PortraitLens({ lastMouse, options, src, settings, yaw, pitch }: 
             squared = Math.min(squared, dx * dx + dy * dy);
          }
          const distance = Math.sqrt(squared);
-         const reach = Math.hypot(innerWidth, innerHeight) * reachPercent / 100;
-         const proximity = Math.max(0, 1 - distance / reach);
-         // Fade the stream at the edges of the central area, independently of the 3D mask.
-         const halfWidth = innerWidth * .325 * (reachPercent / 85);
-         const edge = Math.min(halfWidth - Math.abs(localX - rect.width / 2),
-            y - innerHeight * .14, innerHeight * .975 - y);
-         const fade = Math.max(0, Math.min(1, edge / 56));
-         const pull = !options.floatingParticles || reduced.matches ? 0 : fade * Math.sqrt(proximity * attraction / 100);
-         const strength = reduced.matches ? 0 : wave / 100 * Math.max(0, Math.min(1,
+         const near = Math.max(0, Math.min(1, (150 - distance) / 90));
+         const entered = overControl || (!!draw && distance < Math.max(inside ? 13 : 9, rect.width / 60));
+         const targetScale = overControl ? normalScale
+            : (1 + .3 * near * near * (3 - 2 * near)) * (entered ? 1.2 : normalScale);
+         const dt = Math.max(0, Math.min(32, now - lastScaleTime));
+         lastScaleTime = now;
+         scale += (targetScale - scale) * (reduced.matches ? 1 : 1 - Math.exp(-dt / 55));
+         if (Math.abs(scale - targetScale) < .001) scale = targetScale;
+         else requestPaint();
+         const radius = baseRadius * scale;
+         const width = radius * aspect;
+         const inset = (baseRadius * 2 * (1 - feather / 200) - 6) * scale;
+         portrait.style.setProperty("--lens-size", `${2 * width}px ${radius * 2}px`);
+         outline.style.setProperty("--border-offset", `${-inset / 2}px ${-inset * aspect / 2}px`);
+         outline.style.width = inset * aspect + "px";
+         outline.style.height = inset + "px";
+         const strength = overControl || reduced.matches ? 0 : wave / 100 * Math.max(0, Math.min(1,
             (now - pressedAt) / 55, held ? 1 : 1 - (now - Math.max(releasedAt, pressedAt + 95)) / 210));
          const jitterX = strength * 4 * Math.sin(now * .13);
          const jitterY = strength * 4 * Math.cos(now * .17);
-         const intersects = diamondDistance < radius;
+         const intersects = !overControl && diamondDistance < radius;
+         portrait.style.setProperty("--diamond-radius", String(inset / 2));
          const cx = localX + jitterX, cy = localY + jitterY;
          portrait.style.setProperty("--lens-center", `${cx}px ${cy}px`);
          portrait.style.setProperty("--lens-position", `${cx - width}px ${cy - radius}px`);
@@ -198,68 +141,59 @@ export function PortraitLens({ lastMouse, options, src, settings, yaw, pitch }: 
          if (draw && intersects) portrait.dataset.lens = "true";
          else delete portrait.dataset.lens;
 
-         // Trigger at the silhouette, keeping the inset visible through the exit turn.
-         const entered = !!draw && distance < Math.max(inside ? 13 : 9, rect.width / 60);
-         if (entered !== inside) {
+         // The cursor spans the stage. Only the reveal mask is local to the portrait.
+         if (stage.getAttribute("data-showcase") === "true") {
+            outline.style.visibility = "hidden";
+         } else {
+            outline.style.visibility = "visible";
+         }
+         outline.style.translate = `${x + jitterX}px ${y + jitterY}px`;
+         outline.style.opacity = ".44";
+         const wireframe = overControl ? "control" : "portrait";
+         if (entered !== inside || (entered && portrait.dataset.wireframe !== wireframe)) {
             inside = entered;
-            rotation?.cancel();
-            if (!reduced.matches) {
-               rotation = outline.animate([
-                  { transform: "rotate(0deg)", opacity: inside ? 0 : .86 },
-                  { opacity: 1, offset: .4 },
-                  { transform: `rotate(${inside ? 180 : -180}deg)`, opacity: inside ? .86 : 0 },
-               ], { duration: 290, easing: "ease-out" });
-            }
-            outline.style.opacity = inside ? ".86" : "0";
+            if (inside) portrait.dataset.wireframe = wireframe;
+            else delete portrait.dataset.wireframe;
+            outline.toggleAttribute("data-wireframe", inside);
          }
+         const targetAngle = inside && !reduced.matches ? 5 : 0;
+         const delta = targetAngle - angle;
+         angle = reduced.matches || Math.abs(delta) <= dt * .005 ? targetAngle : angle + Math.sign(delta) * dt * .005;
+         portrait.style.setProperty("--diamond-turn", String(angle));
+         outline.style.transform = `rotate(${angle}deg)`;
+         if (angle !== targetAngle) requestPaint();
          if (intersects && wave && !reduced.matches && (strength || held)) requestPaint();
-         overlay.hidden = !pull || !count;
-         if (overlay.hidden) return;
-         ctx.clearRect(0, 0, innerWidth, innerHeight);
-         // Integrate speed so changing distance never skips or reverses a particle.
-         const speed = .3 * (.18 + .52 * proximity ** 3);
-         clock.current += Math.min(64, Math.max(0, now - lastTime)) * speed / (1250 - 7 * attraction);
-         lastTime = now;
-         const dx = forehead.current[0] * rect.width - localX;
-         const dy = forehead.current[1] * rect.height - localY;
-         const spread = Math.min(60, radius * .5);
-         const cluster = Math.min(14, rect.width * .028);
-         ctx.textAlign = "center";
-         ctx.textBaseline = "middle";
-         ctx.font = "600 12px monospace";
-         for (let i = 0; i < count; i++) {
-            const cycle = (clock.current + i * .618034) % 1;
-            const travel = cycle ** 1.35;
-            const angle = i * 2.4 + cycle;
-            const r = spread * Math.sqrt((i + .5) / count) * (1 - travel);
-            const targetAngle = (i % 4) * Math.PI * 2 / 3;
-            const offset = i % 4 ? cluster : 0;
-            const px = Math.cos(angle) * r + (dx + offset * Math.cos(targetAngle)) * travel;
-            const py = Math.sin(angle) * r + (dy + offset * Math.sin(targetAngle)) * travel;
-            const tone = Math.round(10 + 10 * Math.sin(i * 2.4 + cycle * Math.PI * 2));
-            ctx.fillStyle = options.palette ? greens[tone] : color;
-            ctx.globalAlpha = Math.min(1, pull * 1.7) * Math.sin(Math.PI * cycle) ** .55;
-            if (bits) ctx.fillText(String((i + (animateBits ? Math.floor(now / 240 + i * .37) : 0)) % 2), x + px, y + py);
-            else { ctx.beginPath(); ctx.arc(x + px, y + py, 1.5, 0, Math.PI * 2); ctx.fill(); }
-         }
-         requestPaint();
       }
       function requestPaint() {
          if (!frame) frame = requestAnimationFrame(paint);
       }
       function hide() {
-         visible = held = inside = false;
-         rotation?.cancel();
+         visible = held = inside = overControl = false;
+         portrait.removeAttribute("data-wireframe");
+         outline.removeAttribute("data-wireframe");
+         angle = 0;
+         outline.style.transform = "";
          outline.style.opacity = "0";
          portrait.style.removeProperty("--lens-center");
-         overlay.hidden = true;
+         portrait.style.removeProperty("--diamond-radius");
+         portrait.style.removeProperty("--diamond-turn");
          target.style.opacity = "0";
          delete portrait.dataset.lens;
          cancelAnimationFrame(frame);
          frame = 0;
       }
+      function leave(event: PointerEvent) {
+         // A tap fires pointerleave immediately. Keep the reveal until the next tap.
+         if (event.pointerType !== "touch" || stage.getAttribute("data-showcase") !== "true") hide();
+      }
       function move(event: PointerEvent) {
-         if (event.pointerType !== "mouse" || !(event.target instanceof Node) || !stage.contains(event.target)) return hide();
+         // Hit-test even during pointer capture so dragging over navigation hides the lens.
+         const hit = document.elementFromPoint(event.clientX, event.clientY);
+         if (!hit || hit.closest("dialog")) return hide();
+         const control = hit.closest(".bg-name, .bg-intro, a, button, input, select, [role=button]");
+         overControl = stage.getAttribute("data-showcase") === "true" && !!control;
+         if (!overControl && (control || !stage.contains(hit) || hit.closest("header, nav, aside") ||
+            (header && event.clientY <= header.getBoundingClientRect().bottom))) return hide();
          x = event.clientX;
          y = event.clientY;
          visible = true;
@@ -280,42 +214,35 @@ export function PortraitLens({ lastMouse, options, src, settings, yaw, pitch }: 
       }
       refresh.current = requestPaint;
       const last = lastMouse.current;
-      if (last && stage.contains(document.elementFromPoint(last.clientX, last.clientY))) {
-         x = last.clientX;
-         y = last.clientY;
-         visible = true;
-         requestPaint();
-      } else hide();
+      if (last) move(last);
+      else hide();
       window.addEventListener("pointermove", move, true);
       window.addEventListener("pointerdown", down, true);
       window.addEventListener("pointerup", up, true);
       window.addEventListener("pointercancel", hide);
       window.addEventListener("blur", hide);
-      document.documentElement.addEventListener("pointerleave", hide);
+      document.documentElement.addEventListener("pointerleave", leave);
       return () => {
          refresh.current = null;
          hide();
-         window.removeEventListener("resize", resize);
          window.removeEventListener("pointermove", move, true);
          window.removeEventListener("pointerdown", down, true);
          window.removeEventListener("pointerup", up, true);
          window.removeEventListener("pointercancel", hide);
          window.removeEventListener("blur", hide);
-         document.documentElement.removeEventListener("pointerleave", hide);
+         document.documentElement.removeEventListener("pointerleave", leave);
       };
-   }, [options, bits, animateBits, draw, lastMouse]);
+   }, [options, draw, lastMouse]);
 
    return <>
       <canvas ref={model} className="bg-lens-model" aria-hidden="true" />
-      <canvas ref={rim} className="bg-lens-light" aria-hidden="true" />
-      <svg ref={border} className="bg-lens-border" aria-hidden="true" viewBox="0 0 100 100"
-         preserveAspectRatio="none" fill="none" stroke="white" strokeLinejoin="round">
-         <path d="M50 0 L100 50 50 100 0 50 Z" strokeWidth="2" strokeLinecap="round"
-            strokeDasharray=".1 6" vectorEffect="non-scaling-stroke" />
-         <path d="M50 0 L72 50 50 100 28 50 Z M0 50 L50 30 100 50 50 70 Z"
-            strokeOpacity=".46" strokeWidth=".9" vectorEffect="non-scaling-stroke" />
-      </svg>
-      {createPortal(<canvas className="bg-lens-cursor" ref={cursor} hidden aria-hidden="true" />, document.body)}
+      {createPortal(<svg ref={border} className="bg-lens-border" aria-hidden="true" viewBox="0 0 100 100"
+         fill="none" stroke="var(--mint-accent)" strokeLinejoin="round">
+         <path d="M50 0 100 50 50 100 0 50Z" fill="#04d57f" fillOpacity=".28" strokeWidth="1.5"
+            strokeLinecap="round" strokeDasharray=".1 4" vectorEffect="non-scaling-stroke" />
+         <path d="M50 0V67.5L0 50Z" fill="#9adf55" fillOpacity=".4" />
+         <path d="M100 50 50 100V67.5Z" fill="#04aa91" fillOpacity=".45" />
+      </svg>, document.body)}
       {failed && <p role="alert">No se pudo iniciar la lupa 3D.</p>}
    </>;
 }

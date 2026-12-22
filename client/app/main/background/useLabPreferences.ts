@@ -13,16 +13,9 @@ export const originalGreen = "#00a050";
 
 const lens = z.object({
    enabled: z.boolean().default(true),
-   floatingParticles: z.boolean().default(false),
    radiusPx: z.number().min(19).max(252).default(95),
    lensVersion: z.literal(3).default(3),
-   reachPercent: z.number().min(10).max(120).default(85),
-   palette: z.boolean().default(true),
    feather: z.number().min(0).max(60).default(24),
-   pattern: z.enum(["model", "binary", "dots"]).default("model"),
-   color: z.string().regex(/^#[a-f\d]{6}$/i).default("#ffffff"),
-   attraction: z.number().min(0).max(100).default(75),
-   density: z.number().min(0).max(100).default(55),
    wave: z.number().min(0).max(100).default(55),
 });
 
@@ -33,7 +26,8 @@ const preferences = z.object({
    subject: z.enum(Object.keys(subjects) as (keyof typeof subjects)[]).catch("front"),
    showCopy: z.boolean().default(false),
    showBack: z.boolean().default(true),
-   intro: z.enum(["none", "draw", "fusion"]).default("none"),
+   intro: z.enum(["none", "draw", "fusion"]).default("draw"),
+   introVersion: z.literal(2).default(2),
    introSeconds: z.number().min(.5).max(5).default(1),
    accentTint: z.string().regex(/^#[a-f\d]{6}$/i).default(originalGreen),
    dotColor: z.string().regex(/^#[a-f\d]{6}$/i).default("#ffffff"),
@@ -59,6 +53,8 @@ export type Preferences = z.infer<typeof preferences>;
 function restore(hash: string): Preferences {
    try {
       const raw = JSON.parse(localStorage.getItem(storageKey) ?? "{}");
+      // Enable the new pencil sequence once for covers using the old static default.
+      if (!raw.introVersion && raw.intro === "none" && raw.subject === "all" && raw.showCopy) raw.intro = "draw";
       // Expand saved radii once when migrating from the original cursor.
       if (raw.lens && raw.lens.lensVersion == null) {
          const radius = raw.lens.radiusPx ?? raw.lens.radius ?? 90;

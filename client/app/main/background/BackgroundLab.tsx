@@ -1,7 +1,12 @@
+import hand from "../assets/images/signature-writing-hand.webp";
+import PortraitCursor from "./PortraitCursor";
 import { PortraitLens, LensControls } from "./PortraitLens";
 import { type RefObject, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { PortraitDrawing, TintedPose } from "./PortraitDrawing";
-import { ArrowDown, ArrowUpRight, SlidersHorizontal, X } from "lucide-react";
+import { ArrowDown, ArrowDownRight, ArrowUpRight, Play, SlidersHorizontal, X } from "lucide-react";
+import ActionArt from "./ActionArt";
+import poster from "../assets/images/portfolio-covers/about-facundo.webp";
+import presentation from "../assets/presentation.webm";
 import { Link, useLocation } from "react-router-dom";
 import { allViews, illustrations, models, orientations, poseImage, views } from "./poses";
 import { useDisplayPose, type Pose } from "./useDisplayPose";
@@ -217,8 +222,8 @@ function Portrait({ variant, lens, accentTint, dotColor, glitchSeconds, fusion, 
       return () => window.removeEventListener("pointermove", followMouse, true);
    }, [followNavbar, onRotate, progress, seek]);
 
-   return <div ref={container} className="bg-portrait" data-drawing={drawing}
-      title={all && !showBack ? "Mové el mouse para girar · Mantené el clic para ver las variantes" :
+   return <div ref={container} className="bg-portrait" data-drawing={drawing} data-pose={orientation}
+      title={all && lens.enabled ? undefined : all && !showBack ? "Mové el mouse para girar · Mantené el clic para ver las variantes" :
          all ? "Mové el mouse hacia la barra superior para ver la espalda · Mantené el clic para ver las variantes" :
          illustration ? illustrations[variant] : "Mové el mouse hacia la barra superior para ver la espalda · Doble clic para centrar"}
       onPointerDown={event => {
@@ -268,12 +273,83 @@ function Portrait({ variant, lens, accentTint, dotColor, glitchSeconds, fusion, 
    </div>;
 }
 
+function Presentation() {
+   const video = useRef<HTMLVideoElement>(null);
+   const [started, setStarted] = useState(false);
+   return <div className="bg-presentation">
+      <video ref={video} src={presentation} poster={poster} preload="none" playsInline controls={started}
+         aria-label="Facundo Alvarez, diseño y desarrollo. Iagro, Red de Agua y Brújula Urbana. Video sin audio."
+         onEnded={() => { setStarted(false); video.current?.load(); }} />
+      {!started && <button type="button" aria-label="Reproducir presentación" onClick={() => {
+         setStarted(true);
+         video.current?.play().catch(() => setStarted(false));
+      }}>
+         <Play fill="currentColor" />
+         Presentación
+      </button>}
+   </div>;
+}
+
+
+function BusinessIntro({ accentTint }: { accentTint: string }) {
+   const { search } = useLocation();
+   const dialog = useRef<HTMLDialogElement>(null);
+   const [showVideo, setShowVideo] = useState(false);
+   return <>
+      <div className="bg-name">
+         <small><b>Diseñador & desarrollador</b><img src={hand} alt="" /></small>
+         <h2><b>Soluciones inteligentes</b><img src={hand} alt="" /></h2>
+      </div>
+      <div className="bg-intro">
+         <h1><b>Facundo</b><br /><b>Alvarez<span style={{ color: accentTint }}>.</span></b><img src={hand} alt="" /></h1>
+      </div>
+      <div className="bg-actions">
+         <button onClick={() => { setShowVideo(true); dialog.current?.showModal(); }}>
+            <ActionArt kind="potential" />
+            <span>Conocé mis potenciales</span><ArrowDownRight aria-hidden="true" />
+         </button>
+         <Link to={{ search, hash: "#proyectos" }}>
+            <ActionArt kind="projects" />
+            <span>Proyectos trabajados</span><ArrowDownRight aria-hidden="true" />
+         </Link>
+      </div>
+      <dialog ref={dialog} className="bg-potentials" aria-labelledby="potential-title" onClose={() => setShowVideo(false)}>
+         <button aria-label="Cerrar" onClick={() => dialog.current?.close()}><X /></button>
+         <h3 id="potential-title">Mis potenciales</h3>
+         {showVideo && <Presentation />}
+      <ul>
+         <li>Análisis del negocio
+            <svg viewBox="0 0 100 44" aria-hidden="true">
+               <path opacity=".25" strokeWidth="7" strokeLinecap="butt" d="M12 40V31M31 40V23M50 40V28M69 40V19M88 40V10" />
+               <path className="bg-trend" pathLength="1" d="M6 26L30 14L50 20L87 4M76 3L88 4L85 15" />
+            </svg>
+         </li>
+         <li>Software de calidad
+            <svg viewBox="0 0 100 44" aria-hidden="true">
+               <path className="bg-bracket" d="M30 9L16 22L30 35" />
+               <path className="bg-bracket" d="M70 9L84 22L70 35" />
+               <path className="bg-trend" pathLength="1" d="M39 22L47 30L62 13" />
+            </svg>
+         </li>
+         <li>Aprendizaje en equipo
+            <svg viewBox="0 0 100 44" aria-hidden="true">
+               <path opacity=".5" strokeDasharray="3 4" d="M21 29L50 10L79 29Z" />
+               {[21, 50, 79].map(x => <circle key={x} cx={x} cy={x === 50 ? 10 : 29} r="7" />)}
+            </svg>
+         </li>
+      </ul>
+      </dialog>
+   </>;
+}
+
 function Experiment({ state, change }: ReturnType<typeof useLabPreferences>) {
    const { search } = useLocation();
    const scroll = useRef<HTMLDivElement>(null);
    const { settings, open, subject, showCopy } = state;
    const isolated = state.mode === "isolated";
    const variant = isolated ? subject : "mixed";
+   const showcase = variant === "all" && showCopy;
+   const [editing, setEditing] = useState(false);
    const [replay, setReplay] = useState(0);
    const drawIntro = variant === "all" && state.intro !== "none";
    const progress = isolated ? 0 : state.progress;
@@ -290,12 +366,13 @@ function Experiment({ state, change }: ReturnType<typeof useLabPreferences>) {
       <div className="bg-scroll" data-isolated={isolated} ref={scroll} tabIndex={isolated ? -1 : 0} aria-label="Retrato"
          onScroll={isolated ? undefined : ({ currentTarget: node }) => change({ progress: Math.min(1, Math.max(0,
             node.scrollTop / (node.scrollHeight - node.clientHeight))) })}>
-         <div className="bg-stage">
+         <div className="bg-stage" data-showcase={showcase} data-intro={state.intro}>
             <Portrait key={drawIntro ? `${state.intro}-${replay}` : variant} variant={variant} lens={state.lens} accentTint={state.accentTint} dotColor={state.dotColor} showBack={state.showBack}
-               fusion={state.intro === "fusion"} introSeconds={drawIntro ? state.introSeconds : 0}
+               fusion={state.intro === "fusion"} introSeconds={drawIntro ? state.introSeconds / (showcase ? 2 : 1) : 0}
                glitchSeconds={state.glitch ? state.glitchSeconds : 0}
                settings={settings} progress={progress} onRotate={update} seek={seek} />
-            {(!isolated || showCopy) && <>
+            {showcase && <PortraitCursor scroll={scroll} key={`${state.intro}-${replay}`} />}
+            {showcase ? <BusinessIntro accentTint={state.accentTint} key={`${state.intro}-copy-${replay}`} /> : (!isolated || showCopy) && <>
                <div className="bg-name">
                   <small>Diseñador & desarrollador</small>
                   <h1>Facundo<br />Alvarez<span>.</span></h1>
@@ -344,7 +421,7 @@ function Experiment({ state, change }: ReturnType<typeof useLabPreferences>) {
          {showEffects && <button aria-expanded={open} onClick={() => change({ open: !open })}>
             {open ? <X size={16} /> : <SlidersHorizontal size={16} />} Efectos
          </button>}
-         {isolated && <section aria-label="Contenido aislado">
+         {isolated && (!showcase || editing) && <section aria-label="Contenido aislado">
             <label>Mostrar
                <select value={subject} onChange={event => change({ subject: event.target.value as Preferences["subject"] })}>
                   <optgroup label="Ilustración">
@@ -389,6 +466,8 @@ function Experiment({ state, change }: ReturnType<typeof useLabPreferences>) {
             </>}
             <label><input type="checkbox" checked={showCopy} onChange={() => change({ showCopy: !showCopy })} /> Textos y tarjeta</label>
          </section>}
+         {showcase && <button className="bg-configure" aria-label="Configurar portada" aria-expanded={editing}
+            onClick={() => setEditing(!editing)}>{editing ? <X size={16} /> : <SlidersHorizontal size={16} />}</button>}
       </div>
    </>;
 }
