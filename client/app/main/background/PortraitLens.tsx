@@ -162,7 +162,9 @@ export function PortraitLens({ lastMouse, options, src, settings, yaw, pitch }: 
          const edge = card && card.left > center ? card.left : innerWidth;
          const px = Math.min(edge - diameter / 2 - 12, center + rect.width * .54);
          const py = Math.min(innerHeight - diameter, middle + rect.height * .21);
-         setFlightPath(label, px - center, py - middle);
+         // Convert viewport distances to the scaled badge's local coordinates.
+         const badgeScale = box.width / label.offsetWidth || 1;
+         setFlightPath(label, (px - center) / badgeScale, (py - middle) / badgeScale);
          const iconBox = icon?.getBoundingClientRect();
          const home = iconBox?.width && iconBox.right > 0 ? iconBox : brand?.getBoundingClientRect();
          const entry = ease(Math.min(1, elapsed / enterMs));

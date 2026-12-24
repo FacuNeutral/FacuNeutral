@@ -336,6 +336,9 @@
 .bg-lens-controls .bg-dot-color { display: flex; }
 
 .bg-stage[data-showcase=true] {
+   --content-scale: .9;
+   --group-scale: calc(.9 * var(--content-scale));
+   --name-gap: clamp(14px, 1.35vw, 27px);
    --edge: 5%;
    --base: max(108px, 13%);
    --action-height: clamp(56px, min(5vw, 9vh), 105px);
@@ -347,7 +350,7 @@
 .bg-stage[data-showcase=true] :is(.bg-portrait, .bg-portrait-labels) {
    left: 50%;
    --portrait-height: min(47vw, calc(100% - 182px));
-   height: calc(var(--portrait-height) * .9 * var(--portrait-scale));
+   height: calc(var(--portrait-height) * .9 * var(--portrait-scale) * .95);
 }
 .bg-portrait-labels {
    --portrait-scale: 1.05;
@@ -548,7 +551,7 @@
    .bg-stage[data-launch]:not([data-launch=drawing]) .bg-name small b,
    .bg-stage[data-cursor=true]:has(.bg-portrait[data-drawing=true]) .bg-name small b {
       visibility: hidden;
-      &, & *, &::after { animation: none; }
+      &, & *, &::before, &::after { animation: none; }
    }
    [data-cursor=true] .bg-business-label { --label-time: 1.4; }
    :is(.bg-portrait-card, [data-cursor=true] .bg-business-label) path {
@@ -598,6 +601,8 @@
 @keyframes label-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
 @keyframes label-wipe { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
 .bg-stage[data-showcase=true] .bg-name {
+   scale: var(--content-scale);
+   transform-origin: top center;
    position: absolute;
    top: max(92px, 11%);
    left: 50%;
@@ -665,13 +670,12 @@
    letter-spacing: -.035em;
 }
 .bg-stage[data-showcase=true] :is(.bg-intro, .bg-actions) {
-   scale: .9;
+   scale: var(--group-scale);
    transform-origin: top center;
 }
 @media (width > 1100px) {
    .bg-stage[data-showcase=true] .bg-intro {
       --subtitle-size: clamp(11px, .88vw, 17px);
-      --name-gap: clamp(10px, 1vw, 20px);
       height: var(--actions-height);
       display: flex;
       flex-direction: column;
@@ -819,26 +823,52 @@
 }
 .bg-featured {
    container-type: inline-size;
+   scale: var(--content-scale);
+   transform-origin: top center;
    --accent: var(--mint);
-   --slide: -40%;
+   /* Both the heading and panel move by 40% of the 62.5%-wide panel. */
+   --slide: -25cqw;
    width: min(32%, 396.8px);
    pointer-events: auto;
    display: flex;
    flex-direction: column;
 }
 .bg-featured + .bg-featured { --accent: #df9aff; }
-.bg-featured h2::before {
+.bg-featured h2:not(:has(svg))::before, .bg-featured h2 > svg {
+   position: absolute;
+   left: .48em;
+   top: 50%;
+   translate: 0 -50%;
+   width: 1em;
+   height: 1em;
+}
+.bg-featured h2:not(:has(svg))::before {
    content: "";
-   display: inline-block;
-   width: .65em;
-   height: .65em;
-   margin-right: .8em;
    background: currentColor;
+   clip-path: polygon(50% 0, 62% 35%, 100% 36%, 70% 59%, 81% 96%, 50% 74%, 19% 96%, 30% 59%, 0 36%, 38% 35%);
 }
 .bg-featured h2 {
+   position: relative;
+   isolation: isolate;
+   padding-left: 2.13em;
+   text-box: trim-both cap alphabetic;
    color: #fff;
-   margin: 0 0 12px;
+   margin: 0 0 calc(var(--name-gap) * var(--group-scale) / var(--content-scale));
    transform-origin: left center;
+}
+.bg-featured h2::after {
+   content: "";
+   position: absolute;
+   z-index: -1;
+   inset: -.65em -.72em -.65em 0;
+   pointer-events: none;
+   background: #303034;
+   clip-path: polygon(1% 2%, 29% 1%, 73% 4%, 96% 3%, 99% 6%, 98% 12%, 100% 16%,
+      98.4% 19%, 99% 30%, 97.8% 35%, 99.6% 36%, 98.7% 50%, 100% 55%, 98% 58%,
+      99.6% 68%, 98.6% 74%, 99.4% 82%, 98% 83%, 99% 97%, 91% 100%, 55% 95%,
+      18% 98%, .5% 96%, 1.4% 89%, 0 85%, 1.8% 80%, .6% 71%, 2% 67%,
+      .3% 63%, 1.1% 52%, 0 46%, 1.6% 42%, .4% 34%, 1.9% 29%, .8% 23%,
+      1.5% 15%, 0 10%);
 }
 .bg-featured a {
    position: relative;
@@ -880,7 +910,6 @@
    .bg-featured + .bg-featured .bg-preview { --poster: url("./city-portrait.webp"); }
 }
 .bg-preview[data-binary=true][data-custom=false]::before { background-image: var(--binary-poster); }
-.bg-featured-scene:has(.bg-preview[data-active=false][data-binary=false]) { filter: grayscale(1); }
 .bg-preview[data-ready=true]::before { display: none; }
 .bg-preview[data-drawing=true] > div:not(.bg-recording) { opacity: 0; }
 .bg-recording, .bg-recording video {
@@ -913,7 +942,7 @@
 @media (prefers-reduced-motion: no-preference) {
    .bg-recording video { transition: opacity .32s ease-in-out; }
 }
-.bg-featured:first-child a:is(:hover, :focus-visible) .bg-featured-copy { translate: var(--slide) 0; }
+.bg-featured:first-child:has(> a:is(:hover, :focus-visible)) :is(h2, .bg-featured-copy) { translate: var(--slide) 0; }
 .bg-featured:last-child a:is(:hover, :focus-visible) .bg-featured-scene { translate: calc(-1 * var(--slide)) 0; }
 .bg-featured-copy {
    position: relative;
@@ -943,10 +972,6 @@
    aspect-ratio: 1;
    object-fit: contain;
    flex: none;
-   filter: grayscale(1);
-}
-.bg-featured a:is(:hover, :focus-visible) h3 img {
-   filter: none;
 }
 .bg-featured h3 {
    display: flex;
@@ -1003,9 +1028,8 @@
 .bg-featured a:has(.bg-preview[data-active=true]) p { color: #f4f4f6; }
 @media (prefers-reduced-motion: no-preference) {
    .bg-featured-fill canvas { transition: opacity .36s ease; }
-   .bg-featured h3 img { transition: filter .2s ease; }
    .bg-featured-copy { transition: translate .36s cubic-bezier(.22,.8,.3,1), background-color .36s, border-color .36s; }
-   .bg-featured-scene { transition: translate .36s cubic-bezier(.22,.8,.3,1), filter .36s ease; }
+   .bg-featured h2, .bg-featured-scene { transition: translate .36s cubic-bezier(.22,.8,.3,1); }
    .bg-featured p { transition: color .12s .08s; }
 }
 @media (hover: hover) and (width > 1100px) {
@@ -1024,21 +1048,32 @@
    .bg-featured-copy { width: 100%; }
 }
 @media (width > 1100px) {
+   [data-portfolio-editorial]:has(.bg-stage[data-showcase=true]) {
+      --side-space: max(0px, (100vw - var(--navigation-rail-width, 0px) - 2560px) / 2);
+      --showcase-inset: calc(var(--side-space) + var(--portfolio-contact-inset));
+   }
+   [data-portfolio-editorial]:has(.bg-stage[data-showcase=true]) .canvas-site-profile {
+      margin-inline-end: var(--showcase-inset);
+   }
+   [data-portfolio-editorial]:has(.bg-stage[data-showcase=true]) :is(.portfolio-whatsapp, .bg-lab nav, .bg-tools) {
+      right: var(--showcase-inset);
+   }
    .bg-stage[data-showcase=true] {
-      --edge: clamp(32px, 2.75%, 64px);
+      --edge: var(--portfolio-contact-inset, 34px);
       min-height: clamp(720px, 41vw, 1049.6px);
    }
+   .bg-featured:first-child { transform-origin: top right; }
+   .bg-featured:last-child { transform-origin: top left; }
    /* Match the featured card width after the button group's .9 scale. */
    .bg-actions { max-width: calc(396.8px / .9); }
    .bg-highlights {
       /* Leave room for the subtitle above the name on short screens. */
-      top: clamp(110px, 100% - var(--base) - var(--actions-height) * .9 - 380px, max(182px, 22%));
+      top: clamp(110px, 100% - var(--base) - var(--actions-height) * var(--group-scale) - 380px, max(182px, 22%));
    }
 }
 @media (width > 1920px) {
    .bg-stage[data-showcase=true] {
       /* Center the content in the space beside the navigation rail. */
-      --side-space: max(0px, (100vw - var(--rail, 0px) - 2560px) / 2);
       --top-space: max(0px, (100dvh - 1440px) / 2);
       margin-inline: calc(var(--rail, 0px) + var(--side-space)) var(--side-space);
       max-height: 1440px;
@@ -1197,7 +1232,8 @@
    .bg-highlights section { width: 100%; }
    .bg-scroll:has(.bg-stage[data-showcase=true]) { scroll-padding-block: 150px 180px; }
    .bg-stage[data-showcase=true] .bg-name { top: 148px; }
-   .bg-stage[data-showcase=true] .bg-intro small { margin: 0 auto 8px; transform-origin: center; }
+   .bg-stage[data-showcase=true] { --name-gap: 8px; }
+   .bg-stage[data-showcase=true] .bg-intro small { margin: 0 auto var(--name-gap); transform-origin: center; }
    .bg-stage[data-showcase=true] :is(.bg-portrait, .bg-portrait-labels) { top: 226px; bottom: auto; --portrait-height: 310px; }
    .bg-stage[data-showcase=true] .bg-intro { top: 546px; bottom: auto; left: 50%; translate: -50%; }
    .bg-stage[data-showcase=true] .bg-intro h1 { text-align: center; font-size: min(10vw, 42px); }

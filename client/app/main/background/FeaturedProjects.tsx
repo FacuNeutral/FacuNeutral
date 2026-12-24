@@ -1,4 +1,4 @@
-import { ArrowUpRight } from "lucide-react";
+import { ArrowUpRight, PenTool } from "lucide-react";
 import { Link, useSearchParams } from "react-router-dom";
 import { CityScene, FarmScene } from "./ProjectScenes";
 import type { Preferences } from "./useLabPreferences";
@@ -30,7 +30,10 @@ export default function FeaturedProjects({ cardMode, scenery }: Pick<Preferences
    return <div className="bg-highlights">
       {highlights.map(({ project, category, summary, strengths, Scene }) =>
          <section className="bg-featured" key={project.id}>
-            <h2>{category}</h2>
+            <h2>
+               {project.id === "brujula-urbana" && <PenTool aria-hidden="true" strokeWidth={2.5} />}
+               {category}
+            </h2>
             <Link aria-label={`Ver ${project.title}`} to={portfolioHref(params, project.id)}>
                <div className="bg-featured-scene" aria-hidden="true">
                   <Scene key={cardMode} mode={cardMode} digitSize={scenery.size} showBinary={scenery.cardBinary} />

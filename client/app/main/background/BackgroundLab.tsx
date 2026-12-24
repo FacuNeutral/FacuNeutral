@@ -318,9 +318,17 @@ function labelsForPose(orientation: Orientation, pitch: number) {
 }
 
 function LabelFrame() {
+   const gradient = useId();
+   const paint = `url(#${gradient})`;
    return <svg aria-hidden="true" className="bg-label-frame" viewBox="0 0 176 44" preserveAspectRatio="none" fill="none">
-      <rect x="9" y="8" width="158" height="28" fill="var(--label-color, var(--mint))" />
-      <g stroke="var(--label-color, var(--mint))" strokeLinecap="round" strokeWidth="3">
+      <defs>
+         <linearGradient id={gradient} gradientUnits="userSpaceOnUse" x1="0" y1="8" x2="0" y2="36">
+            <stop stopColor="var(--label-color, var(--mint))" />
+            <stop offset="1" stopColor="color-mix(in srgb, var(--label-color, var(--mint)), black 14%)" />
+         </linearGradient>
+      </defs>
+      <rect x="9" y="8" width="158" height="28" fill={paint} />
+      <g stroke={paint} strokeLinecap="round" strokeWidth="3">
          <path pathLength="1" d="M4 8H174" />
          <path pathLength="1" d="M167 2V40" />
          <path pathLength="1" d="M173 36H2" />
