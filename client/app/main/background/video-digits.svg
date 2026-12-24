@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 800" fill="none" stroke="white" stroke-width="14">
+  <defs>
+    <ellipse id="b0" cx="36" cy="50" rx="19" ry="30"/>
+    <path id="b1" d="M19 34 39 19V85"/>
+  </defs>
+  <g transform="translate(0 0)"><use href="#b0" x="0"/><use href="#b1" x="72"/><use href="#b1" x="144"/><use href="#b0" x="216"/><use href="#b1" x="288"/><use href="#b0" x="360"/><use href="#b0" x="432"/><use href="#b1" x="504"/></g>
+  <g transform="translate(0 100)"><use href="#b1" x="0"/><use href="#b0" x="72"/><use href="#b1" x="144"/><use href="#b1" x="216"/><use href="#b0" x="288"/><use href="#b1" x="360"/><use href="#b0" x="432"/><use href="#b1" x="504"/></g>
+  <g transform="translate(0 200)"><use href="#b0" x="0"/><use href="#b0" x="72"/><use href="#b1" x="144"/><use href="#b0" x="216"/><use href="#b0" x="288"/><use href="#b1" x="360"/><use href="#b1" x="432"/><use href="#b0" x="504"/></g>
+  <g transform="translate(0 300)"><use href="#b1" x="0"/><use href="#b0" x="72"/><use href="#b1" x="144"/><use href="#b0" x="216"/><use href="#b1" x="288"/><use href="#b0" x="360"/><use href="#b1" x="432"/><use href="#b1" x="504"/></g>
+  <g transform="translate(0 400)"><use href="#b1" x="0"/><use href="#b1" x="72"/><use href="#b0" x="144"/><use href="#b1" x="216"/><use href="#b0" x="288"/><use href="#b0" x="360"/><use href="#b0" x="432"/><use href="#b0" x="504"/></g>
+  <g transform="translate(0 500)"><use href="#b0" x="0"/><use href="#b1" x="72"/><use href="#b0" x="144"/><use href="#b1" x="216"/><use href="#b1" x="288"/><use href="#b1" x="360"/><use href="#b0" x="432"/><use href="#b1" x="504"/></g>
+  <g transform="translate(0 600)"><use href="#b1" x="0"/><use href="#b0" x="72"/><use href="#b0" x="144"/><use href="#b1" x="216"/><use href="#b1" x="288"/><use href="#b0" x="360"/><use href="#b1" x="432"/><use href="#b0" x="504"/></g>
+  <g transform="translate(0 700)"><use href="#b1" x="0"/><use href="#b1" x="72"/><use href="#b0" x="144"/><use href="#b0" x="216"/><use href="#b0" x="288"/><use href="#b1" x="360"/><use href="#b0" x="432"/><use href="#b1" x="504"/></g>
+</svg>

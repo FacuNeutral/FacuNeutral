@@ -1,0 +1,4 @@
+interface:
+  display_name: "Binary 3D Background"
+  short_description: "Build 3D scenery rendered with zeros and ones"
+  default_prompt: "Use $binary-3d-bg to build a responsive 3D landscape rendered in zeros and ones."

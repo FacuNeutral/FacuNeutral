@@ -23,9 +23,31 @@
 .canvas-workspace { position: relative; width: 100%; height: 100%; overflow: hidden; }
 .canvas-search-popover,
 .canvas-search-field,
+.canvas-project-nav,
+.canvas-site-profile,
 .portfolio-section-nav .canvas-project-sections {
    background: var(--navigation-surface);
    backdrop-filter: blur(var(--ui-card-blur));
+}
+/* Keep the cover visible at rest and increase contrast during navigation. */
+[data-portfolio-editorial]:has(.sakura-scene) {
+   --cover-nav-active: rgb(var(--ui-card-color) / 85%);
+   --cover-nav-blur: .6px;
+
+   & :is(.canvas-project-nav, .canvas-site-profile, .portfolio-section-nav .canvas-project-sections,
+      .portfolio-dock .canvas-search-field, .portfolio-step, .portfolio-dock-search) {
+      background: rgb(var(--ui-card-color) / 40%);
+      backdrop-filter: blur(var(--cover-nav-blur));
+
+      &:not(:disabled):is(:hover, :active, :focus-within, [data-expanded="true"]) {
+         background-color: var(--cover-nav-active);
+      }
+   }
+
+   & .portfolio-dock[data-search-open="true"] .canvas-search-field,
+   & .canvas-project-catalog a[aria-current] {
+      background-color: var(--cover-nav-active);
+   }
 }
 .canvas-site-profile a {
    display: grid;
@@ -305,8 +327,6 @@
    z-index: 110;
    display: grid;
    grid-template-columns: minmax(0, 1fr) auto;
-   background: var(--navigation-surface);
-   backdrop-filter: blur(var(--ui-card-blur));
    color: var(--navigation-text);
    border-block-end: 1px solid var(--navigation-border);
 }
@@ -455,6 +475,20 @@
    :root:has(:is([data-portfolio-editorial], [data-portfolio-demo])) { --navigation-rail-width: 88px; }
    .canvas-page {
       grid-template: "projects content" minmax(0, 1fr) / var(--navigation-rail-width) minmax(0, 1fr);
+   }
+   /* Extend the backgrounds under the rail while keeping the text in the content column. */
+   [data-portfolio-editorial] .canvas-page-content {
+      grid-column: 1 / -1;
+   }
+   [data-portfolio-editorial] :is(.portfolio-gallery, .portfolio-index-scroll) {
+      padding-inline-start: var(--navigation-rail-width);
+   }
+   [data-portfolio-editorial] :is(.portfolio-project-hero, .portfolio-chapter) {
+      margin-inline-start: calc(-1 * var(--navigation-rail-width));
+      padding-inline-start: var(--navigation-rail-width);
+   }
+   [data-portfolio-editorial] .portfolio-chapter {
+      padding-inline-start: calc(var(--navigation-rail-width) + var(--portfolio-gutter));
    }
    :root:has([data-canvas-page]) .quick-render-controls[data-docked="false"] {
       left: calc(var(--navigation-rail-width) + max(12px, env(safe-area-inset-left)));
@@ -647,7 +681,6 @@
 }
 @media (max-width: 1024px), (hover: none), (pointer: coarse) {
    [data-portfolio-editorial] .canvas-navigation-indicator { display: none; }
-   :is([data-portfolio-editorial], [data-portfolio-demo]) .canvas-project-nav[data-expanded="true"] { backdrop-filter: none; }
    :is([data-portfolio-editorial], [data-portfolio-demo]) .canvas-project-catalog {
       padding: 8px;
       border-radius: 18px;
@@ -720,8 +753,6 @@
    padding-inline: 7px;
    border: 1px solid var(--navigation-border);
    border-radius: var(--portfolio-nav-radius);
-   background: var(--navigation-surface);
-   backdrop-filter: blur(var(--ui-card-blur));
    color: var(--navigation-muted);
 }
 .portfolio-whatsapp {
@@ -929,7 +960,6 @@
    [data-portfolio-editorial] .canvas-project-nav[data-expanded="true"] {
       width: min(300px, calc(100% - 18px));
       max-height: calc(100dvh - max(16px, env(safe-area-inset-top)));
-      background: #171717;
       box-shadow: 0 12px 32px #0008;
    }
    [data-portfolio-editorial] .canvas-project-catalog {
@@ -938,6 +968,7 @@
       max-height: none;
       border: 0;
       background: transparent;
+      backdrop-filter: none;
       box-shadow: none;
    }
    [data-portfolio-editorial] .canvas-shortcuts-button { display: none; }

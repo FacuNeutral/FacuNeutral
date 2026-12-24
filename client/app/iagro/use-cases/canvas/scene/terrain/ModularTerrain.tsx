@@ -49,7 +49,7 @@ function RockBatch({ blocks, organic, variant }: { blocks: Block[]; organic: boo
    return <instancedMesh key={blocks.length} ref={ref} args={[CLIFF_ROCK_GEOMETRIES[variant], wallMaterial, blocks.length]} castShadow={false} receiveShadow />;
 }
 
-type ModularTerrainProps = TerrainProps & { prebuiltKey?: string };
+type ModularTerrainProps = TerrainProps & { prebuiltKey?: string; waterPalette?: "tuned" | "original" };
 
 function ModularTerrainContent(props: ModularTerrainProps) {
    const debug = useCanvasDebug();
@@ -71,7 +71,7 @@ function ModularTerrainContent(props: ModularTerrainProps) {
       if (debug?.plainGround) {
          const plain = new MeshStandardMaterial({ color: "#579447", roughness: 1 });
          const result = Array.from({ length: STRAW_TOP_BUCKET + 2 }, () => plain);
-         result[4] = createWaterMaterial();
+         result[4] = createWaterMaterial(props.waterPalette);
          return result;
       }
       const grasses = Array.from({ length: TILE_VARIANTS }, (_, variant) =>
@@ -93,10 +93,10 @@ function ModularTerrainContent(props: ModularTerrainProps) {
       const rock = new MeshStandardMaterial({ vertexColors: true, roughness: 1, flatShading: true });
       const soil = rock.clone();
       const rim = new MeshStandardMaterial({ vertexColors: true, roughness: 1, flatShading: true });
-      const water = createWaterMaterial();
+      const water = createWaterMaterial(props.waterPalette);
       const pebbles = new MeshStandardMaterial({ vertexColors: true, roughness: 0.9 });
       return [grasses[0], path, rock, soil, water, soil, rim, ...grasses.slice(1), pebbles, ...walls, ...dirt, ...stone, dirtWall, ...straw];
-   }, [quality, debug?.plainGround]);
+   }, [quality, debug?.plainGround, props.waterPalette]);
    const { built, plants } = useMemo(() => {
       // The timestamp only records diagnostics; it never affects render inputs.
       // eslint-disable-next-line react-hooks/purity

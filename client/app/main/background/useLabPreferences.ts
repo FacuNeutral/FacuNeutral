@@ -10,6 +10,20 @@ export const defaults: Settings = {
 };
 
 export const originalGreen = "#00a050";
+const softWhite = "#f2f2ef";
+
+const scenery = z.object({
+   cardBinary: z.boolean().default(false),
+   lean: z.number().min(-10).max(40).default(7),
+   size: z.number().min(7).max(20).default(9),
+   density: z.number().min(10).max(100).default(100),
+   speed: z.number().min(0).max(3).default(1),
+   saturation: z.number().min(0).max(200).default(100),
+   opacity: z.number().min(0).max(100).default(100),
+   animateBits: z.boolean().default(false),
+});
+export const sceneryDefaults = scenery.parse({});
+export type Scenery = z.infer<typeof scenery>;
 
 const lens = z.object({
    enabled: z.boolean().default(true),
@@ -21,6 +35,8 @@ const lens = z.object({
 
 const storageKey = "portfolio:background-lab:v1";
 const preferences = z.object({
+   cardMode: z.enum(["video", "render"]).catch("video"),
+   scenery: scenery.default(sceneryDefaults),
    lens: lens.default(lens.parse({})),
    mode: z.enum(["preview", "testing", "isolated"]),
    subject: z.enum(Object.keys(subjects) as (keyof typeof subjects)[]).catch("front"),
@@ -30,7 +46,8 @@ const preferences = z.object({
    introVersion: z.literal(2).default(2),
    introSeconds: z.number().min(.5).max(5).default(1),
    accentTint: z.string().regex(/^#[a-f\d]{6}$/i).default(originalGreen),
-   dotColor: z.string().regex(/^#[a-f\d]{6}$/i).default("#ffffff"),
+   dotColor: z.string().regex(/^#[a-f\d]{6}$/i).default(softWhite),
+   dotColorVersion: z.literal(2).default(2),
    glitch: z.boolean().default(true),
    glitchSeconds: z.number().int().min(2).max(15).default(6),
    hash: z.string(),
@@ -53,6 +70,12 @@ export type Preferences = z.infer<typeof preferences>;
 function restore(hash: string): Preferences {
    try {
       const raw = JSON.parse(localStorage.getItem(storageKey) ?? "{}");
+      // Migrate the old white and green dots once, keeping later color choices.
+      if (!raw.dotColorVersion && raw.dotColor) {
+         const rgb = parseInt(raw.dotColor.slice(1), 16);
+         const green = (rgb >> 8) & 255;
+         if (rgb === 0xffffff || (green > (rgb >> 16) && green > (rgb & 255))) raw.dotColor = softWhite;
+      }
       // Enable the new pencil sequence once for covers using the old static default.
       if (!raw.introVersion && raw.intro === "none" && raw.subject === "all" && raw.showCopy) raw.intro = "draw";
       // Expand saved radii once when migrating from the original cursor.

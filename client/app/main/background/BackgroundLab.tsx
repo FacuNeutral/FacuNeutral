@@ -1,17 +1,20 @@
+import { setFlightPath } from "./binaryFlight";
+import { colors as diamondColors } from "./diamond";
 import hand from "../assets/images/signature-writing-hand.webp";
-import PortraitCursor from "./PortraitCursor";
+import SakuraScene from "./SakuraScene";
 import { PortraitLens, LensControls } from "./PortraitLens";
-import { type RefObject, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { type RefObject, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { PortraitDrawing, TintedPose } from "./PortraitDrawing";
 import { ArrowDown, ArrowDownRight, ArrowUpRight, Play, SlidersHorizontal, X } from "lucide-react";
 import ActionArt from "./ActionArt";
-import poster from "../assets/images/portfolio-covers/about-facundo.webp";
-import presentation from "../assets/presentation.webm";
+import FeaturedProjects from "./FeaturedProjects";
+import poster from "../assets/images/portfolio-covers/facundo-interview.png";
+import presentation from "../assets/office-intro.webm";
 import { Link, useLocation } from "react-router-dom";
 import { allViews, illustrations, models, orientations, poseImage, views } from "./poses";
 import { useDisplayPose, type Pose } from "./useDisplayPose";
 import type { Settings } from "./particles";
-import { defaults, originalGreen, type Preferences, useLabPreferences } from "./useLabPreferences";
+import { defaults, originalGreen, type Preferences, sceneryDefaults, useLabPreferences } from "./useLabPreferences";
 import "./background.css";
 
 const profile = Math.PI / 2;
@@ -19,6 +22,7 @@ const clamp = (value: number) => Math.max(-1, Math.min(1, value));
 const maxPitch = Math.PI / 16;
 
 type PortraitProps = {
+   showcase: boolean;
    variant: Preferences["subject"] | "mixed";
    lens: Preferences["lens"];
    accentTint: string;
@@ -102,7 +106,7 @@ function useBlink(enabled: boolean, firstDelay: number) {
    return enabled && closed;
 }
 
-function Portrait({ variant, lens, accentTint, dotColor, glitchSeconds, fusion, introSeconds, showBack, settings, progress, onRotate, seek }: PortraitProps) {
+function Portrait({ showcase, variant, lens, accentTint, dotColor, glitchSeconds, fusion, introSeconds, showBack, settings, progress, onRotate, seek }: PortraitProps) {
    const solid = variant === "solid";
    const isolated3D = solid || variant === "model";
    const illustration = !isolated3D && variant !== "mixed";
@@ -222,7 +226,7 @@ function Portrait({ variant, lens, accentTint, dotColor, glitchSeconds, fusion, 
       return () => window.removeEventListener("pointermove", followMouse, true);
    }, [followNavbar, onRotate, progress, seek]);
 
-   return <div ref={container} className="bg-portrait" data-drawing={drawing} data-pose={orientation}
+   return <><div ref={container} className="bg-portrait" data-drawing={drawing} data-ready={ready} data-pose={orientation}
       title={all && lens.enabled ? undefined : all && !showBack ? "Mové el mouse para girar · Mantené el clic para ver las variantes" :
          all ? "Mové el mouse hacia la barra superior para ver la espalda · Mantené el clic para ver las variantes" :
          illustration ? illustrations[variant] : "Mové el mouse hacia la barra superior para ver la espalda · Doble clic para centrar"}
@@ -270,7 +274,9 @@ function Portrait({ variant, lens, accentTint, dotColor, glitchSeconds, fusion, 
          settings={settings} yaw={orientations.indexOf(orientation) * profile} pitch={Math.round(tilt) * maxPitch} />}
       {!illustration && <canvas ref={canvas} aria-hidden={!isolated3D} aria-label="Retrato 3D de Facundo Alvarez" style={{ opacity: Math.min(1, effect * 1.6) }} />}
       {failed && <p role="alert">No se pudo iniciar el efecto 3D. Revisá WebGL.</p>}
-   </div>;
+   </div>
+   {showcase && <PortraitLabels orientation={orientation} pitch={Math.round(tilt)} />}
+   </>;
 }
 
 function Presentation() {
@@ -278,32 +284,265 @@ function Presentation() {
    const [started, setStarted] = useState(false);
    return <div className="bg-presentation">
       <video ref={video} src={presentation} poster={poster} preload="none" playsInline controls={started}
-         aria-label="Facundo Alvarez, diseño y desarrollo. Iagro, Red de Agua y Brújula Urbana. Video sin audio."
+         aria-label="Facundo Alvarez, diseño y desarrollo. Iagro y Brújula Urbana. Video sin audio de 20 segundos."
          onEnded={() => { setStarted(false); video.current?.load(); }} />
       {!started && <button type="button" aria-label="Reproducir presentación" onClick={() => {
          setStarted(true);
          video.current?.play().catch(() => setStarted(false));
       }}>
          <Play fill="currentColor" />
-         Presentación
       </button>}
    </div>;
 }
 
 
-function BusinessIntro({ accentTint }: { accentTint: string }) {
+type Orientation = typeof orientations[number];
+
+// Head anchors follow the tilt frames. The torso only moves on turns.
+const anchors = {
+   front: { head: [[42, 54, 14], [42, 53, 15], [43, 55, 21]], chest: [50, 51], pen: [82, 57] },
+   right: { head: [[48, 60, 15], [48, 60, 17], [51, 63, 20]], chest: [60, 51], pen: [72, 59] },
+   left: { head: [[40, 52, 15], [40, 52, 17], [37, 49, 20]], chest: [37, 51], pen: [50, 58] },
+   back: { head: [[43, 56, 16], [43, 56, 18], [43, 56, 21]], chest: [49, 51], pen: [79, 59] },
+} as const;
+
+function labelsForPose(orientation: Orientation, pitch: number) {
+   const { head, chest, pen } = anchors[orientation];
+   const [left, right, y] = head[pitch + 1];
+   return [
+      { text: "Software de Calidad", x: left, y, end: 17, cardOffset: 4 },
+      { text: "Comprensión del Negocio", x: right, y, end: 83, cardOffset: 4 },
+      { text: "Capacitador de Equipos", x: chest[0], y: chest[1], end: 22 },
+      { text: "Diseño Avanzado", x: pen[0], y: pen[1], end: 80, bend: orientation === "left" ? 74 : 93 },
+   ].map(label => ({ ...label, cardY: label.y - (label.cardOffset ?? 6.5) }));
+}
+
+function LabelFrame() {
+   return <svg aria-hidden="true" className="bg-label-frame" viewBox="0 0 176 44" preserveAspectRatio="none" fill="none">
+      <rect x="9" y="8" width="158" height="28" fill="var(--label-color, var(--mint))" />
+      <g stroke="var(--label-color, var(--mint))" strokeLinecap="round" strokeWidth="3">
+         <path pathLength="1" d="M4 8H174" />
+         <path pathLength="1" d="M167 2V40" />
+         <path pathLength="1" d="M173 36H2" />
+         <path pathLength="1" d="M9 42V1" />
+      </g>
+   </svg>;
+}
+
+function connectorPath({ x, y, end, cardY, bend = end }: ReturnType<typeof labelsForPose>[number]) {
+   const point = `${x * 3} ${y * 4}`;
+   const card = `${end * 3} ${cardY * 4}`;
+   const curve = `Q${bend * 3} ${y * 4}`;
+   return `M${point} ${curve} ${card}`;
+}
+
+function LabelConnector({ path }: { path: string }) {
+   const mask = useId();
+   return <svg aria-hidden="true" className="bg-label-connector" viewBox="0 0 300 400">
+      <mask id={mask} maskUnits="userSpaceOnUse" x="0" y="0" width="300" height="400">
+         <path d={path} pathLength="1" />
+      </mask>
+      <path d={path} mask={`url(#${mask})`} />
+   </svg>;
+}
+
+function BinaryStream({ className }: { className: string }) {
+   return <span className={className} aria-hidden="true">
+      {Array.from("010101010101", (bit, index) =>
+         <i key={index} style={{
+            color: `var(--digit-color, ${diamondColors[index % diamondColors.length]})`,
+            animationDelay: `calc(var(--flight-cycle) * ${index} / 12)`,
+         }}>{bit}</i>
+      )}
+   </span>;
+}
+
+function PortraitLabels({ orientation, pitch }: { orientation: Orientation; pitch: number }) {
+   const portraitLabels = useMemo(() => labelsForPose(orientation, pitch), [orientation, pitch]);
+   const pointer = useRef<MouseEvent | null>(null);
+   const labels = useRef<HTMLUListElement>(null);
+   const target = useRef<HTMLButtonElement | null>(null);
+   const activation = useRef<number | undefined>(undefined);
+   const expiry = useRef(new Map<HTMLButtonElement, number>());
+   const reveal = useCallback((point: HTMLButtonElement) => {
+      const timers = expiry.current;
+      if (timers.has(point)) return;
+      point.setAttribute("data-active", "");
+      timers.set(point, window.setTimeout(() => {
+         point.removeAttribute("data-active");
+         timers.delete(point);
+      }, 8000));
+   }, []);
+   useLayoutEffect(() => {
+      const list = labels.current!;
+      const timers = expiry.current;
+      function contact(event: Event) {
+         if (event.target instanceof HTMLButtonElement) reveal(event.target);
+      }
+      list.addEventListener("portraitcontact", contact);
+      return () => {
+         list.removeEventListener("portraitcontact", contact);
+         timers.forEach(timer => window.clearTimeout(timer));
+         timers.clear();
+      };
+   }, [reveal]);
+   const selectTarget = useCallback((point: HTMLButtonElement | null) => {
+      if (target.current === point) return;
+      window.clearTimeout(activation.current);
+      target.current?.removeAttribute("data-target");
+      target.current = point;
+      if (!point || point.hasAttribute("data-active")) return;
+      point.setAttribute("data-target", "");
+      point.dispatchEvent(new Event("streamstart", { bubbles: true }));
+      activation.current = window.setTimeout(() => {
+         point.removeAttribute("data-target");
+         reveal(point);
+      }, 750);
+   }, [reveal]);
+   useLayoutEffect(() => () => selectTarget(null), [selectTarget]);
+   useLayoutEffect(() => {
+      const list = labels.current!;
+      const points = list.querySelectorAll("button");
+      const stage = list.closest(".bg-stage")!;
+      const cards = stage.querySelectorAll(".bg-featured");
+      const badge = stage.querySelector(".bg-name small");
+      const intro = stage.querySelector(".bg-intro");
+      const dock = document.querySelector(".portfolio-dock");
+      function clear() {
+         pointer.current = null;
+         selectTarget(null);
+      }
+      function approach(event: Event) {
+         if (!(event instanceof MouseEvent)) return;
+         pointer.current = event;
+         updateRange();
+      }
+      function updateRange() {
+         const event = pointer.current;
+         if (!event) return;
+         const rect = list.getBoundingClientRect();
+         const bounds = stage.getBoundingClientRect();
+         const first = cards[0]?.getBoundingClientRect();
+         const second = cards[1]?.getBoundingClientRect();
+         // On narrow layouts the project cards sit below the portrait.
+         const sideBySide = first && second && first.left !== second.left;
+         const left = sideBySide ? Math.min(first.right, second.right) : bounds.left;
+         const right = sideBySide ? Math.max(first.left, second.left) : bounds.right;
+         const top = badge?.getBoundingClientRect().top ?? rect.top;
+         const dockBox = dock?.getBoundingClientRect();
+         const bottom = Math.min(dockBox?.height ? dockBox.top : window.innerHeight,
+            sideBySide ? bounds.bottom : intro?.getBoundingClientRect().top ?? rect.bottom);
+         if (!rect.width || event.clientX < left || event.clientX > right ||
+            event.clientY < top || event.clientY > bottom) return selectTarget(null);
+         let closest = -1;
+         let distance = Infinity;
+         let offsetX = 0, offsetY = 0;
+         portraitLabels.forEach(({ x, y }, index) => {
+            const dx = event.clientX - rect.left - rect.width * x / 100;
+            const dy = event.clientY - rect.top - rect.height * y / 100;
+            const range = Math.hypot(dx, dy);
+            if (range > distance) return;
+            closest = index;
+            distance = range;
+            offsetX = dx;
+            offsetY = dy;
+         });
+         if (closest === -1) return selectTarget(null);
+         const point = points[closest];
+         selectTarget(point);
+         setFlightPath(point, offsetX, offsetY);
+         // Flight speed follows proximity independently of the activation delay.
+         const reach = Math.hypot(right - left, bottom - top) / 2;
+         const rate = 1 + 2 * Math.max(0, 1 - distance / reach);
+         point.querySelector(".bg-point-stream")!.getAnimations({ subtree: true })
+            .forEach(animation => {
+               if (animation instanceof CSSAnimation && animation.animationName !== "point-grow") {
+                  animation.updatePlaybackRate(rate);
+               }
+            });
+      }
+      updateRange();
+      stage.addEventListener("portraitcursor", approach);
+      stage.addEventListener("cursorhidden", clear);
+      return () => {
+         stage.removeEventListener("portraitcursor", approach);
+         stage.removeEventListener("cursorhidden", clear);
+      };
+   }, [portraitLabels, selectTarget]);
+
+   return <ul ref={labels} className="bg-portrait-labels">
+      {portraitLabels.map(({ text, x, y, end, cardY }, index) =>
+         <li key={text}>
+            <button type="button" aria-label={text} style={{ left: `${x}%`, top: `${y}%` }}
+               onPointerEnter={event => reveal(event.currentTarget)}
+               onFocus={event => reveal(event.currentTarget)}
+               onClick={event => {
+                  reveal(event.currentTarget);
+                  event.currentTarget.focus({ preventScroll: true });
+               }}>
+               <BinaryStream className="bg-point-stream" />
+            </button>
+            <LabelConnector path={connectorPath(portraitLabels[index])} />
+            <span aria-hidden="true" className="bg-portrait-card" style={{ left: `${end}%`, top: `${cardY}%` }}>
+               <LabelFrame />
+               <span className="bg-label-copy">{text}</span>
+            </span>
+         </li>
+      )}
+   </ul>;
+}
+
+function prepareBlockWave(element: HTMLElement) {
+   const size = 22;
+   const rows = Math.ceil(element.offsetHeight / size);
+   const steps = Math.ceil(element.offsetWidth / size) + rows - 1;
+   // Move a staircase one square per step, revealing each diagonal together.
+   function edge(step: number) {
+      const points = Array.from({ length: rows }, (_, row) => {
+         const x = (step - row) * size;
+         return `${x}px ${row * size}px, ${x}px ${(row + 1) * size}px`;
+      });
+      return `polygon(0 0, ${points.join(", ")}, 0 ${rows * size}px)`;
+   }
+   element.style.setProperty("--wave-start", edge(0));
+   element.style.setProperty("--wave-end", edge(steps));
+   element.style.setProperty("--wave-steps", String(steps));
+}
+
+function BusinessIntro({ cardMode, scenery }: Pick<Preferences, "cardMode" | "scenery">) {
    const { search } = useLocation();
    const dialog = useRef<HTMLDialogElement>(null);
+   const actions = useRef<HTMLDivElement>(null);
+   useLayoutEffect(() => {
+      const stage = actions.current!.closest(".bg-stage");
+      if (!stage || stage.matches("[data-intro=none]") || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+      const observer = new ResizeObserver(entries => {
+         for (const entry of entries) prepareBlockWave(entry.target as HTMLElement);
+      });
+      stage.querySelectorAll<HTMLElement>(".bg-featured, .bg-actions > *").forEach(element => {
+         prepareBlockWave(element);
+         observer.observe(element);
+      });
+      return () => observer.disconnect();
+   }, []);
    const [showVideo, setShowVideo] = useState(false);
    return <>
       <div className="bg-name">
-         <small><b>Diseñador & desarrollador</b><img src={hand} alt="" /></small>
-         <h2><b>Soluciones inteligentes</b><img src={hand} alt="" /></h2>
+         <h2><b>Soluciones Integrales</b><img src={hand} alt="" /></h2>
+         <small>
+            <b className="bg-business-label">
+               <LabelFrame />
+               <span className="bg-label-copy">Para empresas</span>
+            </b>
+            <BinaryStream className="bg-launch-stream" />
+            <img src={hand} alt="" />
+         </small>
       </div>
       <div className="bg-intro">
-         <h1><b>Facundo</b><br /><b>Alvarez<span style={{ color: accentTint }}>.</span></b><img src={hand} alt="" /></h1>
+         <small>Software Developer & Designer</small>
+         <h1><b>Facundo</b><br /><b>Alvarez<span>.</span></b><img src={hand} alt="" /></h1>
       </div>
-      <div className="bg-actions">
+      <div className="bg-actions" ref={actions}>
          <button onClick={() => { setShowVideo(true); dialog.current?.showModal(); }}>
             <ActionArt kind="potential" />
             <span>Conocé mis potenciales</span><ArrowDownRight aria-hidden="true" />
@@ -313,6 +552,7 @@ function BusinessIntro({ accentTint }: { accentTint: string }) {
             <span>Proyectos trabajados</span><ArrowDownRight aria-hidden="true" />
          </Link>
       </div>
+      <FeaturedProjects cardMode={cardMode} scenery={scenery} />
       <dialog ref={dialog} className="bg-potentials" aria-labelledby="potential-title" onClose={() => setShowVideo(false)}>
          <button aria-label="Cerrar" onClick={() => dialog.current?.close()}><X /></button>
          <h3 id="potential-title">Mis potenciales</h3>
@@ -342,6 +582,15 @@ function BusinessIntro({ accentTint }: { accentTint: string }) {
    </>;
 }
 
+const sceneryControls = [
+   ["lean", "Inclinación del cerezo", -10, 40, 1, "°"],
+   ["size", "Tamaño de números", 7, 20, 1, " px"],
+   ["density", "Densidad de números", 10, 100, 1, "%"],
+   ["speed", "Velocidad", 0, 3, .1, "×"],
+   ["saturation", "Saturación", 0, 200, 1, "%"],
+   ["opacity", "Opacidad", 0, 100, 1, "%"],
+] as const;
+
 function Experiment({ state, change }: ReturnType<typeof useLabPreferences>) {
    const { search } = useLocation();
    const scroll = useRef<HTMLDivElement>(null);
@@ -349,8 +598,12 @@ function Experiment({ state, change }: ReturnType<typeof useLabPreferences>) {
    const isolated = state.mode === "isolated";
    const variant = isolated ? subject : "mixed";
    const showcase = variant === "all" && showCopy;
+   const hasScene = !isolated || showcase;
+   const [sceneOpen, setSceneOpen] = useState(false);
+   const { scenery } = state;
    const [editing, setEditing] = useState(false);
    const [replay, setReplay] = useState(0);
+   const introSeconds = state.introSeconds;
    const drawIntro = variant === "all" && state.intro !== "none";
    const progress = isolated ? 0 : state.progress;
    const showEffects = !isolated || subject === "model";
@@ -366,15 +619,15 @@ function Experiment({ state, change }: ReturnType<typeof useLabPreferences>) {
       <div className="bg-scroll" data-isolated={isolated} ref={scroll} tabIndex={isolated ? -1 : 0} aria-label="Retrato"
          onScroll={isolated ? undefined : ({ currentTarget: node }) => change({ progress: Math.min(1, Math.max(0,
             node.scrollTop / (node.scrollHeight - node.clientHeight))) })}>
-         <div className="bg-stage" data-showcase={showcase} data-intro={state.intro}>
-            <Portrait key={drawIntro ? `${state.intro}-${replay}` : variant} variant={variant} lens={state.lens} accentTint={state.accentTint} dotColor={state.dotColor} showBack={state.showBack}
-               fusion={state.intro === "fusion"} introSeconds={drawIntro ? state.introSeconds / (showcase ? 2 : 1) : 0}
+         <div className="bg-stage" data-showcase={showcase} data-cursor={showcase && state.lens.enabled} data-intro={state.intro}>
+            {hasScene && <SakuraScene showcase={showcase} settings={scenery} />}
+            <Portrait showcase={showcase} key={drawIntro ? `${state.intro}-${replay}` : variant} variant={variant} lens={state.lens} accentTint={state.accentTint} dotColor={state.dotColor} showBack={state.showBack}
+               fusion={state.intro === "fusion"} introSeconds={drawIntro ? introSeconds / (showcase ? 2 : 1) : 0}
                glitchSeconds={state.glitch ? state.glitchSeconds : 0}
                settings={settings} progress={progress} onRotate={update} seek={seek} />
-            {showcase && <PortraitCursor scroll={scroll} key={`${state.intro}-${replay}`} />}
-            {showcase ? <BusinessIntro accentTint={state.accentTint} key={`${state.intro}-copy-${replay}`} /> : (!isolated || showCopy) && <>
+            {showcase ? <BusinessIntro cardMode={state.cardMode} scenery={scenery} key={`${state.intro}-copy-${replay}`} /> : (!isolated || showCopy) && <>
                <div className="bg-name">
-                  <small>Diseñador & desarrollador</small>
+                  <small>Software Developer & Designer</small>
                   <h1>Facundo<br />Alvarez<span>.</span></h1>
                   {!isolated && <button onClick={() => seek(progress > .95 ? 0 : 1)}>
                      <ArrowDown size={18} style={{ rotate: progress > .95 ? "180deg" : "0deg" }} />
@@ -390,7 +643,25 @@ function Experiment({ state, change }: ReturnType<typeof useLabPreferences>) {
          </div>
       </div>
       <div className="bg-tools" data-solo={isolated && !showCopy}>
-         {showEffects && open && <section aria-label="Efectos">
+         {hasScene && sceneOpen && <section aria-label="Fondo 3D">
+            {showcase && <label>Tarjetas de trabajos
+               <select value={state.cardMode} onChange={event => change({ cardMode: event.target.value === "render" ? "render" : "video" })}>
+                  <option value="video">Video</option>
+                  <option value="render">Render 3D en vivo</option>
+               </select>
+            </label>}
+            {showcase && <label><input type="checkbox" checked={scenery.cardBinary}
+               onChange={e => change({ scenery: { ...scenery, cardBinary: e.target.checked } })} /> Mostrar 0 y 1 en las tarjetas</label>}
+            {sceneryControls.map(([key, label, min, max, step, unit]) =>
+               <label key={key}>{label} <output>{scenery[key]}{unit}</output>
+                  <input aria-label={label} type="range" min={min} max={max} step={step} value={scenery[key]}
+                     onChange={e => change({ scenery: { ...scenery, [key]: +e.target.value } })} />
+               </label>)}
+            <label><input type="checkbox" checked={scenery.animateBits}
+               onChange={e => change({ scenery: { ...scenery, animateBits: e.target.checked } })} /> Alternar 0 y 1</label>
+            <button onClick={() => change({ scenery: sceneryDefaults })}>Restablecer fondo</button>
+         </section>}
+         {showEffects && open && !sceneOpen && <section aria-label="Efectos">
             {!isolated && <label>Transición <output>{Math.round(progress * 100)}%</output>
                <input type="range" value={Math.round(progress * 100)} onChange={e => seek(+e.target.value / 100)} />
             </label>}
@@ -418,9 +689,16 @@ function Experiment({ state, change }: ReturnType<typeof useLabPreferences>) {
             </label>
             <button onClick={() => { change({ settings: defaults }); seek(0); }}>Restablecer</button>
          </section>}
-         {showEffects && <button aria-expanded={open} onClick={() => change({ open: !open })}>
-            {open ? <X size={16} /> : <SlidersHorizontal size={16} />} Efectos
+         {showEffects && <button aria-expanded={open && !sceneOpen} onClick={() => {
+            setSceneOpen(false);
+            change({ open: sceneOpen || !open });
+         }}>
+            {open && !sceneOpen ? <X size={16} /> : <SlidersHorizontal size={16} />} Efectos
          </button>}
+         {hasScene && <button aria-expanded={sceneOpen} onClick={() => {
+            setEditing(false);
+            setSceneOpen(!sceneOpen);
+         }}>{sceneOpen ? <X size={16} /> : <SlidersHorizontal size={16} />} Fondo 3D</button>}
          {isolated && (!showcase || editing) && <section aria-label="Contenido aislado">
             <label>Mostrar
                <select value={subject} onChange={event => change({ subject: event.target.value as Preferences["subject"] })}>
@@ -449,8 +727,8 @@ function Experiment({ state, change }: ReturnType<typeof useLabPreferences>) {
                   </select>
                </label>
                {drawIntro && <div className="bg-drawing-controls">
-                  <label>Duración <output>{state.introSeconds} s</output>
-                     <input type="range" min=".5" max="5" step=".1" value={state.introSeconds}
+                  <label>Duración del dibujo <output>{showcase ? introSeconds / 2 : introSeconds} s</output>
+                     <input type="range" min=".5" max="5" step=".1" value={introSeconds}
                         onChange={event => change({ introSeconds: +event.target.value })} />
                   </label>
                   <button onClick={() => setReplay(value => value + 1)}>Repetir</button>
@@ -467,7 +745,7 @@ function Experiment({ state, change }: ReturnType<typeof useLabPreferences>) {
             <label><input type="checkbox" checked={showCopy} onChange={() => change({ showCopy: !showCopy })} /> Textos y tarjeta</label>
          </section>}
          {showcase && <button className="bg-configure" aria-label="Configurar portada" aria-expanded={editing}
-            onClick={() => setEditing(!editing)}>{editing ? <X size={16} /> : <SlidersHorizontal size={16} />}</button>}
+            onClick={() => { setSceneOpen(false); setEditing(!editing); }}>{editing ? <X size={16} /> : <SlidersHorizontal size={16} />}</button>}
       </div>
    </>;
 }

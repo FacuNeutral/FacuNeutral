@@ -1,5 +1,7 @@
+import { setFlightPath } from "./binaryFlight";
 import { type RefObject, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { paintLogo } from "./portraitLogo";
 import type { Settings } from "./particles";
 import { views } from "./poses";
 import type { Preferences } from "./useLabPreferences";
@@ -27,9 +29,12 @@ type Props = { lastMouse: RefObject<PointerEvent | null>; options: Lens; src: st
 
 export function PortraitLens({ lastMouse, options, src, settings, yaw, pitch }: Props) {
    const model = useRef<HTMLCanvasElement>(null);
+   const flight = useRef<HTMLCanvasElement>(null);
    const border = useRef<SVGSVGElement>(null);
    const refresh = useRef<(() => void) | null>(null);
-   const silhouette = useRef<number[]>([]);
+   const ready = useRef(false);
+   const launched = useRef(false);
+   const silhouette = useRef<ImageData | null>(null);
    const [draw, setDraw] = useState<(value: Settings) => void>();
    const [failed, setFailed] = useState(false);
    const { binary, original, tint, size, density, animateBits } = settings;
@@ -50,7 +55,9 @@ export function PortraitLens({ lastMouse, options, src, settings, yaw, pitch }: 
    }, []);
 
    useLayoutEffect(() => {
+      ready.current = !!draw;
       draw?.({ binary, original, tint, size, density, animateBits, yaw, pitch });
+      refresh.current?.();
    }, [draw, binary, original, tint, size, density, animateBits, yaw, pitch]);
 
    // A small alpha map keeps the lens aligned with the current pose.
@@ -58,145 +65,221 @@ export function PortraitLens({ lastMouse, options, src, settings, yaw, pitch }: 
       const image = new Image();
       image.onload = () => {
          const sample = document.createElement("canvas");
-         sample.width = 48;
-         sample.height = 64;
+         sample.width = 192;
+         sample.height = 256;
          const ctx = sample.getContext("2d")!;
-         ctx.drawImage(image, 0, 0, 48, 64);
-         const pixels = ctx.getImageData(0, 0, 48, 64).data;
-         const points: number[] = [];
-         for (let i = 0; i < 48 * 64; i++) {
-            const k = i * 4;
-            if (pixels[k + 3] < 128) continue;
-            const x = (i % 48 + .5) / 48, y = (Math.floor(i / 48) + .5) / 64;
-            points.push(x, y);
-         }
-         silhouette.current = points;
+         ctx.drawImage(image, 0, 0, sample.width, sample.height);
+         silhouette.current = ctx.getImageData(0, 0, sample.width, sample.height);
          refresh.current?.();
       };
       image.src = src;
+      // Keep the last silhouette while the next pose decodes.
       return () => { image.onload = null; };
    }, [src]);
 
-   useEffect(() => {
+   useLayoutEffect(() => {
       const target = model.current!;
-      const portrait = target.parentElement!;
-      const stage = portrait.closest(".bg-stage")!;
-      const header = document.querySelector(".portfolio-section-nav");
+      const portrait = target.closest<HTMLElement>(".bg-portrait")!;
+      const stage = portrait.closest<HTMLElement>(".bg-stage")!;
+      const points = Array.from(stage.querySelectorAll<HTMLButtonElement>(".bg-portrait-labels button"));
+      const finePointer = matchMedia("(any-pointer: fine)");
+      const badge = stage.querySelector<HTMLElement>(".bg-name small");
+      const icon = document.querySelector<SVGSVGElement>(".canvas-project-parent .canvas-portfolio-icon");
+      const brand = document.querySelector(".canvas-site-brand .canvas-signature-logo");
+      const logo = flight.current!;
       const outline = border.current!;
+      const context = logo.getContext("2d")!;
       const reduced = matchMedia("(prefers-reduced-motion: reduce)");
       const { radiusPx, feather, wave } = options;
-      const alternate = getComputedStyle(stage).getPropertyValue("--mint-accent").trim();
-      let inside = false, overControl = false;
-      let angle = 0;
-      const baseRadius = radiusPx * .6;
-      const aspect = 1;
-      const normalScale = .6;
-      let scale = normalScale, lastScaleTime = 0;
-      portrait.style.setProperty("--lens-angle", Math.atan(1 / aspect) + "rad");
+      const scale = 1.56;
+      const radius = radiusPx * .6 * scale;
+      const inset = radius * 2 * (1 - feather / 200) - 6 * scale;
+      portrait.style.setProperty("--lens-size", `${radius * 2}px ${radius * 2}px`);
+      outline.style.width = outline.style.height = inset + "px";
       portrait.style.setProperty("--lens-soft", feather / 4 + "%");
-      outline.style.setProperty("--mint-accent", alternate);
-      let x = 0, y = 0, frame = 0, held = false, visible = false;
+      let x = 0, y = 0, known = false, frame = 0, held = false, visible = false, overPoint = false;
       let pressedAt = -Infinity, releasedAt = -Infinity;
+      let diameter = 0, ratio = 1;
+      let start = 0, sentAt = 0, cancelled = false;
+      const enterMs = 460, flightMs = 360 * 1.4, drawMs = 560 * 1.4, travelMs = 380;
+      const ease = (t: number) => t * t * (3 - 2 * t);
+      if (badge && !launched.current && !reduced.matches && finePointer.matches) {
+         stage.dataset.launch = "waiting";
+         // Wait for the actual title, signature and action animations, including their delays.
+         const intro = Array.from(stage.querySelectorAll(".bg-name h2, .bg-intro, .bg-actions, .bg-highlights"))
+            .flatMap(group => group.getAnimations({ subtree: true }))
+            .filter(animation => animation instanceof CSSAnimation && animation.effect?.getTiming().iterations === 1);
+         Promise.allSettled(intro.map(animation => animation.finished)).then(() => {
+            if (cancelled) return;
+            stage.dataset.launch = "flying";
+            icon?.setAttribute("data-away", "");
+            requestPaint();
+         });
+      }
+
+      function resize() {
+         diameter = 2 * (icon?.getBoundingClientRect().width || Number(icon?.getAttribute("width")) || 20.9);
+         ratio = Math.min(2, devicePixelRatio);
+         logo.width = logo.height = Math.ceil((diameter + 4) * ratio);
+         logo.style.width = logo.style.height = diameter + 4 + "px";
+         requestPaint();
+      }
+
+      function emissionJitter(now: number, sending: boolean) {
+         if (!sending || reduced.matches) return [0, 0];
+         requestPaint();
+         return [2 * Math.sin(now * .13), 1.6 * Math.cos(now * .17)];
+      }
+
+      function solid(now: number, px: number, py: number, size = diameter) {
+         const half = diameter / 2 + 2;
+         logo.style.translate = `${px - half}px ${py - half}px`;
+         logo.hidden = false;
+         context.clearRect(0, 0, logo.width, logo.height);
+         context.save();
+         context.translate(logo.width / 2, logo.height / 2);
+         context.scale(ratio, ratio);
+         paintLogo(context, reduced.matches ? 0 : now, 0, size / 2);
+         context.restore();
+      }
+
+      function launch(now: number, label: HTMLElement, rect: DOMRect) {
+         if (stage.dataset.launch === "waiting") return true;
+         start ||= now;
+         const elapsed = Math.max(0, now - start);
+         if (elapsed >= enterMs && stage.dataset.launch === "flying") {
+            sentAt = now;
+            stage.dataset.launch = "sending";
+            label.style.setProperty("--flight-cycle", flightMs * 2 + "ms");
+         }
+         if (now - sentAt >= flightMs && stage.dataset.launch === "sending") {
+            stage.dataset.launch = "drawing";
+         }
+         const box = label.getBoundingClientRect();
+         const center = box.left + box.width / 2;
+         const middle = box.top + box.height / 2;
+         const card = stage.querySelector(".bg-featured")?.getBoundingClientRect();
+         const edge = card && card.left > center ? card.left : innerWidth;
+         const px = Math.min(edge - diameter / 2 - 12, center + rect.width * .54);
+         const py = Math.min(innerHeight - diameter, middle + rect.height * .21);
+         setFlightPath(label, px - center, py - middle);
+         const iconBox = icon?.getBoundingClientRect();
+         const home = iconBox?.width && iconBox.right > 0 ? iconBox : brand?.getBoundingClientRect();
+         const entry = ease(Math.min(1, elapsed / enterMs));
+         logo.style.opacity = ".8";
+         if (entry < 1 && home?.width) {
+            solid(now, px + (home.left + home.width / 2 - px) * (1 - entry),
+               py + (home.top + home.height / 2 - py) * (1 - entry), diameter * (.5 + entry / 2));
+         } else {
+            const t = sentAt ? ease(Math.max(0, Math.min(1, (now - sentAt - flightMs - drawMs) / travelMs))) : 0;
+            if (t > 0 && !visible) logo.style.opacity = "0";
+            if (t === 1) {
+               delete stage.dataset.launch;
+               launched.current = true;
+               hitTest();
+               return false;
+            }
+            const [dx, dy] = emissionJitter(now, sentAt > 0 && now - sentAt < flightMs * 2);
+            solid(now, px + (known ? (x - px) * t : 0) + dx, py + (known ? (y - py) * t : 0) + dy);
+         }
+         requestPaint();
+         return true;
+      }
+
+      function hideOutline() {
+         outline.style.opacity = "0";
+         delete portrait.dataset.lens;
+         points.forEach(point => point.removeAttribute("data-contact"));
+      }
 
       function paint(now: number) {
          frame = 0;
-         if (!visible) return;
          const rect = portrait.getBoundingClientRect();
+         if (badge && stage.dataset.launch && launch(now, badge, rect)) return;
          const localX = x - rect.left, localY = y - rect.top;
-         const points = silhouette.current;
-         let squared = Infinity, diamondDistance = Infinity;
-         for (let i = 0; i < points.length; i += 2) {
-            const dx = points[i] * rect.width - localX;
-            const dy = points[i + 1] * rect.height - localY;
-            diamondDistance = Math.min(diamondDistance, Math.abs(dx) / aspect + Math.abs(dy));
-            squared = Math.min(squared, dx * dx + dy * dy);
+         const mask = silhouette.current;
+         let inside = visible && ready.current && overPoint;
+         if (!inside && visible && ready.current && mask && localX >= 0 && localY >= 0 && localX < rect.width && localY < rect.height) {
+            const col = Math.floor(localX * mask.width / rect.width);
+            const row = Math.floor(localY * mask.height / rect.height);
+            inside = mask.data[(row * mask.width + col) * 4 + 3] >= 128;
          }
-         const distance = Math.sqrt(squared);
-         const near = Math.max(0, Math.min(1, (150 - distance) / 90));
-         const entered = overControl || (!!draw && distance < Math.max(inside ? 13 : 9, rect.width / 60));
-         const targetScale = overControl ? normalScale
-            : (1 + .3 * near * near * (3 - 2 * near)) * (entered ? 1.2 : normalScale);
-         const dt = Math.max(0, Math.min(32, now - lastScaleTime));
-         lastScaleTime = now;
-         scale += (targetScale - scale) * (reduced.matches ? 1 : 1 - Math.exp(-dt / 55));
-         if (Math.abs(scale - targetScale) < .001) scale = targetScale;
-         else requestPaint();
-         const radius = baseRadius * scale;
-         const width = radius * aspect;
-         const inset = (baseRadius * 2 * (1 - feather / 200) - 6) * scale;
-         portrait.style.setProperty("--lens-size", `${2 * width}px ${radius * 2}px`);
-         outline.style.setProperty("--border-offset", `${-inset / 2}px ${-inset * aspect / 2}px`);
-         outline.style.width = inset * aspect + "px";
-         outline.style.height = inset + "px";
-         const strength = overControl || reduced.matches ? 0 : wave / 100 * Math.max(0, Math.min(1,
+         const stream = visible && stage.querySelector(".bg-portrait-labels [data-target] .bg-point-stream");
+         const [dx, dy] = emissionJitter(now, !!stream && stream.getClientRects().length > 0);
+         logo.style.opacity = visible && !inside && finePointer.matches ? ".8" : "0";
+         if (known && finePointer.matches) solid(now, x + dx, y + dy);
+         outline.style.translate = `${x - inset / 2}px ${y - inset / 2}px`;
+         if (!inside) {
+            hideOutline();
+            return;
+         }
+         const strength = reduced.matches ? 0 : wave / 100 * Math.max(0, Math.min(1,
             (now - pressedAt) / 55, held ? 1 : 1 - (now - Math.max(releasedAt, pressedAt + 95)) / 210));
-         const jitterX = strength * 4 * Math.sin(now * .13);
-         const jitterY = strength * 4 * Math.cos(now * .17);
-         const intersects = !overControl && diamondDistance < radius;
-         portrait.style.setProperty("--diamond-radius", String(inset / 2));
+         const jitterX = dx + strength * 4 * Math.sin(now * .13);
+         const jitterY = dy + strength * 4 * Math.cos(now * .17);
          const cx = localX + jitterX, cy = localY + jitterY;
-         portrait.style.setProperty("--lens-center", `${cx}px ${cy}px`);
-         portrait.style.setProperty("--lens-position", `${cx - width}px ${cy - radius}px`);
-         target.style.opacity = draw && intersects ? "1" : "0";
-         if (draw && intersects) portrait.dataset.lens = "true";
-         else delete portrait.dataset.lens;
-
-         // The cursor spans the stage. Only the reveal mask is local to the portrait.
-         if (stage.getAttribute("data-showcase") === "true") {
-            outline.style.visibility = "hidden";
-         } else {
-            outline.style.visibility = "visible";
+         // Two axis-aligned diamonds touch when their Manhattan radii overlap.
+         if (points.length) {
+            const pointRadius = parseFloat(getComputedStyle(points[0], "::before").width) / Math.SQRT2;
+            let closest = -1;
+            let nearest = inset / 2 + pointRadius;
+            points.forEach((point, index) => {
+               const box = point.getBoundingClientRect();
+               const distance = Math.abs(x - box.left - box.width / 2)
+                  + Math.abs(y - box.top - box.height / 2);
+               if (distance <= nearest) {
+                  nearest = distance;
+                  closest = index;
+               }
+            });
+            points.forEach((point, index) => {
+               if (index === closest && !point.hasAttribute("data-contact")) {
+                  point.dispatchEvent(new Event("portraitcontact", { bubbles: true }));
+               }
+               point.toggleAttribute("data-contact", index === closest);
+            });
          }
-         outline.style.translate = `${x + jitterX}px ${y + jitterY}px`;
-         outline.style.opacity = ".44";
-         const wireframe = overControl ? "control" : "portrait";
-         if (entered !== inside || (entered && portrait.dataset.wireframe !== wireframe)) {
-            inside = entered;
-            if (inside) portrait.dataset.wireframe = wireframe;
-            else delete portrait.dataset.wireframe;
-            outline.toggleAttribute("data-wireframe", inside);
-         }
-         const targetAngle = inside && !reduced.matches ? 5 : 0;
-         const delta = targetAngle - angle;
-         angle = reduced.matches || Math.abs(delta) <= dt * .005 ? targetAngle : angle + Math.sign(delta) * dt * .005;
-         portrait.style.setProperty("--diamond-turn", String(angle));
-         outline.style.transform = `rotate(${angle}deg)`;
-         if (angle !== targetAngle) requestPaint();
-         if (intersects && wave && !reduced.matches && (strength || held)) requestPaint();
+         portrait.style.setProperty("--lens-position", `${cx - radius}px ${cy - radius}px`);
+         outline.style.translate = `${x + jitterX - inset / 2}px ${y + jitterY - inset / 2}px`;
+         outline.style.opacity = ".8";
+         portrait.dataset.lens = "true";
+         if (wave && !reduced.matches && (strength || held)) requestPaint();
       }
       function requestPaint() {
          if (!frame) frame = requestAnimationFrame(paint);
       }
       function hide() {
-         visible = held = inside = overControl = false;
-         portrait.removeAttribute("data-wireframe");
-         outline.removeAttribute("data-wireframe");
-         angle = 0;
-         outline.style.transform = "";
-         outline.style.opacity = "0";
-         portrait.style.removeProperty("--lens-center");
-         portrait.style.removeProperty("--diamond-radius");
-         portrait.style.removeProperty("--diamond-turn");
-         target.style.opacity = "0";
-         delete portrait.dataset.lens;
-         cancelAnimationFrame(frame);
-         frame = 0;
+         stage.dispatchEvent(new Event("cursorhidden"));
+         visible = held = false;
+         hideOutline();
+         requestPaint();
       }
       function leave(event: PointerEvent) {
          // A tap fires pointerleave immediately. Keep the reveal until the next tap.
          if (event.pointerType !== "touch" || stage.getAttribute("data-showcase") !== "true") hide();
       }
+      let touch = false;
       function move(event: PointerEvent) {
          // Hit-test even during pointer capture so dragging over navigation hides the lens.
-         const hit = document.elementFromPoint(event.clientX, event.clientY);
-         if (!hit || hit.closest("dialog")) return hide();
-         const control = hit.closest(".bg-name, .bg-intro, a, button, input, select, [role=button]");
-         overControl = stage.getAttribute("data-showcase") === "true" && !!control;
-         if (!overControl && (control || !stage.contains(hit) || hit.closest("header, nav, aside") ||
-            (header && event.clientY <= header.getBoundingClientRect().bottom))) return hide();
+         known = true;
+         touch = event.pointerType === "touch";
          x = event.clientX;
          y = event.clientY;
+         hitTest();
+      }
+      function hitTest() {
+         if (!known) return;
+         const hit = document.elementFromPoint(x, y);
+         overPoint = !!hit?.closest(".bg-portrait-labels button");
+         if (!hit || !stage.contains(hit) || (!overPoint && hit.closest(
+            "dialog, header, nav, aside, a, button, input, select, textarea, summary, [role=button], .bg-featured, .bg-actions"
+         ))) return hide();
          visible = true;
+         if (!stage.dataset.launch && finePointer.matches && !touch) {
+            stage.dispatchEvent(new MouseEvent("portraitcursor", { clientX: x, clientY: y }));
+         } else {
+            stage.dispatchEvent(new Event("cursorhidden"));
+         }
          requestPaint();
       }
       function down(event: PointerEvent) {
@@ -212,7 +295,13 @@ export function PortraitLens({ lastMouse, options, src, settings, yaw, pitch }: 
          releasedAt = performance.now();
          requestPaint();
       }
+      resize();
+      icon?.toggleAttribute("data-away", finePointer.matches && !stage.dataset.launch);
+      window.addEventListener("resize", resize);
+      window.addEventListener("resize", hitTest);
+      window.addEventListener("scroll", hitTest, true);
       refresh.current = requestPaint;
+      stage.addEventListener("streamstart", requestPaint);
       const last = lastMouse.current;
       if (last) move(last);
       else hide();
@@ -223,8 +312,19 @@ export function PortraitLens({ lastMouse, options, src, settings, yaw, pitch }: 
       window.addEventListener("blur", hide);
       document.documentElement.addEventListener("pointerleave", leave);
       return () => {
+         cancelled = true;
+         badge?.style.removeProperty("--flight-cycle");
+         stage.dispatchEvent(new Event("cursorhidden"));
+         window.removeEventListener("resize", resize);
+         window.removeEventListener("resize", hitTest);
+         window.removeEventListener("scroll", hitTest, true);
+         delete stage.dataset.launch;
          refresh.current = null;
-         hide();
+         stage.removeEventListener("streamstart", requestPaint);
+         cancelAnimationFrame(frame);
+         hideOutline();
+         icon?.removeAttribute("data-away");
+         logo.hidden = true;
          window.removeEventListener("pointermove", move, true);
          window.removeEventListener("pointerdown", down, true);
          window.removeEventListener("pointerup", up, true);
@@ -232,17 +332,19 @@ export function PortraitLens({ lastMouse, options, src, settings, yaw, pitch }: 
          window.removeEventListener("blur", hide);
          document.documentElement.removeEventListener("pointerleave", leave);
       };
-   }, [options, draw, lastMouse]);
+   }, [options, lastMouse]);
 
    return <>
-      <canvas ref={model} className="bg-lens-model" aria-hidden="true" />
-      {createPortal(<svg ref={border} className="bg-lens-border" aria-hidden="true" viewBox="0 0 100 100"
-         fill="none" stroke="var(--mint-accent)" strokeLinejoin="round">
-         <path d="M50 0 100 50 50 100 0 50Z" fill="#04d57f" fillOpacity=".28" strokeWidth="1.5"
-            strokeLinecap="round" strokeDasharray=".1 4" vectorEffect="non-scaling-stroke" />
-         <path d="M50 0V67.5L0 50Z" fill="#9adf55" fillOpacity=".4" />
-         <path d="M100 50 50 100V67.5Z" fill="#04aa91" fillOpacity=".45" />
-      </svg>, document.body)}
+      {createPortal(<canvas ref={flight} className="bg-moving-logo" aria-hidden="true" hidden />, document.body)}
+      {createPortal(
+         <svg ref={border} className="bg-lens-border" aria-hidden="true" viewBox="0 0 100 100"
+            fill="#aaa" fillOpacity=".1" stroke="#b6b6b6" strokeLinejoin="round">
+            <path d="M50 0 100 50 50 100 0 50Z" />
+            <path d="M50 0V100 M0 50 50 67.5 100 50" fill="none" />
+         </svg>, document.body)}
+      <div className="bg-lens" style={{ maskImage: `url("${src}")` }}>
+         <canvas ref={model} className="bg-lens-model" aria-hidden="true" />
+      </div>
       {failed && <p role="alert">No se pudo iniciar la lupa 3D.</p>}
    </>;
 }

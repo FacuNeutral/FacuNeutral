@@ -2,7 +2,7 @@ import { DoubleSide, MeshStandardMaterial } from "three";
 import { tuneTerrainMaterial } from "../state/terrainTextureTuning";
 
 /** One animated palette for lakes, reservoirs and drinking containers. */
-export function createWaterMaterial() {
+export function createWaterMaterial(palette: "tuned" | "original" = "tuned") {
    const time = { value: 0 };
    const water = new MeshStandardMaterial({ roughness: 0.22, metalness: 0.04, transparent: true, opacity: 0.70, depthWrite: false });
    water.userData.flowUniform = time;
@@ -45,7 +45,7 @@ export function createWaterMaterial() {
    water.customProgramCacheKey = () => "illustrated-water-v3";
    water.userData.textureGroup = "water";
    water.side = DoubleSide;
-   return tuneTerrainMaterial(water, "water");
+   return palette === "original" ? water : tuneTerrainMaterial(water, "water");
 }
 
 export function setWaterTime(material: MeshStandardMaterial, seconds: number) {

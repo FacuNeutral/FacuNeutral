@@ -22,6 +22,8 @@ import { objectTextureGroup } from "../../state/terrainTextureTuning";
 //* @context Canvas
 //* @utility Renders one model at the origin of the lab, grounded and scaled like the sandbox does.
 
+import CityPreview from "@/main/background/CityPreview";
+import { FujiLandscape } from "@/main/background/FujiLandscape";
 import Terrain from "../../scene/terrain/Terrain";
 import PenLitter from "../../objects/environmental/pen-litter/PenLitter";
 import Puddles from "../../environment/weather/Puddles";
@@ -176,6 +178,8 @@ const LabModel = forwardRef<Group, { slot: SandboxSlot; terrain?: LabModelDefini
             {diamondColors.map((color, i) => <meshStandardMaterial key={i} attach={`material-${i}`} color={color}
                flatShading roughness={.38} emissive={color} emissiveIntensity={.25} />)}
          </mesh>}
+         {terrain === "city" && <group scale={.44} position-y={.05}><CityPreview /></group>}
+         {terrain === "fuji" && <group scale={.3} position={[0,.05,1.5]}><FujiLandscape studio /></group>}
          {terrain === "brain" && <BrainLabMesh />}
          {terrain === "portrait" && <PortraitLabMesh />}
          {(terrain === "phone" || terrain === "phone-tablet") && <><PhoneStudio /><group position={[0, 2.05, 0]} scale={.5}><PhoneModel width={terrain === "phone-tablet" ? 7.68 : 3.9} height={8.2} /></group></>}
