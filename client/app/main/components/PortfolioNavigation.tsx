@@ -582,7 +582,7 @@ export default function PortfolioNavigation({ section, project, overviewSection 
 
    return <>
       <PortfolioSearchShortcut onSearch={modalSearch ? openSearchDialog : searchKeyboard.focusSearch} />
-      <a className="portfolio-whatsapp" href={developerCredit.whatsappUrl} target="_blank" rel="noopener noreferrer" aria-label="WhatsApp" title="WhatsApp">
+      <a className="portfolio-whatsapp" data-overview={activeOverviewSection} href={developerCredit.whatsappUrl} target="_blank" rel="noopener noreferrer" aria-label="WhatsApp" title="WhatsApp">
          <svg viewBox="0 0 44 44" aria-hidden="true">
             <g transform="translate(5.8 5.8) scale(1.35)" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
                <path d="M7.3 20.1 3 21.2l1.1-4.2A9 9 0 1 1 7.3 20.1Z" />
@@ -607,7 +607,7 @@ export default function PortfolioNavigation({ section, project, overviewSection 
          <PortfolioSectionNavigation label={project ? `Secciones de ${project.title}` : "Secciones del portafolio"} destination={destination}>
             {project ? sectionLinks(project) : overviewLinks}
          </PortfolioSectionNavigation>
-         <nav className="portfolio-dock" aria-label="Recorrido del portafolio" data-search-open={searchOpen && !modalSearch}>
+         <nav className="portfolio-dock" data-overview={activeOverviewSection} aria-label="Recorrido del portafolio" data-search-open={searchOpen && !modalSearch}>
             {stepLink(-1)}
             {modalSearch
                ? <button type="button" className="portfolio-dock-search" aria-label="Abrir búsqueda" title="Buscar proyectos"

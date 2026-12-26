@@ -4,9 +4,7 @@ import type { Preferences } from "./useLabPreferences";
 import farmVideo from "./farm-preview.webm";
 import farmPortrait from "./farm-portrait.webm";
 import farmBinary from "./farm-binary.webm";
-import cityVideo from "./city-preview.webm";
-import cityPortrait from "./city-portrait.webm";
-import cityBinary from "./city-binary.webm";
+import workshop from "@/mercado-circular/resources/workshop.webm";
 
 const LivePreview = lazy(() => import("./LivePreview"));
 
@@ -47,8 +45,8 @@ function VideoLayer({ src, visible, playing, ambient }: {
       data-visible={visible && started} onPlaying={() => setStarted(true)} onError={() => setStarted(false)} />;
 }
 
-function RecordedPreview({ farm, active, playing, binaryClip }: {
-   farm: boolean; active: boolean; playing: boolean; binaryClip: boolean;
+function FarmRecording({ active, playing, binaryClip }: {
+   active: boolean; playing: boolean; binaryClip: boolean;
 }) {
    const host = useRef<HTMLDivElement>(null);
    const [portrait, setPortrait] = useState<boolean | null>(null);
@@ -60,9 +58,9 @@ function RecordedPreview({ farm, active, playing, binaryClip }: {
       observer.observe(host.current);
       return () => observer.disconnect();
    }, []);
-   const color = portrait ? (farm ? farmPortrait : cityPortrait) : (farm ? farmVideo : cityVideo);
+   const color = portrait ? farmPortrait : farmVideo;
    return <div ref={host} className="bg-recording">
-      <VideoLayer src={farm ? farmBinary : cityBinary} visible={binaryClip} playing={playing} ambient={false} />
+      <VideoLayer src={farmBinary} visible={binaryClip} playing={playing} ambient={false} />
       {portrait !== null && <VideoLayer key={color} src={color} visible={!binaryClip} playing={playing} ambient={active} />}
    </div>;
 }
@@ -126,13 +124,16 @@ function Preview({ farm, mode, digitSize, showBinary }: SceneProps & { farm: boo
 
    // The recorded binary loop uses 9px cells. Other sizes mask the full-color video.
    const binary = !active && showBinary;
-   const custom = binary && digitSize !== 9;
-   return <div ref={host} className="bg-preview" data-active={active} data-binary={binary} data-custom={custom}
+   const custom = binary && (!farm || digitSize !== 9);
+   return <div ref={host} className="bg-preview" data-market={!farm} data-active={active} data-binary={binary} data-custom={custom}
       style={{ "--digit-size": `${digitSize}px` } as CSSProperties} data-ready={enabled && ready && !reduce}>
       <PreviewBoundary>
-         {mode === "video" && loaded && !reduce &&
-            <RecordedPreview farm={farm} active={active} playing={playing} binaryClip={binary && !custom} />}
-         {mode === "render" && enabled && loaded && <Suspense fallback={null}>
+         {!farm && loaded && !reduce && <div className="bg-recording">
+            <VideoLayer src={workshop} visible playing={playing} ambient={active} />
+         </div>}
+         {farm && mode === "video" && loaded && !reduce &&
+            <FarmRecording active={active} playing={playing} binaryClip={binary && !custom} />}
+         {farm && mode === "render" && enabled && loaded && <Suspense fallback={null}>
             <LivePreview farm={farm} playing={playing} binary={binary} digitSize={digitSize} ready={() => setReady(true)} />
          </Suspense>}
       </PreviewBoundary>
@@ -140,4 +141,4 @@ function Preview({ farm, mode, digitSize, showBinary }: SceneProps & { farm: boo
 }
 
 export function FarmScene(props: SceneProps) { return <Preview farm {...props} />; }
-export function CityScene(props: SceneProps) { return <Preview farm={false} {...props} />; }
+export function MarketScene(props: SceneProps) { return <Preview farm={false} {...props} mode="video" />; }

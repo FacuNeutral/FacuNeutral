@@ -3,16 +3,7 @@
    color: #faf9f4;
    font-family: Arial, sans-serif;
 }
-.bg-lab:has(.bg-scroll) ~ .portfolio-gallery { visibility: hidden; }
-.bg-scroll {
-   position: absolute;
-   inset: 0;
-   overflow-y: auto;
-   scrollbar-width: none;
-   background: #101011;
-   z-index: 1;
-}
-.bg-scroll::after { content: ""; display: block; height: 120%; }
+.bg-cover > .bg-stage { position: relative; top: 0; height: 100dvh; }
 .bg-stage {
    --mint: #17e898;
    --mint-accent: #80f7c8;
@@ -25,7 +16,7 @@
    align-items: center;
    justify-content: space-between;
    padding: 6vh 6vw 0 max(10vw, 110px);
-   background: #101011;
+   background: transparent;
 }
 .sakura-scene {
    position: absolute;
@@ -39,11 +30,9 @@
 }
 @media (min-width: 1025px) and (hover: hover) and (pointer: fine) {
    .bg-stage {
-      --rail: var(--navigation-rail-width);
-      margin-inline-start: var(--rail);
       overflow: visible;
    }
-   .sakura-scene { inset-inline-start: calc(-1 * var(--navigation-rail-width)); }
+
 }
 .bg-stage[data-showcase=false] .sakura-scene {
    mask-image: linear-gradient(90deg, black, #0009 17%, #000c 37%, black 61%, #000a 79%),
@@ -55,10 +44,10 @@
       mask-image: linear-gradient(black, #0006 29%, black 52%, #0005);
    }
 }
-.bg-stage:has(.sakura-scene) :is(.bg-name, .bg-intro h1, .bg-intro h2, .bg-intro p) {
+.portfolio-ascent .bg-stage :is(.bg-name, .bg-intro h1, .bg-intro h2, .bg-intro p) {
    text-shadow: 0 2px 9px #150a27a8;
 }
-.bg-stage:has(.sakura-scene) .bg-intro p { color: #fff4f6; }
+.portfolio-ascent .bg-stage .bg-intro p { color: #fff4f6; }
 .bg-portrait {
    cursor: grab;
    touch-action: pan-y pinch-zoom;
@@ -158,7 +147,7 @@
    letter-spacing: .07em;
 }
 .bg-name small { color: var(--mint); }
-:is(.bg-name, .bg-intro) h1 span {
+.bg-name h1 span {
    margin-inline-start: .08em;
    color: #fff;
 }
@@ -166,7 +155,7 @@
    50% { opacity: 0; }
 }
 @media (prefers-reduced-motion: no-preference) {
-   :is(.bg-name, .bg-intro) h1 span {
+   .bg-name h1 span {
       animation: name-dot-blink 1s step-end infinite;
    }
 }
@@ -207,26 +196,25 @@
 .bg-intro a:hover::before { transform: rotate(-60deg) scaleY(.7); }
 .bg-intro a strong { font-size: 1.8vw; letter-spacing: -.05em; }
 .bg-intro a svg { position: absolute; top: 12px; right: 12px; }
-.bg-lab nav, .bg-tools, .bg-tools section, .bg-tools section div { display: flex; gap: 4px; }
-.bg-lab nav, .bg-tools {
+.bg-tools, .bg-tools section, .bg-tools section div { display: flex; gap: 4px; }
+.bg-tools {
    position: absolute;
    right: 18px;
    z-index: 3;
    font: 600 12px Arial, sans-serif;
 }
-.bg-lab nav, .bg-tools > button, .bg-tools section {
+.bg-tools > button, .bg-tools section {
    padding: 4px;
    background: #161819f5;
    border: 1px solid #ffffff30;
    border-radius: 10px;
 }
-.bg-lab nav { top: 88px; right: 3.2vw; }
-.bg-tools { top: 136px; right: 3.2vw; flex-direction: column-reverse; align-items: end; }
-.bg-tools section { width: 234px; padding: 14px; flex-direction: column; gap: 14px; }
+.bg-tools { top: 84px; right: 3.2vw; flex-direction: column; align-items: end; }
+.bg-tools section { width: min(300px, 92vw); padding: 16px; overflow-y: auto; overscroll-behavior: contain; max-height: calc(100dvh - 220px); flex-direction: column; gap: 14px; }
 .bg-tools output { float: right; color: var(--mint); }
 .bg-tools input[type=range] { width: 100%; display: block; margin-top: 8px; accent-color: var(--mint); }
 .bg-tools input[type=color] { width: 32px; height: 32px; background: transparent; }
-.bg-lab nav button, .bg-tools button {
+.bg-tools button {
    display: flex;
    align-items: center;
    justify-content: center;
@@ -250,15 +238,11 @@
    .bg-intro a { margin-top: 12px; padding: 10px; }
    .bg-intro a strong { font-size: 14px; }
    .bg-intro a svg { width: 16px; top: 8px; right: 6px; }
-   .bg-lab nav { top: auto; bottom: 86px; left: 16px; right: auto; }
-   .bg-tools { flex-direction: column; top: auto; bottom: 136px; right: 16px; }
 }
-.bg-lab nav button { white-space: nowrap; }
 @media (max-height: 530px) {
    .bg-tools section { max-height: 48dvh; overflow-y: auto; }
    .bg-stage { min-height: 530px; top: min(0px, 100dvh - 530px); }
 }
-.bg-scroll[data-isolated=true]::after { display: none; }
 .bg-tools select {
    display: block;
    width: 100%;
@@ -270,26 +254,16 @@
    color: var(--mint);
 }
 .bg-tools input[type=checkbox] { accent-color: var(--mint); vertical-align: middle; }
-.bg-tools { max-height: calc(100dvh - 220px); overflow-y: auto; }
-@media (max-width: 800px) {
-   .bg-tools { max-height: calc(100dvh - 260px); }
-   .bg-lab nav button { padding-inline: 8px; }
-}
-@media (max-width: 800px) and (min-height: 650px) {
-   .bg-tools[data-solo=true] {
-      top: 156px;
-      bottom: auto;
-      flex-direction: column-reverse;
-      max-height: calc(100dvh - 290px);
-   }
-   .bg-tools[data-solo=true] section[aria-label="Contenido aislado"] {
-      width: min(92vw, 360px);
-      flex-direction: row;
-      flex-wrap: wrap;
-      align-items: center;
-      padding: 8px 12px;
-   }
-   .bg-tools[data-solo=true] label:has(select) { flex: 1; }
+.bg-tools details > summary { color: var(--mint); cursor: pointer; font-size: 13px; }
+.bg-tools details[open] > :not(summary) { margin-top: 14px; }
+.bg-tools details label:not(.bg-dot-color) { display: block; }
+.bg-tools section > details { border-bottom: 1px solid #ffffff24; padding-bottom: 14px; }
+.bg-tools section button { background: #ffffff0d; }
+.bg-tools section > button { flex: none; }
+@media (max-width: 1100px) {
+   .bg-tools { top: 184px; right: 4vw; }
+   .bg-tools .bg-configure span { display: none; }
+   .bg-tools section { max-height: max(100px, calc(100dvh - 300px)); }
 }
 .bg-art { position: absolute; inset: 0; }
 .bg-moving-logo, .bg-lens-border {
@@ -307,12 +281,13 @@
 }
 .bg-portrait[data-lens=true] .bg-lens { visibility: visible; }
 .bg-moving-logo, .bg-lens-border { opacity: 0; }
+.bg-moving-logo { z-index: 112; }
 @media (prefers-reduced-motion: no-preference) {
-   .bg-moving-logo, .bg-lens-border { transition: opacity .15s ease; }
+   .bg-moving-logo[data-sidebar] { transition: opacity .16s ease-out; }
 }
 .bg-portrait[data-lens=true] {
    --lens-band: transparent 25%, black calc(25% + var(--lens-soft)), black calc(75% - var(--lens-soft)), transparent 75%;
-   --diamond: linear-gradient(45deg, var(--lens-band)), linear-gradient(-45deg, var(--lens-band));
+   --diamond: linear-gradient(calc(45deg + var(--lens-angle)), var(--lens-band)), linear-gradient(calc(-45deg + var(--lens-angle)), var(--lens-band));
 }
 .bg-portrait[data-lens=true] .bg-art {
    mask-image: linear-gradient(black, black), var(--diamond);
@@ -335,22 +310,31 @@
 .bg-lens-controls label { display: block; margin-top: 12px; }
 .bg-lens-controls .bg-dot-color { display: flex; }
 
-.bg-stage[data-showcase=true] {
+.bg-stage[data-showcase=true], .career-actions {
    --content-scale: .9;
    --group-scale: calc(.9 * var(--content-scale));
+   --action-height: clamp(56px, min(5vw, 9vh), 105px);
+}
+.bg-stage[data-showcase=true] {
    --name-gap: clamp(14px, 1.35vw, 27px);
    --edge: 5%;
    --base: max(108px, 13%);
-   --action-height: clamp(56px, min(5vw, 9vh), 105px);
    --action-gap: clamp(6px, .6vw, 14px);
    --actions-height: calc(2 * var(--action-height) + var(--action-gap));
    display: block;
    padding: 0;
 }
-.bg-stage[data-showcase=true] :is(.bg-portrait, .bg-portrait-labels) {
+.bg-stage:is([data-showcase=true], .career-avatar) :is(.bg-portrait, .bg-portrait-labels) {
    left: 50%;
-   --portrait-height: min(47vw, calc(100% - 182px));
+   --portrait-height: min(47vw, 902.4px, calc(var(--portrait-stage-height, 100%) - 182px)); /* 47vw at 1920px */
    height: calc(var(--portrait-height) * .9 * var(--portrait-scale) * .95);
+}
+.portfolio-cover[data-transitioning] :is(.bg-portrait, .bg-portrait-labels) {
+   opacity: var(--portrait-opacity);
+   filter: var(--portrait-blur);
+}
+.portfolio-cover[data-transitioning] .bg-portrait-labels {
+   filter: drop-shadow(0 1px 3px #0009) var(--portrait-blur);
 }
 .bg-portrait-labels {
    --portrait-scale: 1.05;
@@ -510,7 +494,7 @@
    stroke-dasharray: 1;
    stroke-linecap: butt;
 }
-.bg-name small b, .bg-portrait-card {
+.bg-name small b, .bg-intro small b, .bg-portrait-card {
    isolation: isolate;
    padding: .95em 1.75em;
 }
@@ -615,24 +599,25 @@
    display: block;
    width: fit-content;
 }
-.bg-stage[data-showcase=true] :is(.bg-name small, .bg-intro small, .bg-portrait-card, .bg-featured h2) {
-   font-size: clamp(11px, .88vw, 17px);
+.bg-stage[data-showcase=true] :is(.bg-name small, .bg-portrait-card, .bg-featured h2) {
+   font-size: var(--showcase-label-size);
    scale: var(--label-scale, .99);
 }
 .bg-portrait-card { --label-scale: .891; }
-.bg-stage[data-showcase=true] :is(.bg-name small, .bg-portrait-card) {
+.bg-stage[data-showcase=true] :is(.bg-name small, .bg-intro small, .bg-portrait-card) {
    font-weight: 900;
    -webkit-text-stroke: .035em currentColor;
    text-shadow: none;
 }
-.bg-stage[data-showcase=true] .bg-name small {
+.bg-stage[data-showcase=true] :is(.bg-name, .bg-intro) small {
    position: relative;
    margin-inline: auto;
    color: #111318;
 }
-.bg-stage[data-showcase=true] .bg-name small b {
+.bg-stage[data-showcase=true] :is(.bg-name, .bg-intro) small b {
    position: relative;
    display: block;
+   font-weight: inherit;
 }
 .bg-label-frame {
    position: absolute;
@@ -641,57 +626,107 @@
    height: 100%;
    z-index: -1;
 }
-.bg-intro small {
-   color: var(--mint);
-   margin-bottom: clamp(12px, 1.6vw, 32px);
+.bg-stage[data-showcase=true] {
+   --signature-font: "Cadency", "Segoe Script", cursive;
+   --showcase-label-size: clamp(11px, .88vw, 17px);
 }
-/* Match the .99 subtitle scale inside the .9 intro group. */
 .bg-stage[data-showcase=true] .bg-intro small {
-   scale: 1.1;
-   transform-origin: left center;
+   font-size: var(--subtitle-size);
+   translate: 0 1.1em;
+   white-space: nowrap;
 }
 .bg-stage[data-showcase=true] .bg-name h2 {
-   font: 400 clamp(24.2px, 2.057vw, 41.14px)/1.3 "Cadency", "Segoe Script", cursive;
+   font: 400 clamp(24.2px, 2.057vw, 41.14px)/1.3 var(--signature-font);
    margin: 6px auto 0;
    letter-spacing: normal;
 }
 .bg-name img, .bg-intro h1 img { display: none; }
 .bg-name b { font-weight: inherit; }
 .bg-stage[data-showcase=true] .bg-intro {
+   /* Match the label above despite the smaller scale of the intro group. */
+   --subtitle-size: calc(1.1 * var(--showcase-label-size));
    position: absolute;
    left: var(--edge);
    bottom: var(--base);
    width: max-content;
 }
+.bg-intro-symbols {
+   display: inline-block;
+   color: var(--mint);
+   filter: drop-shadow(0 0 2px color-mix(in srgb, currentColor 50%, transparent));
+   overflow: visible;
+   width: .48em;
+   height: .48em;
+   margin-left: .16em;
+   vertical-align: calc(.5ex - .24em);
+   pointer-events: none;
+   fill: none;
+   stroke: currentColor;
+   stroke-width: 2.6;
+   stroke-linecap: round;
+   stroke-linejoin: round;
+}
+.bg-symbol-accent {
+   opacity: 0;
+   stroke-width: 2.2;
+   transform-origin: center;
+}
+@media (prefers-reduced-motion: no-preference) {
+   .bg-intro-symbols > g > path, .bg-symbol-accent {
+      animation: intro-marker-pass 15s ease-in-out infinite backwards;
+      animation-delay: calc(var(--name-end, 0s) + var(--symbol-delay, 0s) + var(--pass-delay, 0s));
+   }
+   .bg-intro-symbols > g > path {
+      stroke-dasharray: 1 2;
+   }
+   .bg-intro-symbols > :nth-child(2) { --symbol-delay: 3s; }
+   .bg-intro-symbols > :nth-child(3) { --symbol-delay: 6s; }
+   .bg-intro-symbols > :nth-child(4) { --symbol-delay: 9s; }
+   .bg-intro-symbols > :nth-child(5) { --symbol-delay: 12s; }
+   .bg-intro-symbols > g > path:only-of-type { animation-name: intro-marker; }
+   .bg-intro-symbols > g > path + path { --pass-delay: .4s; }
+   .bg-symbol-accent { animation-name: intro-accent; }
+}
+@keyframes intro-accent {
+   0%, 5.5%, 19.2%, 100% { opacity: 0; transform: scale(.8); }
+   7.5% { opacity: 1; transform: scale(1.1); }
+   9%, 17.5% { opacity: 1; transform: scale(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+   .bg-intro-symbols > :not(:first-child) { display: none; }
+}
+@keyframes intro-marker {
+   0%, 19.2%, 100% { stroke-dashoffset: 1.1; }
+   5.4%, 15% { stroke-dashoffset: 0; }
+}
+@keyframes intro-marker-pass {
+   0%, 16.5%, 100% { stroke-dashoffset: 1.1; }
+   2.7%, 13.8% { stroke-dashoffset: 0; }
+}
 .bg-stage[data-showcase=true] .bg-intro h1 {
    position: relative;
    margin: 0;
-   font: 700 min(10vw, 42px)/.94 Arial, sans-serif;
-   letter-spacing: -.035em;
+   padding-inline-start: .14em;
+   text-align: left;
+   font: 400 min(9.4vw, 40px)/.94 var(--signature-font);
+   letter-spacing: normal;
 }
-.bg-stage[data-showcase=true] :is(.bg-intro, .bg-actions) {
+.bg-stage[data-showcase=true] :is(.bg-intro, .bg-actions), .career-actions {
    scale: var(--group-scale);
    transform-origin: top center;
 }
 @media (width > 1100px) {
    .bg-stage[data-showcase=true] .bg-intro {
-      --subtitle-size: clamp(11px, .88vw, 17px);
       height: var(--actions-height);
       display: flex;
       flex-direction: column;
       justify-content: space-between;
       transform-origin: bottom left;
    }
-   .bg-stage[data-showcase=true] .bg-intro small {
-      font-size: var(--subtitle-size);
-      margin: 0;
-      text-box: trim-both cap alphabetic;
-      transform-origin: top left;
-   }
    .bg-stage[data-showcase=true] .bg-actions { transform-origin: bottom right; }
    .bg-stage[data-showcase=true] .bg-intro h1 {
       /* Reserve the subtitle and gap, then fit one line advance plus the cap height. */
-      font-size: calc((var(--actions-height) - var(--subtitle-size) * .8 - var(--name-gap)) / 1.656);
+      font-size: calc((var(--actions-height) - var(--subtitle-size) * 2.8 - var(--name-gap) * .5) / 1.656);
       text-box: trim-both cap alphabetic;
    }
 }
@@ -708,8 +743,8 @@
 }
 .bg-actions > :is(button, a) {
    position: relative;
-   overflow: hidden;
    display: flex;
+   overflow: hidden;
    align-items: center;
    justify-content: space-between;
    text-align: left;
@@ -719,19 +754,19 @@
    padding: 0 min(1.1vw, 24px);
    font: 700 clamp(13px, 1.4vw, 28px)/1.02 Arial, sans-serif;
    letter-spacing: -.045em;
-   border-radius: 4px;
+   border-radius: var(--portfolio-control-radius, 4px);
 }
-.bg-actions > a { background-color: var(--mint-accent); }
-.bg-actions > :is(button, a):is(:hover, :focus-visible, :active) {
+.bg-actions > a:is(:hover, :focus-visible, :active) { background-color: var(--mint-accent); }
+.bg-actions:not(.career-actions) > a:not(:hover, :focus-visible, :active),
+.bg-actions > button:is(:hover, :focus-visible, :active) {
    background-color: #232526;
    color: #fff;
-}
-.bg-actions > :is(button, a):is(:hover, :focus-visible, :active) .bg-action-art {
-   filter: brightness(0) invert(1);
+   --art-filter: brightness(0) invert(1);
 }
 .bg-actions span { position: relative; }
 .bg-actions svg { position: relative; flex: none; width: 1.25em; height: 1.25em; }
 .bg-action-art {
+   filter: var(--art-filter, none);
    position: absolute;
    inset: 0;
    pointer-events: none;
@@ -895,10 +930,7 @@
    --poster: url("./farm-preview.webp");
    --binary-poster: url("./farm-digits.webp");
 }
-.bg-featured + .bg-featured {
-   --poster: url("./city-preview.webp");
-   --binary-poster: url("./city-digits.webp");
-}
+
 .bg-preview::before {
    content: "";
    position: absolute;
@@ -907,7 +939,14 @@
 }
 @container (aspect-ratio < 3/5) {
    .bg-preview { --poster: url("./farm-portrait.webp"); }
-   .bg-featured + .bg-featured .bg-preview { --poster: url("./city-portrait.webp"); }
+}
+.bg-preview[data-market=true] {
+   --poster: url("../../mercado-circular/resources/workshop.webp");
+}
+.bg-preview[data-market=true]::before,
+.bg-preview[data-market=true] video {
+   background-position: 100% 50%;
+   object-position: 100% 50%;
 }
 .bg-preview[data-binary=true][data-custom=false]::before { background-image: var(--binary-poster); }
 .bg-preview[data-ready=true]::before { display: none; }
@@ -923,7 +962,7 @@
 .bg-recording video[data-visible=true] { opacity: 1; }
 /* The recorded grid has 39 columns and 37 rows at the default 9px size. */
 .bg-preview[data-binary=true][data-custom=false]::before,
-.bg-recording video:first-child {
+.bg-recording video:first-child:not(:only-child) {
    width: max(100%, 252.72px);
    height: max(100%, 333px);
    left: 67%;
@@ -1049,18 +1088,33 @@
 }
 @media (width > 1100px) {
    [data-portfolio-editorial]:has(.bg-stage[data-showcase=true]) {
-      --side-space: max(0px, (100vw - var(--navigation-rail-width, 0px) - 2560px) / 2);
-      --showcase-inset: calc(var(--side-space) + var(--portfolio-contact-inset));
+      --portfolio-overlay-inset: 24px;
+      --portfolio-bottom: max(var(--portfolio-overlay-inset), env(safe-area-inset-bottom));
+      --whatsapp-size: 44px;
+      --side-space: max(0px, (100vw - var(--navigation-rail-width, 0px) - var(--portfolio-scrollbar-space) - var(--portfolio-content-width)) / 2);
+      --showcase-inset: calc(var(--side-space) + var(--portfolio-padding-x));
    }
    [data-portfolio-editorial]:has(.bg-stage[data-showcase=true]) .canvas-site-profile {
-      margin-inline-end: var(--showcase-inset);
+      /* The header sits outside the scrolling gallery. */
+      margin-inline-end: calc(var(--showcase-inset) + var(--portfolio-scrollbar-space));
    }
-   [data-portfolio-editorial]:has(.bg-stage[data-showcase=true]) :is(.portfolio-whatsapp, .bg-lab nav, .bg-tools) {
+   [data-portfolio-editorial]:has(.bg-stage[data-showcase=true]) .canvas-project-nav {
+      padding-block-end: calc(var(--portfolio-bottom) + var(--whatsapp-size) + 8px);
+   }
+   [data-portfolio-editorial]:has(.bg-stage[data-showcase=true]) .portfolio-whatsapp {
+      inset: auto auto var(--portfolio-bottom) calc((var(--navigation-rail-width) - var(--whatsapp-size)) / 2);
+      z-index: 111;
+   }
+   [data-portfolio-editorial]:has(.bg-stage[data-showcase=true]) .bg-tools {
+      top: calc(var(--portfolio-overlay-inset) + var(--portfolio-navigation-height) + 10px);
       right: var(--showcase-inset);
    }
+   /* The marker ends four units above the bottom of its 47-unit viewBox. */
+   .bg-stage[data-showcase=true] .bg-intro small { translate: 0 calc(400% / 47); }
    .bg-stage[data-showcase=true] {
-      --edge: var(--portfolio-contact-inset, 34px);
-      min-height: clamp(720px, 41vw, 1049.6px);
+      --base: calc(var(--portfolio-bottom) + var(--portfolio-navigation-height) + 10px - var(--top-space, 0px));
+      --edge: var(--portfolio-padding-x);
+      min-height: min(100dvh, clamp(720px, 41vw, 1049.6px));
    }
    .bg-featured:first-child { transform-origin: top right; }
    .bg-featured:last-child { transform-origin: top left; }
@@ -1071,22 +1125,34 @@
       top: clamp(110px, 100% - var(--base) - var(--actions-height) * var(--group-scale) - 380px, max(182px, 22%));
    }
 }
+@media (1100px < width <= 1320px) {
+   [data-portfolio-editorial]:has(.bg-stage[data-showcase=true]) .portfolio-dock {
+      --portfolio-step-width: 104px;
+      --portfolio-search-width: clamp(290px, 60vw - 370px, 400px);
+   }
+   [data-portfolio-editorial]:has(.bg-stage[data-showcase=true]) .portfolio-step {
+      padding-inline: 5px;
+      gap: 4px;
+      font-size: 13px;
+   }
+   [data-portfolio-editorial]:has(.bg-stage[data-showcase=true]) .portfolio-dock[data-search-open="false"] .canvas-search-tags {
+      flex: none;
+   }
+   [data-portfolio-editorial]:has(.bg-stage[data-showcase=true]) .canvas-search-tag:not(:has(> button)) {
+      padding-inline: 5px;
+      gap: 4px;
+      font-size: 12px;
+   }
+}
 @media (width > 1920px) {
    .bg-stage[data-showcase=true] {
       /* Center the content in the space beside the navigation rail. */
       --top-space: max(0px, (100dvh - 1440px) / 2);
-      margin-inline: calc(var(--rail, 0px) + var(--side-space)) var(--side-space);
       max-height: 1440px;
       top: var(--top-space);
       overflow: visible;
    }
-   .bg-stage[data-showcase=true] .sakura-scene {
-      inset: calc(-1 * var(--top-space)) calc(-1 * var(--side-space));
-      inset-inline-start: calc(-1 * var(--side-space) - var(--rail, 0px));
-   }
-   .bg-stage[data-showcase=true] :is(.bg-portrait, .bg-portrait-labels) {
-      --portrait-height: min(calc(902.4px + (100vw - 1920px) * .21), 1037px, calc(100% - 182px));
-   }
+
 }
 .bg-potentials ul {
    display: grid;
@@ -1151,6 +1217,7 @@
    .bg-stage[data-showcase=true]:not([data-intro=none]) {
       --title-duration: .46s;
       --name-line-duration: .36s;
+      --name-end: calc(var(--title-duration) + 2 * var(--name-line-duration));
    }
    .bg-stage[data-showcase=true]:not([data-intro=none]) .bg-name > * {
       position: relative;
@@ -1163,7 +1230,10 @@
       animation-delay: inherit;
    }
    .bg-stage[data-showcase=true]:not([data-intro=none]) .bg-name small {
-      animation-delay: calc(var(--title-duration) + 2 * var(--name-line-duration));
+      animation-delay: var(--name-end);
+   }
+   .bg-stage[data-showcase=true]:not([data-intro=none]) .bg-intro small b {
+      animation: write-copy var(--title-duration) linear var(--name-end) backwards;
    }
    .bg-stage[data-showcase=true]:not([data-intro=none]) .bg-intro h1 b {
       display: inline-block;
@@ -1191,7 +1261,7 @@
       animation: write-hand var(--title-duration) linear both;
       animation-delay: inherit;
    }
-   .bg-stage:has(.bg-portrait[data-ready=false]) :is(.bg-intro h1 b, .bg-intro h1 img, .bg-name b, .bg-name img, .bg-actions > *, .bg-featured, .bg-intro) {
+   .bg-stage:has(.bg-portrait[data-ready=false]) :is(.bg-intro b, .bg-intro h1 img, .bg-intro-symbols path, .bg-name b, .bg-name img, .bg-actions > *, .bg-featured, .bg-intro) {
       animation-play-state: paused !important;
    }
 }
@@ -1220,7 +1290,7 @@
       position: relative;
       top: 0;
       height: auto;
-      padding: 780px 5% 210px;
+      padding: 780px var(--portfolio-padding-x, 5%) 210px;
    }
    .bg-highlights {
       position: static;
@@ -1230,29 +1300,27 @@
       margin: auto;
    }
    .bg-highlights section { width: 100%; }
-   .bg-scroll:has(.bg-stage[data-showcase=true]) { scroll-padding-block: 150px 180px; }
    .bg-stage[data-showcase=true] .bg-name { top: 148px; }
    .bg-stage[data-showcase=true] { --name-gap: 8px; }
-   .bg-stage[data-showcase=true] .bg-intro small { margin: 0 auto var(--name-gap); transform-origin: center; }
-   .bg-stage[data-showcase=true] :is(.bg-portrait, .bg-portrait-labels) { top: 226px; bottom: auto; --portrait-height: 310px; }
-   .bg-stage[data-showcase=true] .bg-intro { top: 546px; bottom: auto; left: 50%; translate: -50%; }
-   .bg-stage[data-showcase=true] .bg-intro h1 { text-align: center; font-size: min(10vw, 42px); }
-   .bg-actions { top: 646px; right: 50%; translate: 50%; width: min(74%, 400px); bottom: auto; }
+   .bg-stage[data-showcase=true] .bg-intro small { margin: var(--name-gap) auto 0; }
+   .bg-stage:is([data-showcase=true], .career-avatar) :is(.bg-portrait, .bg-portrait-labels) { --portrait-height: 310px; }
+   .bg-stage[data-showcase=true] :is(.bg-portrait, .bg-portrait-labels) { top: 226px; bottom: auto; }
+   .bg-stage[data-showcase=true] .bg-intro {
+      top: 546px;
+      bottom: auto;
+      left: 50%;
+      translate: -50%;
+   }
+   .bg-actions { top: 651px; right: 50%; translate: 50%; width: min(74%, 400px); bottom: auto; }
    .bg-actions > :is(button, a) { padding: 0 14px; font-size: clamp(14px, 4.3vw, 17px); height: 48px; }
    .bg-stage[data-showcase=true] :is(.bg-actions, .bg-intro) { transform-origin: top center; }
    .bg-potentials li { padding: 9px 16px; font-size: 16px; }
 }
-@media (max-width: 800px) {
-   .bg-tools:has(.bg-configure) { bottom: 88px; right: 76px; }
-   .bg-tools .bg-configure { align-self: flex-end; }
-}
-@media (max-width: 355px) {
-   .bg-tools:has(.bg-configure) { bottom: 138px; right: 16px; }
-}
 @media (max-width: 1100px) and (min-height: 780px) {
    .bg-stage[data-showcase=true] { padding-top: calc(460px + min(64vw, 30vh)); }
-   .bg-stage[data-showcase=true] :is(.bg-portrait, .bg-portrait-labels) { --portrait-height: min(64vw, 30vh); top: 218px; }
+   .bg-stage:is([data-showcase=true], .career-avatar) :is(.bg-portrait, .bg-portrait-labels) { --portrait-height: min(64vw, 30vh); }
+   .bg-stage[data-showcase=true] :is(.bg-portrait, .bg-portrait-labels) { top: 218px; }
    .bg-stage[data-showcase=true] .bg-intro { top: calc(220px + min(64vw, 30vh)); }
-   .bg-actions { top: calc(320px + min(64vw, 30vh)); }
+   .bg-actions { top: calc(325px + min(64vw, 30vh)); }
    .bg-actions > :is(button, a) { height: min(5.6vh, 48px); }
 }

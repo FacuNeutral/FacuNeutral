@@ -1,5 +1,4 @@
 import { useEffect, useState } from "react";
-import { subjects } from "./poses";
 import { z } from "zod";
 import type { Settings } from "./particles";
 
@@ -18,8 +17,8 @@ const scenery = z.object({
    size: z.number().min(7).max(20).default(9),
    density: z.number().min(10).max(100).default(100),
    speed: z.number().min(0).max(3).default(1),
-   saturation: z.number().min(0).max(200).default(100),
-   opacity: z.number().min(0).max(100).default(100),
+   saturation: z.number().min(0).max(200).default(20),
+   opacity: z.number().min(0).max(100).default(80),
    animateBits: z.boolean().default(false),
 });
 export const sceneryDefaults = scenery.parse({});
@@ -38,9 +37,6 @@ const preferences = z.object({
    cardMode: z.enum(["video", "render"]).catch("video"),
    scenery: scenery.default(sceneryDefaults),
    lens: lens.default(lens.parse({})),
-   mode: z.enum(["preview", "testing", "isolated"]),
-   subject: z.enum(Object.keys(subjects) as (keyof typeof subjects)[]).catch("front"),
-   showCopy: z.boolean().default(false),
    showBack: z.boolean().default(true),
    intro: z.enum(["none", "draw", "fusion"]).default("draw"),
    introVersion: z.literal(2).default(2),
@@ -50,9 +46,6 @@ const preferences = z.object({
    dotColorVersion: z.literal(2).default(2),
    glitch: z.boolean().default(true),
    glitchSeconds: z.number().int().min(2).max(15).default(6),
-   hash: z.string(),
-   open: z.boolean(),
-   progress: z.number().min(0).max(1),
    settings: z.object({
       original: z.boolean(),
       binary: z.boolean(),
@@ -62,12 +55,14 @@ const preferences = z.object({
       density: z.number().min(1).max(100).default(defaults.density),
       yaw: z.number(),
       pitch: z.number().default(0),
-   }),
+   }).default(defaults),
 });
 
 export type Preferences = z.infer<typeof preferences>;
 
-function restore(hash: string): Preferences {
+export const coverDefaults = preferences.parse({});
+
+function restore(): Preferences {
    try {
       const raw = JSON.parse(localStorage.getItem(storageKey) ?? "{}");
       // Migrate the old white and green dots once, keeping later color choices.
@@ -87,16 +82,15 @@ function restore(hash: string): Preferences {
          raw.lens.radiusPx = Math.max(19, Math.round((raw.lens.radiusPx ?? 126) * .75));
          raw.lens.lensVersion = 3;
       }
-      const saved = preferences.parse({ ...raw, mode: raw.mode ?? (raw.testing ? "testing" : "preview") });
-      // Explicit section links should still reveal the portfolio underneath.
-      return { ...saved, hash, mode: saved.hash === hash ? saved.mode : "preview" };
+      // Mouse position is transient, even when migrating saved lab settings.
+      return preferences.parse({ ...raw, settings: { ...defaults, ...raw.settings, yaw: 0, pitch: 0 } });
    } catch {
-      return preferences.parse({ mode: "preview", subject: "front", hash, open: false, progress: 0, settings: defaults });
+      return coverDefaults;
    }
 }
 
-export function useLabPreferences(hash: string) {
-   const [state, setState] = useState(() => restore(hash));
+export function useCoverPreferences() {
+   const [state, setState] = useState(restore);
 
    useEffect(() => {
       try {

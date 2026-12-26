@@ -22,7 +22,10 @@ import { objectTextureGroup } from "../../state/terrainTextureTuning";
 //* @context Canvas
 //* @utility Renders one model at the origin of the lab, grounded and scaled like the sandbox does.
 
+import Workshop from "@/main/background/Workshop";
 import CityPreview from "@/main/background/CityPreview";
+import { StoneFountain } from "@/main/background/StoneFountain";
+import { FujiLakeside } from "@/main/background/FujiLakeside";
 import { FujiLandscape } from "@/main/background/FujiLandscape";
 import Terrain from "../../scene/terrain/Terrain";
 import PenLitter from "../../objects/environmental/pen-litter/PenLitter";
@@ -178,7 +181,11 @@ const LabModel = forwardRef<Group, { slot: SandboxSlot; terrain?: LabModelDefini
             {diamondColors.map((color, i) => <meshStandardMaterial key={i} attach={`material-${i}`} color={color}
                flatShading roughness={.38} emissive={color} emissiveIntensity={.25} />)}
          </mesh>}
+         {terrain === "workshop" && <group scale={.44} position-y={.05}><Workshop /></group>}
          {terrain === "city" && <group scale={.44} position-y={.05}><CityPreview /></group>}
+         {terrain === "fuji-fountain" && <StoneFountain />}
+         {terrain === "fuji-lake" && <group scale={.76} position-y={.11}><FujiLakeside studio /></group>}
+         {terrain === "fuji-trail" && <group scale={.3} position={[0,.05,1.5]}><FujiLandscape studio detailed /></group>}
          {terrain === "fuji" && <group scale={.3} position={[0,.05,1.5]}><FujiLandscape studio /></group>}
          {terrain === "brain" && <BrainLabMesh />}
          {terrain === "portrait" && <PortraitLabMesh />}

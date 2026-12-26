@@ -1,7 +1,11 @@
+import ExperienceJourney from "./ExperienceJourney";
 import { useCallback, useLayoutEffect, useRef, useState, type RefObject } from "react";
-import { ArrowDown, ArrowRight, Play } from "lucide-react";
+import { ArrowRight, Play } from "lucide-react";
 import { Link, useLocation, useNavigationType } from "react-router-dom";
-import aboutCover from "../assets/images/portfolio-covers/about-facundo.webp";
+import PortfolioCover from "../background/BackgroundLab";
+import { blockWave } from "../background/blockWave";
+import SakuraScene from "../background/SakuraScene";
+import { useCoverPreferences } from "../background/useLabPreferences";
 import Business from "@/iagro/blog/Business";
 import Architecture from "@/iagro/blog/Architecture";
 import DemoPreview from "@/iagro/blog/DemoPreview";
@@ -37,27 +41,81 @@ function usePortfolioScroll<Section extends string>(
       const chapters = Array.from(container.querySelectorAll<HTMLElement>("[data-portfolio-section]")).reverse();
       const requested = chapters.find(chapter => chapter.id === target);
       const motion = matchMedia("(prefers-reduced-motion: reduce)");
+      const desktop = matchMedia("(min-width: 1101px) and (hover: hover) and (pointer: fine)");
+      const slots = () => desktop.matches && container.classList.contains("portfolio-gallery");
       const clearance = () => parseFloat(getComputedStyle(container).scrollPaddingTop) || 0;
       const clamp = (top: number) => Math.max(0, Math.min(top, container.scrollHeight - container.clientHeight));
       const scrollTo = (top: number) => container.scrollTo({ top, behavior: "instant" });
-      const targetTop = () => requested ? clamp(container.scrollTop + requested.getBoundingClientRect().top
-         - container.getBoundingClientRect().top - clearance()) : 0;
+      const cover = container.querySelector<HTMLElement>(".portfolio-ascent > #portada");
+      const experience = container.querySelector<HTMLElement>(".portfolio-ascent > #experiencia");
+      // Measure the layout slots independently of the pinned, dissolving content.
+      const chapterTop = (chapter: HTMLElement) => chapter === cover || chapter === experience
+         ? chapter.parentElement!.getBoundingClientRect().top + chapter.offsetTop
+         : chapter.getBoundingClientRect().top;
+      const sectionTop = (chapter: HTMLElement) => clamp(container.scrollTop + chapterTop(chapter)
+         - container.getBoundingClientRect().top - (slots() || chapter.id === "experiencia" ? 0 : clearance()));
+      const targetTop = () => requested ? sectionTop(requested) : 0;
       let frame = 0;
+      let slotTarget: number | undefined;
+      let lastWheel = -Infinity;
+      let lastAdvance = -Infinity;
+      let wheelTravel = 0;
+      let speedTimer = 0;
+      let pendingStep = 0;
+      let direction = 0;
       let navigating = false;
       let wheelDestination: number | undefined;
       let entrance: Animation | undefined;
 
+      const dissolve = (chapter: HTMLElement, shift: number, opacity: number) => {
+         chapter.style.translate = shift ? `0 ${shift}px` : "";
+         chapter.style.visibility = opacity === 0 ? "hidden" : "";
+         const partial = opacity > 0 && opacity < 1;
+         if (!partial && !chapter.hasAttribute("data-transitioning")) return;
+         chapter.toggleAttribute("data-transitioning", partial);
+         if (chapter === cover) {
+            chapter.style.setProperty("--portrait-opacity", partial ? String(opacity) : "");
+            chapter.style.setProperty("--portrait-blur", partial ? `blur(${(1 - opacity) * 7}px)` : "");
+         }
+         const selector = chapter === cover
+            ? ".bg-name, .bg-intro, .bg-featured, .bg-actions > *"
+            : ".career-entry";
+         chapter.querySelectorAll<HTMLElement>(selector).forEach(element => {
+            if (!partial) {
+               element.style.removeProperty("clip-path");
+               return;
+            }
+            const { steps, edge } = blockWave(element);
+            // Scroll takes precedence even if the initial reveal is still playing.
+            element.style.setProperty("clip-path", edge(Math.floor(opacity * steps)), "important");
+         });
+      };
       const updateSection = () => {
+         if (cover && experience) {
+            const height = container.clientHeight;
+            const remaining = cover.offsetHeight - container.scrollTop;
+            if (remaining > 0 && remaining < height && !motion.matches) {
+               const t = 1 - remaining / height;
+               dissolve(cover, height - remaining, Math.max(0, 1 - t / .46));
+               dissolve(experience, -remaining, Math.max(0, (t - .54) / .46));
+            } else {
+               dissolve(cover, 0, 1);
+               dissolve(experience, 0, 1);
+            }
+         }
          if (navigating) return;
          const line = container.getBoundingClientRect().top + clearance() + 2;
-         const active = chapters.find(chapter => chapter.getBoundingClientRect().top <= line) ?? chapters[chapters.length - 1];
+         const active = chapters.find(chapter => chapterTop(chapter) <= line) ?? chapters[chapters.length - 1];
          if (active) onSectionChange(active.id as Section);
       };
       const stop = () => {
+         clearTimeout(pendingStep);
+         pendingStep = 0;
          cancelAnimationFrame(frame);
          frame = 0;
          navigating = false;
          wheelDestination = undefined;
+         slotTarget = undefined;
          entrance?.cancel();
       };
       const animateTo = (destination: number, duration: number) => {
@@ -66,7 +124,8 @@ function usePortfolioScroll<Section extends string>(
          const started = performance.now();
          const draw = (now: number) => {
             const progress = Math.min(1, Math.max(0, (now - started) / duration));
-            scrollTo(from + (destination - from) * (1 - (1 - progress) ** 3));
+            const eased = slots() ? progress * progress * (3 - 2 * progress) : 1 - (1 - progress) ** 3;
+            scrollTo(from + (destination - from) * eased);
             if (progress < 1) {
                frame = requestAnimationFrame(draw);
             } else {
@@ -77,8 +136,93 @@ function usePortfolioScroll<Section extends string>(
          };
          frame = requestAnimationFrame(draw);
       };
+      const durationFor = (top: number) => Math.min(top, container.scrollTop) < container.clientHeight - 1 ? 1350 : 700;
+      const stopsByChapter = chapters.flatMap(chapter => chapter === experience
+         ? Array.from(chapter.querySelectorAll<HTMLElement>(".career-slot"))
+         : [chapter]);
+      const transitioning = () => slotTarget !== undefined || navigating || entrance?.playState === "running";
+      const step = (sign: number) => {
+         if (transitioning()) return;
+         const current = container.scrollTop;
+         const height = container.clientHeight;
+         const stops: number[] = [];
+         for (const chapter of stopsByChapter) {
+            const start = sectionTop(chapter);
+            const end = start + Math.max(0, chapter.offsetHeight - height);
+            stops.push(start);
+            // Preserve access to the entire projects list on short displays.
+            for (let top = start; top < end - 1; top += height * .7) {
+               stops.push(clamp(Math.min(top + height * .7, end)));
+            }
+         }
+         const next = stops.sort((a, b) => sign * (a - b)).find(top => sign * (top - current) > 1);
+         stop();
+         if (next === undefined) return;
+         const inJourney = experience && Math.min(current, next) >= sectionTop(experience) - 1 &&
+            Math.max(current, next) < sectionTop(experience) + experience.offsetHeight - 1;
+         if (motion.matches || inJourney) scrollTo(next);
+         else {
+            slotTarget = next;
+            animateTo(next, durationFor(next));
+         }
+      };
       const onWheel = (event: WheelEvent) => {
+         if (event.target instanceof Element && event.target.closest(".bg-tools")) return;
          if (event.defaultPrevented || event.ctrlKey || event.shiftKey || Math.abs(event.deltaX) >= Math.abs(event.deltaY)) return;
+         // Finish the current chapter before accepting input, even on a direction change.
+         if (slots() && transitioning()) {
+            if (event.cancelable) event.preventDefault();
+            return;
+         }
+         if (slots() && event.cancelable) {
+            event.preventDefault();
+            const sign = Math.sign(event.deltaY);
+            const offset = experience ? container.scrollTop - sectionTop(experience) : -Infinity;
+            const last = experience ? experience.offsetHeight - container.clientHeight : 0;
+            const inJourney = experience && offset >= -1 && offset <= last + 1;
+            const fast = inJourney && experience.dataset.speed === "fast";
+            const interval = event.timeStamp - lastWheel;
+            const continuing = sign === direction && interval < (inJourney ? 300 : 180);
+            const delta = Math.abs(event.deltaY);
+            const pixels = event.deltaMode === WheelEvent.DOM_DELTA_LINE ? delta * 40
+               : event.deltaMode === WheelEvent.DOM_DELTA_PAGE ? container.clientHeight : delta;
+            lastWheel = event.timeStamp;
+            direction = sign;
+            if (!continuing) {
+               wheelTravel = 0;
+               lastAdvance = lastWheel;
+               step(sign);
+               return;
+            }
+            if (!inJourney || pixels < 4) return;
+            wheelTravel += pixels;
+            if (wheelTravel < 80) return;
+            const leaving = sign > 0 ? offset >= last - 1 : offset <= 1;
+            const delay = (leaving ? 350 : fast ? 55 : 125) - (lastWheel - lastAdvance);
+            // Discard extra normal-mode notches instead of advancing after input stops.
+            if (delay > 0) {
+               if (!fast || leaving) {
+                  wheelTravel = 0;
+                  return;
+               }
+               const due = lastWheel + delay;
+               if (!pendingStep) pendingStep = window.setTimeout(() => {
+                  lastAdvance = due;
+                  wheelTravel = 0;
+                  step(sign);
+               }, Math.max(0, due - performance.now()));
+               return;
+            }
+            lastAdvance = lastWheel;
+            wheelTravel = 0;
+            if (fast && !leaving) {
+               experience.setAttribute("data-fast", "");
+               clearTimeout(speedTimer);
+               speedTimer = window.setTimeout(() => experience.removeAttribute("data-fast"), 180);
+            }
+            step(sign);
+            return;
+         }
          if (navigating || entrance?.playState === "running") {
             stop();
             updateSection();
@@ -100,11 +244,19 @@ function usePortfolioScroll<Section extends string>(
          animateTo(wheelDestination, 140);
       };
       const interrupt = () => {
+         if (slots() && transitioning()) return;
          if (!frame && entrance?.playState !== "running") return;
          stop();
          updateSection();
       };
       const onKeyDown = (event: KeyboardEvent) => {
+         if (slots() && !event.defaultPrevented && !event.altKey && !event.ctrlKey && !event.metaKey &&
+            !(event.target instanceof Element && event.target.closest("input, textarea, select, button, [contenteditable], .bg-tools")) &&
+            ["ArrowUp", "ArrowDown", "PageUp", "PageDown", " "].includes(event.key)) {
+            event.preventDefault();
+            if (!event.repeat) step(event.key.endsWith("Up") || (event.key === " " && event.shiftKey) ? -1 : 1);
+            return;
+         }
          if (["ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home", "End", " "].includes(event.key)) interrupt();
       };
 
@@ -113,13 +265,15 @@ function usePortfolioScroll<Section extends string>(
       if (motion.matches || (firstVisit && navigationType === "POP")) {
          scrollTo(destination);
       } else {
-         if (firstVisit) {
+         // Avoid animating through the entire career history on direct section links.
+         if (firstVisit || (experience && Math.abs(destination - container.scrollTop) > 2 * container.clientHeight)) {
             const travel = Math.min(160, container.clientHeight * .22);
-            scrollTo(clamp(destination - stepDirection * travel));
+            const direction = firstVisit ? stepDirection : Math.sign(destination - container.scrollTop);
+            scrollTo(clamp(destination - direction * travel));
             if (Math.abs(destination - container.scrollTop) <= 1) {
                // At a scroll boundary, move the incoming page in the travel direction.
                entrance = container.animate([
-                  { opacity: .8, translate: `0 ${stepDirection * 24}px` },
+                  { opacity: .8, translate: `0 ${direction * 24}px` },
                   { opacity: 1, translate: "0 0" },
                ], { duration: 220, easing: "cubic-bezier(.22,.76,.24,1)" });
             }
@@ -128,7 +282,7 @@ function usePortfolioScroll<Section extends string>(
             // Keep the dock pointed at the selected chapter while passing intermediate headings.
             navigating = true;
             onSectionChange(target);
-            animateTo(destination, 240);
+            animateTo(destination, slots() && !firstVisit ? durationFor(destination) : 240);
          }
       }
       updateSection();
@@ -141,6 +295,8 @@ function usePortfolioScroll<Section extends string>(
       chapters.forEach(chapter => resize.observe(chapter));
       return () => {
          stop();
+         clearTimeout(speedTimer);
+         experience?.removeAttribute("data-fast");
          resize.disconnect();
          container.removeEventListener("scroll", updateSection);
          container.removeEventListener("wheel", onWheel);
@@ -150,77 +306,34 @@ function usePortfolioScroll<Section extends string>(
    }, [focusTarget, locationKey, navigationType, onSectionChange, scrollport, stepDirection, target]);
 }
 
-const experience = [
-   {
-      title: "Experiencias laborales",
-      phase: "Del problema a la propuesta",
-      name: "Definir qué necesita saber quien cuida la granja",
-      description: "En Iagro, las revisiones de agua, alimento y ambiente dieron lugar a una propuesta de monitoreo con alertas para decidir cuándo intervenir.",
-      section: "business",
-   },
-   {
-      title: "Experiencias de diseño",
-      phase: "De la propuesta a la interfaz",
-      name: "Diseñar el recorrido de una alerta",
-      description: "El diseño organiza el camino desde el aviso inicial hasta la lectura del sensor y la decisión que debe tomar la persona a cargo.",
-      section: "architecture",
-   },
-   {
-      title: "Demostraciones técnicas",
-      phase: "De la interfaz a la simulación",
-      name: "Poner a prueba el flujo en una granja 3D",
-      description: "El simulador permite recorrer casos de clima, detección y suministros y comparar qué información hace falta para actuar en cada uno.",
-      section: "simulation",
-   },
-] as const satisfies readonly { title: string; phase: string; name: string; description: string; section: PortfolioSectionId }[];
-
 const profile = [
    ["Diseño de producto", "Me interesa reducir los pasos entre detectar un cambio, entender qué pasó y decidir cómo actuar."],
    ["Desarrollo full stack", "Exploro cómo conectar interfaces con datos y servicios, y cómo mostrar el resultado de cada solicitud."],
    ["Prototipado interactivo", "Uso recorridos guiados y entornos 3D para mostrar cómo se comporta una idea en situaciones concretas."],
 ] as const;
 
-function PortfolioGallery({ params, onSectionChange }: {
+function PortfolioGallery({ params, overviewSection, onSectionChange }: {
+   overviewSection: PortfolioOverviewSectionId;
    params: URLSearchParams;
    onSectionChange: (section: PortfolioOverviewSectionId) => void;
 }) {
    const { hash } = useLocation();
    const scrollport = useRef<HTMLDivElement>(null);
-   const overviewHref = portfolioHref(params);
-   const cover = aboutCover;
+   const preferences = useCoverPreferences();
 
    const requested = PORTFOLIO_OVERVIEW_SECTIONS.find(({ id }) => `#${id}` === hash);
    usePortfolioScroll(scrollport, requested?.id ?? "portada", onSectionChange, Boolean(requested));
 
    return <div ref={scrollport} className="portfolio-gallery">
-      <section id="portada" data-portfolio-section tabIndex={-1} data-project="about-facundo" className="portfolio-project-hero portfolio-profile-hero" aria-labelledby="portfolio-title">
-         {cover && <img className="portfolio-hero-image" src={cover} alt="Retrato ilustrado de Facundo Alvarez sobre figuras verdes y turquesa" fetchPriority="high" />}
-         <header className="portfolio-hero-content">
-            <h1 id="portfolio-title" className="portfolio-cover-title">Portafolio</h1>
-            <p className="portfolio-hero-description">Diseño de producto y desarrollo full stack</p>
-            <p className="portfolio-hero-summary">Trabajo con interfaces, servicios y simulaciones interactivas para mostrar cómo funciona un producto en su contexto de uso.</p>
-            <Link className="portfolio-gallery-action portfolio-hero-action" to={`${overviewHref}#experiencia`}>
-               Recorrer la experiencia <ArrowDown size={18} aria-hidden="true" />
-            </Link>
-         </header>
-      </section>
-      <section id="experiencia" data-portfolio-section tabIndex={-1} className="portfolio-gallery-content" aria-labelledby="portfolio-experience-title">
-         <h2 id="portfolio-experience-title">Experiencia</h2>
-         <p className="portfolio-section-intro">El recorrido de Iagro, desde las tareas de la granja hasta la demostración interactiva.</p>
-         <ol className="portfolio-timeline">
-            {experience.map(({ title, phase, name, description, section }) => <li key={section}>
-               <h3>{title}</h3>
-               <p className="portfolio-timeline-phase">{phase}</p>
-               <h4>{name}</h4>
-               <p>{description}</p>
-               <Link className="portfolio-text-link" to={`${portfolioHref(params, POULTRY_PROJECT.id)}#${section}`}>
-                  {POULTRY_PROJECT.sections.find(entry => entry.id === section)?.title} <ArrowRight size={16} aria-hidden="true" />
-               </Link>
-            </li>)}
-         </ol>
-      </section>
+      <div className="portfolio-ascent">
+         <div className="portfolio-backdrop"><SakuraScene showcase settings={preferences.state.scenery} /></div>
+         <section id="portada" data-portfolio-section tabIndex={-1} className="portfolio-cover bg-lab" aria-label="Portada">
+            <PortfolioCover preferences={preferences} />
+         </section>
+         <ExperienceJourney active={overviewSection === "experiencia"} preferences={preferences.state} />
+      </div>
       <section id="sobre-mi" data-portfolio-section tabIndex={-1} className="portfolio-gallery-content" aria-labelledby="portfolio-about-title">
-         <h2 id="portfolio-about-title">Sobre mí</h2>
+         <h2 id="portfolio-about-title">Potenciales</h2>
          <div className="portfolio-profile-grid">
             {profile.map(([title, description]) => <div key={title}>
                <h3>{title}</h3>
@@ -351,13 +464,14 @@ export function PortfolioSampleDemo({ project }: { project: PortfolioProject }) 
    </article>;
 }
 
-export default function PortfolioOverview({ target, project, params, onSectionChange, onOverviewSectionChange }: {
+export default function PortfolioOverview({ target, project, params, overviewSection, onSectionChange, onOverviewSectionChange }: {
+   overviewSection: PortfolioOverviewSectionId;
    target?: PortfolioSectionId;
    project?: PortfolioProject;
    params: URLSearchParams;
    onSectionChange: (section?: PortfolioSectionId) => void;
    onOverviewSectionChange: (section: PortfolioOverviewSectionId) => void;
 }) {
-   if (!project) return <PortfolioGallery params={params} onSectionChange={onOverviewSectionChange} />;
+   if (!project) return <PortfolioGallery overviewSection={overviewSection} params={params} onSectionChange={onOverviewSectionChange} />;
    return <PortfolioProjectPage key={project.id} project={project} params={params} target={target} onSectionChange={onSectionChange} />;
 }

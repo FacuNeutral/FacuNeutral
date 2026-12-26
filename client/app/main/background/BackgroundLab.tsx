@@ -1,20 +1,22 @@
 import { setFlightPath } from "./binaryFlight";
+import { blockWave } from "./blockWave";
 import { colors as diamondColors } from "./diamond";
 import hand from "../assets/images/signature-writing-hand.webp";
-import SakuraScene from "./SakuraScene";
+
 import { PortraitLens, LensControls } from "./PortraitLens";
 import { type RefObject, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { PortraitDrawing, TintedPose } from "./PortraitDrawing";
-import { ArrowDown, ArrowDownRight, ArrowUpRight, Play, SlidersHorizontal, X } from "lucide-react";
+import { ArrowDownRight, Play, SlidersHorizontal, X } from "lucide-react";
 import ActionArt from "./ActionArt";
 import FeaturedProjects from "./FeaturedProjects";
 import poster from "../assets/images/portfolio-covers/facundo-interview.png";
 import presentation from "../assets/office-intro.webm";
 import { Link, useLocation } from "react-router-dom";
-import { allViews, illustrations, models, orientations, poseImage, views } from "./poses";
+import { allViews, orientations, poseImage } from "./poses";
 import { useDisplayPose, type Pose } from "./useDisplayPose";
 import type { Settings } from "./particles";
-import { defaults, originalGreen, type Preferences, sceneryDefaults, useLabPreferences } from "./useLabPreferences";
+import { useAdminMode } from "../zustand/adminMode";
+import { coverDefaults, defaults, originalGreen, type Preferences, sceneryDefaults, useCoverPreferences } from "./useLabPreferences";
 import "./background.css";
 
 const profile = Math.PI / 2;
@@ -22,8 +24,8 @@ const clamp = (value: number) => Math.max(-1, Math.min(1, value));
 const maxPitch = Math.PI / 16;
 
 type PortraitProps = {
-   showcase: boolean;
-   variant: Preferences["subject"] | "mixed";
+   chestLabel?: string;
+   showChestLabel?: boolean;
    lens: Preferences["lens"];
    accentTint: string;
    dotColor: string;
@@ -32,9 +34,6 @@ type PortraitProps = {
    introSeconds: number;
    showBack: boolean;
    settings: Settings;
-   progress: number;
-   onRotate: (pose: Pose) => void;
-   seek: (fraction: number) => void;
 };
 
 function PortraitGlitch({ src, seconds, preview, tint }: { tint: string; src: string; seconds: number; preview?: RefObject<HTMLCanvasElement | null> }) {
@@ -62,16 +61,6 @@ function PortraitGlitch({ src, seconds, preview, tint }: { tint: string; src: st
          <span className="bg-glitch-lines" style={{ maskImage: image }} />
       </>}
    </span>;
-}
-
-function getView(yaw: number) {
-   const quarter = yaw / profile;
-   const nearest = Math.round(quarter);
-   const distance = Math.min(1, Math.abs(quarter - nearest) / .42);
-   return {
-      index: ((nearest % 4) + 4) % 4,
-      blend: distance * distance * (3 - 2 * distance),
-   };
 }
 
 function useBlink(enabled: boolean, firstDelay: number) {
@@ -106,56 +95,73 @@ function useBlink(enabled: boolean, firstDelay: number) {
    return enabled && closed;
 }
 
-function Portrait({ showcase, variant, lens, accentTint, dotColor, glitchSeconds, fusion, introSeconds, showBack, settings, progress, onRotate, seek }: PortraitProps) {
-   const solid = variant === "solid";
-   const isolated3D = solid || variant === "model";
-   const illustration = !isolated3D && variant !== "mixed";
-   const all = variant === "all";
-   const [drawing, setDrawing] = useState(() => all && introSeconds > 0 && !matchMedia("(prefers-reduced-motion: reduce)").matches);
+export function Portrait({ lens, accentTint, dotColor, glitchSeconds, fusion, introSeconds, showBack, settings, chestLabel, showChestLabel = true }: PortraitProps) {
+   const [rotation, onRotate] = useState<Pose>({ yaw: 0, pitch: 0 });
+   const [drawing, setDrawing] = useState(() => introSeconds > 0 && !matchMedia("(prefers-reduced-motion: reduce)").matches);
    const [ready, setReady] = useState(!drawing);
    const startDrawing = useCallback(() => setReady(true), []);
    const outgoingTint = useRef<HTMLCanvasElement>(null);
-   const savePreviousPose = useCallback((target: HTMLCanvasElement) => {
+   const paintedTint = useRef(accentTint);
+   const tintFade = useRef<Animation | null>(null);
+   const savePreviousPose = useCallback((target: HTMLCanvasElement, samePose: boolean) => {
       const previous = outgoingTint.current;
       if (!previous) return;
-      previous.width = target.width;
-      previous.height = target.height;
-      previous.getContext("2d")!.drawImage(target, 0, 0);
-   }, []);
+      const changed = paintedTint.current !== accentTint;
+      // A blink swaps the image but should not interrupt the shirt fade.
+      if (!changed && samePose && tintFade.current?.playState === "running") return;
+      paintedTint.current = accentTint;
+      const duration = changed ? parseFloat(getComputedStyle(previous).getPropertyValue("--career-fade")) : 0;
+      const blend = duration && tintFade.current?.playState === "running"
+         ? Number(getComputedStyle(previous).opacity) : 0;
+      tintFade.current?.cancel();
+      const context = previous.getContext("2d")!;
+      if (blend) {
+         // Resume rapid scrolling from the visible mix of both shirts.
+         context.save();
+         context.globalAlpha = 1 - blend;
+         context.drawImage(target, 0, 0);
+         context.restore();
+      } else {
+         previous.width = target.width;
+         previous.height = target.height;
+         context.drawImage(target, 0, 0);
+      }
+      if (duration) {
+         tintFade.current = previous.animate([{ opacity: 1, zIndex: 1 }, { opacity: 0, zIndex: 1 }],
+            { duration, easing: "ease-in-out" });
+      }
+   }, [accentTint]);
    const glitchPreview = useRef<HTMLCanvasElement>(null);
    const [firstBlink] = useState(drawing && !fusion ? introSeconds * 120 : 90);
    const finishDrawing = useCallback(() => setDrawing(false), []);
-   const followNavbar = !illustration || (all && showBack);
+   const followNavbar = showBack;
    const [pressed, setPressed] = useState(false);
    const container = useRef<HTMLDivElement>(null);
-   const drag = useRef<(Pose & { x: number; y: number; id: number; progress: number }) | null>(null);
+   const drag = useRef<(Pose & { x: number; y: number; id: number }) | null>(null);
    const approach = useRef(0);
    const lastMouse = useRef<PointerEvent | null>(null);
-   const pose = useDisplayPose(drawing ? { yaw: 0, pitch: 0 } : settings);
-   const view = getView(pose.yaw);
+   const pose = useDisplayPose(drawing ? { yaw: 0, pitch: 0 } : rotation);
+   const quarter = Math.round(pose.yaw / profile);
    const tilt = clamp(pose.pitch / maxPitch);
-   const direction = orientations[view.index];
-   const orientation = illustration && !all ? variant : all && !showBack && direction === "back" ? "front" : direction;
-   const blink = useBlink(!isolated3D && ready && orientation !== "back" && progress < 1, firstBlink);
-   const tinted = all && accentTint !== originalGreen;
+   const direction = orientations[((quarter % 4) + 4) % 4];
+   const orientation = !showBack && direction === "back" ? "front" : direction;
+   const blink = useBlink(ready && orientation !== "back", firstBlink);
+   const tinted = accentTint !== originalGreen;
    const base = poseImage(orientation, tilt);
    const active = pressed || blink ? poseImage(orientation, tilt, true) : base;
-   // Pass through particles between adjacent illustrated head poses.
-   const profileView = orientation === "left" || orientation === "right";
-   const pitchBlend = profileView ? Math.max(0, 1 - Math.abs(Math.abs(tilt) - .5) / .23) : 0;
-   const effect = isolated3D ? 1 : 1 - (1 - progress) * (1 - view.blend) * (1 - pitchBlend);
-   const canvas = useRef<HTMLCanvasElement>(null);
    const images = useRef<(HTMLImageElement | null)[]>([]);
-   const [render, setRender] = useState<(settings: Settings) => void>();
-   const [failed, setFailed] = useState(false);
    const dots = useRef<HTMLSpanElement>(null);
    const previous = useRef({ active, orientation, base });
+   const capturePose = useCallback((target: HTMLCanvasElement) => {
+      savePreviousPose(target, previous.current.base === base);
+   }, [base, savePreviousPose]);
 
    useLayoutEffect(() => {
       const last = previous.current;
       previous.current = { active, orientation, base };
-      if (!all || !dots.current || (last.base === base && orientation !== "back") || last.active === active || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+      if (!dots.current || (last.base === base && orientation !== "back") || last.active === active || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
 
+      tintFade.current?.cancel();
       const tiltOnly = last.orientation === orientation;
       dots.current.dataset.head = String(tiltOnly);
       const duration = tiltOnly ? 70 : 155;
@@ -171,29 +177,9 @@ function Portrait({ showcase, variant, lens, accentTint, dotColor, glitchSeconds
          fade?.cancel();
          pulse.cancel();
       };
-   }, [active, base, orientation, all, tinted]);
+   }, [active, base, orientation, tinted]);
 
    useEffect(() => {
-      if (illustration) return;
-      const controller = new AbortController();
-      const sources = images.current.slice(0, 4).map(image => image!);
-      const target = canvas.current!;
-      Promise.all([import("./particles"), Promise.all(sources.map(image => image.decode()))])
-         .then(([module]) => module.createPortrait(target, sources, controller.signal, solid))
-         .then(draw => setRender(() => draw))
-         .catch(error => {
-            if (!controller.signal.aborted) {
-               console.error(error);
-               setFailed(true);
-            }
-         });
-      return () => controller.abort();
-   }, [illustration, solid]);
-
-   useLayoutEffect(() => render?.({ ...settings, ...pose }), [render, settings, pose]);
-
-   useEffect(() => {
-
       const navbar = followNavbar ? document.querySelector(".portfolio-section-nav") : null;
       const portrait = container.current!;
       function followMouse(event: PointerEvent) {
@@ -217,26 +203,23 @@ function Portrait({ showcase, variant, lens, accentTint, dotColor, glitchSeconds
          if (near && !approach.current) approach.current = Math.sign(horizontal) || 1;
          if (!near) approach.current = 0;
          const yaw = horizontal * profile * (1 - near) + approach.current * Math.PI * near;
-         if (progress && (getView(yaw).blend === 1 || near === 1)) seek(0);
-         // The back is reachable only near the navbar. Keep continuous pitch for the 3D renderer.
          const backTilt = nav?.height ? clamp(2 * (y - nav.top) / nav.height - 1) : vertical;
          onRotate({ yaw, pitch: (vertical + (backTilt - vertical) * near) * maxPitch });
       }
       window.addEventListener("pointermove", followMouse, true);
       return () => window.removeEventListener("pointermove", followMouse, true);
-   }, [followNavbar, onRotate, progress, seek]);
+   }, [followNavbar]);
 
    return <><div ref={container} className="bg-portrait" data-drawing={drawing} data-ready={ready} data-pose={orientation}
-      title={all && lens.enabled ? undefined : all && !showBack ? "Mové el mouse para girar · Mantené el clic para ver las variantes" :
-         all ? "Mové el mouse hacia la barra superior para ver la espalda · Mantené el clic para ver las variantes" :
-         illustration ? illustrations[variant] : "Mové el mouse hacia la barra superior para ver la espalda · Doble clic para centrar"}
+      title={lens.enabled ? undefined : !showBack ? "Mové el mouse para girar · Mantené el clic para ver las variantes" :
+         "Mové el mouse hacia la barra superior para ver la espalda · Mantené el clic para ver las variantes"}
       onPointerDown={event => {
          if (event.button !== 0 || !event.isPrimary) return;
          event.currentTarget.setPointerCapture(event.pointerId);
-         if (all) setPressed(true);
+         setPressed(true);
          drag.current = {
             x: event.clientX, y: event.clientY, id: event.pointerId,
-            yaw: settings.yaw, pitch: settings.pitch, progress,
+            yaw: rotation.yaw, pitch: rotation.pitch,
          };
       }}
       onPointerMove={event => {
@@ -246,8 +229,6 @@ function Portrait({ showcase, variant, lens, accentTint, dotColor, glitchSeconds
          if (!start || start.id !== event.pointerId) return;
          const delta = (event.clientX - start.x) / event.currentTarget.clientWidth;
          const tilt = (event.clientY - start.y) / event.currentTarget.clientHeight;
-         // Hand a manual scroll override back to the angle by the first eighth-turn.
-         if (start.progress) seek(start.progress * Math.max(0, 1 - Math.abs(delta) * 8));
          onRotate({
             yaw: clamp(start.yaw / profile + delta * 2) * profile,
             pitch: Math.max(-maxPitch, Math.min(maxPitch, start.pitch + tilt)),
@@ -256,26 +237,24 @@ function Portrait({ showcase, variant, lens, accentTint, dotColor, glitchSeconds
       onLostPointerCapture={() => { drag.current = null; setPressed(false); }}
       onDoubleClick={() => onRotate({ yaw: 0, pitch: 0 })}>
       <div className="bg-art">
-         {(isolated3D ? views.slice(0, 4) : allViews).map((src, index) => <img key={src} src={src} draggable={false}
+         {allViews.map((src, index) => <img key={src} src={src} draggable={false}
             ref={node => { images.current[index] = node; }}
-            alt={!isolated3D && src === active ? "Facundo Alvarez con los brazos cruzados" : ""}
-            style={{ opacity: !tinted && !drawing && !isolated3D && src === active ? (render ? 1 - effect : 1) : 0 }} />)}
+            alt={src === active ? "Facundo Alvarez con los brazos cruzados" : ""}
+            style={{ opacity: !tinted && !drawing && src === active ? 1 : 0 }} />)}
          {tinted && !drawing && <>
             <canvas ref={outgoingTint} aria-hidden="true" style={{ opacity: 0 }} />
-            <TintedPose src={active} tint={accentTint} onBeforePaint={savePreviousPose} />
+            <TintedPose src={active} tint={accentTint} onBeforePaint={capturePose} />
          </>}
          {drawing && <PortraitDrawing tint={accentTint} blink={blink} glitchPreview={glitchPreview} onStart={startDrawing}
             modelSettings={fusion ? settings : undefined} seconds={introSeconds} onFinish={finishDrawing} />}
-         {all && !drawing && <span ref={dots} aria-hidden="true" className="bg-pose-dots"
+         {!drawing && <span ref={dots} aria-hidden="true" className="bg-pose-dots"
             style={{ color: dotColor, maskImage: `url("${active}")` }} />}
-         {all && ready && glitchSeconds > 0 && <PortraitGlitch tint={accentTint} preview={drawing ? glitchPreview : undefined} src={active} seconds={glitchSeconds} />}
+         {ready && glitchSeconds > 0 && <PortraitGlitch tint={accentTint} preview={drawing ? glitchPreview : undefined} src={active} seconds={glitchSeconds} />}
       </div>
-      {all && lens.enabled && !drawing && <PortraitLens lastMouse={lastMouse} options={lens} src={active}
+      {lens.enabled && !drawing && <PortraitLens lastMouse={lastMouse} options={lens} src={active}
          settings={settings} yaw={orientations.indexOf(orientation) * profile} pitch={Math.round(tilt) * maxPitch} />}
-      {!illustration && <canvas ref={canvas} aria-hidden={!isolated3D} aria-label="Retrato 3D de Facundo Alvarez" style={{ opacity: Math.min(1, effect * 1.6) }} />}
-      {failed && <p role="alert">No se pudo iniciar el efecto 3D. Revisá WebGL.</p>}
    </div>
-   {showcase && <PortraitLabels orientation={orientation} pitch={Math.round(tilt)} />}
+   {(!chestLabel || (showChestLabel && !drawing)) && <PortraitLabels orientation={orientation} pitch={Math.round(tilt)} chestLabel={chestLabel} />}
    </>;
 }
 
@@ -315,6 +294,17 @@ function labelsForPose(orientation: Orientation, pitch: number) {
       { text: "Capacitador de Equipos", x: chest[0], y: chest[1], end: 22 },
       { text: "Diseño Avanzado", x: pen[0], y: pen[1], end: 80, bend: orientation === "left" ? 74 : 93 },
    ].map(label => ({ ...label, cardY: label.y - (label.cardOffset ?? 6.5) }));
+}
+export function MarkerLabel({ children }: { children: string }) {
+   return <b className="bg-marker-label"><MarkerStroke />{children}</b>;
+}
+
+function MarkerStroke() {
+   return <svg aria-hidden="true" className="bg-label-frame" viewBox="0 -2 330 47" preserveAspectRatio="none" color="var(--mint)" fill="currentColor">
+      <path d="M8 34L30 2L34 7L44 1L49 7L60 3L65 8L79 2L83 7L95 1L100 7L109 2L114 8L123 3L128 7L140 1L145 8L155 3L160 7L172 2L177 8L189 3L194 7L203 1L208 8L219 3L224 7L236 1L241 7L251 2L256 8L266 2L271 7L283 1L288 7L297 3L302 8L313 2L317 8L322 6
+               L301 40L296 35L285 41L280 35L269 40L264 34L253 41L248 35L240 40L235 34L222 41L217 35L207 40L202 34L192 41L187 35L175 40L170 34L157 41L152 35L145 40L140 34L127 41L122 35L112 40L107 34L97 40L92 35L82 41L77 35L66 40L61 34L49 41L44 35L33 40L28 34L19 40Z" />
+      <circle cx="327" cy="2" r="2.6" />
+   </svg>;
 }
 
 function LabelFrame() {
@@ -365,8 +355,12 @@ function BinaryStream({ className }: { className: string }) {
    </span>;
 }
 
-function PortraitLabels({ orientation, pitch }: { orientation: Orientation; pitch: number }) {
-   const portraitLabels = useMemo(() => labelsForPose(orientation, pitch), [orientation, pitch]);
+function PortraitLabels({ orientation, pitch, chestLabel }: { orientation: Orientation; pitch: number; chestLabel?: string }) {
+   const portraitLabels = useMemo(() => {
+      if (!chestLabel) return labelsForPose(orientation, pitch);
+      const [x, y] = anchors[orientation].chest;
+      return [{ text: chestLabel, x, y: y + 4, end: 50, cardY: y - 2 }];
+   }, [orientation, pitch, chestLabel]);
    const pointer = useRef<MouseEvent | null>(null);
    const labels = useRef<HTMLUListElement>(null);
    const target = useRef<HTMLButtonElement | null>(null);
@@ -388,12 +382,13 @@ function PortraitLabels({ orientation, pitch }: { orientation: Orientation; pitc
          if (event.target instanceof HTMLButtonElement) reveal(event.target);
       }
       list.addEventListener("portraitcontact", contact);
+      if (chestLabel) reveal(list.querySelector("button")!);
       return () => {
          list.removeEventListener("portraitcontact", contact);
          timers.forEach(timer => window.clearTimeout(timer));
          timers.clear();
       };
-   }, [reveal]);
+   }, [reveal, chestLabel]);
    const selectTarget = useCallback((point: HTMLButtonElement | null) => {
       if (target.current === point) return;
       window.clearTimeout(activation.current);
@@ -500,25 +495,24 @@ function PortraitLabels({ orientation, pitch }: { orientation: Orientation; pitc
    </ul>;
 }
 
+export function ProjectsLink({ children, className, onClick }: {
+   children: string; className?: string; onClick?: () => void;
+}) {
+   const { search } = useLocation();
+   return <Link className={className} to={{ search, hash: "#proyectos" }} onClick={onClick}>
+      <ActionArt kind="projects" />
+      <span>{children}</span><ArrowDownRight aria-hidden="true" />
+   </Link>;
+}
+
 function prepareBlockWave(element: HTMLElement) {
-   const size = 22;
-   const rows = Math.ceil(element.offsetHeight / size);
-   const steps = Math.ceil(element.offsetWidth / size) + rows - 1;
-   // Move a staircase one square per step, revealing each diagonal together.
-   function edge(step: number) {
-      const points = Array.from({ length: rows }, (_, row) => {
-         const x = (step - row) * size;
-         return `${x}px ${row * size}px, ${x}px ${(row + 1) * size}px`;
-      });
-      return `polygon(0 0, ${points.join(", ")}, 0 ${rows * size}px)`;
-   }
+   const { steps, edge } = blockWave(element);
    element.style.setProperty("--wave-start", edge(0));
    element.style.setProperty("--wave-end", edge(steps));
    element.style.setProperty("--wave-steps", String(steps));
 }
 
 function BusinessIntro({ cardMode, scenery }: Pick<Preferences, "cardMode" | "scenery">) {
-   const { search } = useLocation();
    const dialog = useRef<HTMLDialogElement>(null);
    const actions = useRef<HTMLDivElement>(null);
    useLayoutEffect(() => {
@@ -547,18 +541,39 @@ function BusinessIntro({ cardMode, scenery }: Pick<Preferences, "cardMode" | "sc
          </small>
       </div>
       <div className="bg-intro">
-         <small>Software Developer & Designer</small>
-         <h1><b>Facundo</b><br /><b>Alvarez<span>.</span></b><img src={hand} alt="" /></h1>
+         <h1><b>Facundo</b><br /><b>Alvarez<svg className="bg-intro-symbols" aria-hidden="true" viewBox="0 0 36 36">
+            <g>
+               <path pathLength="1" d="M18 2Q20 16 34 18Q20 20 18 34Q16 20 2 18Q16 16 18 2Z" />
+               <g className="bg-symbol-accent"><path d="M30 1v8M26 5h8M5 28v.5" /></g>
+            </g>
+            <g>
+               <path pathLength="1" d="M15 5Q10 9 3 19Q6 21 13 29" />
+               <path pathLength="1" d="M22 7Q30 12 33 16Q25 23 20 31" />
+               <g className="bg-symbol-accent"><path d="M14 18h.1M19 18h.1M24 18h.1" /></g>
+            </g>
+            <g>
+               <path pathLength="1" d="M16 32C12 24 1 17 4 10C6 5 13 7 17 13C20 5 29 1 32 8C36 17 21 26 16 32Z" />
+               <g className="bg-symbol-accent"><path d="M7 2 4-2M1 6l-4-2M34 23h.1" /></g>
+            </g>
+            <g>
+               <path pathLength="1" d="M18 27V8C18 1 9 1 9 8Q3 9 5 15C1 18 2 23 6 25C5 33 16 36 18 27M5 15Q10 17 11 12M6 25Q8 21 12 23" />
+               <path pathLength="1" d="M18 8C18 1 27 1 27 8Q33 9 31 15C35 18 34 24 30 25C31 33 20 36 18 27M31 15Q26 17 25 12M30 25Q28 21 24 23" />
+               <g className="bg-symbol-accent"><path d="M18-2v-5M7 1 4-3M29 1l3-4" /></g>
+            </g>
+            <g>
+               <path pathLength="1" d="M10 16Q16 11 17 4C18 1 23 3 22 9L21 14L30 13Q35 14 32 20L29 29Q28 32 24 32L10 31" />
+               <path pathLength="1" d="M10 16L10 31Q10 33 4 32Q3 32 3 30L3 17Q3 15 10 16Z" />
+               <g className="bg-symbol-accent"><path d="M27 4l3-6M30 9l6-3" /></g>
+            </g>
+         </svg></b><img src={hand} alt="" /></h1>
+         <small><MarkerLabel>Software Developer & Designer</MarkerLabel></small>
       </div>
       <div className="bg-actions" ref={actions}>
+         <ProjectsLink>Proyectos trabajados</ProjectsLink>
          <button onClick={() => { setShowVideo(true); dialog.current?.showModal(); }}>
             <ActionArt kind="potential" />
             <span>Conocé mis potenciales</span><ArrowDownRight aria-hidden="true" />
          </button>
-         <Link to={{ search, hash: "#proyectos" }}>
-            <ActionArt kind="projects" />
-            <span>Proyectos trabajados</span><ArrowDownRight aria-hidden="true" />
-         </Link>
       </div>
       <FeaturedProjects cardMode={cardMode} scenery={scenery} />
       <dialog ref={dialog} className="bg-potentials" aria-labelledby="potential-title" onClose={() => setShowVideo(false)}>
@@ -599,80 +614,63 @@ const sceneryControls = [
    ["opacity", "Opacidad", 0, 100, 1, "%"],
 ] as const;
 
-function Experiment({ state, change }: ReturnType<typeof useLabPreferences>) {
-   const { search } = useLocation();
-   const scroll = useRef<HTMLDivElement>(null);
-   const { settings, open, subject, showCopy } = state;
-   const isolated = state.mode === "isolated";
-   const variant = isolated ? subject : "mixed";
-   const showcase = variant === "all" && showCopy;
-   const hasScene = !isolated || showcase;
-   const [sceneOpen, setSceneOpen] = useState(false);
-   const { scenery } = state;
+
+export default function PortfolioCover({ preferences }: { preferences: ReturnType<typeof useCoverPreferences> }) {
+   const admin = useAdminMode(state => state.enabled);
+   const { state, change } = preferences;
+   const { settings, scenery, introSeconds } = state;
    const [editing, setEditing] = useState(false);
    const [replay, setReplay] = useState(0);
-   const introSeconds = state.introSeconds;
-   const drawIntro = variant === "all" && state.intro !== "none";
-   const progress = isolated ? 0 : state.progress;
-   const showEffects = !isolated || subject === "model";
-   const initialProgress = useRef(progress);
+   const drawIntro = state.intro !== "none";
    const update = (patch: Partial<Settings>) => change({ settings: { ...settings, ...patch } });
-   const seek = (fraction: number) => {
-      const node = scroll.current!;
-      node.scrollTop = fraction * (node.scrollHeight - node.clientHeight);
-   };
 
-   useLayoutEffect(() => seek(initialProgress.current), []);
-   return <>
-      <div className="bg-scroll" data-isolated={isolated} ref={scroll} tabIndex={isolated ? -1 : 0} aria-label="Retrato"
-         onScroll={isolated ? undefined : ({ currentTarget: node }) => change({ progress: Math.min(1, Math.max(0,
-            node.scrollTop / (node.scrollHeight - node.clientHeight))) })}>
-         <div className="bg-stage" data-showcase={showcase} data-cursor={showcase && state.lens.enabled} data-intro={state.intro}>
-            {hasScene && <SakuraScene showcase={showcase} settings={scenery} />}
-            <Portrait showcase={showcase} key={drawIntro ? `${state.intro}-${replay}` : variant} variant={variant} lens={state.lens} accentTint={state.accentTint} dotColor={state.dotColor} showBack={state.showBack}
-               fusion={state.intro === "fusion"} introSeconds={drawIntro ? introSeconds / (showcase ? 2 : 1) : 0}
-               glitchSeconds={state.glitch ? state.glitchSeconds : 0}
-               settings={settings} progress={progress} onRotate={update} seek={seek} />
-            {showcase ? <BusinessIntro cardMode={state.cardMode} scenery={scenery} key={`${state.intro}-copy-${replay}`} /> : (!isolated || showCopy) && <>
-               <div className="bg-name">
-                  <small>Software Developer & Designer</small>
-                  <h1>Facundo<br />Alvarez<span>.</span></h1>
-                  {!isolated && <button onClick={() => seek(progress > .95 ? 0 : 1)}>
-                     <ArrowDown size={18} style={{ rotate: progress > .95 ? "180deg" : "0deg" }} />
-                     {progress > .95 ? "Volver al retrato" : "Ver en código"}
-                  </button>}
-               </div>
-               <div className="bg-intro">
-                  <h2>Del diseño<br />al código.</h2>
-                  <p>Diseño interfaces y desarrollo aplicaciones web con experiencias 3D.</p>
-                  <Link draggable={false} to={{ search, hash: "#proyectos" }}><span>01 / Portfolio</span><strong>Proyectos</strong><ArrowUpRight /></Link>
-               </div>
-            </>}
-         </div>
+   return <div className="bg-cover">
+      <div className="bg-stage" data-showcase="true" data-cursor={state.lens.enabled} data-intro={state.intro}>
+         <Portrait key={`${state.intro}-${replay}`} lens={state.lens} accentTint={state.accentTint} dotColor={state.dotColor}
+            showBack={state.showBack} fusion={state.intro === "fusion"} introSeconds={drawIntro ? introSeconds / 2 : 0}
+            glitchSeconds={state.glitch ? state.glitchSeconds : 0} settings={settings} />
+         <BusinessIntro cardMode={state.cardMode} scenery={scenery} key={`${state.intro}-copy-${replay}`} />
       </div>
-      <div className="bg-tools" data-solo={isolated && !showCopy}>
-         {hasScene && sceneOpen && <section aria-label="Fondo 3D">
-            {showcase && <label>Tarjetas de trabajos
-               <select value={state.cardMode} onChange={event => change({ cardMode: event.target.value === "render" ? "render" : "video" })}>
-                  <option value="video">Video</option>
-                  <option value="render">Render 3D en vivo</option>
-               </select>
-            </label>}
-            {showcase && <label><input type="checkbox" checked={scenery.cardBinary}
-               onChange={e => change({ scenery: { ...scenery, cardBinary: e.target.checked } })} /> Mostrar 0 y 1 en las tarjetas</label>}
-            {sceneryControls.map(([key, label, min, max, step, unit]) =>
-               <label key={key}>{label} <output>{scenery[key]}{unit}</output>
-                  <input aria-label={label} type="range" min={min} max={max} step={step} value={scenery[key]}
-                     onChange={e => change({ scenery: { ...scenery, [key]: +e.target.value } })} />
-               </label>)}
-            <label><input type="checkbox" checked={scenery.animateBits}
-               onChange={e => change({ scenery: { ...scenery, animateBits: e.target.checked } })} /> Alternar 0 y 1</label>
-            <button onClick={() => change({ scenery: sceneryDefaults })}>Restablecer fondo</button>
-         </section>}
-         {showEffects && open && !sceneOpen && <section aria-label="Efectos">
-            {!isolated && <label>Transición <output>{Math.round(progress * 100)}%</output>
-               <input type="range" value={Math.round(progress * 100)} onChange={e => seek(+e.target.value / 100)} />
-            </label>}
+      {admin && <div className="bg-tools">
+         <button className="bg-configure" aria-label="Herramientas" aria-expanded={editing} onClick={() => setEditing(!editing)}>
+            {editing ? <X size={16} /> : <SlidersHorizontal size={16} />} <span>Herramientas</span>
+         </button>
+         {editing && <section aria-label="Herramientas de portada">
+            <details open>
+               <summary>Retrato y animación</summary>
+               <label className="bg-dot-color">Puntos
+                  <input type="color" value={state.dotColor} onChange={event => change({ dotColor: event.target.value })} />
+               </label>
+               <label className="bg-dot-color">Remera y lapicera
+                  <input type="color" value={state.accentTint} onChange={event => change({ accentTint: event.target.value })} />
+                  <button type="button" onClick={() => change({ accentTint: originalGreen })}>Original</button>
+               </label>
+               <label>Inicio
+                  <select value={state.intro} onChange={event => change({ intro: event.target.value as Preferences["intro"] })}>
+                     <option value="none">Sin animación</option>
+                     <option value="draw">Dibujo por capas</option>
+                     <option value="fusion">3D (0 y 1) → Dibujo</option>
+                  </select>
+               </label>
+               {drawIntro && <div className="bg-drawing-controls">
+                  <label>Duración del dibujo <output>{introSeconds / 2} s</output>
+                     <input type="range" min=".5" max="5" step=".1" value={introSeconds}
+                        onChange={event => change({ introSeconds: +event.target.value })} />
+                  </label>
+                  <button onClick={() => setReplay(value => value + 1)}>Repetir</button>
+               </div>}
+               <label><input type="checkbox" checked={state.showBack}
+                  onChange={event => change({ showBack: event.target.checked })} /> Mostrar espalda</label>
+               <label><input type="checkbox" checked={state.glitch}
+                  onChange={event => change({ glitch: event.target.checked })} /> Glitch con líneas</label>
+               {state.glitch && <label className="bg-glitch-interval">Intervalo <output>{state.glitchSeconds} s</output>
+                  <input type="range" min="2" max="15" value={state.glitchSeconds}
+                     onChange={event => change({ glitchSeconds: +event.target.value })} />
+               </label>}
+            </details>
+            <LensControls options={state.lens} change={lens => change({ lens })} />
+            <details>
+               <summary>Partículas 3D</summary>
             <div>
                <button aria-pressed={settings.binary} onClick={() => update({ binary: true })}>0 y 1</button>
                <button aria-pressed={!settings.binary} onClick={() => update({ binary: false })}>Puntos</button>
@@ -695,79 +693,29 @@ function Experiment({ state, change }: ReturnType<typeof useLabPreferences>) {
                <input type="range" min=".6" max="1.6" step=".1" value={settings.size}
                   onChange={e => update({ size: +e.target.value })} />
             </label>
-            <button onClick={() => { change({ settings: defaults }); seek(0); }}>Restablecer</button>
-         </section>}
-         {showEffects && <button aria-expanded={open && !sceneOpen} onClick={() => {
-            setSceneOpen(false);
-            change({ open: sceneOpen || !open });
-         }}>
-            {open && !sceneOpen ? <X size={16} /> : <SlidersHorizontal size={16} />} Efectos
-         </button>}
-         {hasScene && <button aria-expanded={sceneOpen} onClick={() => {
-            setEditing(false);
-            setSceneOpen(!sceneOpen);
-         }}>{sceneOpen ? <X size={16} /> : <SlidersHorizontal size={16} />} Fondo 3D</button>}
-         {isolated && (!showcase || editing) && <section aria-label="Contenido aislado">
-            <label>Mostrar
-               <select value={subject} onChange={event => change({ subject: event.target.value as Preferences["subject"] })}>
-                  <optgroup label="Ilustración">
-                     {Object.entries(illustrations).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-                  </optgroup>
-                  <optgroup label="Modelo 3D">
-                     {Object.entries(models).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-                  </optgroup>
-               </select>
-            </label>
-            {subject === "all" && <label className="bg-dot-color">Puntos
-               <input type="color" value={state.dotColor} onChange={event => change({ dotColor: event.target.value })} />
-            </label>}
-            {subject === "all" && <>
-               <LensControls options={state.lens} change={lens => change({ lens })} />
-               <label className="bg-dot-color">Remera y lapicera
-                  <input type="color" value={state.accentTint} onChange={event => change({ accentTint: event.target.value })} />
-                  <button type="button" onClick={() => change({ accentTint: originalGreen })}>Original</button>
-               </label>
-               <label>Inicio
-                  <select value={state.intro} onChange={event => change({ intro: event.target.value as Preferences["intro"] })}>
-                     <option value="none">Sin animación</option>
-                     <option value="draw">Dibujo por capas</option>
-                     <option value="fusion">3D (0 y 1) → Dibujo</option>
+               <button onClick={() => change({ settings: defaults })}>Restablecer partículas</button>
+            </details>
+            <details>
+               <summary>Tarjetas y fondo 3D</summary>
+               <label>Tarjetas de trabajos
+                  <select value={state.cardMode} onChange={event => change({ cardMode: event.target.value === "render" ? "render" : "video" })}>
+                     <option value="video">Video</option>
+                     <option value="render">Render 3D en vivo</option>
                   </select>
                </label>
-               {drawIntro && <div className="bg-drawing-controls">
-                  <label>Duración del dibujo <output>{showcase ? introSeconds / 2 : introSeconds} s</output>
-                     <input type="range" min=".5" max="5" step=".1" value={introSeconds}
-                        onChange={event => change({ introSeconds: +event.target.value })} />
-                  </label>
-                  <button onClick={() => setReplay(value => value + 1)}>Repetir</button>
-               </div>}
-               <label><input type="checkbox" checked={state.showBack}
-                  onChange={event => change({ showBack: event.target.checked })} /> Mostrar espalda</label>
-               <label><input type="checkbox" checked={state.glitch}
-                  onChange={event => change({ glitch: event.target.checked })} /> Glitch con líneas</label>
-               {state.glitch && <label className="bg-glitch-interval">Intervalo <output>{state.glitchSeconds} s</output>
-                  <input type="range" min="2" max="15" value={state.glitchSeconds}
-                     onChange={event => change({ glitchSeconds: +event.target.value })} />
-               </label>}
-            </>}
-            <label><input type="checkbox" checked={showCopy} onChange={() => change({ showCopy: !showCopy })} /> Textos y tarjeta</label>
+               <label><input type="checkbox" checked={scenery.cardBinary}
+                  onChange={e => change({ scenery: { ...scenery, cardBinary: e.target.checked } })} /> Mostrar 0 y 1 en las tarjetas</label>
+               {sceneryControls.map(([key, label, min, max, step, unit]) =>
+                  <label key={key}>{label} <output>{scenery[key]}{unit}</output>
+                     <input aria-label={label} type="range" min={min} max={max} step={step} value={scenery[key]}
+                        onChange={e => change({ scenery: { ...scenery, [key]: +e.target.value } })} />
+                  </label>)}
+               <label><input type="checkbox" checked={scenery.animateBits}
+                  onChange={e => change({ scenery: { ...scenery, animateBits: e.target.checked } })} /> Alternar 0 y 1</label>
+               <button onClick={() => change({ scenery: sceneryDefaults })}>Restablecer fondo</button>
+            </details>
+            <button onClick={() => change(coverDefaults)}>Restablecer portada</button>
          </section>}
-         {showcase && <button className="bg-configure" aria-label="Configurar portada" aria-expanded={editing}
-            onClick={() => { setSceneOpen(false); setEditing(!editing); }}>{editing ? <X size={16} /> : <SlidersHorizontal size={16} />}</button>}
-      </div>
-   </>;
-}
-
-export default function BackgroundLab() {
-   const { hash } = useLocation();
-   const lab = useLabPreferences(hash);
-   const { mode } = lab.state;
-   return <div className="bg-lab">
-      {mode !== "preview" && <Experiment key={mode} {...lab} />}
-      <nav aria-label="Vista de administrador">
-         <button aria-pressed={mode === "preview"} onClick={() => lab.change({ mode: "preview" })}>Preview</button>
-         <button aria-pressed={mode === "testing"} onClick={() => lab.change({ mode: "testing" })}>Testing BG</button>
-         <button aria-pressed={mode === "isolated"} onClick={() => lab.change({ mode: "isolated" })}>Isolated</button>
-      </nav>
+      </div>}
    </div>;
 }

@@ -59,7 +59,7 @@ export const PORTFOLIO_TITLE = "Portafolio";
 export const PORTFOLIO_OVERVIEW_SECTIONS = [
    { id: "portada", label: "Portada" },
    { id: "experiencia", label: "Experiencia" },
-   { id: "sobre-mi", label: "Sobre mí" },
+   { id: "sobre-mi", label: "Potenciales" },
    { id: "proyectos", label: "Proyectos" },
 ] as const;
 export type PortfolioOverviewSectionId = (typeof PORTFOLIO_OVERVIEW_SECTIONS)[number]["id"];

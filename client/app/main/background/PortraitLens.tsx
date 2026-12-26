@@ -1,12 +1,24 @@
 import { setFlightPath } from "./binaryFlight";
 import { type RefObject, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { paintLogo } from "./portraitLogo";
+import { paintLogo, paintTextCursor } from "./portraitLogo";
 import type { Settings } from "./particles";
 import { views } from "./poses";
 import type { Preferences } from "./useLabPreferences";
 
 type Lens = Preferences["lens"];
+
+function controlOutline(element: Element) {
+   // Skip transparent wrappers around labels and icons.
+   for (let node: Element | null = element; node; node = node.parentElement) {
+      const rgb = getComputedStyle(node).backgroundColor.match(/^rgba?\((.+)\)$/);
+      if (!rgb) continue;
+      const [r, g, b, alpha = 1] = rgb[1].split(",").map(Number);
+      if (alpha < .5) continue;
+      return (.2126 * r + .7152 * g + .0722 * b) * alpha > 145 ? "#111318" : "#fff";
+   }
+   return "#fff";
+}
 
 export function LensControls({ options, change }: { options: Lens; change: (value: Lens) => void }) {
    const sliders = [
@@ -81,10 +93,12 @@ export function PortraitLens({ lastMouse, options, src, settings, yaw, pitch }: 
       const target = model.current!;
       const portrait = target.closest<HTMLElement>(".bg-portrait")!;
       const stage = portrait.closest<HTMLElement>(".bg-stage")!;
+      const textCursorColor = getComputedStyle(stage).getPropertyValue("--mint").trim();
       const points = Array.from(stage.querySelectorAll<HTMLButtonElement>(".bg-portrait-labels button"));
       const finePointer = matchMedia("(any-pointer: fine)");
       const badge = stage.querySelector<HTMLElement>(".bg-name small");
-      const icon = document.querySelector<SVGSVGElement>(".canvas-project-parent .canvas-portfolio-icon");
+      const local = stage.hasAttribute("data-local-lens");
+      const icon = local ? null : document.querySelector<SVGSVGElement>(".canvas-project-parent .canvas-portfolio-icon");
       const brand = document.querySelector(".canvas-site-brand .canvas-signature-logo");
       const logo = flight.current!;
       const outline = border.current!;
@@ -94,12 +108,22 @@ export function PortraitLens({ lastMouse, options, src, settings, yaw, pitch }: 
       const scale = 1.56;
       const radius = radiusPx * .6 * scale;
       const inset = radius * 2 * (1 - feather / 200) - 6 * scale;
-      portrait.style.setProperty("--lens-size", `${radius * 2}px ${radius * 2}px`);
       outline.style.width = outline.style.height = inset + "px";
       portrait.style.setProperty("--lens-soft", feather / 4 + "%");
       let x = 0, y = 0, known = false, frame = 0, held = false, visible = false, overPoint = false;
       let pressedAt = -Infinity, releasedAt = -Infinity;
-      let diameter = 0, ratio = 1;
+      let diameter = 0, ratio = 1, canvasSize = 0;
+      let control: Element | null = null;
+      let transition = 0, lensProgress = 0;
+      let startedAt = -Infinity, startGray = 0, startLens = 0;
+      let angle = 0, startAngle = 0, endAngle = 0;
+      let wasInside = false, wasGray = false;
+      let overText = false, wasText = false, startText = 0, textProgress = 0;
+      const textCycleMs = 3000;
+      const idleTurnMs = 45000;
+      const textSpinMs = 220;
+      const transitionMs = 280;
+      const vibrationMs = 140;
       let start = 0, sentAt = 0, cancelled = false;
       const enterMs = 460, flightMs = 360 * 1.4, drawMs = 560 * 1.4, travelMs = 380;
       const ease = (t: number) => t * t * (3 - 2 * t);
@@ -112,7 +136,7 @@ export function PortraitLens({ lastMouse, options, src, settings, yaw, pitch }: 
          Promise.allSettled(intro.map(animation => animation.finished)).then(() => {
             if (cancelled) return;
             stage.dataset.launch = "flying";
-            icon?.setAttribute("data-away", "");
+            syncSidebar();
             requestPaint();
          });
       }
@@ -120,8 +144,9 @@ export function PortraitLens({ lastMouse, options, src, settings, yaw, pitch }: 
       function resize() {
          diameter = 2 * (icon?.getBoundingClientRect().width || Number(icon?.getAttribute("width")) || 20.9);
          ratio = Math.min(2, devicePixelRatio);
-         logo.width = logo.height = Math.ceil((diameter + 4) * ratio);
-         logo.style.width = logo.style.height = diameter + 4 + "px";
+         canvasSize = Math.max(diameter * 2.2, inset) + 4;
+         logo.width = logo.height = Math.ceil(canvasSize * ratio);
+         logo.style.width = logo.style.height = canvasSize + "px";
          requestPaint();
       }
 
@@ -132,14 +157,17 @@ export function PortraitLens({ lastMouse, options, src, settings, yaw, pitch }: 
       }
 
       function solid(now: number, px: number, py: number, size = diameter) {
-         const half = diameter / 2 + 2;
+         const half = canvasSize / 2;
          logo.style.translate = `${px - half}px ${py - half}px`;
          logo.hidden = false;
          context.clearRect(0, 0, logo.width, logo.height);
          context.save();
          context.translate(logo.width / 2, logo.height / 2);
          context.scale(ratio, ratio);
-         paintLogo(context, reduced.matches ? 0 : now, 0, size / 2);
+         context.rotate(angle);
+         if (textProgress < 1) paintLogo(context, reduced.matches ? 0 : now, transition, size / 2,
+            control ? controlOutline(control) : null, 1 - textProgress);
+         if (textProgress > 0) paintTextCursor(context, diameter * (.5 + .5 * textProgress), textProgress, textCursorColor);
          context.restore();
       }
 
@@ -168,7 +196,7 @@ export function PortraitLens({ lastMouse, options, src, settings, yaw, pitch }: 
          const iconBox = icon?.getBoundingClientRect();
          const home = iconBox?.width && iconBox.right > 0 ? iconBox : brand?.getBoundingClientRect();
          const entry = ease(Math.min(1, elapsed / enterMs));
-         logo.style.opacity = ".8";
+         logo.style.opacity = onSidebar ? "0" : ".8";
          if (entry < 1 && home?.width) {
             solid(now, px + (home.left + home.width / 2 - px) * (1 - entry),
                py + (home.top + home.height / 2 - py) * (1 - entry), diameter * (.5 + entry / 2));
@@ -201,17 +229,58 @@ export function PortraitLens({ lastMouse, options, src, settings, yaw, pitch }: 
          const localX = x - rect.left, localY = y - rect.top;
          const mask = silhouette.current;
          let inside = visible && ready.current && overPoint;
-         if (!inside && visible && ready.current && mask && localX >= 0 && localY >= 0 && localX < rect.width && localY < rect.height) {
+         if (!inside && !control && !overText && visible && ready.current && mask && localX >= 0 && localY >= 0 && localX < rect.width && localY < rect.height) {
             const col = Math.floor(localX * mask.width / rect.width);
             const row = Math.floor(localY * mask.height / rect.height);
             inside = mask.data[(row * mask.width + col) * 4 + 3] >= 128;
          }
+         // Color and lens size can reverse independently when crossing a control.
+         const gray = visible && (!!control || inside);
+         const text = visible && overText;
+         const changed = inside !== wasInside || gray !== wasGray || text !== wasText;
+         const instant = reduced.matches || !visible || touch || !finePointer.matches;
+         if (changed) {
+            startedAt = now;
+            startGray = transition;
+            startLens = lensProgress;
+            startText = textProgress;
+            startAngle = angle;
+            const forward = inside || (gray && !wasGray) || (text && !wasGray);
+            const turn = 2 * Math.PI;
+            endAngle = (forward ? Math.floor(angle / turn) + 1 : Math.ceil(angle / turn) - 1) * turn;
+            wasInside = inside;
+            wasGray = gray;
+            wasText = text;
+         }
+         if (instant) startedAt = -Infinity;
+         const elapsed = Math.max(0, now - startedAt);
+         const duration = text ? textSpinMs : transitionMs;
+         const t = Math.min(1, elapsed / duration);
+         angle = t === 1 ? 0 : startAngle + (endAngle - startAngle) * ease(t);
+         transition = startGray + (Number(gray) - startGray) * t;
+         lensProgress = startLens + (Number(inside) - startLens) * t;
+         textProgress = startText + (Number(text) - startText) * ease(t);
+         const spinning = text && !instant && Number.isFinite(elapsed);
+         const phase = spinning ? elapsed % textCycleMs : elapsed;
+         if (spinning && t === 1) {
+            // Accumulate only idle time so each fast turn starts at the current orientation.
+            const cycles = Math.floor(elapsed / textCycleMs);
+            const idle = cycles * (textCycleMs - textSpinMs) + Math.max(0, phase - textSpinMs);
+            const spin = ease(Math.min(1, phase / textSpinMs));
+            angle = 2 * Math.PI * ((idle / idleTurnMs + spin) % 1);
+         }
+         const tail = Math.max(0, Math.min(1, (phase - duration) / vibrationMs));
+         if (spinning || tail < 1) requestPaint();
+         const growth = ease(Math.max(0, lensProgress * 2 - 1));
+         const size = diameter + (inset - diameter) * growth;
          const stream = visible && stage.querySelector(".bg-portrait-labels [data-target] .bg-point-stream");
-         const [dx, dy] = emissionJitter(now, !!stream && stream.getClientRects().length > 0);
-         logo.style.opacity = visible && !inside && finePointer.matches ? ".8" : "0";
-         if (known && finePointer.matches) solid(now, x + dx, y + dy);
-         outline.style.translate = `${x - inset / 2}px ${y - inset / 2}px`;
-         if (!inside) {
+         const [streamX, streamY] = emissionJitter(now, !!stream && stream.getClientRects().length > 0);
+         const dx = streamX + 2.5 * (1 - tail) * Math.sin(tail * 6 * Math.PI);
+         const dy = streamY + 1.5 * (1 - tail) * Math.sin(tail * 4 * Math.PI);
+         const showLogo = visible && (!inside || lensProgress < 1) && finePointer.matches && !touch;
+         logo.style.opacity = showLogo ? String(.8 + .1 * textProgress) : "0";
+         if (showLogo) solid(now, x + dx, y + dy, size);
+         if (!inside || !growth) {
             hideOutline();
             return;
          }
@@ -224,7 +293,7 @@ export function PortraitLens({ lastMouse, options, src, settings, yaw, pitch }: 
          if (points.length) {
             const pointRadius = parseFloat(getComputedStyle(points[0], "::before").width) / Math.SQRT2;
             let closest = -1;
-            let nearest = inset / 2 + pointRadius;
+            let nearest = size / 2 + pointRadius;
             points.forEach((point, index) => {
                const box = point.getBoundingClientRect();
                const distance = Math.abs(x - box.left - box.width / 2)
@@ -241,14 +310,27 @@ export function PortraitLens({ lastMouse, options, src, settings, yaw, pitch }: 
                point.toggleAttribute("data-contact", index === closest);
             });
          }
-         portrait.style.setProperty("--lens-position", `${cx - radius}px ${cy - radius}px`);
+         const reveal = radius * growth;
+         portrait.style.setProperty("--lens-angle", angle + "rad");
+         portrait.style.setProperty("--lens-size", `${reveal * 2}px ${reveal * 2}px`);
+         portrait.style.setProperty("--lens-position", `${cx - reveal}px ${cy - reveal}px`);
          outline.style.translate = `${x + jitterX - inset / 2}px ${y + jitterY - inset / 2}px`;
-         outline.style.opacity = ".8";
+         outline.style.opacity = lensProgress === 1 ? ".8" : "0";
          portrait.dataset.lens = "true";
          if (wave && !reduced.matches && (strength || held)) requestPaint();
       }
       function requestPaint() {
          if (!frame) frame = requestAnimationFrame(paint);
+      }
+      function refreshContrast(event: TransitionEvent) {
+         if (event.propertyName === "background-color" && control && event.target instanceof Element && event.target.contains(control)) {
+            requestPaint();
+         }
+      }
+      let onSidebar = false;
+      function syncSidebar() {
+         icon?.toggleAttribute("data-away", finePointer.matches && !onSidebar && stage.dataset.launch !== "waiting");
+         logo.toggleAttribute("data-sidebar", onSidebar);
       }
       function hide() {
          stage.dispatchEvent(new Event("cursorhidden"));
@@ -262,7 +344,7 @@ export function PortraitLens({ lastMouse, options, src, settings, yaw, pitch }: 
       }
       let touch = false;
       function move(event: PointerEvent) {
-         // Hit-test even during pointer capture so dragging over navigation hides the lens.
+         // Keep tracking the element under the pointer during drag capture.
          known = true;
          touch = event.pointerType === "touch";
          x = event.clientX;
@@ -272,12 +354,26 @@ export function PortraitLens({ lastMouse, options, src, settings, yaw, pitch }: 
       function hitTest() {
          if (!known) return;
          const hit = document.elementFromPoint(x, y);
+         if (local && !stage.contains(hit)) return hide();
+         const sidebar = !!hit?.closest(".canvas-project-nav, .portfolio-whatsapp");
+         if (sidebar !== onSidebar) {
+            onSidebar = sidebar;
+            syncSidebar();
+         }
+         if (sidebar) {
+            if (visible || held) hide();
+            return;
+         }
          overPoint = !!hit?.closest(".bg-portrait-labels button");
-         if (!hit || !stage.contains(hit) || (!overPoint && hit.closest(
-            "dialog, header, nav, aside, a, button, input, select, textarea, summary, [role=button], .bg-featured, .bg-actions"
-         ))) return hide();
+         if (!hit || hit.closest('input, textarea, [contenteditable=true], [role=searchbox]')) return hide();
+         const interactive = !overPoint && !!hit.closest(
+            "header, nav, aside, a, button, select, summary, [role=button], .bg-featured, .bg-actions, .canvas-site-search, .bg-tools"
+         );
+         if (!stage.contains(hit) && !interactive) return hide();
+         control = interactive ? hit : null;
+         overText = !interactive && !!hit.closest(".bg-intro :is(h1, h2, small, p), .bg-name :is(h1, h2, small)");
          visible = true;
-         if (!stage.dataset.launch && finePointer.matches && !touch) {
+         if (!control && !stage.dataset.launch && finePointer.matches && !touch) {
             stage.dispatchEvent(new MouseEvent("portraitcursor", { clientX: x, clientY: y }));
          } else {
             stage.dispatchEvent(new Event("cursorhidden"));
@@ -298,10 +394,11 @@ export function PortraitLens({ lastMouse, options, src, settings, yaw, pitch }: 
          requestPaint();
       }
       resize();
-      icon?.toggleAttribute("data-away", finePointer.matches && !stage.dataset.launch);
+      syncSidebar();
       window.addEventListener("resize", resize);
       window.addEventListener("resize", hitTest);
       window.addEventListener("scroll", hitTest, true);
+      window.addEventListener("transitionend", refreshContrast);
       refresh.current = requestPaint;
       stage.addEventListener("streamstart", requestPaint);
       const last = lastMouse.current;
@@ -320,6 +417,7 @@ export function PortraitLens({ lastMouse, options, src, settings, yaw, pitch }: 
          window.removeEventListener("resize", resize);
          window.removeEventListener("resize", hitTest);
          window.removeEventListener("scroll", hitTest, true);
+         window.removeEventListener("transitionend", refreshContrast);
          delete stage.dataset.launch;
          refresh.current = null;
          stage.removeEventListener("streamstart", requestPaint);

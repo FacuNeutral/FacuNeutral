@@ -67,12 +67,17 @@ function print(canvas: HTMLCanvasElement, draw: (ctx: CanvasRenderingContext2D) 
    }
 }
 
-export default function ActionArt({ kind }: { kind: "potential" | "projects" }) {
+const artwork = {
+   potential: { draw: drawHeart, className: "bg-heart" },
+   projects: { draw: drawLaptop, className: "bg-laptop" },
+};
+
+export default function ActionArt({ kind }: { kind: keyof typeof artwork }) {
    const main = useRef<HTMLCanvasElement>(null);
    useEffect(() => {
-      print(main.current!, kind === "potential" ? drawHeart : drawLaptop);
+      print(main.current!, artwork[kind].draw);
    }, [kind]);
    return <div className="bg-action-art" aria-hidden="true">
-      <canvas ref={main} className={kind === "potential" ? "bg-heart" : "bg-laptop"} width="420" height="420" />
+      <canvas ref={main} className={artwork[kind].className} width="420" height="420" />
    </div>;
 }
